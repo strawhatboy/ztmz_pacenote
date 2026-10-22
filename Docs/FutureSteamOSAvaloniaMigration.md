@@ -355,7 +355,11 @@ ZTMZ game session -> private 127.0.0.1 dashboard runtime -> WPE / WebKitGTK WebV
 The window has no decorations, does not activate or appear in the taskbar, and
 uses an empty XShape input region so controller, mouse, and touch input continue
 to reach the game. It is prewarmed while ZTMZ starts but only becomes visible
-during an active stage. The X11 property `GAMESCOPE_EXTERNAL_OVERLAY=1` follows
+during an active stage while the game has focus. It follows the game's client
+bounds, including moves and resizes, and is a transient window of the game so
+the compositor keeps it above its owner. Focus loss or a hidden game hides the
+overlay. Window identity uses the game PID, Steam window class, or exact executable
+name, rather than a translated window title. The X11 property `GAMESCOPE_EXTERNAL_OVERLAY=1` follows
 the mechanism used by Gamescope and MangoHud's `mangoapp` implementation:
 
 - [Gamescope external-overlay handling](https://github.com/ValveSoftware/gamescope/blob/master/src/main.cpp)
@@ -371,11 +375,20 @@ environment override is preserved. The GTK fallback also sets zero-alpha
 backgrounds on WebKit and its GTK parent on the GLib thread, since this package's
 GTK adapter does not implement `NativeWebView.Background`. It requires
 `libwebkit2gtk-4.1.so.0` and GTK 3. No system WebKit update is performed.
+The overlay uses an ephemeral WebKit context and disables hardware acceleration
+for that view. This avoids the default context's exit-time cleanup on the wrong
+thread. The compositing environment is set in both .NET and libc before startup.
+Before each GTK draw, the offscreen surface's damaged region is explicitly
+cleared with Cairo's CLEAR operator. Painting zero alpha with OVER does not erase
+the preceding frame and otherwise leaves trails behind moving gauges and text.
 
 This path was checked with live WRC7 data on Ubuntu 24.04 KDE Wayland on October
 22, 2026, including transparency, correct red/blue colors, full-screen browser
-layout, and hiding/showing the window. Enable **Always on top** in Dashboard
-settings to keep the separate window above the game on a desktop compositor.
+layout, and hiding/showing the window. An animated canvas regression check kept
+exactly 100 red pixels (one moving 10×10 square) after repeated frames, plus 100
+blue reference pixels. A desktop integration check verified initial attachment,
+move/resize, hiding with the target, and restoring it. **Always on top** remains
+an optional setting; the transient relationship keeps the overlay above its game.
 This desktop check does not establish SteamOS Gaming Mode compatibility.
 
 This source-visible atom is not a versioned public Gamescope API. ZTMZ must

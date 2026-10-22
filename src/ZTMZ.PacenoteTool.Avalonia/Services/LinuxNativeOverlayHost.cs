@@ -30,6 +30,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private WebDashboardRuntimeController? _runtime;
     private LinuxOverlayWindow? _window;
     private IGame? _attachedGame;
+    private int _attachedProcessId;
     private Task? _startTask;
     private string _state = "Unavailable";
     private int _isInitializing;
@@ -76,6 +77,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         var supported = IsSupportedEnvironment;
         var enabled = supported && Config.Instance.UI_ShowHud;
         var state = supported ? _state : "Unavailable";
+        if (state == "Active" && Volatile.Read(ref _windowVisible) == 0) state = "Ready";
         if (supported && !enabled)
         {
             state = "Disabled";
@@ -190,6 +192,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             ReferenceEquals(change.CurrentGame, change.Activity.Game))
         {
             _attachedGame = change.Activity.Game;
+            _attachedProcessId = change.Activity.ProcessId;
             SetStageActive(GameStateStageActivity.IsActive(_attachedGame.GameDataReader.GameState));
             return;
         }
@@ -199,11 +202,13 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             if (change.CurrentActivity is { } fallback && change.CurrentGame != null)
             {
                 _attachedGame = fallback.Game;
+                _attachedProcessId = fallback.ProcessId;
                 SetStageActive(GameStateStageActivity.IsActive(_attachedGame.GameDataReader.GameState));
             }
             else
             {
                 _attachedGame = null;
+                _attachedProcessId = 0;
                 SetStageActive(false);
             }
         }
@@ -303,7 +308,13 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
 
         var window = new LinuxOverlayWindow(
             overlayUrl,
-            (succeeded, error) => OnWindowNavigationCompleted(generation, succeeded, error))
+            (succeeded, error) => OnWindowNavigationCompleted(generation, succeeded, error),
+            visible =>
+            {
+                if (generation != Volatile.Read(ref _startGeneration)) return;
+                Volatile.Write(ref _windowVisible, visible ? 1 : 0);
+                RaiseChanged();
+            })
         {
             Topmost = Config.Instance.HudTopMost
         };
@@ -367,7 +378,6 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
 
     private void SetWindowVisible(bool visible)
     {
-        Volatile.Write(ref _windowVisible, visible ? 1 : 0);
         Dispatcher.UIThread.Post(() =>
         {
             var window = _window;
@@ -376,23 +386,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
                 return;
             }
 
-            if (visible)
-            {
-                window.FitPrimaryScreen();
-                window.Opacity = 1;
-                if (!window.IsVisible)
-                {
-                    window.Show();
-                }
-            }
-            else
-            {
-                window.Opacity = 0;
-                if (window.IsVisible)
-                {
-                    window.Hide();
-                }
-            }
+            window.SetOverlayVisible(visible, _attachedGame, _attachedProcessId);
         });
     }
 
@@ -546,11 +540,21 @@ internal sealed class LinuxOverlayWindow : Window
 {
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private readonly Action<bool, string> _navigationCompleted;
+    private readonly Action<bool>? _visibilityChanged;
+    private readonly DispatcherTimer _trackingTimer;
+    private LinuxGameWindowTracker? _gameWindowTracker;
+    private IGame? _game;
+    private int _processId;
+    private uint _ownerWindow;
+    private bool _overlayVisible;
 
-    public LinuxOverlayWindow(Uri source, Action<bool, string> navigationCompleted)
+    public LinuxOverlayWindow(Uri source, Action<bool, string> navigationCompleted, Action<bool>? visibilityChanged = null)
     {
         LinuxOverlayGtkInterop.ConfigureProcessEnvironment();
         _navigationCompleted = navigationCompleted;
+        _visibilityChanged = visibilityChanged;
+        _trackingTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _trackingTimer.Tick += (_, _) => UpdateGameWindow();
         Title = "ZTMZ Pacenote Overlay";
         WindowDecorations = global::Avalonia.Controls.WindowDecorations.None;
         ShowInTaskbar = false;
@@ -575,6 +579,10 @@ internal sealed class LinuxOverlayWindow : Window
                 // Native GTK child windows are opaque. Composite the browser
                 // into our transparent Avalonia window instead.
                 gtk.ExperimentalOffscreen = true;
+                // This loopback-only view needs no persistent browser profile.
+                // Avoid WebKit's global default context, whose exit-time cleanup
+                // runs on the CLR main thread instead of Avalonia's GTK thread.
+                gtk.EphemeralDataManager = true;
             }
         };
         webView.AdapterCreated += (_, _) =>
@@ -585,10 +593,64 @@ internal sealed class LinuxOverlayWindow : Window
         webView.Source = source;
     }
 
+    public void SetOverlayVisible(bool visible, IGame? game, int processId)
+    {
+        _game = game;
+        _processId = processId;
+        if (!visible || game == null)
+        {
+            _trackingTimer.Stop();
+            SetShown(false);
+            return;
+        }
+        _gameWindowTracker ??= new LinuxGameWindowTracker();
+        UpdateGameWindow();
+        _trackingTimer.Start();
+    }
+
+    private void UpdateGameWindow()
+    {
+        var ownWindow = unchecked((uint)(TryGetPlatformHandle()?.Handle.ToInt64() ?? 0));
+        var target = _game == null ? null : _gameWindowTracker?.GetForegroundWindow(_game, _processId, ownWindow);
+        if (target is not { } gameWindow)
+        {
+            SetShown(false);
+            return;
+        }
+        var bounds = gameWindow.Bounds;
+        var scaling = Screens.ScreenFromPoint(bounds.Position)?.Scaling ?? RenderScaling;
+        if (Position != bounds.Position) Position = bounds.Position;
+        if (Math.Abs(Width - bounds.Width / scaling) > 0.1) Width = bounds.Width / scaling;
+        if (Math.Abs(Height - bounds.Height / scaling) > 0.1) Height = bounds.Height / scaling;
+        if (_ownerWindow != gameWindow.Window)
+        {
+            LinuxX11OverlayInterop.SetOwner(TryGetPlatformHandle(), gameWindow.Window);
+            _ownerWindow = gameWindow.Window;
+        }
+        SetShown(true);
+    }
+
+    private void SetShown(bool visible)
+    {
+        Opacity = visible ? 1 : 0;
+        if (visible && !IsVisible) Show();
+        else if (!visible && IsVisible) Hide();
+        if (_overlayVisible == visible) return;
+        _overlayVisible = visible;
+        _visibilityChanged?.Invoke(visible);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _trackingTimer.Stop();
+        _gameWindowTracker?.Dispose();
+        base.OnClosed(e);
+    }
+
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-        FitPrimaryScreen();
+        if (_game == null) FitPrimaryScreen();
         var handle = TryGetPlatformHandle();
         if (!LinuxX11OverlayInterop.Configure(handle))
         {
@@ -617,6 +679,19 @@ internal static class LinuxX11OverlayInterop
     private const int ShapeInput = 2;
     private const int Unsorted = 0;
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
+
+    public static void SetOwner(IPlatformHandle? handle, uint owner)
+    {
+        if (handle?.HandleDescriptor != "XID") return;
+        var display = XOpenDisplay(null);
+        if (display == IntPtr.Zero) return;
+        try
+        {
+            XSetTransientForHint(display, handle.Handle, (IntPtr)owner);
+            XFlush(display);
+        }
+        finally { XCloseDisplay(display); }
+    }
 
     public static bool Configure(IPlatformHandle? platformHandle)
     {
@@ -690,6 +765,9 @@ internal static class LinuxX11OverlayInterop
 
     [DllImport("libX11.so.6")]
     private static extern int XCloseDisplay(IntPtr display);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XSetTransientForHint(IntPtr display, IntPtr window, IntPtr owner);
 
     [DllImport("libX11.so.6", CharSet = CharSet.Ansi)]
     private static extern IntPtr XInternAtom(IntPtr display, string atomName, [MarshalAs(UnmanagedType.Bool)] bool onlyIfExists);

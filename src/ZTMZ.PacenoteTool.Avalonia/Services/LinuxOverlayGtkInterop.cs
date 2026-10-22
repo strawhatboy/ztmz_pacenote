@@ -10,6 +10,7 @@ internal static class LinuxOverlayGtkInterop
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private static readonly SourceCallback ApplyCallback = ApplyTransparentBackground;
     private static readonly DestroyCallback ReleaseCallback = g_object_unref;
+    private static readonly DrawCallback ClearCallback = ClearFrame;
 
     public static void ConfigureProcessEnvironment()
     {
@@ -19,6 +20,12 @@ internal static class LinuxOverlayGtkInterop
         if (Environment.GetEnvironmentVariable(setting) == null)
         {
             Environment.SetEnvironmentVariable(setting, "1");
+        }
+        // .NET's Unix environment cache is separate from libc's environ,
+        // which WebKit reads. Initialize both before GTK starts any WebViews.
+        if (setenv(setting, Environment.GetEnvironmentVariable(setting)!, 1) != 0)
+        {
+            Logger.Warn("Could not configure WebKit's native compositing environment.");
         }
     }
 
@@ -46,15 +53,30 @@ internal static class LinuxOverlayGtkInterop
             // WebView 12.1.1's GTK adapter ignores NativeWebView.Background.
             // Both WebKit and its offscreen GTK parent must have zero alpha.
             var transparent = new GdkRgba();
+            // Keep this offscreen view entirely on WebKit's software path,
+            // including resource creation and teardown (not only compositing).
+            webkit_settings_set_hardware_acceleration_policy(webkit_web_view_get_settings(widget), 2);
             webkit_web_view_set_background_color(widget, ref transparent);
-            gtk_widget_override_background_color(
-                gtk_widget_get_toplevel(widget), 0, ref transparent);
+            var window = gtk_widget_get_toplevel(widget);
+            gtk_widget_override_background_color(window, 0, ref transparent);
+            // Painting a transparent background with OVER leaves old pixels
+            // intact. Clear the damaged area before GTK paints this frame.
+            g_signal_connect_data(window, "draw", ClearCallback, IntPtr.Zero, IntPtr.Zero, 0);
         }
         catch (Exception error)
         {
             Logger.Error(error, "Could not configure the Linux overlay's transparent background.");
         }
         return 0; // Remove the one-shot GLib source; ReleaseCallback releases the widget.
+    }
+
+    private static int ClearFrame(IntPtr widget, IntPtr cairo, IntPtr data)
+    {
+        cairo_save(cairo);
+        cairo_set_operator(cairo, 0); // CAIRO_OPERATOR_CLEAR; honors the damage clip.
+        cairo_paint(cairo);
+        cairo_restore(cairo);
+        return 0; // Continue GTK's normal child drawing.
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -69,8 +91,30 @@ internal static class LinuxOverlayGtkInterop
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate void DestroyCallback(IntPtr data);
 
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int DrawCallback(IntPtr widget, IntPtr cairo, IntPtr data);
+
+    [DllImport("libgobject-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
+    private static extern nuint g_signal_connect_data(IntPtr instance, string signal, DrawCallback callback,
+        IntPtr data, IntPtr destroy, int flags);
+
+    [DllImport("libcairo.so.2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void cairo_save(IntPtr cairo);
+
+    [DllImport("libcairo.so.2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void cairo_restore(IntPtr cairo);
+
+    [DllImport("libcairo.so.2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void cairo_set_operator(IntPtr cairo, int op);
+
+    [DllImport("libcairo.so.2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void cairo_paint(IntPtr cairo);
+
     [DllImport("libglib-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern uint g_idle_add_full(int priority, SourceCallback callback, IntPtr data, DestroyCallback notify);
+
+    [DllImport("libc.so.6", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int setenv(string name, string value, int overwrite);
 
     [DllImport("libgobject-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr g_object_ref(IntPtr instance);
@@ -80,6 +124,12 @@ internal static class LinuxOverlayGtkInterop
 
     [DllImport("libwebkit2gtk-4.1.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern void webkit_web_view_set_background_color(IntPtr webView, ref GdkRgba color);
+
+    [DllImport("libwebkit2gtk-4.1.so.0", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr webkit_web_view_get_settings(IntPtr webView);
+
+    [DllImport("libwebkit2gtk-4.1.so.0", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void webkit_settings_set_hardware_acceleration_policy(IntPtr settings, int policy);
 
     [DllImport("libgtk-3.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr gtk_widget_get_toplevel(IntPtr widget);
