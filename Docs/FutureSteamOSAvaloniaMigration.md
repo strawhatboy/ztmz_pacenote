@@ -347,7 +347,7 @@ The primary prototype reuses the existing browser dashboard renderer rather
 than maintaining a second Linux drawing implementation:
 
 ```text
-ZTMZ game session -> private 127.0.0.1 dashboard runtime -> WPE WebView
+ZTMZ game session -> private 127.0.0.1 dashboard runtime -> WPE / WebKitGTK WebView
                                                         -> transparent X11 window
                                                         -> Gamescope composition
 ```
@@ -360,6 +360,23 @@ the mechanism used by Gamescope and MangoHud's `mangoapp` implementation:
 
 - [Gamescope external-overlay handling](https://github.com/ValveSoftware/gamescope/blob/master/src/main.cpp)
 - [MangoHud mangoapp X11 overlay window](https://github.com/flightlessmango/MangoHud/blob/master/src/app/main.cpp)
+
+On desktops without WPE, the overlay uses WebKitGTK's offscreen mode so the
+browser shares the transparent Avalonia surface instead of creating an opaque
+native child window. WebView 12.1.1 fixes asynchronous browser layout and the
+offscreen pixel format used by this path. The host defaults
+`WEBKIT_DISABLE_COMPOSITING_MODE=1` before any browser starts, because GTK's
+offscreen capture cannot capture WebKit's accelerated surface; an explicit
+environment override is preserved. The GTK fallback also sets zero-alpha
+backgrounds on WebKit and its GTK parent on the GLib thread, since this package's
+GTK adapter does not implement `NativeWebView.Background`. It requires
+`libwebkit2gtk-4.1.so.0` and GTK 3. No system WebKit update is performed.
+
+This path was checked with live WRC7 data on Ubuntu 24.04 KDE Wayland on October
+22, 2026, including transparency, correct red/blue colors, full-screen browser
+layout, and hiding/showing the window. Enable **Always on top** in Dashboard
+settings to keep the separate window above the game on a desktop compositor.
+This desktop check does not establish SteamOS Gaming Mode compatibility.
 
 This source-visible atom is not a versioned public Gamescope API. ZTMZ must
 therefore detect failure, report the overlay as unavailable, and leave the Web

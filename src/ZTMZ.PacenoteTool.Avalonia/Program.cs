@@ -24,6 +24,14 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+#if !WINDOWS
+        // Must precede all WebViews: GTK can share a WebKit process between
+        // the editor and overlay, and GtkOffscreenWindow needs software compositing.
+        if (SupportsLinuxX11Overlay())
+        {
+            LinuxOverlayGtkInterop.ConfigureProcessEnvironment();
+        }
+#endif
         ConfigureApplicationPaths();
         var toolVersion = ToolUtils.GetToolVersion();
         NLogManager.init(toolVersion);

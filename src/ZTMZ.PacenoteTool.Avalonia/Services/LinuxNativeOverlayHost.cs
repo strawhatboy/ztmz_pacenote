@@ -318,7 +318,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         };
         _window = window;
 
-        // Showing once initializes WPE WebView before the race starts. The fully
+        // Showing once initializes the browser before the race starts. The fully
         // transparent window is hidden again as soon as navigation completes.
         window.Opacity = 0;
         window.Show();
@@ -549,6 +549,7 @@ internal sealed class LinuxOverlayWindow : Window
 
     public LinuxOverlayWindow(Uri source, Action<bool, string> navigationCompleted)
     {
+        LinuxOverlayGtkInterop.ConfigureProcessEnvironment();
         _navigationCompleted = navigationCompleted;
         Title = "ZTMZ Pacenote Overlay";
         WindowDecorations = global::Avalonia.Controls.WindowDecorations.None;
@@ -567,6 +568,17 @@ internal sealed class LinuxOverlayWindow : Window
             Background = Brushes.Transparent,
             IsHitTestVisible = false
         };
+        webView.EnvironmentRequested += (_, args) =>
+        {
+            if (args is GtkWebViewEnvironmentRequestedEventArgs gtk)
+            {
+                // Native GTK child windows are opaque. Composite the browser
+                // into our transparent Avalonia window instead.
+                gtk.ExperimentalOffscreen = true;
+            }
+        };
+        webView.AdapterCreated += (_, _) =>
+            LinuxOverlayGtkInterop.Configure(webView.TryGetPlatformHandle());
         webView.NavigationCompleted += (_, args) =>
             _navigationCompleted(args.IsSuccess, args.IsSuccess ? string.Empty : "Navigation failed.");
         Content = webView;
@@ -628,7 +640,7 @@ internal static class LinuxX11OverlayInterop
             var cardinalAtom = XInternAtom(display, "CARDINAL", false);
             if (overlayAtom != IntPtr.Zero && cardinalAtom != IntPtr.Zero)
             {
-                uint enabled = 1;
+                nuint enabled = 1;
                 XChangeProperty(
                     display,
                     platformHandle.Handle,
@@ -690,7 +702,7 @@ internal static class LinuxX11OverlayInterop
         IntPtr type,
         int format,
         int mode,
-        ref uint data,
+        ref nuint data,
         int elementCount);
 
     [DllImport("libX11.so.6")]
