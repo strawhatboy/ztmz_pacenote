@@ -92,6 +92,7 @@ public class MainWindowViewModelTest
     [Fact]
     public void WindowsAvaloniaStagesLoadableRbrProviderAndMappingDatabases()
     {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "RBR provider packaging is Windows-only.");
         var configuration = typeof(MainWindowViewModel).Assembly.GetCustomAttributes(false)
             .OfType<System.Reflection.AssemblyConfigurationAttribute>().Single().Configuration;
         var output = Path.Combine(RepositoryRoot(), "src", "ZTMZ.PacenoteTool.Avalonia", "bin", configuration, "net10.0-windows");
@@ -105,6 +106,24 @@ public class MainWindowViewModelTest
         Assert.True(File.Exists(Path.Combine(output, "resources", "games", "default.zdb")));
         Assert.True(File.Exists(Path.Combine(output, "resources", "games", "jannemod_v3.zdb")));
         Assert.True(File.Exists(Path.Combine(output, "games", "lang", "zh-cn.rbr.json")));
+    }
+
+    [AvaloniaFact]
+    public async Task DetectedGameShowsWaitingUntilBridgeConnects()
+    {
+        I18NLoader.Instance.Initialize([Path.Combine(RepositoryRoot(), "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
+        I18NLoader.Instance.SetCulture("en-us");
+        var snapshot = CreateReadySnapshot();
+        var runtime = new FakeDesktopRuntime(snapshot with
+        {
+            ActiveGame = snapshot.ActiveGame! with { ConnectionState = DesktopGameConnectionState.Waiting }
+        });
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        Assert.Equal("Game detected · waiting for connection", vm.GameConnectionStatus);
+        runtime.SetSnapshot(snapshot);
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal("Connected", vm.GameConnectionStatus);
     }
 
     private static string RepositoryRoot()

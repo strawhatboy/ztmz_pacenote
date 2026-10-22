@@ -912,6 +912,19 @@
     "suspension_speed_rear_right": "悬挂速度 RR"
   },
 
+  "homeStatus": {
+    "connectionPending": "已检测到游戏 · 等待连接",
+    "telemetry": "遥测",
+    "lastActivity": "最近：{0}",
+    "messages": "{0} 条数据 · 最近：{1}",
+    "queuedSounds": "已排队 {0} 段音频 · 最近：{1}",
+    "bridgeDisabled": "实时路书未启用",
+    "bridgeMissing": "桥接文件缺失",
+    "bridgeWaiting": "等待连接实时路书",
+    "audioDevice": "{0} · {1} 毫秒",
+    "dashboardClients": "{0} 个客户端 · {1} 帧/秒",
+    "waitingData": "等待遥测数据"
+  },
   "diagnostics": {
     "title": "诊断",
     "application": "应用程序",

@@ -46,7 +46,10 @@ internal sealed record DesktopRuntimeSnapshot(
     string? ErrorMessage,
     int VoiceUpdateCount = 0,
     string? GameMessage = null,
-    int GameMessageLevel = 0);
+    int GameMessageLevel = 0,
+    SupportDiagnosticsSnapshot? Diagnostics = null,
+    long TelemetryCount = 0,
+    DateTimeOffset? LastTelemetryUtc = null);
 
 internal sealed record VoicePackageSnapshot(
     string Id,
@@ -120,6 +123,9 @@ internal sealed class DesktopRuntime : IDesktopRuntime
     private CoDriverPackageUpdateService? _voicePackageUpdates;
     private GameActivitySessionCoordinator? _gameSessions;
     private LocalBridgePromptCoordinator? _bridgePrompts;
+    private RuntimeDiagnosticsService? _diagnostics;
+    private long _telemetryCount;
+    private long _lastTelemetryUtcTicks;
     private ZtmzRuntimeState? _state;
     private IDesktopNativeOverlayHost? _nativeOverlay;
     private IReadOnlyList<WebDashboardDefinition> _dashboards = [];
@@ -336,14 +342,19 @@ internal sealed class DesktopRuntime : IDesktopRuntime
     public DesktopRuntimeSnapshot GetSnapshot()
     {
         var currentGame = _tool?.CurrentGame;
+        var diagnostics = _diagnostics?.Capture(includePrerequisiteCheck: false);
+        var lastTicks = Interlocked.Read(ref _lastTelemetryUtcTicks);
+        DateTimeOffset? lastTelemetry = lastTicks == 0 ? null : new DateTimeOffset(lastTicks, TimeSpan.Zero);
         var activeGame = currentGame?.IsRunning == true
             ? new DesktopGameSnapshot(
                 currentGame.Name,
                 currentGame.Description,
                 GetImageFileName(currentGame.ImageUri),
-                currentGame.IsInitialized
-                    ? DesktopGameConnectionState.Connected
-                    : DesktopGameConnectionState.Failed)
+                !currentGame.IsInitialized ? DesktopGameConnectionState.Failed :
+                diagnostics?.LocalBridge is { } bridge
+                    ? bridge.IsInjected ? DesktopGameConnectionState.Connected : DesktopGameConnectionState.Waiting
+                    : lastTelemetry is { } last && DateTimeOffset.UtcNow - last < TimeSpan.FromSeconds(5)
+                        ? DesktopGameConnectionState.Connected : DesktopGameConnectionState.Waiting)
             : null;
 
         return new DesktopRuntimeSnapshot(
@@ -360,7 +371,8 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             _state != null && _errorMessage == null,
             _errorMessage,
             _voicePackageUpdates?.Notifications.Count ?? 0,
-            _gameMessage, _gameMessageLevel);
+            _gameMessage, _gameMessageLevel, diagnostics,
+            Interlocked.Read(ref _telemetryCount), lastTelemetry);
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -419,6 +431,17 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                     Config.Instance.WebDashboardBrowserLuaEnabled,
                     SupportsNativeOverlay: IsNativeOverlaySupported()));
             _controls = new SharedRuntimeControlsService(_tool, _dashboard);
+            _diagnostics = new RuntimeDiagnosticsService(_tool, _dashboard, paths);
+            _tool.onNewGameData += (_, _) =>
+            {
+                Interlocked.Increment(ref _telemetryCount);
+                Interlocked.Exchange(ref _lastTelemetryUtcTicks, DateTimeOffset.UtcNow.UtcTicks);
+            };
+            _tool.onGameUninitialized += _ =>
+            {
+                Interlocked.Exchange(ref _telemetryCount, 0);
+                Interlocked.Exchange(ref _lastTelemetryUtcTicks, 0);
+            };
             _controls.StateChanged += (_, _) => RaiseSnapshotChanged();
 #if WINDOWS
             _nativeOverlay = new WindowsNativeOverlayHost(

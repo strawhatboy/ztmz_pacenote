@@ -50,6 +50,18 @@ it rejects a mismatched Steam app ID. The bridge targets the already verified
 single-player WRC7 executable. Leave the default X11/XWayland backend selected
 when testing the Linux overlay.
 
+Each game launch is discovered afresh, including after switching Proton versions
+for WRC7. The relay uses that installation's Wine loader and joins the running
+game's Steam container with `nsenter` (from util-linux), retaining the same user.
+It does not rerun Proton's prefix setup. If Steam cannot see the app's directory,
+the bridge bundle is copied into a private temporary directory visible to the
+container and cleaned up when the relay stops. Wine process-specific handles
+and preload settings are not inherited by the new relay.
+
+The Avalonia home status bar distinguishes a detected process from a connected
+live bridge. It shows game state, bridge errors or UDP traffic, queued audio and
+last playback time, and dashboard activity. Hover over a column for full details.
+
 ## Packaging
 
 The bundle is staged under `games/WRC7Bridge`:
@@ -76,7 +88,15 @@ serialization, authentication, malformed frames, and Proton process discovery.
 The .NET relay handshake and native fixed-entry hook test run in an isolated
 prefix with Proton Experimental 11.0 (20261014).
 
-These checks do not establish end-to-end WRC7 gameplay support. Still verify
-injection into the real game, telemetry/pacenote synchronization, game and app
+The repaired container launcher also read live stage/car/vehicle telemetry and
+completed the native bridge injection handshake in a running WRC7 session on
+Ubuntu 24.04 with Proton Experimental 11.0 (20261014). Tests cover changing the
+Proton version between game launches, payload visibility, and inherited Wine
+handles. Avalonia's status tests run headlessly on Linux as well as Windows.
+The replacement Avalonia app reconnected to that game session and played live
+braking, hairpin, corner and distance calls during driving; playback was also
+confirmed by the user.
+
+These checks cover one Ubuntu/Proton setup. Still verify broader game and app
 restart ordering, suspend/resume, and overlay composition in SteamOS Gaming
 Mode. Existing game audio remains enabled for unresolved calls.

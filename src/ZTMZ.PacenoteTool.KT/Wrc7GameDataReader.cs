@@ -19,6 +19,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
     public bool BridgeConnected => live?.Connected == true || proton?.Connected == true;
     private string? error;
     public string? Error { get => proton?.Error ?? error; private set => error = value; }
+    internal string? ProtonStatusKey => proton?.StatusKey;
     internal Task<GameIntegrationActionResult> InjectProtonAsync(CancellationToken token) => proton?.InjectAsync(token)
         ?? Task.FromResult(new GameIntegrationActionResult(false, "WRC7 Proton receiver is not initialized."));
     internal Task Listening => listening.Task;

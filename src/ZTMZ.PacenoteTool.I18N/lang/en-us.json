@@ -914,6 +914,19 @@
     "suspension_speed_rear_right": "Suspension Speed RR"
   },
 
+  "homeStatus": {
+    "connectionPending": "Game detected · waiting for connection",
+    "telemetry": "Telemetry",
+    "lastActivity": "Last: {0}",
+    "messages": "{0} messages · last: {1}",
+    "queuedSounds": "{0} sounds queued · last: {1}",
+    "bridgeDisabled": "Live pacenotes disabled",
+    "bridgeMissing": "Bridge files missing",
+    "bridgeWaiting": "Waiting for live pacenotes",
+    "audioDevice": "{0} · {1} ms",
+    "dashboardClients": "{0} clients · {1} fps",
+    "waitingData": "Waiting for telemetry"
+  },
   "diagnostics": {
     "title": "Diagnostics",
     "application": "Application",

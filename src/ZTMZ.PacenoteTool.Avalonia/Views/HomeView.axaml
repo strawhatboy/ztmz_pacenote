@@ -349,45 +349,46 @@
       </Grid>
     </ScrollViewer>
 
-    <Border Grid.Row="2"
-            Padding="42,10"
-            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
-            BorderThickness="0,1,0,0">
+    <Border Grid.Row="2" Padding="42,10"
+            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="22">
-        <StackPanel Spacing="4">
+        <StackPanel Spacing="4" ToolTip.Tip="{Binding GameDetectionSummary}">
           <StackPanel Orientation="Horizontal" Spacing="7">
             <Ellipse Width="8" Height="8" Fill="{Binding GameStatusBrush}" />
             <TextBlock Text="{DynamicResource diagnostics.game}" FontWeight="SemiBold" />
           </StackPanel>
-          <TextBlock Text="{Binding GameConnectionStatus}"
-                     TextTrimming="CharacterEllipsis"
-                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          <TextBlock Text="{Binding Diagnostics.GameStatus}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Diagnostics.GameActivity}" TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{Binding Diagnostics.GameActivity}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
-
         <StackPanel Grid.Column="1" Spacing="4">
+          <ToolTip.Tip><TextBlock Text="{Binding Diagnostics.TransportTooltip}" TextWrapping="Wrap" MaxWidth="500" /></ToolTip.Tip>
           <StackPanel Orientation="Horizontal" Spacing="7">
-            <Ellipse Width="8" Height="8" Fill="{Binding GameStatusBrush}" />
-            <TextBlock Text="{DynamicResource diagnostics.udp}" FontWeight="SemiBold" />
+            <Ellipse Width="8" Height="8" Fill="{Binding Diagnostics.TransportBrush}" />
+            <TextBlock Text="{Binding Diagnostics.TransportLabel}" FontWeight="SemiBold" />
           </StackPanel>
-          <TextBlock Text="{Binding StageStatus}"
+          <TextBlock Text="{Binding Diagnostics.TransportStatus}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Diagnostics.TransportActivity}" TextWrapping="Wrap" MaxLines="2"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
-
         <StackPanel Grid.Column="2" Spacing="4">
+          <ToolTip.Tip><TextBlock Text="{Binding Diagnostics.AudioTooltip}" TextWrapping="Wrap" MaxWidth="500" /></ToolTip.Tip>
           <StackPanel Orientation="Horizontal" Spacing="7">
-            <Ellipse Width="8" Height="8" Fill="{Binding AudioStatusBrush}" />
+            <Ellipse Width="8" Height="8" Fill="{Binding Diagnostics.AudioBrush}" />
             <TextBlock Text="{DynamicResource diagnostics.audio}" FontWeight="SemiBold" />
           </StackPanel>
-          <TextBlock Text="{Binding AudioStatus}"
+          <TextBlock Text="{Binding Diagnostics.AudioStatus}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Diagnostics.AudioActivity}" TextWrapping="Wrap" MaxLines="2"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
-
         <StackPanel Grid.Column="3" Spacing="4">
+          <ToolTip.Tip><TextBlock Text="{Binding Diagnostics.DashboardTooltip}" TextWrapping="Wrap" MaxWidth="500" /></ToolTip.Tip>
           <StackPanel Orientation="Horizontal" Spacing="7">
-            <Ellipse Width="8" Height="8" Fill="{Binding DashboardStatusBrush}" />
+            <Ellipse Width="8" Height="8" Fill="{Binding Diagnostics.DashboardBrush}" />
             <TextBlock Text="{DynamicResource settings.tooltip.webDashboardTitle}" FontWeight="SemiBold" />
           </StackPanel>
-          <TextBlock Text="{Binding DashboardStatus}"
+          <TextBlock Text="{Binding Diagnostics.DashboardStatus}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Diagnostics.DashboardActivity}" TextWrapping="Wrap" MaxLines="2"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
       </Grid>

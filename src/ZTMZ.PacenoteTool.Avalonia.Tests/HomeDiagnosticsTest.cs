@@ -1,0 +1,72 @@
+using Avalonia.Headless.XUnit;
+using Xunit;
+using ZTMZ.PacenoteTool.Avalonia.Services;
+using ZTMZ.PacenoteTool.Avalonia.ViewModels;
+using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Base.Game;
+using ZTMZ.PacenoteTool.Core;
+
+namespace ZTMZ.PacenoteTool.Avalonia.Tests;
+
+public sealed class HomeDiagnosticsTest
+{
+    [AvaloniaFact]
+    public void DetectedGameDoesNotClaimItsBridgeIsConnectedAndShowsRelayError()
+    {
+        InitializeLanguage();
+        var vm = new HomeDiagnosticsViewModel();
+        var snapshot = Snapshot(new("WRC7", true, true, false, "Relay could not reach the game"));
+        vm.Apply(snapshot);
+        Assert.Equal("Bridge", vm.TransportLabel);
+        Assert.Equal("Waiting for live pacenotes", vm.TransportStatus);
+        Assert.Contains("Relay could not reach the game", vm.TransportActivity);
+        Assert.Contains("12 messages", vm.TransportTooltip);
+        Assert.Contains("Paused", vm.GameActivity);
+        Assert.Contains("Luceram", vm.GameActivity);
+        vm.Apply(snapshot with { Diagnostics = snapshot.Diagnostics! with
+        {
+            LocalBridge = new("WRC7", true, true, true, "Live pacenotes connected")
+        }});
+        Assert.Equal("Connected", vm.TransportStatus);
+    }
+
+    [AvaloniaFact]
+    public void ShowsUdpActivityAudioQueueAndDashboardFailures()
+    {
+        InitializeLanguage();
+        var vm = new HomeDiagnosticsViewModel();
+        var snapshot = Snapshot(null);
+        vm.Apply(snapshot with { Diagnostics = snapshot.Diagnostics! with
+        {
+            Udp = new("Telemetry", true, false, "127.0.0.1:20777", 1, 42,
+                DateTimeOffset.UtcNow, 128, null, "", []),
+            WebDashboard = new("PortUnavailable", 8080, "", "Address in use", 0, 60, 0, null)
+        }});
+        Assert.Equal("UDP telemetry", vm.TransportLabel);
+        Assert.Contains("20777", vm.TransportStatus);
+        Assert.Contains("42 messages", vm.TransportActivity);
+        Assert.Contains("9 sounds queued", vm.AudioActivity);
+        Assert.Contains("175 ms", vm.AudioStatus);
+        Assert.Equal("Port unavailable", vm.DashboardStatus);
+        Assert.Equal("Address in use", vm.DashboardActivity);
+    }
+
+    private static DesktopRuntimeSnapshot Snapshot(LocalBridgeDiagnosticsInfo? bridge) => new(
+        "Ready", new("WRC 7", "", "", DesktopGameConnectionState.Waiting), "Luceram", 1, 1, 1, 1, [], null,
+        new(false, false, false, 60, false, false, "Unavailable", false), true, null,
+        Diagnostics: new(DateTimeOffset.UtcNow,
+            new("test", "net10", "Linux", false),
+            new("WRC 7", true, true, "Wrc7GameDataReader", "Bridge", "", "Paused", new("OK", true, ""), null),
+            null, bridge, new(true, 0, 175, 9, DateTimeOffset.UtcNow, null, ""),
+            new("Stopped", 8080, "", "", 0, 60, 0, null)),
+        TelemetryCount: 12, LastTelemetryUtc: DateTimeOffset.UtcNow);
+
+    private static void InitializeLanguage()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !Directory.Exists(Path.Combine(root.FullName, "src/ZTMZ.PacenoteTool.I18N/lang"))) root = root.Parent;
+        Assert.NotNull(root);
+        I18NLoader.Instance.Initialize([Path.Combine(root.FullName, "src/ZTMZ.PacenoteTool.I18N/lang")]);
+        I18NLoader.Instance.SetCulture("en-us");
+    }
+}
