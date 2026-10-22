@@ -101,8 +101,10 @@ WRC7 telemetry and spoken pacenotes have been confirmed while driving. WRC9's
 relay and native injection handshake have been checked in a running game under
 Proton Experimental, including clean relay exit. This menu check does not
 validate driving, finish results or spoken pacenotes; stage tests remain needed.
-WRC Generations live validation is pending its Steam first-launch license
-agreement; compilation and portable tests alone do not establish gameplay support.
+WRC Generations also completed relay authentication, native FMOD bridge
+injection and a clean relay exit in its own Proton Experimental session. No
+stage metadata or pacenotes were observed during that startup/menu check;
+driving, UDP telemetry and spoken audio still require an end-to-end stage test.
 
 The external dashboard uses the existing Linux overlay. The earlier smooth
 WRC7 in-game dashboard was a manual DX11 injection test; this change does not
