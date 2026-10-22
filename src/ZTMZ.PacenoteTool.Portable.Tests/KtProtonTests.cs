@@ -1,0 +1,130 @@
+using System.Net;
+using System.Net.Sockets;
+using ZTMZ.PacenoteTool.Base.Game;
+using ZTMZ.PacenoteTool.KT;
+using Xunit;
+
+namespace ZTMZ.PacenoteTool.Portable.Tests;
+
+public sealed class KtProtonTests
+{
+    [Fact]
+    public void ConcurrentGamesKeepTheirOwnPrefixAndProtonAndRediscoverVersionChanges()
+    {
+        var root = Directory.CreateTempSubdirectory("ztmz-kt-processes-").FullName;
+        try
+        {
+            for (var index = 0; index < KtProtonGame.All.Count; ++index)
+            {
+                var game = KtProtonGame.All[index];
+                var pid = 100 + index;
+                var parent = 200 + index;
+                var directory = Directory.CreateDirectory(Path.Combine(root, pid.ToString())).FullName;
+                var launcher = Directory.CreateDirectory(Path.Combine(root, parent.ToString())).FullName;
+                var prefix = Directory.CreateDirectory(Path.Combine(root, game.Id, "prefix")).FullName;
+                var proton = Path.Combine(root, game.Id, "proton");
+                File.WriteAllText(proton, "");
+                File.WriteAllText(Path.Combine(directory, "comm"), game.Executable + ".exe");
+                File.WriteAllText(Path.Combine(directory, "cmdline"), $"Z:\\Games\\{game.Executable}.exe\0");
+                File.WriteAllText(Path.Combine(directory, "status"), $"PPid:\t{parent}\n");
+                File.WriteAllText(Path.Combine(directory, "environ"), $"STEAM_COMPAT_DATA_PATH={prefix}\0SteamAppId={game.SteamId}\0");
+                File.WriteAllText(Path.Combine(launcher, "comm"), "python3");
+                File.WriteAllText(Path.Combine(launcher, "cmdline"), $"python3\0{proton}\0run\0{game.Executable}.exe\0");
+            }
+            foreach (var game in KtProtonGame.All)
+            {
+                var context = KtProtonProcess.Find(root, game)!;
+                Assert.Equal(game, context.Game);
+                Assert.Equal(Path.Combine(root, game.Id, "prefix"), context.CompatData);
+                Assert.Equal(Path.Combine(root, game.Id, "proton"), context.Proton);
+            }
+            var updated = Directory.CreateDirectory(Path.Combine(root, "new-version")).FullName;
+            File.WriteAllText(Path.Combine(updated, "proton"), "");
+            File.WriteAllText(Path.Combine(root, "201", "cmdline"), $"python3\0{updated}/proton\0run\0WRC9.exe\0");
+            Assert.Equal(Path.Combine(updated, "proton"), KtProtonProcess.Find(root, KtProtonGame.Wrc9)!.Proton);
+            Assert.Equal(Path.Combine(root, "wrc7", "proton"), KtProtonProcess.Find(root, KtProtonGame.Wrc7)!.Proton);
+            File.WriteAllText(Path.Combine(root, "101", "environ"), $"STEAM_COMPAT_DATA_PATH={root}\0SteamAppId=621830\0");
+            Assert.Null(KtProtonProcess.Find(root, KtProtonGame.Wrc9));
+            // Launch arguments alone cannot masquerade as an initialized game.
+            File.WriteAllText(Path.Combine(root, "102", "comm"), "python3");
+            Assert.Null(KtProtonProcess.Find(root, KtProtonGame.Generations));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public async Task Wrc9SnapshotPreservesVehicleDamageAndVerifiedResult()
+    {
+        var snapshot = new Wrc9Snapshot("race", "stage", "car", "class", 1200)
+        {
+            PenaltyMilliseconds = 200, ResultMilliseconds = 1400,
+            NativeResult = new(10, 20, true, true, false, true, false),
+            Telemetry = new() { Speed = 101.5f, RPM = 6500, CarDamage = CarDamageSnapshot.Unavailable("wrc9") }
+        };
+        var result = await RoundTrip(new("snapshot") { GameId = "wrc9", Wrc9Snapshot = snapshot });
+        Assert.Equal("wrc9", result.GameId);
+        Assert.Null(result.Snapshot);
+        Assert.Equal(snapshot.NativeResult, result.Wrc9Snapshot!.NativeResult);
+        Assert.Equal(1400, result.Wrc9Snapshot.ResultMilliseconds);
+        Assert.Equal(101.5f, result.Wrc9Snapshot.Telemetry.Speed);
+        Assert.Equal("wrc9", result.Wrc9Snapshot.Telemetry.CarDamage!.Source);
+    }
+
+    [Fact]
+    public async Task GenerationsMetadataKeepsOptionalChannelsAndClearsOnDisconnectOrExpiry()
+    {
+        var snapshot = new WrcGenerationsSessionSnapshot("race", "stage", "car", "WRC", false, 1000, 0,
+            new(20, 1000, 300)) { ShiftWarningRpm = 6500 };
+        var frame = new KtProtonGenerationsFrame(snapshot, 0.75f, CarDamageSnapshot.Unavailable("wrcg"),
+            new("wrcg", DateTimeOffset.UtcNow) { BatteryChargeFraction = 0.5f, BoostActive = true });
+        var result = await RoundTrip(new("snapshot") { GameId = "wrcg", Generations = frame });
+        long time = 100;
+        using var source = new KtProtonGenerationsSource(() => time);
+        source.Update(result.Generations);
+        Assert.Equal(snapshot, source.Read());
+        Assert.Equal(0.75f, source.ReadHandBrake());
+        Assert.Equal(0.5f, source.ReadHybrid(20)!.BatteryChargeFraction);
+        Assert.Equal("wrcg", source.ReadDamage(20)!.Source);
+        Assert.Null(source.ReadHybrid(21));
+        Assert.Null(source.ReadDamage(21));
+        time += 2000;
+        Assert.Null(source.Read());
+        Assert.Null(source.ReadHandBrake());
+        Assert.Null(source.ReadHybrid(20));
+        source.Update(frame);
+        Assert.NotNull(source.Read());
+        source.Update(null);
+        Assert.Null(source.Read());
+        Assert.Null(source.ReadDamage(20));
+    }
+
+    [Fact]
+    public async Task AuthenticatedRelayMustMatchTheRequestedGame()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var accept = KtProtonSession.AcceptAuthenticatedAsync(listener, "secret", timeout.Token, "wrc9");
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using (var wrong = new TcpClient())
+        {
+            await wrong.ConnectAsync(IPAddress.Loopback, port, timeout.Token);
+            await KtProtonProtocol.WriteAsync(wrong.GetStream(), new("hello") { Token = "secret", GameId = "wrcg" }, timeout.Token);
+            Assert.Equal(0, await wrong.GetStream().ReadAsync(new byte[1], timeout.Token));
+            Assert.False(accept.IsCompleted);
+        }
+        using var correct = new TcpClient();
+        await correct.ConnectAsync(IPAddress.Loopback, port, timeout.Token);
+        await KtProtonProtocol.WriteAsync(correct.GetStream(), new("hello") { Token = "secret", GameId = "wrc9" }, timeout.Token);
+        using var connected = await accept;
+        Assert.True(connected.Connected);
+    }
+
+    private static async Task<KtProtonMessage> RoundTrip(KtProtonMessage message)
+    {
+        using var stream = new MemoryStream();
+        await KtProtonProtocol.WriteAsync(stream, message, default);
+        stream.Position = 0;
+        return await KtProtonProtocol.ReadAsync(stream, default);
+    }
+}

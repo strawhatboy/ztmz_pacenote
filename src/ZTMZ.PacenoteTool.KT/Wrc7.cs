@@ -39,7 +39,7 @@ public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     internal static string BridgeDirectory => Path.Combine(Path.GetDirectoryName(typeof(Wrc7).Assembly.Location)!, "WRC7Bridge");
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics() => new("WRC7 live bridge",
         ((Wrc7Config)GameConfigurations[Wrc7Config.Name]).ControlsEnabled,
-        (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe"))) || (OperatingSystem.IsLinux() && Wrc7ProtonSession.IsAvailable),
+        (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe"))) || (OperatingSystem.IsLinux() && KtProtonGame.Wrc7.IsAvailable),
         ((Wrc7GameDataReader)GameDataReader).BridgeConnected,
         ((Wrc7GameDataReader)GameDataReader).Error ?? I18NLoader.Instance[
             ((Wrc7GameDataReader)GameDataReader).BridgeConnected ? "game.wrc7.connected" :

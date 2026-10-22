@@ -26,7 +26,7 @@ public sealed class Wrc7IntegrationProvider : IGameIntegrationProvider
     public GameIntegrationStatus GetStatus(IGameConfig configuration, IGame game)
     {
         var info = ((ILocalGameBridgeControl)game).GetLocalBridgeDiagnostics();
-        return new(!info.IsEnabled ? "game.wrc7.disabled" : info.IsInjected ? "game.wrc7.connected" : "game.wrc7.disconnected",
+        return new(!info.IsEnabled ? "game.wrc7.disabled" : info.IsInjected ? "game.wrc7.connected" : ((Wrc7GameDataReader)game.GameDataReader).ProtonStatusKey ?? "game.wrc7.disconnected",
             EnabledActionIds: info.IsEnabled && info.IsAvailable && game.IsRunning && !info.IsInjected ? new HashSet<string> { "inject" } : new HashSet<string>());
     }
     public async Task<GameIntegrationActionResult> ExecuteActionAsync(string actionId, IGameConfig configuration, IGame game, CancellationToken cancellationToken)

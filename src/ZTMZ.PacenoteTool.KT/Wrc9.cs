@@ -39,9 +39,9 @@ public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     internal static string BridgeDirectory => Path.Combine(Path.GetDirectoryName(typeof(Wrc9).Assembly.Location)!, "WRC9Bridge");
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics() => new("WRC9 live bridge",
         ((Wrc9Config)GameConfigurations[Wrc9Config.Name]).ControlsEnabled,
-        OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc9Bridge.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc9BridgeInject.exe")),
+        (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc9Bridge.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc9BridgeInject.exe"))) || (OperatingSystem.IsLinux() && KtProtonGame.Wrc9.IsAvailable),
         ((Wrc9GameDataReader)GameDataReader).BridgeConnected,
-        ((Wrc9GameDataReader)GameDataReader).Error ?? I18NLoader.Instance[((Wrc9GameDataReader)GameDataReader).BridgeConnected ? "game.wrc9.connected" : "game.wrc9.disconnected"]);
+        ((Wrc9GameDataReader)GameDataReader).Error ?? I18NLoader.Instance[((Wrc9GameDataReader)GameDataReader).BridgeConnected ? "game.wrc9.connected" : ((Wrc9GameDataReader)GameDataReader).ProtonStatusKey ?? "game.wrc9.disconnected"]);
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()
     {
         var result = await IntegrationProviders[0].ExecuteActionAsync("inject", GameConfigurations[Wrc9Config.Name], this, CancellationToken.None);
@@ -51,8 +51,8 @@ public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     {
         public PrerequisitesCheckResult CheckPrerequisites(IGame game) => new()
         {
-            Code = OperatingSystem.IsWindows() ? PrerequisitesCheckResultCode.OK : PrerequisitesCheckResultCode.SETUP_REQUIRED,
-            IsOK = OperatingSystem.IsWindows(), Msg = OperatingSystem.IsWindows() ? "" : I18NLoader.Instance["game.wrc9.windowsOnly"]
+            Code = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? PrerequisitesCheckResultCode.OK : PrerequisitesCheckResultCode.SETUP_REQUIRED,
+            IsOK = OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), Msg = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? "" : I18NLoader.Instance["game.wrc9.windowsOnly"]
         };
         public void ForceFix(IGame game) { }
     }

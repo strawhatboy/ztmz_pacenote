@@ -31,10 +31,13 @@ cross-compilation. See `Docs/ACRBridgeBuild.md` for standalone build commands
 and compiler overrides. Compilation does not replace testing with ACR under
 Proton.
 
-WRC7's Windows bridge and .NET relay are also built on Linux and staged under
-`games/WRC7Bridge`. To reuse that bundle, set `ZTMZ_WRC7_BRIDGE_SOURCE` to its
-absolute path. See `Docs/WRC7Proton.md` for the developer publish command and
-the remaining Proton/gameplay validation.
+WRC7, WRC9 and WRC Generations use a shared Windows relay and .NET runtime,
+with a separate native bridge pair for each game. These are built on Linux and
+staged under `games/KTProton`. To reuse the complete bundle, set
+`ZTMZ_KT_BRIDGE_SOURCE` to its absolute path. See `Docs/KTProton.md` for the
+developer publish command and remaining Proton/gameplay validation. The build
+also accepts `DOTNET=/path/to/dotnet` and falls back to the local SDK under
+`artifacts/tooling/dotnet` when dotnet is not on PATH.
 
 By default the release resources are read from `~/.local/share/ztmz`. Override
 that root with `ZTMZ_PACKAGE_DATA_HOME`, or set

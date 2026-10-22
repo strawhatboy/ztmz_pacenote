@@ -6,25 +6,21 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.KT;
 
-internal sealed class Wrc7ProtonSession : IDisposable
+internal sealed class KtProtonSession(KtProtonGame game) : IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim writes = new(1, 1);
     private readonly object gate = new();
     private NetworkStream? stream;
-    private TaskCompletionSource<Wrc7ProtonMessage>? injection;
+    private TaskCompletionSource<KtProtonMessage>? injection;
     private string? injectionId;
     private TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool disposed;
     public bool Connected { get; private set; }
-    public string StatusKey { get; private set; } = "game.wrc7.waitingForGame";
+    public string StatusKey { get; private set; } = game.Status("waitingForGame");
     public string? Error { get; private set; }
-    public static string RelayPath => Path.Combine(Wrc7.BridgeDirectory, "relay", "ZTMZ.Wrc7.ProtonRelay.exe");
-    public static bool IsAvailable => File.Exists(RelayPath) &&
-        File.Exists(Path.Combine(Wrc7.BridgeDirectory, "Wrc7BridgeAbsolute.dll")) &&
-        File.Exists(Path.Combine(Wrc7.BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe"));
 
-    public async Task RunAsync(IReadOnlySet<string> vocabulary, Action<Wrc7Snapshot?> snapshot,
+    public async Task RunAsync(IReadOnlySet<string> vocabulary, Action<KtProtonMessage?> snapshot,
         Action<LivePacenoteEvent> pacenote, CancellationToken cancellation)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellation, lifetime.Token);
@@ -33,12 +29,12 @@ internal sealed class Wrc7ProtonSession : IDisposable
         {
             try
             {
-                if (!IsAvailable) throw new FileNotFoundException("WRC7 Proton bridge bundle is missing. Run build/build-linux-avalonia.sh.");
-                var context = Wrc7ProtonProcess.Find();
-                if (context is null) { StatusKey = "game.wrc7.waitingForGame"; await Task.Delay(1000, token); continue; }
-                StatusKey = "game.wrc7.connecting";
+                if (!game.IsAvailable) throw new FileNotFoundException("KT Proton bridge bundle is missing. Run build/build-linux-avalonia.sh.");
+                var context = KtProtonProcess.Find(game: game);
+                if (context is null) { StatusKey = game.Status("waitingForGame"); await Task.Delay(1000, token); continue; }
+                StatusKey = game.Status("connecting");
                 Error = null;
-                using var payload = context.PrepareRelay(RelayPath);
+                using var payload = context.PrepareRelay(KtProtonGame.RelayPath);
                 using var listener = new TcpListener(IPAddress.Loopback, 0);
                 listener.Start();
                 var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -47,36 +43,37 @@ internal sealed class Wrc7ProtonSession : IDisposable
                 {
                     using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
                     startup.CancelAfter(TimeSpan.FromSeconds(45));
-                    var accept = AcceptAuthenticatedAsync(listener, secret, startup.Token);
+                    var accept = AcceptAuthenticatedAsync(listener, secret, startup.Token, game.Id);
                     var exited = process.WaitForExitAsync(startup.Token);
                     if (await Task.WhenAny(accept, exited) == exited && !startup.IsCancellationRequested)
                     {
                         startup.Cancel();
                         try { using var unused = await accept; } catch (OperationCanceledException) { }
-                        throw new IOException($"WRC7 relay exited before connecting (exit code {process.ExitCode}). See the application log.");
+                        throw new IOException($"KT relay exited before connecting (exit code {process.ExitCode}). See the application log.");
                     }
                     using var client = await accept;
                     startup.Cancel();
                     listener.Stop();
                     var connection = client.GetStream();
-                    await Wrc7ProtonProtocol.WriteAsync(connection, new("configure") { Vocabulary = vocabulary.ToArray() }, token);
+                    await KtProtonProtocol.WriteAsync(connection, new("configure") { GameId = game.Id, Vocabulary = vocabulary.ToArray() }, token);
                     lock (gate) stream = connection;
                     Error = null;
                     while (true)
                     {
                         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
                         deadline.CancelAfter(TimeSpan.FromSeconds(30));
-                        var message = await Wrc7ProtonProtocol.ReadAsync(connection, deadline.Token);
+                        var message = await KtProtonProtocol.ReadAsync(connection, deadline.Token);
+                        if (message.GameId != game.Id) throw new InvalidDataException("Relay game identity changed.");
                         switch (message.Kind)
                         {
-                            case "snapshot": snapshot(message.Snapshot); break;
+                            case "snapshot": snapshot(message); break;
                             case "pacenote" when message.Pacenote is not null:
                                 // Both processes share the host clock. Do not play
                                 // queued calls after a suspend or stalled connection.
                                 var age = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - message.CreatedAtMilliseconds;
                                 if (age is >= 0 and <= 500)
                                 {
-                                    NLog.LogManager.GetCurrentClassLogger().Debug("WRC7 Proton pacenote: {0}",
+                                    NLog.LogManager.GetCurrentClassLogger().Debug("KT Proton pacenote: {0}",
                                         string.IsNullOrEmpty(message.Pacenote.SystemSoundToken)
                                             ? message.Pacenote.Record?.RawText : message.Pacenote.SystemSoundToken);
                                     pacenote(message.Pacenote);
@@ -86,18 +83,18 @@ internal sealed class Wrc7ProtonSession : IDisposable
                                 Connected = message.Connected;
                                 if (message.Detail == "ready")
                                 {
-                                    StatusKey = "game.wrc7.telemetryReady";
+                                    StatusKey = game.Status("telemetryReady");
                                     lock (gate) ready.TrySetResult();
-                                    NLog.LogManager.GetCurrentClassLogger().Info("WRC7 Proton telemetry relay ready.");
+                                    NLog.LogManager.GetCurrentClassLogger().Info("KT Proton telemetry relay ready.");
                                 }
-                                else if (message.Detail == "waiting-for-game") StatusKey = "game.wrc7.connecting";
-                                else StatusKey = Connected ? "game.wrc7.connected" : "game.wrc7.telemetryReady";
+                                else if (message.Detail == "waiting-for-game") StatusKey = game.Status("connecting");
+                                else StatusKey = Connected ? game.Status("connected") : game.Status("telemetryReady");
                                 break;
                             case "inject-result":
                                 lock (gate) if (message.RequestId == injectionId) injection?.TrySetResult(message);
                                 break;
-                            case "error": throw new IOException(message.Detail ?? "WRC7 relay failed.");
-                            default: throw new InvalidDataException("Unexpected WRC7 relay message.");
+                            case "error": throw new IOException(message.Detail ?? "KT relay failed.");
+                            default: throw new InvalidDataException("Unexpected KT relay message.");
                         }
                     }
                 }
@@ -115,8 +112,9 @@ internal sealed class Wrc7ProtonSession : IDisposable
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
             catch (Exception error)
             {
+                StatusKey = game.Status("disconnected");
                 Error = error.Message;
-                NLog.LogManager.GetCurrentClassLogger().Warn(error, "WRC7 Proton session disconnected.");
+                NLog.LogManager.GetCurrentClassLogger().Warn(error, "KT Proton session disconnected.");
             }
             finally
             {
@@ -124,7 +122,7 @@ internal sealed class Wrc7ProtonSession : IDisposable
                 {
                     stream = null;
                     if (ready.Task.IsCompleted) ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                    injection?.TrySetException(new IOException(Error ?? "WRC7 relay disconnected."));
+                    injection?.TrySetException(new IOException(Error ?? "KT relay disconnected."));
                 }
                 Connected = false;
                 snapshot(null);
@@ -133,7 +131,7 @@ internal sealed class Wrc7ProtonSession : IDisposable
         }
     }
 
-    internal static async Task<TcpClient> AcceptAuthenticatedAsync(TcpListener listener, string secret, CancellationToken token)
+    internal static async Task<TcpClient> AcceptAuthenticatedAsync(TcpListener listener, string secret, CancellationToken token, string? expectedGameId = null)
     {
         while (true)
         {
@@ -142,10 +140,10 @@ internal sealed class Wrc7ProtonSession : IDisposable
             {
                 using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(3));
-                var hello = await Wrc7ProtonProtocol.ReadAsync(client.GetStream(), timeout.Token);
-                if (hello.Kind != "hello" || hello.Token is null ||
+                var hello = await KtProtonProtocol.ReadAsync(client.GetStream(), timeout.Token);
+                if (hello.Kind != "hello" || (expectedGameId is not null && hello.GameId != expectedGameId) || hello.Token is null ||
                     !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(hello.Token), System.Text.Encoding.UTF8.GetBytes(secret)))
-                    throw new InvalidDataException("WRC7 relay authentication failed.");
+                    throw new InvalidDataException("KT relay authentication failed.");
                 client.NoDelay = true;
                 return client;
             }
@@ -170,16 +168,16 @@ internal sealed class Wrc7ProtonSession : IDisposable
             await writes.WaitAsync(linked.Token);
             entered = true;
             NetworkStream connection;
-            TaskCompletionSource<Wrc7ProtonMessage> pending;
+            TaskCompletionSource<KtProtonMessage> pending;
             lock (gate)
             {
-                connection = stream ?? throw new IOException(Error ?? "WRC7 Proton relay is not connected yet.");
+                connection = stream ?? throw new IOException(Error ?? "KT Proton relay is not connected yet.");
                 pending = injection = new(TaskCreationOptions.RunContinuationsAsynchronously);
                 injectionId = Guid.NewGuid().ToString("N");
             }
-            await Wrc7ProtonProtocol.WriteAsync(connection, new("inject") { RequestId = injectionId }, token);
-            var result = await pending.Task.WaitAsync(TimeSpan.FromSeconds(25), token);
-            return new(result.Succeeded, result.Detail ?? "WRC7 bridge request completed.");
+            await KtProtonProtocol.WriteAsync(connection, new("inject") { RequestId = injectionId }, linked.Token);
+            var result = await pending.Task.WaitAsync(TimeSpan.FromSeconds(25), linked.Token);
+            return new(result.Succeeded, result.Detail ?? "KT bridge request completed.");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception error) { return new(false, error.Message); }

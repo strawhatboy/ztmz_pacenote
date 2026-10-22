@@ -40,7 +40,7 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
     {
         var reader = (WrcGenerationsGameDataReader)game.GameDataReader;
         var status = ((ILocalGameBridgeControl)game).GetLocalBridgeDiagnostics();
-        return new(reader.BridgeConnected ? "game.wrcg.connected" : !status.IsEnabled ? "game.wrcg.disabled" : "game.wrcg.disconnected",
+        return new(reader.BridgeConnected ? "game.wrcg.connected" : !status.IsEnabled ? "game.wrcg.disabled" : reader.ProtonStatusKey ?? "game.wrcg.disconnected",
             EnabledActionIds: status.IsEnabled && status.IsAvailable && game.IsRunning && !reader.BridgeConnected
                 ? new HashSet<string> { "inject" } : new HashSet<string>());
     }
@@ -48,7 +48,7 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
     public async Task<GameIntegrationActionResult> ExecuteActionAsync(string actionId, IGameConfig configuration, IGame game, CancellationToken cancellationToken)
     {
         if (actionId != "inject") throw new ArgumentOutOfRangeException(nameof(actionId));
-        if (!OperatingSystem.IsWindows()) return new(false, "game.wrcg.windowsOnly", MessageIsResourceKey: true);
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return new(false, "game.wrcg.windowsOnly", MessageIsResourceKey: true);
         await injectionLock.WaitAsync(cancellationToken);
         try
         {
@@ -56,6 +56,13 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
                 return new(false, "game.wrcg.disabled", MessageIsResourceKey: true);
             if (((WrcGenerationsGameDataReader)game.GameDataReader).BridgeConnected)
                 return new(true, "game.wrcg.connected", MessageIsResourceKey: true);
+            if (OperatingSystem.IsLinux())
+            {
+                var result = await ((WrcGenerationsGameDataReader)game.GameDataReader).InjectProtonAsync(cancellationToken);
+                if (result.Succeeded) GameRuntimeNotifications.NotifyLocalBridgeInjected(game);
+                return result;
+            }
+            if (!OperatingSystem.IsWindows()) return new(false, "game.wrcg.windowsOnly", MessageIsResourceKey: true);
             using var process = Process.GetProcessesByName("WRCG").FirstOrDefault();
             if (process?.MainModule?.FileName is not { } executable) return new(false, "game.wrcg.startGame", MessageIsResourceKey: true);
             var directory = Path.GetDirectoryName(executable)!;

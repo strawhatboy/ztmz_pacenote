@@ -12,7 +12,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
     private CancellationTokenSource? cancellation;
     private Task? worker;
     private Wrc7LiveSession? live;
-    private Wrc7ProtonSession? proton;
+    private KtProtonSession? proton;
     private Wrc7Snapshot? snapshot;
     private TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private GameState state;
@@ -63,7 +63,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                     lifetime.Token.ThrowIfCancellationRequested();
                     if (OperatingSystem.IsLinux())
                     {
-                        using var relay = new Wrc7ProtonSession();
+                        using var relay = new KtProtonSession(KtProtonGame.Wrc7);
                         lock (gate)
                         {
                             if (cancellation != lifetime) return;
@@ -79,7 +79,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                             {
                                 if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
                                 listening.TrySetResult();
-                                ApplySnapshot(current, race, damage, ref available, ref vehicleTelemetry);
+                                ApplySnapshot(current?.Snapshot, race, damage, ref available, ref vehicleTelemetry);
                             }
                         }, evt =>
                         {

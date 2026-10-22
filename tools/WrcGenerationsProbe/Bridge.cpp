@@ -75,14 +75,14 @@ DWORD WINAPI run(void*) {
     HMODULE fmod=GetModuleHandleW(L"fmodstudio.dll");if(!fmod)return 2;
     description=reinterpret_cast<Description>(GetProcAddress(fmod,"?getDescription@EventInstance@Studio@FMOD@@QEBA?AW4FMOD_RESULT@@PEAPEAVEventDescription@23@@Z"));
     path=reinterpret_cast<Path>(GetProcAddress(fmod,"?getPath@EventDescription@Studio@FMOD@@QEBA?AW4FMOD_RESULT@@PEADHPEAH@Z"));
-    auto sound=GetProcAddress(fmod,"?getSoundInfo@System@Studio@FMOD@@QEBA?AW4FMOD_RESULT@@PEBDPEAUFMOD_STUDIO_SOUND_INFO@@@Z");
-    auto start=GetProcAddress(fmod,"?start@EventInstance@Studio@FMOD@@QEAA?AW4FMOD_RESULT@@XZ");
+    auto sound=reinterpret_cast<void*>(GetProcAddress(fmod,"?getSoundInfo@System@Studio@FMOD@@QEBA?AW4FMOD_RESULT@@PEBDPEAUFMOD_STUDIO_SOUND_INFO@@@Z"));
+    auto start=reinterpret_cast<void*>(GetProcAddress(fmod,"?start@EventInstance@Studio@FMOD@@QEAA?AW4FMOD_RESULT@@XZ"));
     timelinePosition=reinterpret_cast<IntValue>(GetProcAddress(fmod,"FMOD_Studio_EventInstance_GetTimelinePosition"));
     playbackState=reinterpret_cast<IntValue>(GetProcAddress(fmod,"FMOD_Studio_EventInstance_GetPlaybackState"));
     paused=reinterpret_cast<IntValue>(GetProcAddress(fmod,"FMOD_Studio_EventInstance_GetPaused"));
     if(!description || !path || !sound || !start || !timelinePosition || !playbackState || !paused || MH_Initialize()!=MH_OK)return 3;
-    if(MH_CreateHook(sound,&onSound,reinterpret_cast<void**>(&originalSound))!=MH_OK)return 4;
-    if(MH_CreateHook(start,&onStart,reinterpret_cast<void**>(&originalStart))!=MH_OK){MH_RemoveHook(sound);return 5;}
+    if(MH_CreateHook(sound,reinterpret_cast<void*>(&onSound),reinterpret_cast<void**>(&originalSound))!=MH_OK)return 4;
+    if(MH_CreateHook(start,reinterpret_cast<void*>(&onStart),reinterpret_cast<void**>(&originalStart))!=MH_OK){MH_RemoveHook(sound);return 5;}
     HMODULE pinned;
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,reinterpret_cast<LPCWSTR>(&run),&pinned))return 6;
     MH_QueueEnableHook(sound);MH_QueueEnableHook(start);

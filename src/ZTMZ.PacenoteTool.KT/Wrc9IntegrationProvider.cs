@@ -26,19 +26,26 @@ public sealed class Wrc9IntegrationProvider : IGameIntegrationProvider
     public GameIntegrationStatus GetStatus(IGameConfig configuration, IGame game)
     {
         var info = ((ILocalGameBridgeControl)game).GetLocalBridgeDiagnostics();
-        return new(!info.IsEnabled ? "game.wrc9.disabled" : info.IsInjected ? "game.wrc9.connected" : "game.wrc9.disconnected",
+        return new(!info.IsEnabled ? "game.wrc9.disabled" : info.IsInjected ? "game.wrc9.connected" : ((Wrc9GameDataReader)game.GameDataReader).ProtonStatusKey ?? "game.wrc9.disconnected",
             EnabledActionIds: info.IsEnabled && info.IsAvailable && game.IsRunning && !info.IsInjected ? new HashSet<string> { "inject" } : new HashSet<string>());
     }
     public async Task<GameIntegrationActionResult> ExecuteActionAsync(string actionId, IGameConfig configuration, IGame game, CancellationToken cancellationToken)
     {
         if (actionId != "inject") throw new ArgumentOutOfRangeException(nameof(actionId));
-        if (!OperatingSystem.IsWindows()) return new(false, "game.wrc9.windowsOnly", MessageIsResourceKey: true);
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return new(false, "game.wrc9.windowsOnly", MessageIsResourceKey: true);
         await injectionLock.WaitAsync(cancellationToken);
         try
         {
             if (!((Wrc9Config)configuration).ControlsEnabled) return new(false, "game.wrc9.disabled", MessageIsResourceKey: true);
             var reader = (Wrc9GameDataReader)game.GameDataReader;
             if (reader.BridgeConnected) return new(true, "game.wrc9.connected", MessageIsResourceKey: true);
+            if (OperatingSystem.IsLinux())
+            {
+                var result = await reader.InjectProtonAsync(cancellationToken);
+                if (result.Succeeded) GameRuntimeNotifications.NotifyLocalBridgeInjected(game);
+                return result;
+            }
+            if (!OperatingSystem.IsWindows()) return new(false, "game.wrc9.windowsOnly", MessageIsResourceKey: true);
             using var process = Process.GetProcessesByName("WRC9").FirstOrDefault();
             if (process is null) return new(false, "game.wrc9.startGame", MessageIsResourceKey: true);
             _ = Wrc9MemorySession.Verify(process); // Gate fixed offsets before any injection.

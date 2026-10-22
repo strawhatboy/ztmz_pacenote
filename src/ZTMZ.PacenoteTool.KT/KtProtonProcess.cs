@@ -2,10 +2,13 @@ using System.Diagnostics;
 
 namespace ZTMZ.PacenoteTool.KT;
 
-internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IReadOnlyDictionary<string, string> Environment, int ProcessId, string ProcRoot = "/proc")
+internal sealed record KtProtonProcess(string Proton, string CompatData, IReadOnlyDictionary<string, string> Environment, int ProcessId, string ProcRoot = "/proc")
 {
-    public static Wrc7ProtonProcess? Find(string procRoot = "/proc")
+    public KtProtonGame Game { get; init; } = KtProtonGame.Wrc7;
+
+    public static KtProtonProcess? Find(string procRoot = "/proc", KtProtonGame? game = null)
     {
+        game ??= KtProtonGame.Wrc7;
         foreach (var directory in Directory.EnumerateDirectories(procRoot))
         {
             if (!int.TryParse(Path.GetFileName(directory), out var processId)) continue;
@@ -13,15 +16,15 @@ internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IRead
             {
                 var arguments = ReadArguments(Path.Combine(directory, "cmdline"));
                 var name = File.ReadAllText(Path.Combine(directory, "comm")).Trim();
-                // Launchers also contain WRC7.exe in their arguments. Wait for the actual
+                // Launchers also contain the game executable in their arguments. Wait for the actual
                 // Wine game process before joining its runtime or offering injection.
-                if (!IsGame(name)) continue;
+                if (!game.MatchesExecutable(name)) continue;
                 var environment = ReadArguments(Path.Combine(directory, "environ"))
                     .Select(value => value.Split('=', 2)).Where(parts => parts.Length == 2)
                     .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);
                 // Reject another Steam game's process even if its name matches.
                 if (new[] { "STEAM_COMPAT_APP_ID", "SteamAppId", "SteamGameId" }.Any(key =>
-                    environment.TryGetValue(key, out var id) && id.Length > 0 && id != "621830")) continue;
+                    environment.TryGetValue(key, out var id) && id.Length > 0 && id != game.SteamId.ToString(System.Globalization.CultureInfo.InvariantCulture))) continue;
                 if (!environment.TryGetValue("STEAM_COMPAT_DATA_PATH", out var compatData) || !Directory.Exists(compatData)) continue;
                 var proton = arguments.FirstOrDefault(IsProton);
                 if (proton is null && environment.TryGetValue("STEAM_COMPAT_TOOL_PATHS", out var paths))
@@ -34,7 +37,7 @@ internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IRead
                     parent = Path.Combine(procRoot, pid.ToString());
                     proton = ReadArguments(Path.Combine(parent, "cmdline")).FirstOrDefault(IsProton);
                 }
-                if (proton is not null) return new(proton, compatData, environment, processId, procRoot);
+                if (proton is not null) return new(proton, compatData, environment, processId, procRoot) { Game = game };
             }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
@@ -42,8 +45,6 @@ internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IRead
         return null;
     }
 
-    internal static bool IsGame(string value) => Path.GetFileName(value.Replace('\\', '/')) is var leaf &&
-        (leaf.Equals("WRC7.exe", StringComparison.OrdinalIgnoreCase) || leaf.Equals("WRC7", StringComparison.OrdinalIgnoreCase));
     private static bool IsProton(string path) => Path.IsPathRooted(path) && Path.GetFileName(path) == "proton" && File.Exists(path);
     private static string[] ReadArguments(string path) => File.ReadAllText(path).Split('\0', StringSplitOptions.RemoveEmptyEntries);
 
@@ -55,7 +56,7 @@ internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IRead
 
     internal string GameRoot => Path.Combine(ProcRoot, ProcessId.ToString(), "root");
 
-    internal Wrc7RelayPayload PrepareRelay(string relay) => Wrc7RelayPayload.Prepare(relay, GameRoot);
+    internal KtRelayPayload PrepareRelay(string relay) => KtRelayPayload.Prepare(relay, GameRoot);
 
     internal ProcessStartInfo CreateStartInfo(string relay, int port, string token)
     {
@@ -68,7 +69,7 @@ internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IRead
         {
             var target = new FileInfo(Path.Combine(gameDirectory, "ns", name)).LinkTarget;
             var current = new FileInfo(Path.Combine(ProcRoot, "self", "ns", name)).LinkTarget;
-            if (target is null || current is null) throw new IOException("WRC7 exited or its Steam runtime is inaccessible.");
+            if (target is null || current is null) throw new IOException("The game exited or its Steam runtime is inaccessible.");
             return target != current;
         }
         var enterMount = DifferentNamespace("mnt");
@@ -92,6 +93,7 @@ internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IRead
             info.ArgumentList.Add("--");
             info.ArgumentList.Add("/usr/bin/env");
             foreach (var name in ProcessLocalVariables) info.ArgumentList.Add("--unset=" + name);
+            info.ArgumentList.Add("WINEDEBUG=-all");
             info.ArgumentList.Add(wine);
         }
         else
@@ -101,38 +103,40 @@ internal sealed record Wrc7ProtonProcess(string Proton, string CompatData, IRead
         // Use the already-running Wine server. Running the Proton setup script
         // again can rewrite the prefix while Steam is still starting the game.
         info.ArgumentList.Add(relay);
+        info.ArgumentList.Add(Game.Id);
         info.ArgumentList.Add(port.ToString(System.Globalization.CultureInfo.InvariantCulture));
         info.ArgumentList.Add(token);
         foreach (var name in ProcessLocalVariables) info.Environment.Remove(name);
         if (enterMount || enterUser) info.Environment.Remove("LD_LIBRARY_PATH");
+        info.Environment["WINEDEBUG"] = "-all";
         return info;
     }
 
     public Process Start(string relay, int port, string token)
     {
         var info = CreateStartInfo(relay, port, token);
-        var process = Process.Start(info) ?? throw new IOException("Unable to start WRC7 Proton relay.");
+        var process = Process.Start(info) ?? throw new IOException("Unable to start KT Proton relay.");
         var logger = NLog.LogManager.GetCurrentClassLogger();
-        logger.Info("Starting WRC7 relay for game PID {0} using {1} in prefix {2}.", ProcessId, Proton, CompatData);
-        process.OutputDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) logger.Debug("WRC7 relay: {0}", e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) logger.Warn("WRC7 relay: {0}", e.Data); };
+        logger.Info("Starting {0} relay for game PID {1} using {2} in prefix {3}.", Game.Executable, ProcessId, Proton, CompatData);
+        process.OutputDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) logger.Debug("{0} relay: {1}", Game.Executable, e.Data); };
+        process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) logger.Warn("{0} relay: {1}", Game.Executable, e.Data); };
         process.BeginOutputReadLine(); process.BeginErrorReadLine();
         return process;
     }
 }
 
-internal sealed class Wrc7RelayPayload(string relayPath, string? temporaryDirectory = null) : IDisposable
+internal sealed class KtRelayPayload(string relayPath, string? temporaryDirectory = null) : IDisposable
 {
     public string RelayPath { get; } = relayPath;
 
-    internal static Wrc7RelayPayload Prepare(string relay, string gameRoot)
+    internal static KtRelayPayload Prepare(string relay, string gameRoot)
     {
         bool Visible(string path) => File.Exists(Path.Combine(gameRoot, path.TrimStart(Path.DirectorySeparatorChar)));
         if (Visible(relay)) return new(relay);
 
         // Steam exposes /tmp, but may not expose the disk containing the native
         // app. Keep the entire bridge together because the injector uses relative paths.
-        var staging = Directory.CreateTempSubdirectory("ztmz-wrc7-relay-").FullName;
+        var staging = Directory.CreateTempSubdirectory("ztmz-kt-relay-").FullName;
         try
         {
             var source = Directory.GetParent(Path.GetDirectoryName(relay)!)!.FullName;
@@ -143,7 +147,7 @@ internal sealed class Wrc7RelayPayload(string relayPath, string? temporaryDirect
                 File.Copy(file, target);
             }
             var stagedRelay = Path.Combine(staging, Path.GetRelativePath(source, relay));
-            if (!Visible(stagedRelay)) throw new IOException("Steam cannot access the WRC7 relay's temporary directory.");
+            if (!Visible(stagedRelay)) throw new IOException("Steam cannot access the KT relay's temporary directory.");
             return new(stagedRelay, staging);
         }
         catch { Directory.Delete(staging, true); throw; }

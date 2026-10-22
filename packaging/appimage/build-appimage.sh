@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd -- "$script_dir/../.." && pwd)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
 work_root="${ZTMZ_APPIMAGE_WORK_DIR:-$repo_root/artifacts/appimage}"
 output_dir="${ZTMZ_APPIMAGE_OUTPUT_DIR:-$work_root/output}"
 appdir="$work_root/ZTMZ_PacenoteTool.AppDir"
 publish_dir="$appdir/usr/lib/ztmz"
 resource_dir="$appdir/usr/share/ztmz"
 configuration="${ZTMZ_BUILD_CONFIGURATION:-Release}"
+if [[ -z "${DOTNET:-}" ]] && ! command -v dotnet >/dev/null && [[ -x "$repo_root/artifacts/tooling/dotnet/dotnet" ]]; then
+    export DOTNET="$repo_root/artifacts/tooling/dotnet/dotnet"
+    export DOTNET_CLI_HOME="$repo_root/artifacts/tooling/dotnet-home"
+    export NUGET_PACKAGES="$repo_root/artifacts/tooling/nuget"
+fi
+dotnet="${DOTNET:-dotnet}"
 runtime_identifier="${ZTMZ_RUNTIME_IDENTIFIER:-linux-x64}"
 appimage_arch="${ARCH:-x86_64}"
 package_data_home="${ZTMZ_PACKAGE_DATA_HOME:-$HOME/.local/share/ztmz}"
@@ -23,7 +29,7 @@ acr_bridge_source="${ZTMZ_ACR_BRIDGE_SOURCE:-}"
 if [[ -z "$acr_bridge_source" ]]; then
     acr_bridge_source="$work_root/ACRExperimentalBridge"
     bash "$repo_root/tools/ACRPacenoteTrace/build-internal.sh" "$acr_bridge_source"
-    acr_bridge_source="$(cd -- "$acr_bridge_source" && pwd)"
+    acr_bridge_source="$(cd -- "$acr_bridge_source" && pwd -P)"
 fi
 if [[ "$acr_bridge_source" != /* ]]; then
     echo "Set ZTMZ_ACR_BRIDGE_SOURCE to an absolute path, or leave it unset to cross-compile the bridge (see Docs/ACRBridgeBuild.md)." >&2
@@ -61,23 +67,23 @@ if [[ ! -d "$default_profile_source" ]]; then
     exit 66
 fi
 
-wrc7_bridge_source="${ZTMZ_WRC7_BRIDGE_SOURCE:-$work_root/WRC7Bridge}"
-if [[ -z "${ZTMZ_WRC7_BRIDGE_SOURCE:-}" ]]; then
-    bash "$repo_root/build/build-wrc7-proton.sh" "$wrc7_bridge_source"
+kt_bridge_source="${ZTMZ_KT_BRIDGE_SOURCE:-$work_root/KTProton}"
+if [[ -z "${ZTMZ_KT_BRIDGE_SOURCE:-}" ]]; then
+    bash "$repo_root/build/build-kt-proton.sh" "$kt_bridge_source"
 fi
 
-dotnet publish \
+"$dotnet" publish \
     "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     --configuration "$configuration" \
     --runtime "$runtime_identifier" \
     --self-contained true \
     --output "$publish_dir" \
     "-p:AcrBridgePrebuiltDirectory=$acr_bridge_source" \
-    "-p:Wrc7BridgePrebuiltDirectory=$wrc7_bridge_source" \
+    "-p:KtProtonBundleDirectory=$kt_bridge_source" \
     --disable-build-servers \
     -m:1
 
-dotnet build \
+"$dotnet" build \
     "$repo_root/src/ZTMZ.PacenoteTool.Codemasters/ZTMZ.PacenoteTool.Codemasters.csproj" \
     --framework net10.0 \
     --configuration "$configuration" \
@@ -122,9 +128,13 @@ required_paths=(
     "$publish_dir/games/ZTMZ.PacenoteTool.Codemasters.dll"
     "$publish_dir/games/ZTMZ.PacenoteTool.AC.dll"
     "$publish_dir/games/ZTMZ.PacenoteTool.KT.dll"
-    "$publish_dir/games/WRC7Bridge/Wrc7BridgeAbsolute.dll"
-    "$publish_dir/games/WRC7Bridge/Wrc7BridgeAbsoluteInject.exe"
-    "$publish_dir/games/WRC7Bridge/relay/ZTMZ.Wrc7.ProtonRelay.exe"
+    "$publish_dir/games/KTProton/WRC7Bridge/Wrc7BridgeAbsolute.dll"
+    "$publish_dir/games/KTProton/WRC7Bridge/Wrc7BridgeAbsoluteInject.exe"
+    "$publish_dir/games/KTProton/relay/ZTMZ.Kt.ProtonRelay.exe"
+    "$publish_dir/games/KTProton/WRC9Bridge/Wrc9Bridge.dll"
+    "$publish_dir/games/KTProton/WRC9Bridge/Wrc9BridgeInject.exe"
+    "$publish_dir/games/KTProton/WRCGBridge/WrcGenerationsBridge.dll"
+    "$publish_dir/games/KTProton/WRCGBridge/WrcGenerationsBridgeInject.exe"
     "$publish_dir/games/ACRExperimentalBridge/ACRProtonRelay.exe"
     "$publish_dir/games/ACRExperimentalBridge/ACRPacenoteTraceInjector.exe"
     "$publish_dir/games/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll"

@@ -8,7 +8,7 @@
     <InternalsVisibleTo Include="ZTMZ.PacenoteTool.Portable.Tests" />
     <InternalsVisibleTo Include="ZTMZ.WrcGenerations.SessionProbe" />
     <InternalsVisibleTo Include="ZTMZ.Wrc7.Probe" />
-    <InternalsVisibleTo Include="ZTMZ.Wrc7.ProtonRelay" />
+    <InternalsVisibleTo Include="ZTMZ.Kt.ProtonRelay" />
     <InternalsVisibleTo Include="ZTMZ.Wrc9.Probe" />
     <None Update="lang/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <ProjectReference Include="../ZTMZ.PacenoteTool.Base/ZTMZ.PacenoteTool.Base.csproj" />
