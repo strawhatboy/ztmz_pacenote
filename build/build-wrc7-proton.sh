@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# Match MSBuild's physical project paths so NuGet keeps transitive references.
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 output="${1:-$repo_root/artifacts/wrc7-proton}"
 dotnet="${DOTNET:-dotnet}"
 bash "$repo_root/tools/Wrc7Probe/build-live.sh" "$output"

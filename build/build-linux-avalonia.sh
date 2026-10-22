@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Developer publish; unlike the release AppImage, this does not require an installed co-driver.
 set -euo pipefail
-repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+# NuGet project references must use the same physical path as MSBuild, even
+# when the checkout is reached through a symlink.
+repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 if [[ -z "${DOTNET:-}" ]] && ! command -v dotnet >/dev/null && [[ -x "$repo_root/artifacts/tooling/dotnet/dotnet" ]]; then
     export DOTNET="$repo_root/artifacts/tooling/dotnet/dotnet"
     export DOTNET_CLI_HOME="$repo_root/artifacts/tooling/dotnet-home"
