@@ -228,6 +228,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         this._codriverPackages.Clear();
         await this._profileManager.RefreshCodriverSounds();
         this.loadCodrivers();
+        this.ApplyConfiguredCodriver();
         this.onCodriversRefreshed?.Invoke();
     }
 
@@ -1457,6 +1458,13 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     public void SetFromConfiguration() {
         this.SetProfile(Config.Instance.UI_SelectedProfile);
         this.SetOutputDevice(Config.Instance.UI_SelectedPlaybackDevice);
+        this.ApplyConfiguredCodriver();
+        this.SetPlaybackGainDb(Config.Instance.UI_PlaybackGainDb);
+        this.SetMuted(Config.Instance.UI_Mute);
+        // this.SetGame(Config.Instance.UI_SelectedGame);
+    }
+
+    private void ApplyConfiguredCodriver() {
         var codriverInfos = this.CoDriverPackages.Select(package => package.Info).ToList();
         var codriverIndex = CoDriverSelectionIdentity.ResolveIndex(
             codriverInfos,
@@ -1485,10 +1493,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 Config.Instance.SaveUserConfig();
             }
         }
-
-        this.SetPlaybackGainDb(Config.Instance.UI_PlaybackGainDb);
-        this.SetMuted(Config.Instance.UI_Mute);
-        // this.SetGame(Config.Instance.UI_SelectedGame);
+        else
+        {
+            this._profileManager.CurrentCoDriverSoundPackagePath = string.Empty;
+        }
     }
 
     public void SetGame(int gameIndex) {
