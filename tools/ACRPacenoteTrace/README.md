@@ -47,3 +47,7 @@ Normal `dotnet build/publish` compiles them through the ACR project and copies
 them into its output bundle; generated binaries are not tracked in Git.
 See `Docs/ACRBridgeBuild.md` for build requirements and Linux artifact handoff,
 and `Docs/ACRProtonRelay.md` for protocol and launch details.
+
+On Linux, `bash tools/ACRPacenoteTrace/build-internal.sh` (from the repository
+root) cross-compiles the same bundle using the MinGW-w64 POSIX toolchain and
+includes the compatibility manifest. See `Docs/ACRBridgeBuild.md` for setup.

@@ -15,8 +15,51 @@ silently producing an incomplete package.
 
 ## Linux / AppImage
 
-These are Windows binaries even on Linux: the relay runs inside the game's
-Proton prefix. Build them from the same source revision on Windows first:
+These are Windows x64 binaries even on Linux: the relay runs inside the game's
+Proton prefix. They can be cross-compiled on Linux or built on Windows.
+
+### Cross-compile on Ubuntu
+
+From the repository root:
+
+```sh
+sudo apt install g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64
+git submodule update --init -- tools/ACRPacenoteTrace/third_party/minhook
+bash tools/ACRPacenoteTrace/build-internal.sh
+```
+
+The output bundle is `tools/ACRPacenoteTrace/bin/internal-bridge`. Pass another
+output directory as the script's sole argument if needed. The script compiles
+MinHook as C and the helpers as C++20, links the compiler/thread runtimes
+statically, checks Windows x64 PE format and imported DLLs, and copies the
+tracked game compatibility manifest alongside the binaries. No Windows SDK or
+Visual Studio installation is required.
+
+The default compiler names select Ubuntu's POSIX-thread MinGW variant because
+the helpers use `std::thread` and `std::mutex`. On other distributions, override
+`ZTMZ_MINGW_CC`, `ZTMZ_MINGW_CXX`, and `ZTMZ_MINGW_OBJDUMP` with compatible
+Windows x64 MinGW tools. These variables accept executable names or paths,
+without additional arguments.
+
+Use the resulting bundle for a managed publish:
+
+```sh
+dotnet publish src/ZTMZ.PacenoteTool.Avalonia -c Release -r linux-x64 \
+  -p:AcrBridgePrebuiltDirectory="$PWD/tools/ACRPacenoteTrace/bin/internal-bridge"
+```
+
+The AppImage script cross-compiles this bundle automatically when
+`ZTMZ_ACR_BRIDGE_SOURCE` is unset. An explicit absolute path reuses an existing
+bundle and does not require MinGW on the packaging host. The other AppImage
+prerequisites, including .NET 10 and release resources, still apply.
+
+Successful compilation and import checks do not establish game compatibility.
+Validate DLL loading, injection, FMOD hooks, and telemetry using the game's
+Proton version before distributing a release; see `Docs/ACRProtonRelay.md`.
+
+### Build on Windows
+
+Build from the same source revision:
 
 ```powershell
 dotnet build src/ZTMZ.PacenoteTool.AC -c Release -f net10.0
@@ -33,7 +76,7 @@ dotnet publish src/ZTMZ.PacenoteTool.Avalonia -c Release -r linux-x64 \
 The same property works with `dotnet build`, and must be forwarded by any
 packaging wrapper invoking MSBuild. The AppImage script accepts it through
 `ZTMZ_ACR_BRIDGE_SOURCE=/absolute/path/to/ACRExperimentalBridge`.
-No Windows compiler is invoked on Linux.
+When a prebuilt bundle is supplied, no native compiler is invoked on Linux.
 A missing or incomplete supplied bundle produces a build error. Keep artifacts
 outside source control; refresh them when native sources change.
 

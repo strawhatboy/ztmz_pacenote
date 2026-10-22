@@ -125,3 +125,11 @@ Still required on a machine with ACR installed under Proton:
   relay in the same prefix;
 - test game and ZTMZ restart ordering, suspend/resume, and ACR updates;
 - confirm operation inside SteamOS Gaming Mode's pressure-vessel environment.
+
+Linux cross-compilation was additionally checked on Ubuntu 24.04 with MinGW-w64
+GCC 13 POSIX threads. All three helpers build as Windows x64 PE binaries and
+import only Windows system DLLs. In an isolated prefix using the installed
+Proton Experimental Wine runtime, the bridge loads with `LoadLibraryW`, the
+injector prints its usage, and the relay's `--probe-only` path sends the expected
+authenticated hello and `probe-ready` frames to a native Linux TCP listener.
+These smoke checks do not exercise injection into ACR or the FMOD hook.

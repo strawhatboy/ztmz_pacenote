@@ -23,16 +23,17 @@ size_t head = 0, tail = 0;
 std::atomic<unsigned> dropped{0};
 
 bool resourceName(void* sound, char (&name)[512]) noexcept {
-    __try {
-        auto bytes = static_cast<const unsigned char*>(sound);
-        auto length = *reinterpret_cast<const size_t*>(bytes + 16);
-        auto capacity = *reinterpret_cast<const size_t*>(bytes + 24);
-        if (length == 0 || length >= sizeof(name) || capacity < length) return false;
-        auto source = capacity < 16 ? reinterpret_cast<const char*>(bytes) : *reinterpret_cast<const char* const*>(bytes);
-        memcpy(name, source, length);
-        name[length] = 0;
-        return _strnicmp(name, "DATA:/SOUNDS/VOICE/", 18) == 0 && strstr(name, "/PACENOTES/") != nullptr;
-    } __except(EXCEPTION_EXECUTE_HANDLER) { return false; }
+    // ReadProcessMemory also works with MinGW, and rejects invalid pointers
+    // without relying on MSVC-only structured exception handling.
+    struct StringLayout { char storage[16]; size_t length; size_t capacity; } layout{};
+    SIZE_T copied = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), sound, &layout, sizeof(layout), &copied) || copied != sizeof(layout)) return false;
+    if (layout.length == 0 || layout.length >= sizeof(name) || layout.capacity < layout.length) return false;
+    const void* source = sound;
+    if (layout.capacity >= 16) memcpy(&source, layout.storage, sizeof(source));
+    if (!ReadProcessMemory(GetCurrentProcess(), source, name, layout.length, &copied) || copied != layout.length) return false;
+    name[layout.length] = 0;
+    return _strnicmp(name, "DATA:/SOUNDS/VOICE/", 18) == 0 && strstr(name, "/PACENOTES/") != nullptr;
 }
 
 unsigned long __fastcall play(void* driver, void* sound, void* position, void* description,

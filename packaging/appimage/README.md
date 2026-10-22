@@ -10,6 +10,8 @@ Steam Proton games without a host lifecycle relay.
 Run the build on an x86_64 Linux host with the .NET 10 SDK:
 
 ```bash
+sudo apt install g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 # Ubuntu
+git submodule update --init -- tools/ACRPacenoteTrace/third_party/minhook
 chmod +x packaging/appimage/build-appimage.sh
 APPIMAGETOOL=/path/to/appimagetool \
   packaging/appimage/build-appimage.sh
@@ -20,6 +22,19 @@ publish, packages the portable Codemasters plugin, official `data.zdb`,
 localization files, Web Dashboard client and packages, fonts, pacenote icons,
 the default co-driver, and the default profile, then writes the AppImage under
 `artifacts/appimage/output`.
+
+The Windows x64 ACR bridge helpers are cross-compiled with MinGW-w64 on the
+build host and bundled for execution inside the game's Proton prefix. To reuse
+a bundle built on Windows or previously cross-compiled, set
+`ZTMZ_ACR_BRIDGE_SOURCE=/absolute/path/to/ACRExperimentalBridge`; this skips
+cross-compilation. See `Docs/ACRBridgeBuild.md` for standalone build commands
+and compiler overrides. Compilation does not replace testing with ACR under
+Proton.
+
+WRC7's Windows bridge and .NET relay are also built on Linux and staged under
+`games/WRC7Bridge`. To reuse that bundle, set `ZTMZ_WRC7_BRIDGE_SOURCE` to its
+absolute path. See `Docs/WRC7Proton.md` for the developer publish command and
+the remaining Proton/gameplay validation.
 
 By default the release resources are read from `~/.local/share/ztmz`. Override
 that root with `ZTMZ_PACKAGE_DATA_HOME`, or set

@@ -39,7 +39,7 @@ public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     internal static string BridgeDirectory => Path.Combine(Path.GetDirectoryName(typeof(Wrc7).Assembly.Location)!, "WRC7Bridge");
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics() => new("WRC7 live bridge",
         ((Wrc7Config)GameConfigurations[Wrc7Config.Name]).ControlsEnabled,
-        OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe")),
+        (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe"))) || (OperatingSystem.IsLinux() && Wrc7ProtonSession.IsAvailable),
         ((Wrc7GameDataReader)GameDataReader).BridgeConnected,
         ((Wrc7GameDataReader)GameDataReader).Error ?? I18NLoader.Instance[((Wrc7GameDataReader)GameDataReader).BridgeConnected ? "game.wrc7.connected" : "game.wrc7.disconnected"]);
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()
@@ -51,8 +51,8 @@ public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     {
         public PrerequisitesCheckResult CheckPrerequisites(IGame game) => new()
         {
-            Code = OperatingSystem.IsWindows() ? PrerequisitesCheckResultCode.OK : PrerequisitesCheckResultCode.SETUP_REQUIRED,
-            IsOK = OperatingSystem.IsWindows(), Msg = OperatingSystem.IsWindows() ? "" : I18NLoader.Instance["game.wrc7.windowsOnly"]
+            Code = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? PrerequisitesCheckResultCode.OK : PrerequisitesCheckResultCode.SETUP_REQUIRED,
+            IsOK = OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), Msg = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? "" : I18NLoader.Instance["game.wrc7.windowsOnly"]
         };
         public void ForceFix(IGame game) { }
     }

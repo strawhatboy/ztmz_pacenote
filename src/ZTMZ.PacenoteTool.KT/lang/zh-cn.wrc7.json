@@ -4,13 +4,13 @@
     "title": "WRC 7 实时路书",
     "enable": "启用实验性实时路书桥接",
     "disabled": "实时路书桥接控制已关闭",
-    "privilegeWarning": "请让 ZTMZ 和 WRC 7 使用相同的 Windows 权限，建议均以普通用户运行。",
-    "limitations": "目前仅支持已验证 Windows 版本的单人模式，保留原游戏语音。车辆物理遥测、同步倒计时及最终成绩尚未支持；无法确定语音模式或 token 映射的播报交由原领航员处理。",
+    "privilegeWarning": "Windows 上请让 ZTMZ 和 WRC 7 使用相同权限；Linux 上请以同一用户通过 Steam Proton 启动 WRC 7。",
+    "limitations": "实验性支持已验证游戏版本的单人模式。Linux 使用游戏的 Proton 环境，端到端兼容性仍需验证。保留原游戏语音；无法确定语音模式或 token 映射的播报交由原领航员处理。",
     "inject": "连接实时路书",
     "warning": "此实验功能会向 WRC 7 注入 DLL，可能影响游戏稳定性。请在离线模式使用；退出游戏后才会卸载。是否继续？",
     "connected": "实时路书桥接已连接",
     "disconnected": "实时路书桥接未连接",
-    "windowsOnly": "WRC 7 实时路书桥接目前仅支持 Windows。",
+    "windowsOnly": "WRC 7 实时路书桥接需要 Windows，或使用 Steam Proton 的 Linux。",
     "startGame": "请先启动 WRC 7。"
   } }
 }

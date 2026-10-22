@@ -43,10 +43,10 @@ inline bool install(const wchar_t* moduleName = L"fmodstudio64.dll") {
     position = reinterpret_cast<IntValue>(GetProcAddress(module, "FMOD_Studio_EventInstance_GetTimelinePosition"));
     playback = reinterpret_cast<IntValue>(GetProcAddress(module, "FMOD_Studio_EventInstance_GetPlaybackState"));
     paused = reinterpret_cast<IntValue>(GetProcAddress(module, "FMOD_Studio_EventInstance_GetPaused"));
-    const auto target = GetProcAddress(module, "?start@EventInstance@Studio@FMOD@@QEAA?AW4FMOD_RESULT@@XZ");
+    const auto target = reinterpret_cast<void*>(GetProcAddress(module, "?start@EventInstance@Studio@FMOD@@QEAA?AW4FMOD_RESULT@@XZ"));
     if (!description || !path || !position || !playback || !paused || !target) return false;
     if (MH_Initialize() != MH_OK) return false;
-    if (MH_CreateHook(target, &start, reinterpret_cast<void**>(&original)) != MH_OK) return false;
+    if (MH_CreateHook(target, reinterpret_cast<void*>(&start), reinterpret_cast<void**>(&original)) != MH_OK) return false;
     if (MH_EnableHook(target) != MH_OK) { MH_RemoveHook(target); return false; }
     return true;
 }

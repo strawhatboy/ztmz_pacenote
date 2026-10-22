@@ -32,13 +32,20 @@ public sealed class Wrc7IntegrationProvider : IGameIntegrationProvider
     public async Task<GameIntegrationActionResult> ExecuteActionAsync(string actionId, IGameConfig configuration, IGame game, CancellationToken cancellationToken)
     {
         if (actionId != "inject") throw new ArgumentOutOfRangeException(nameof(actionId));
-        if (!OperatingSystem.IsWindows()) return new(false, "game.wrc7.windowsOnly", MessageIsResourceKey: true);
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return new(false, "game.wrc7.windowsOnly", MessageIsResourceKey: true);
         await injectionLock.WaitAsync(cancellationToken);
         try
         {
             if (!((Wrc7Config)configuration).ControlsEnabled) return new(false, "game.wrc7.disabled", MessageIsResourceKey: true);
             var reader = (Wrc7GameDataReader)game.GameDataReader;
             if (reader.BridgeConnected) return new(true, "game.wrc7.connected", MessageIsResourceKey: true);
+            if (OperatingSystem.IsLinux())
+            {
+                var result = await reader.InjectProtonAsync(cancellationToken);
+                if (result.Succeeded) GameRuntimeNotifications.NotifyLocalBridgeInjected(game);
+                return result;
+            }
+            if (!OperatingSystem.IsWindows()) return new(false, "game.wrc7.windowsOnly", MessageIsResourceKey: true);
             using var process = Process.GetProcessesByName("WRC7").FirstOrDefault();
             if (process is null) return new(false, "game.wrc7.startGame", MessageIsResourceKey: true);
             _ = Wrc7MemorySession.Verify(process); // Gate fixed offsets before any injection.

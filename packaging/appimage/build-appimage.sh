@@ -14,9 +14,19 @@ appimage_arch="${ARCH:-x86_64}"
 package_data_home="${ZTMZ_PACKAGE_DATA_HOME:-$HOME/.local/share/ztmz}"
 default_codriver_source="${ZTMZ_DEFAULT_CODRIVER_SOURCE:-$package_data_home/codrivers/default}"
 default_profile_source="${ZTMZ_DEFAULT_PROFILE_SOURCE:-$package_data_home/profiles/default}"
+if [[ "$runtime_identifier" != "linux-x64" || "$appimage_arch" != "x86_64" ]]; then
+    echo "Only the linux-x64 AppImage is currently supported." >&2
+    exit 64
+fi
+
 acr_bridge_source="${ZTMZ_ACR_BRIDGE_SOURCE:-}"
-if [[ -z "$acr_bridge_source" || "$acr_bridge_source" != /* ]]; then
-    echo "Set ZTMZ_ACR_BRIDGE_SOURCE to the absolute path of a Windows-built ACRExperimentalBridge bundle (see Docs/ACRBridgeBuild.md)." >&2
+if [[ -z "$acr_bridge_source" ]]; then
+    acr_bridge_source="$work_root/ACRExperimentalBridge"
+    bash "$repo_root/tools/ACRPacenoteTrace/build-internal.sh" "$acr_bridge_source"
+    acr_bridge_source="$(cd -- "$acr_bridge_source" && pwd)"
+fi
+if [[ "$acr_bridge_source" != /* ]]; then
+    echo "Set ZTMZ_ACR_BRIDGE_SOURCE to an absolute path, or leave it unset to cross-compile the bridge (see Docs/ACRBridgeBuild.md)." >&2
     exit 66
 fi
 for bridge_file in ACRFmodLivePacenoteBridge.dll ACRPacenoteTraceInjector.exe ACRProtonRelay.exe; do
@@ -25,11 +35,6 @@ for bridge_file in ACRFmodLivePacenoteBridge.dll ACRPacenoteTraceInjector.exe AC
         exit 66
     fi
 done
-
-if [[ "$runtime_identifier" != "linux-x64" || "$appimage_arch" != "x86_64" ]]; then
-    echo "Only the linux-x64 AppImage is currently supported." >&2
-    exit 64
-fi
 
 if [[ "$appdir" != "$work_root/"* ]]; then
     echo "Refusing to clean an AppDir outside the configured work directory." >&2
@@ -56,6 +61,11 @@ if [[ ! -d "$default_profile_source" ]]; then
     exit 66
 fi
 
+wrc7_bridge_source="${ZTMZ_WRC7_BRIDGE_SOURCE:-$work_root/WRC7Bridge}"
+if [[ -z "${ZTMZ_WRC7_BRIDGE_SOURCE:-}" ]]; then
+    bash "$repo_root/build/build-wrc7-proton.sh" "$wrc7_bridge_source"
+fi
+
 dotnet publish \
     "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     --configuration "$configuration" \
@@ -63,6 +73,7 @@ dotnet publish \
     --self-contained true \
     --output "$publish_dir" \
     "-p:AcrBridgePrebuiltDirectory=$acr_bridge_source" \
+    "-p:Wrc7BridgePrebuiltDirectory=$wrc7_bridge_source" \
     --disable-build-servers \
     -m:1
 
@@ -110,6 +121,10 @@ required_paths=(
     "$publish_dir/FluentAvalonia.dll"
     "$publish_dir/games/ZTMZ.PacenoteTool.Codemasters.dll"
     "$publish_dir/games/ZTMZ.PacenoteTool.AC.dll"
+    "$publish_dir/games/ZTMZ.PacenoteTool.KT.dll"
+    "$publish_dir/games/WRC7Bridge/Wrc7BridgeAbsolute.dll"
+    "$publish_dir/games/WRC7Bridge/Wrc7BridgeAbsoluteInject.exe"
+    "$publish_dir/games/WRC7Bridge/relay/ZTMZ.Wrc7.ProtonRelay.exe"
     "$publish_dir/games/ACRExperimentalBridge/ACRProtonRelay.exe"
     "$publish_dir/games/ACRExperimentalBridge/ACRPacenoteTraceInjector.exe"
     "$publish_dir/games/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll"
