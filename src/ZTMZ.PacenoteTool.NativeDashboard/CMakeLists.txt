@@ -314,4 +314,14 @@ if(WIN32 AND ZTMZ_RENDER_BACKENDS)
         "${CMAKE_CURRENT_SOURCE_DIR}/../ZTMZ.PacenoteTool.WebDashboard/fonts" "$<TARGET_FILE_DIR:${target}>/fonts")
     endif()
   endforeach()
+  if(MINGW)
+    # These Windows test/tools use wmain; GCC needs the Unicode CRT entry point.
+    foreach(target IN ITEMS ztmz_dashboard_injector dx9_injection_host
+        dx9_hook_host dx10_hook_host dx11_hook_host dx12_hook_host
+        dx12_capture_host dx12_association_probe vulkan_hook_host)
+      if(TARGET ${target})
+        target_link_options(${target} PRIVATE -municode)
+      endif()
+    endforeach()
+  endif()
 endif()

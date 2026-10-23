@@ -7,8 +7,15 @@ using Microsoft.Win32.SafeHandles;
 
 namespace ZTMZ.PacenoteTool.Platform.Windows.NativeOverlay;
 
+public interface IInGameOverlayControl
+{
+    Task<InGameOverlayStatus> QueryAsync(CancellationToken cancellationToken = default);
+    Task<InGameOverlayStatus> StartAsync(int port, string api = "auto", CancellationToken cancellationToken = default, ulong targetWindow = 0);
+    Task<InGameOverlayStatus> StopAsync(CancellationToken cancellationToken = default);
+}
+
 /// <summary>Controls an already loaded overlay. Does not inject or decide game eligibility.</summary>
-public sealed class InGameOverlayControlClient
+public sealed class InGameOverlayControlClient : IInGameOverlayControl
 {
     private const int MessageLimit = 4096;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

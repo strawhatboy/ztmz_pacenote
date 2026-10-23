@@ -10,6 +10,7 @@
     <ProjectReference Include="../../src/ZTMZ.PacenoteTool.Base/ZTMZ.PacenoteTool.Base.csproj" />
     <!-- Use the same validated loader/control protocol as the Windows desktop host. -->
     <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayControlClient.cs" Link="InGameOverlayControlClient.cs" />
+    <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayConnection.cs" Link="InGameOverlayConnection.cs" />
     <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayWindowTracker.cs" Link="InGameOverlayWindowTracker.cs" />
     <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayLoader.cs" Link="InGameOverlayLoader.cs" />
     <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/OverlayComponentValidation.cs" Link="OverlayComponentValidation.cs" />

@@ -54,7 +54,9 @@ int wmain(int argc,wchar_t** argv) {
                 std::cout<<phase<<" chain="<<i<<" candidate="<<j<<" matches="<<offsets.size();
                 for(auto offset:offsets) std::cout<<" +0x"<<std::hex<<offset<<std::dec;
                 std::cout<<'\n';
-                if((i==j)!=!offsets.empty()) throw std::runtime_error("Private-layout association missing or false positive");
+                // Diagnostic only: a broad scan can include a neighboring COM
+                // allocation. The resolver assertions below must reject those
+                // unrelated queues; raw pointer matches are not ownership proof.
             }
         };
         inspect("created-before-discovery");

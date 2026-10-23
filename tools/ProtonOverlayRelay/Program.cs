@@ -16,15 +16,12 @@ using var startup = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 await connection.ConnectAsync(IPAddress.Loopback, port, startup.Token);
 var stream = connection.GetStream();
 await ProtonOverlayProtocol.WriteAsync(stream, new("hello") { Token = args[2] }, startup.Token);
-var control = new InGameOverlayControlClient(process);
-var windows = new InGameOverlayWindowTracker(() =>
+var renderer = new InGameOverlayConnection(new InGameOverlayControlClient(process), () =>
 {
     process.Refresh();
     if (process.HasExited) throw new InvalidOperationException("The game exited while waiting for its window.");
     return GameWindow.Find(process.Id);
-});
-int dashboardPort = 0;
-bool ownsRenderer = false;
+}, Console.WriteLine);
 try
 {
     while (!process.HasExited)
@@ -40,36 +37,20 @@ try
                     process.Refresh();
                     if (!process.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("ztmz_dashboard_overlay.dll", StringComparison.OrdinalIgnoreCase)))
                         await InGameOverlayLoader.LoadAsync(process, Path.Combine(AppContext.BaseDirectory, "ztmz_dashboard_overlay.dll"));
-                    // Match the Windows session: reclaim a previously loaded module,
-                    // wait for a window, and keep following it after startup.
-                    await control.StopAsync(deadline.Token);
-                    await windows.WaitUntilReadyAsync(deadline.Token);
-                    dashboardPort = request.Port;
-                    // Claim before mutation: a timeout can mean Start already took effect.
-                    ownsRenderer = true;
-                    status = await control.StartAsync(dashboardPort, "dx11", deadline.Token, windows.Window);
-                    Console.WriteLine($"Dashboard started: target HWND={windows.Window}, port={dashboardPort}.");
+                    status = await renderer.StartAsync(request.Port, deadline.Token);
                     break;
                 case "status":
-                    status = await control.QueryAsync(deadline.Token);
-                    if (!status.Started || status.Port != dashboardPort)
-                        throw new InvalidOperationException("In-game overlay control ownership changed.");
-                    await windows.RefreshAsync(async (window, token) =>
-                    {
-                        Console.WriteLine($"Dashboard target HWND changed from {windows.Window} to {window}.");
-                        status = await control.StartAsync(dashboardPort, "dx11", token, window);
-                    }, deadline.Token);
+                    status = await renderer.QueryAsync(deadline.Token);
                     break;
                 case "stop":
-                    status = await control.StopAsync(deadline.Token);
-                    ownsRenderer = status.Started;
+                    status = await renderer.StopAsync(deadline.Token);
                     break;
                 default: throw new InvalidDataException("Unknown overlay command.");
             }
             await ProtonOverlayProtocol.WriteAsync(stream, new(request.Command)
-            { Started = status.Started, Rendering = status.HasRecentSubmission && status.Window == windows.Window,
+            { Started = status.Started, Rendering = renderer.IsRendering(status),
               Frames = status.SubmittedFrames, Window = status.Window,
-              RenderError = string.IsNullOrEmpty(status.RenderError) ? null : status.RenderError }, deadline.Token);
+              RenderError = string.IsNullOrEmpty(status.RenderError) ? renderer.WaitingDiagnostic : status.RenderError }, deadline.Token);
             if (request.Command == "stop") break;
         }
         catch (Exception error)
@@ -83,8 +64,8 @@ catch (Exception error) when (error is IOException or OperationCanceledException
 finally
 {
     // Host shutdown/crash must not leave a drawing DLL behind.
-    if (ownsRenderer && !process.HasExited)
-        try { await control.StopAsync(); } catch (Exception error) { Console.Error.WriteLine("Overlay Stop failed: " + error.Message); }
+    if (renderer.NeedsStop && !process.HasExited)
+        try { await renderer.StopAsync(); } catch (Exception error) { Console.Error.WriteLine("Overlay Stop failed: " + error.Message); }
 }
 return 0;
 

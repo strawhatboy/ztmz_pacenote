@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <Compile Include="../ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayWindowTracker.cs" Link="InGameOverlayWindowTracker.cs" />
+    <Compile Include="../ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayControlClient.cs" Link="InGameOverlayControlClient.cs" />
+    <Compile Include="../ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayConnection.cs" Link="InGameOverlayConnection.cs" />
     <Compile Include="..\ZTMZ.PacenoteTool.Tests\BeamNG\*.cs" Link="BeamNG\%(Filename)%(Extension)" />
     <None Include="..\ZTMZ.PacenoteTool.WebDashboard\dashboards\common\commonfunc.lua" Link="TestData\commonfunc.lua" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\ZTMZ.PacenoteTool.WebDashboard\dashboards\liquid_glass\script.lua" Link="TestData\liquid-glass.lua" CopyToOutputDirectory="PreserveNewest" />

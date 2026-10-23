@@ -44,13 +44,14 @@ if [[ -n "${ZTMZ_PROTON_DIR:-}" ]]; then
     fi
 fi
 "$cmake" -S "$repo_root/src/ZTMZ.PacenoteTool.NativeDashboard" -B "$output/cmake" \
+    -C "$repo_root/src/ZTMZ.PacenoteTool.NativeDashboard/cmake/DesktopBackends.cmake" \
     -DCMAKE_SYSTEM_NAME=Windows \
     -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc-posix \
     -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++-posix \
     -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres \
     "-DCMAKE_CROSSCOMPILING_EMULATOR=/usr/bin/env;bash;$repo_root/build/run-native-shader-tool.sh" \
-    -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DZTMZ_RENDER_BACKENDS=dx11 \
+    -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
     -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
 "$cmake" --build "$output/cmake" --target ztmz_dashboard_overlay --parallel "${ZTMZ_BUILD_JOBS:-4}"
-echo "Windows x64 DX11 dashboard ready: $output/cmake/ztmz_dashboard_overlay.dll"
+echo "Windows x64 multi-API dashboard ready: $output/cmake/ztmz_dashboard_overlay.dll"
 echo 'Package with build/build-overlay-proton.sh for Linux Avalonia attachment.'
