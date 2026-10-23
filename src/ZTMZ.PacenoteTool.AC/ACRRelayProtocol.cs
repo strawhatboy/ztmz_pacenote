@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ZTMZ.PacenoteTool.Base.Game;
@@ -32,26 +31,12 @@ internal static class ACRRelayProtocol
         Converters = { new EventParametersConverter() }
     };
 
-    public static async Task WriteAsync(Stream stream, ACRRelayMessage message, CancellationToken token)
-    {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(message, Options);
-        if (payload.Length > MaximumPayloadSize) throw new InvalidDataException("ACR relay frame is too large.");
-        var header = new byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(header, payload.Length);
-        await stream.WriteAsync(header, token).ConfigureAwait(false);
-        await stream.WriteAsync(payload, token).ConfigureAwait(false);
-    }
+    public static Task WriteAsync(Stream stream, ACRRelayMessage message, CancellationToken token) =>
+        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayloadSize, Options, token);
 
     public static async Task<ACRRelayMessage> ReadAsync(Stream stream, CancellationToken token)
     {
-        var header = new byte[4];
-        await stream.ReadExactlyAsync(header, token).ConfigureAwait(false);
-        var length = BinaryPrimitives.ReadInt32BigEndian(header);
-        if (length is <= 0 or > MaximumPayloadSize) throw new InvalidDataException("Invalid ACR relay frame length.");
-        var payload = new byte[length];
-        await stream.ReadExactlyAsync(payload, token).ConfigureAwait(false);
-        var message = JsonSerializer.Deserialize<ACRRelayMessage>(payload, Options)
-            ?? throw new InvalidDataException("Empty ACR relay message.");
+        var message = await ProtonJsonFraming.ReadAsync<ACRRelayMessage>(stream, MaximumPayloadSize, Options, token).ConfigureAwait(false);
         if (message.Version != Version) throw new InvalidDataException("Unsupported ACR relay protocol. Rebuild the app and relay together.");
         return message;
     }

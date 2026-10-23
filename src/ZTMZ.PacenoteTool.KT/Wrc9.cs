@@ -13,9 +13,9 @@ public sealed class Wrc9Config : IGameConfig
 public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProviders, IGamePacenoteSourcePolicy, ILocalGameBridgeControl
 {
     public string Name => "WRC 9";
-    public string Executable => "WRC9";
+    public string Executable => ProtonGameCatalog.Wrc9.Executable;
     public string WindowTitle => "WRC9";
-    public uint SteamApplicationId => 1267540;
+    public uint SteamApplicationId => ProtonGameCatalog.Wrc9.SteamId;
     public string Description => I18NLoader.Instance["game.wrc9.description"];
     public string ImageUri => new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Games", "wrc9.jpg")).AbsoluteUri;
     public int Order => 4009;

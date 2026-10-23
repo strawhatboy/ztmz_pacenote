@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.AC;
@@ -38,7 +37,7 @@ internal sealed class ACRProtonGameDataReader : IGameDataReader, IGameLivePaceno
             var refreshRate = game.GameConfigurations.TryGetValue(MemoryGameConfig.Name, out var config)
                 && config is MemoryGameConfig memory ? memory.RefreshRate : ACRGameDataReader.TARGET_FPS;
             var session = endpoint = new(((IPEndPoint)server.LocalEndpoint).Port,
-                Convert.ToHexString(RandomNumberGenerator.GetBytes(24)), refreshRate);
+                ProtonRelayTransport.CreateToken(), refreshRate);
             ACRProtonBridgeRuntime.RegisterEndpoint(session);
             listenerTask = Task.Run(() => ListenAsync(server, session, lifetime.Token));
             Logger.Info("ACR Proton relay listener started on loopback port {0}.", session.Port);
@@ -74,17 +73,11 @@ internal sealed class ACRProtonGameDataReader : IGameDataReader, IGameLivePaceno
         {
             try
             {
-                using var client = await server.AcceptTcpClientAsync(token).ConfigureAwait(false);
-                client.NoDelay = true;
+                using var client = await ProtonRelayTransport.AcceptAuthenticatedAsync(server, session.Token,
+                    ACRRelayProtocol.ReadAsync, hello => hello.Kind == "hello", hello => hello.Token, token).ConfigureAwait(false);
                 var stream = client.GetStream();
                 using var handshake = CancellationTokenSource.CreateLinkedTokenSource(token);
                 handshake.CancelAfter(TimeSpan.FromSeconds(5));
-                var hello = await ACRRelayProtocol.ReadAsync(stream, handshake.Token).ConfigureAwait(false);
-                if (hello.Kind != "hello" || hello.Token != session.Token)
-                {
-                    Logger.Warn("Rejected an unauthenticated ACR Proton relay connection.");
-                    continue;
-                }
                 await ACRRelayProtocol.WriteAsync(stream, new("configure") { RefreshRate = session.RefreshRate }, handshake.Token).ConfigureAwait(false);
                 ACRProtonBridgeRuntime.SetConnected(true);
                 Logger.Info("ACR Proton relay connected (shared Windows reader).");

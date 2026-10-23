@@ -251,7 +251,7 @@ internal sealed record ACRProtonProcessContext(ProtonGameProcess Session, string
 
 internal static class ACRProtonProcessLocator
 {
-    private static readonly ProtonGameIdentity Game = new("acr", "acr", 3917090);
+    private static readonly ProtonGameIdentity Game = ProtonGameCatalog.Acr;
 
     public static ACRProtonProcessContext? Find(string procRoot = "/proc")
     {

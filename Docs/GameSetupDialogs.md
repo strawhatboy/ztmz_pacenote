@@ -24,6 +24,12 @@ retry. Setup dialogs share the confirmation queue with native bridge injection.
   after installation and on manual checks.
 - WRCG's ambiguous telemetry assignments are not offered for automatic repair.
   Its existing forwarded-telemetry option leaves game settings unchanged.
+- A blocked telemetry port offers a replacement in both desktop hosts. The
+  shared coordinator selects an available port after confirmation, defers the
+  change while the game runs, and verifies the repaired configuration. Failure
+  restores the previous port and persists that rollback. If the user changes
+  the port before a deferred repair runs, that newer choice is preserved.
+  Failures on unrelated internal ports do not rewrite the game's UDP settings.
 
 Configuration checks do not establish that telemetry is arriving. Start a stage
 and inspect the home status after setup. RBR's provider remains Windows-only;

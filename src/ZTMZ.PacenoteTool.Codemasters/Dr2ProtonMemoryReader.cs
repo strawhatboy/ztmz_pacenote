@@ -2,8 +2,6 @@ using System;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base.Game;
@@ -47,22 +45,13 @@ internal sealed class Dr2ProtonMemoryReader : IDr2SupplementalReader
                         Path.GetDirectoryName(Dr2ProtonProtocol.RelayPath));
                     using var listener = new TcpListener(IPAddress.Loopback, 0);
                     listener.Start();
-                    var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                    var secret = ProtonRelayTransport.CreateToken();
                     using var process = context.Start(payload.RelayPath, ((IPEndPoint)listener.LocalEndpoint).Port, secret);
                     try
                     {
-                        using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
-                        startup.CancelAfter(TimeSpan.FromSeconds(45));
-                        var accept = AcceptAuthenticatedAsync(listener, secret, startup.Token);
-                        var exited = process.WaitForExitAsync(startup.Token);
-                        if (await Task.WhenAny(accept, exited) == exited && !startup.IsCancellationRequested)
-                        {
-                            startup.Cancel();
-                            try { using var unused = await accept; } catch (OperationCanceledException) { }
-                            throw new IOException($"DR2 relay exited before connecting ({process.ExitCode}).");
-                        }
-                        using var client = await accept;
-                        startup.Cancel(); listener.Stop();
+                        using var client = await ProtonRelayTransport.AcceptUntilExitAsync(
+                            deadline => AcceptAuthenticatedAsync(listener, secret, deadline), process, TimeSpan.FromSeconds(45), token);
+                        listener.Stop();
                         var stream = client.GetStream();
                         logger.Info("DR2 Proton supplemental reader connected.");
                         var previousError = "";
@@ -85,11 +74,7 @@ internal sealed class Dr2ProtonMemoryReader : IDr2SupplementalReader
                     finally
                     {
                         cache.Update(null);
-                        if (!process.HasExited)
-                        {
-                            try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3)); }
-                            catch (TimeoutException) { try { process.Kill(); } catch (InvalidOperationException) { } }
-                        }
+                        await ProtonRelayTransport.WaitForHelperExitAsync(process, TimeSpan.FromSeconds(3));
                     }
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
@@ -105,26 +90,10 @@ internal sealed class Dr2ProtonMemoryReader : IDr2SupplementalReader
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         finally { cache.Update(null); }
     }
-    internal static async Task<TcpClient> AcceptAuthenticatedAsync(TcpListener listener, string secret, CancellationToken token)
-    {
-        while (true)
-        {
-            var client = await listener.AcceptTcpClientAsync(token);
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-                timeout.CancelAfter(TimeSpan.FromSeconds(3));
-                var hello = await Dr2ProtonProtocol.ReadAsync(client.GetStream(), timeout.Token);
-                if (hello.Kind != "hello" || hello.Token is null || !CryptographicOperations.FixedTimeEquals(
-                    Encoding.UTF8.GetBytes(hello.Token), Encoding.UTF8.GetBytes(secret))) throw new InvalidDataException("DR2 relay authentication failed.");
-                client.NoDelay = true;
-                return client;
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or System.Text.Json.JsonException or OperationCanceledException)
-            { client.Dispose(); token.ThrowIfCancellationRequested(); }
-            catch { client.Dispose(); throw; }
-        }
-    }
+    internal static Task<TcpClient> AcceptAuthenticatedAsync(TcpListener listener, string secret, CancellationToken token) =>
+        ProtonRelayTransport.AcceptAuthenticatedAsync(listener, secret, Dr2ProtonProtocol.ReadAsync,
+            hello => hello.Kind == "hello", hello => hello.Token, token);
+
     internal Task Completion => worker;
     public void Dispose()
     {

@@ -12,7 +12,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
 
         public string Name => GameName;
         public static string GameName = "Dirt Rally 2.0";
-        public const uint SteamAppId = 690790;
+        public const uint SteamAppId = ProtonGameCatalog.DirtRally2SteamId;
         public uint SteamApplicationId => SteamAppId;
         public bool UseLivePacenotesOnly => false;
         public bool UseImmediateRaceCues => true;
@@ -29,7 +29,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
 
         public string Description { get; private set; } = "";
 
-        public string Executable => "dirtrally2";
+        public string Executable => ProtonGameCatalog.DirtRally2.Executable;
 
         public IGamePacenoteReader GamePacenoteReader { get; } = new BasePacenoteReader();
 

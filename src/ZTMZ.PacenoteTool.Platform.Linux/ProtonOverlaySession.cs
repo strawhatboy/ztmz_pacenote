@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Platform.Linux;
@@ -40,23 +39,12 @@ public sealed class ProtonOverlaySession : IAsyncDisposable
         payload = ProtonRelayPayload.Prepare(RelayPath, proton.GameRoot, Path.GetDirectoryName(RelayPath));
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var token = ProtonRelayTransport.CreateToken();
         helper = proton.Start(payload.RelayPath, ((IPEndPoint)listener.LocalEndpoint).Port, token);
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        // Reject unauthenticated loopback connections without consuming the helper's slot.
-        while (true)
-        {
-            var candidate = await listener.AcceptTcpClientAsync(deadline.Token).ConfigureAwait(false);
-            try
-            {
-                using var helloDeadline = CancellationTokenSource.CreateLinkedTokenSource(deadline.Token);
-                helloDeadline.CancelAfter(TimeSpan.FromSeconds(2));
-                var hello = await ProtonOverlayProtocol.ReadAsync(candidate.GetStream(), helloDeadline.Token).ConfigureAwait(false);
-                if (hello.Command == "hello" && hello.Token == token) { client = candidate; client.NoDelay = true; break; }
-            }
-            catch (Exception error) when (error is IOException or OperationCanceledException) { }
-            candidate.Dispose();
-        }
+        client = await ProtonRelayTransport.AcceptUntilExitAsync(
+            deadline => ProtonRelayTransport.AcceptAuthenticatedAsync(listener, token,
+                ProtonOverlayProtocol.ReadAsync, hello => hello.Command == "hello", hello => hello.Token, deadline),
+            helper, TimeSpan.FromSeconds(20), CancellationToken.None).ConfigureAwait(false);
         startSent = true;
         return await SendAsync(new("start") { Port = dashboardPort }).ConfigureAwait(false);
     }
@@ -90,8 +78,7 @@ public sealed class ProtonOverlaySession : IAsyncDisposable
             client?.Dispose(); client = null;
             if (helper is not null)
             {
-                try { await helper.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(6)).ConfigureAwait(false); }
-                catch (TimeoutException) { /* The helper has its own deadline and Stop cleanup. */ }
+                await ProtonRelayTransport.WaitForHelperExitAsync(helper, TimeSpan.FromSeconds(6), terminateOnTimeout: false).ConfigureAwait(false);
                 helper.Dispose(); helper = null;
             }
             payload?.Dispose(); payload = null;

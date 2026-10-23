@@ -23,6 +23,16 @@ localization files, Web Dashboard client and packages, fonts, pacenote icons,
 the default co-driver, and the default profile, then writes the AppImage under
 `artifacts/appimage/output`.
 
+Developer builds (`build/build-linux-avalonia.sh`) and AppImage packaging call
+the same `build/publish-linux-avalonia.sh` pipeline. It builds the Proton
+helpers, publishes Avalonia, stages the verified official pacenotes and checks
+`build/linux-payload.json`. AppImage packaging then adds release resources and
+desktop integration. Check an existing publish with:
+
+```bash
+python3 build/verify-linux-payload.py artifacts/avalonia-linux
+```
+
 The Windows x64 ACR bridge helpers are cross-compiled with MinGW-w64 on the
 build host and bundled for execution inside the game's Proton prefix. To reuse
 a bundle built on Windows or previously cross-compiled, set

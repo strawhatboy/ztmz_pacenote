@@ -9,12 +9,15 @@ public static class UdpPortFinder
     private const int FirstRecommendedPort = 30000;
     private const int LastRecommendedPort = 30999;
 
-    public static int FindAvailablePort(IPAddress ipAddress)
+    public static int FindAvailablePort(IPAddress ipAddress) => FindAvailablePort(ipAddress, null);
+
+    public static int FindAvailablePort(IPAddress ipAddress, int? excludedPort)
     {
         ArgumentNullException.ThrowIfNull(ipAddress);
 
         for (var port = FirstRecommendedPort; port <= LastRecommendedPort; port++)
         {
+            if (port == excludedPort) continue;
             using var client = new UdpClient(ipAddress.AddressFamily);
             client.Client.ExclusiveAddressUse = true;
 

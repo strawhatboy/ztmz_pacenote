@@ -43,11 +43,16 @@ Event parameter conversion preserves booleans, integer damage severity and the
 race-finish enum expected by Core. Stage events carry their current metadata
 before Core observes the event, including when ZTMZ attaches mid-stage.
 
-The Linux listener chooses an ephemeral loopback port and a random 192-bit
+The Linux listener chooses an ephemeral loopback port and a random 256-bit
 token. The helper authenticates first, receives the reader refresh rate, then
 initializes the shared reader and uses the shared Windows injection controller.
 The existing manifest/interface checks and per-build confirmation remain in
 place. The in-game dashboard is independent and uses the shared Proton renderer.
+
+ACR, KT, DR2 and the dashboard control relay share `ProtonJsonFraming` and
+`ProtonRelayTransport`. Each protocol retains its own schema, version and frame
+limit. Authentication rejects malformed clients and continues waiting for the
+real helper, with a deadline for each candidate connection.
 
 Messages are ordered through a bounded queue; overflow ends the session instead
 of accumulating stale calls. A receive monitor detects host exit even in menus.

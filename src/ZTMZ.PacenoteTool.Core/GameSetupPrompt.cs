@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Linq;
+using System.Net;
 using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Core;
@@ -10,6 +11,13 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
     public static bool CanRepair(PrerequisitesCheckResult result) => result.RepairAvailable ?? result.Code is
         PrerequisitesCheckResultCode.PORT_NOT_OPEN or PrerequisitesCheckResultCode.PORT_NOT_MATCH or
         PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL or PrerequisitesCheckResultCode.SETUP_REQUIRED;
+
+    public static bool CanSelectSafeUdpPort(IGame game, PrerequisitesCheckResult result) =>
+        result.RepairAvailable != false &&
+        result.Code is PrerequisitesCheckResultCode.PORT_ACCESS_DENIED or PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE &&
+        game.GameConfigurations.Values.OfType<UdpGameConfig>().FirstOrDefault() is { } udp &&
+        IPAddress.TryParse(udp.IPAddress, out _) &&
+        (result.Params?.FirstOrDefault() is not int blocked || blocked == udp.Port);
 
     public static string Instructions(IGame game, PrerequisitesCheckResult result, Func<string, string> text)
     {
@@ -45,10 +53,12 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
         else if (reason == "outdated-rally-bridge") message = text("game.beamng.bridge.setupBridgeUpdateRequired");
         if (!string.IsNullOrWhiteSpace(result.Msg)) message += "\n\n" + result.Msg;
         if (!string.IsNullOrWhiteSpace(result.SetupInstructionsKey)) message += "\n\n" + Instructions(game, result, text);
-        var repair = CanRepair(result);
+        var safePort = CanSelectSafeUdpPort(game, result);
+        var repair = CanRepair(result) || safePort;
         if (repair && game.IsRunning) message += "\n\n" + text("dialog.gameSetup.deferExplanation");
         return new(string.Format(text("dialog.gameSetup.title"), game.Name), message,
-            repair ? text(game.IsRunning ? "dialog.gameSetup.configureOnExit" : "dialog.gameSetup.configure") : null,
+            repair ? text(game.IsRunning ? "dialog.gameSetup.configureOnExit"
+                : safePort ? "exception.portAccessDenied.btn_useSafePort" : "dialog.gameSetup.configure") : null,
             result.Code == PrerequisitesCheckResultCode.PORT_NOT_MATCH);
     }
 }

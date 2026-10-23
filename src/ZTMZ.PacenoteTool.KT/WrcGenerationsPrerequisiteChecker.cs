@@ -9,7 +9,7 @@ public sealed class WrcGenerationsPrerequisiteChecker : IGamePrerequisiteChecker
     public WrcGenerationsPrerequisiteChecker() : this(GameDocumentsLocatorFactory.CreateDefault()) { }
     public WrcGenerationsPrerequisiteChecker(IGameDocumentsLocator locator) => this.locator = locator;
 
-    public string? FindSettingsFile() => locator.FindDocumentsDirectories(1953520)
+    public string? FindSettingsFile() => locator.FindDocumentsDirectories(ProtonGameCatalog.WrcGenerations.SteamId)
         .SelectMany(directory => new[] { "UserSettings.cfg", "UserSetting.cfg" }
             .Select(name => Path.Combine(directory, "My Games", "WRCG", name)))
         .FirstOrDefault(File.Exists);

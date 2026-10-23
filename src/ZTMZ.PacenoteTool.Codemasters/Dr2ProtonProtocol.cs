@@ -1,5 +1,4 @@
 using System;
-using System.Buffers.Binary;
 using System.IO;
 using System.Text.Json;
 using System.Threading;
@@ -24,30 +23,17 @@ internal sealed record Dr2ProtonFrame(string Kind)
 
 internal static class Dr2ProtonProtocol
 {
-    public static readonly ProtonGameIdentity Game = new("dr2", "dirtrally2", DirtRally2.SteamAppId);
+    public static readonly ProtonGameIdentity Game = ProtonGameCatalog.DirtRally2;
     public static string RelayPath => Path.Combine(Path.GetDirectoryName(typeof(DirtRally2).Assembly.Location)!,
         "DR2Proton", "ZTMZ.Dr2.ProtonRelay.exe");
     private const int MaximumPayload = 65536;
     private static readonly JsonSerializerOptions Options = new() { IncludeFields = true, MaxDepth = 24 };
-    public static async Task WriteAsync(Stream stream, Dr2ProtonFrame message, CancellationToken token)
-    {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(message, Options);
-        if (payload.Length > MaximumPayload) throw new InvalidDataException("DR2 relay frame is too large.");
-        var header = new byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(header, payload.Length);
-        await stream.WriteAsync(header, token);
-        await stream.WriteAsync(payload, token);
-    }
+    public static Task WriteAsync(Stream stream, Dr2ProtonFrame message, CancellationToken token) =>
+        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayload, Options, token);
+
     public static async Task<Dr2ProtonFrame> ReadAsync(Stream stream, CancellationToken token)
     {
-        var header = new byte[4];
-        await stream.ReadExactlyAsync(header, token);
-        var length = BinaryPrimitives.ReadInt32BigEndian(header);
-        if (length is <= 0 or > MaximumPayload) throw new InvalidDataException("Invalid DR2 relay frame length.");
-        var bytes = new byte[length];
-        await stream.ReadExactlyAsync(bytes, token);
-        var result = JsonSerializer.Deserialize<Dr2ProtonFrame>(bytes, Options)
-            ?? throw new InvalidDataException("Empty DR2 relay frame.");
+        var result = await ProtonJsonFraming.ReadAsync<Dr2ProtonFrame>(stream, MaximumPayload, Options, token).ConfigureAwait(false);
         if (result.Version != 1 || result.GameId != "dr2") throw new InvalidDataException("Unexpected DR2 relay identity or version.");
         return result;
     }

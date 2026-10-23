@@ -553,49 +553,9 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             if (IsGameInitializedFailed) {
                 _logger.Warn($"Game {game.Name} initialize failed. Code: {code}");
             }
-            var message = "";
-            bool showToast = false;
-
-            if (code == PrerequisitesCheckResultCode.PORT_ACCESS_DENIED) {
-                var blockedPort = parameters?.FirstOrDefault() ?? 0;
-                message = string.Format(I18NLoader.Instance["exception.portAccessDenied.msg"], blockedPort);
-                _ = Application.Current.Dispatcher.Invoke(async () =>
-                {
-                    var result = await new Wpf.Ui.Controls.MessageBox
-                    {
-                        Title = I18NLoader.Instance["exception.portAccessDenied.title"],
-                        Content = message,
-                        PrimaryButtonText = I18NLoader.Instance["exception.portAccessDenied.btn_useSafePort"],
-                        CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
-                    }.ShowDialogAsync();
-
-                    if (result == Wpf.Ui.Controls.MessageBoxResult.Primary)
-                    {
-                        var safePort = await configureSafeUdpPort(game);
-                        if (safePort.HasValue)
-                        {
-                            var repairedMessage = string.Format(
-                                I18NLoader.Instance["exception.portAccessDenied.fixed"],
-                                safePort.Value);
-                            GameInitializeFailureMessage = repairedMessage;
-                            InfoBarIsOpen = true;
-                            InfoBarMessage = repairedMessage;
-                            InfoBarSeverity = InfoBarSeverity.Informational;
-                        }
-                    }
-                });
-                showToast = true;
-            } else if (code != PrerequisitesCheckResultCode.PORT_NOT_MATCH || Config.Instance.WarnIfPortMismatch) {
+            if (code != PrerequisitesCheckResultCode.PORT_NOT_MATCH || Config.Instance.WarnIfPortMismatch)
                 _ = _gameSetup.RequestAsync(game, new() { Code = code, Params = parameters });
-            }
 
-            // Finally InfoBar closable issue was fixed in WPF-UI 3.0.0
-            if (code != PrerequisitesCheckResultCode.OK && !string.IsNullOrEmpty(message) && showToast) {
-                GameInitializeFailureMessage = message;
-                InfoBarIsOpen = true;
-                InfoBarMessage = message;
-                InfoBarSeverity = InfoBarSeverity.Warning;
-            }
         };
         _tool.onRaceBegin += (game) => { 
             IsRacing = true; 
@@ -762,66 +722,6 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
                 CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
             }.ShowDialogAsync();
         }).Task.Unwrap();
-
-    private async Task<bool> forceFixGame(IGame game) {
-        try {
-            Tool.ForceFixPrerequisite(game);
-            Config.Instance.SaveGameConfig(game);
-            RefreshGameSettingsFromConfiguration(game);
-            return true;
-        } catch (Exception e) {
-            _logger.Error(e, "Force fix failed.");
-            await new Wpf.Ui.Controls.MessageBox {
-                Title = I18NLoader.Instance["exception.forceFixError.title"],
-                Content = I18NLoader.Instance["exception.forceFixError.msg"] + e.Message,
-                CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
-            }.ShowDialogAsync();
-            return false;
-        }
-    }
-
-    private async Task<int?> configureSafeUdpPort(IGame game)
-    {
-        if (!game.GameConfigurations.TryGetValue(UdpGameConfig.Name, out var configuration) ||
-            configuration is not UdpGameConfig udpConfig ||
-            !IPAddress.TryParse(udpConfig.IPAddress, out var ipAddress))
-        {
-            _logger.Error("Cannot select a safe UDP port because game {0} has no valid UDP configuration.", game.Name);
-            return null;
-        }
-
-        var previousPort = udpConfig.Port;
-        try
-        {
-            var safePort = UdpPortFinder.FindAvailablePort(ipAddress);
-            udpConfig.Port = safePort;
-
-            if (!await forceFixGame(game))
-            {
-                udpConfig.Port = previousPort;
-                return null;
-            }
-
-            Config.Instance.SaveGameConfig(game);
-            RefreshGameSettingsFromConfiguration(game);
-            _logger.Info("Configured game {0} to use safe UDP port {1}.", game.Name, safePort);
-            IsGameInitializeInProgress = true;
-            IsGameRunning = await Tool.SetGame(game);
-            return safePort;
-        }
-        catch (Exception exception)
-        {
-            udpConfig.Port = previousPort;
-            _logger.Error(exception, "Failed to configure a safe UDP port for game {0}.", game.Name);
-            await new Wpf.Ui.Controls.MessageBox
-            {
-                Title = I18NLoader.Instance["exception.forceFixError.title"],
-                Content = I18NLoader.Instance["exception.forceFixError.msg"] + exception.Message,
-                CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
-            }.ShowDialogAsync();
-            return null;
-        }
-    }
 
     private void RefreshGameSettingsFromConfiguration(IGame game)
     {

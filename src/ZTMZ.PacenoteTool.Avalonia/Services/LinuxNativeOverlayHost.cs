@@ -30,8 +30,9 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private readonly string _staticAssetsRoot;
     private WebDashboardRuntimeController? _runtime;
     private LinuxOverlayWindow? _window;
-    private IGame? _attachedGame;
-    private int _attachedProcessId;
+    private readonly OverlaySessionCoordinator _session;
+    private IGame? _attachedGame => _session.Attachment?.Game;
+    private int _attachedProcessId => _session.Attachment?.ProcessId ?? 0;
     private Task? _startTask;
     private string _state = "Unavailable";
     private int _isInitializing;
@@ -46,7 +47,8 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private readonly Task _backendMonitor;
     private ProtonOverlaySession? _inGame;
     private int _inGamePid;
-    private int _attemptedPid;
+    private long _attemptedGeneration;
+    private long _inGameGeneration;
     private int _suppressWindow;
     private bool _inGameRendering;
     private string _backendStatusKey = "overlayBackend.windowActive";
@@ -60,17 +62,14 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         string staticAssetsRoot)
     {
         _tool = tool ?? throw new ArgumentNullException(nameof(tool));
+        _session = new(tool);
+        _session.Changed += OnSessionChanged;
         _dashboardPackagesPath = dashboardPackagesPath ??
             throw new ArgumentNullException(nameof(dashboardPackagesPath));
         _staticAssetsRoot = staticAssetsRoot ?? throw new ArgumentNullException(nameof(staticAssetsRoot));
 
         OverlayBackendSettings.ConfirmSelection = OverlayBackendDialogs.ConfirmAsync;
 
-        _tool.onRaceBegin += OnRaceBegin;
-        _tool.onRaceEnd += OnRaceEnd;
-        _tool.onGameEnded += OnGameEnded;
-        _tool.onGameUninitialized += OnGameUninitialized;
-        _tool.onGameStateChanged += OnGameStateChanged;
         OverlayBackendSettings.Changed += OnBackendChanged;
 
         RefreshDashboardAvailability();
@@ -87,6 +86,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
 
     private void OnBackendChanged()
     {
+        if (_session.Attachment is { } current) _session.Attach(current.Game, current.ProcessId, force: true);
         if (ProtonOverlaySession.Decide(OverlayBackendSettings.Requested, _attachedGame).CanAttachInGame)
         {
             Volatile.Write(ref _suppressWindow, 1);
@@ -114,20 +114,22 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         try
         {
             if (_disposed) return;
-            var game = _attachedGame;
-            var pid = _attachedProcessId;
+            var attachment = _session.Attachment;
+            var game = attachment?.Game;
+            var pid = attachment?.ProcessId ?? 0;
+            var generation = attachment?.Generation ?? 0;
             var decision = ProtonOverlaySession.Decide(OverlayBackendSettings.Requested, game);
             var wanted = Config.Instance.UI_ShowHud && decision.CanAttachInGame && game != null && pid != 0;
-            if (_inGame != null && (!wanted || pid != _inGamePid))
+            if (_inGame != null && (!wanted || pid != _inGamePid || generation != _inGameGeneration))
             {
                 var previous = _inGame;
                 _inGame = null;
                 _inGameRendering = false;
                 _renderDiagnostic = null;
-                try { await previous.DisposeAsync().ConfigureAwait(false); _attemptedPid = 0; }
+                try { await previous.DisposeAsync().ConfigureAwait(false); _attemptedGeneration = 0; }
                 catch { _stopUncertain = Directory.Exists($"/proc/{_inGamePid}"); throw; }
             }
-            if (_attemptedPid != pid && !_stopUncertain) _attemptedPid = 0;
+            if (_attemptedGeneration != generation && !_stopUncertain) _attemptedGeneration = 0;
             if (_stopUncertain && !Directory.Exists($"/proc/{_inGamePid}")) _stopUncertain = false;
             if (_stopUncertain) { _backendStatusKey = "overlayBackend.loadFailed"; return; }
             Volatile.Write(ref _suppressWindow, wanted ? 1 : 0);
@@ -143,17 +145,18 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             if (runtime is not { Status.IsRunning: true }) return;
             if (_inGame == null)
             {
-                if (_attemptedPid == pid) return;
+                if (_attemptedGeneration == generation) return;
                 if (!ProtonOverlaySession.IsGameReady(game!))
                 {
                     _backendStatusKey = "overlayBackend.waitingForRenderer";
                     return;
                 }
-                _attemptedPid = pid;
+                _attemptedGeneration = generation;
                 _backendStatusKey = "overlayBackend.waitingForRenderer";
                 var session = new ProtonOverlaySession();
                 _inGame = session;
                 _inGamePid = pid;
+                _inGameGeneration = generation;
                 var hidden = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 Dispatcher.UIThread.Post(() =>
                 {
@@ -163,6 +166,13 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
                 // Shutdown may stop the dispatcher before it handles this post.
                 await hidden.Task.WaitAsync(_backendStop.Token).ConfigureAwait(false);
                 await session.StartAsync(game!, runtime.Status.Port).ConfigureAwait(false);
+                if (!_session.IsCurrent(game!, pid, generation))
+                {
+                    _inGame = null;
+                    await session.DisposeAsync().ConfigureAwait(false);
+                    _attemptedGeneration = 0;
+                    return;
+                }
                 _waitingForFramesSince = DateTime.UtcNow;
                 Logger.Info("Proton in-game dashboard attached to {0} (Linux PID {1}).", game!.Name, pid);
             }
@@ -321,39 +331,10 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         RaiseChanged();
     }
 
-    public void HandleActivityChanged(GameActivitySessionChange change)
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    public void HandleActivityChanged(GameActivitySessionChange change) =>
+        _session.HandleActivityChanged(change, (game, pid) => _session.Attach(game, pid));
 
-        if (change.Kind == GameActivityChangeKind.Started &&
-            change.SessionActivated &&
-            ReferenceEquals(change.CurrentGame, change.Activity.Game))
-        {
-            _attachedGame = change.Activity.Game;
-            _attachedProcessId = change.Activity.ProcessId;
-            SetStageActive(GameStateStageActivity.IsActive(_attachedGame.GameDataReader.GameState));
-            return;
-        }
-
-        if (change.Kind == GameActivityChangeKind.Stopped && change.SessionActivated)
-        {
-            if (change.CurrentActivity is { } fallback && change.CurrentGame != null)
-            {
-                _attachedGame = fallback.Game;
-                _attachedProcessId = fallback.ProcessId;
-                SetStageActive(GameStateStageActivity.IsActive(_attachedGame.GameDataReader.GameState));
-            }
-            else
-            {
-                _attachedGame = null;
-                _attachedProcessId = 0;
-                SetStageActive(false);
-            }
-        }
-    }
+    private void OnSessionChanged() => SetStageActive(_session.IsStageActive);
 
     private void EnsureStarted()
     {
@@ -501,12 +482,11 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
 
     private void ApplyWindowVisibility()
     {
-        var visible = !_disposed &&
-            Volatile.Read(ref _suppressWindow) == 0 &&
-            Config.Instance.UI_ShowHud &&
-            Volatile.Read(ref _stageActive) != 0 &&
-            Volatile.Read(ref _windowReady) != 0 &&
-            Volatile.Read(ref _hasOverlayDashboards) != 0;
+        var visibility = OverlayVisibilityPolicy.Resolve(
+            !_disposed && Volatile.Read(ref _windowReady) != 0, false,
+            Config.Instance.UI_ShowHud, Volatile.Read(ref _stageActive) != 0,
+            Volatile.Read(ref _hasOverlayDashboards) != 0);
+        var visible = Volatile.Read(ref _suppressWindow) == 0 && visibility.IsVisible;
         SetWindowVisible(visible);
         if (visible)
         {
@@ -541,47 +521,6 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             EnsureStarted();
         }
         ApplyWindowVisibility();
-    }
-
-    private void OnRaceBegin(IGame game)
-    {
-        if (ReferenceEquals(_attachedGame, game))
-        {
-            SetStageActive(true);
-        }
-    }
-
-    private void OnRaceEnd(IGame game)
-    {
-        if (ReferenceEquals(_attachedGame, game))
-        {
-            SetStageActive(false);
-        }
-    }
-
-    private void OnGameEnded(IGame game)
-    {
-        if (ReferenceEquals(_attachedGame, game))
-        {
-            _attachedGame = null;
-            SetStageActive(false);
-        }
-    }
-
-    private void OnGameUninitialized(IGame game)
-    {
-        if (ReferenceEquals(_attachedGame, game))
-        {
-            SetStageActive(false);
-        }
-    }
-
-    private void OnGameStateChanged(IGame game, GameStateChangeEvent state)
-    {
-        if (ReferenceEquals(_attachedGame, game))
-        {
-            SetStageActive(GameStateStageActivity.IsActive(state.NewGameState));
-        }
     }
 
     private void RefreshDashboardAvailability()
@@ -677,11 +616,8 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             catch (Exception error) { Logger.Error(error, "Stopping Proton dashboard during shutdown failed."); }
             finally { _inGame = null; _backendGate.Release(); }
         }).GetAwaiter().GetResult();
-        _tool.onRaceBegin -= OnRaceBegin;
-        _tool.onRaceEnd -= OnRaceEnd;
-        _tool.onGameEnded -= OnGameEnded;
-        _tool.onGameUninitialized -= OnGameUninitialized;
-        _tool.onGameStateChanged -= OnGameStateChanged;
+        _session.Changed -= OnSessionChanged;
+        _session.Dispose();
         StopInfrastructure();
     }
 }

@@ -156,6 +156,62 @@ public class GameSetupTests
         }
         finally { Directory.Delete(root, true); }
     }
+    [Fact]
+    public async Task SafePortRepairIsDeferredSharedAndDoesNotOverwriteANewerChoice()
+    {
+        var game = new DirtRally2 { IsRunning = true };
+        var udp = (UdpGameConfig)game.GameConfigurations[UdpGameConfig.Name];
+        var previous = udp.Port;
+        var writes = new List<int>();
+        using var setup = new GameSetupCoordinator(_ => Ready(), _ => writes.Add(udp.Port),
+            (prompt, _) => { Assert.NotNull(prompt.ActionLabel); return Task.FromResult(true); },
+            _ => Task.CompletedTask, Text, (_, old) => old + 1);
+        await setup.RequestAsync(game, new() { Code = PrerequisitesCheckResultCode.PORT_ACCESS_DENIED, Params = [previous] });
+        Assert.Empty(writes);
+        game.IsRunning = false;
+        await setup.GameStoppedAsync(game);
+        Assert.Equal(previous + 1, Assert.Single(writes));
+        game.IsRunning = true;
+        await setup.RequestAsync(game, new() { Code = PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE, Params = [udp.Port] });
+        udp.Port = previous + 5; // User changed the setting after approving the deferred action.
+        game.IsRunning = false;
+        await setup.GameStoppedAsync(game);
+        Assert.Single(writes);
+        Assert.Equal(previous + 5, udp.Port);
+    }
+
+    [Fact]
+    public async Task FailedSafePortWriteRollsBackAndCancellationNeverWrites()
+    {
+        var game = new DirtRally2();
+        var udp = (UdpGameConfig)game.GameConfigurations[UdpGameConfig.Name];
+        var previous = udp.Port;
+        var writes = new List<int>();
+        var messages = new List<GameSetupPrompt>();
+        bool approve = false;
+        using var setup = new GameSetupCoordinator(_ => Ready(), _ =>
+        {
+            writes.Add(udp.Port);
+            if (udp.Port != previous) throw new IOException("write failed");
+        }, (_, _) => Task.FromResult(approve), message => { messages.Add(message); return Task.CompletedTask; }, Text, (_, old) => old + 1);
+        var failure = new PrerequisitesCheckResult { Code = PrerequisitesCheckResultCode.PORT_ACCESS_DENIED, Params = [previous] };
+        await setup.RequestAsync(game, failure);
+        Assert.Empty(writes);
+        approve = true;
+        await setup.RequestAsync(game, failure, manual: true);
+        Assert.Equal(new[] { previous + 1, previous }, writes);
+        Assert.Equal(previous, udp.Port);
+        Assert.Contains("forceFixError", Assert.Single(messages).Title);
+    }
+
+    [Fact]
+    public void BindFailureForAnotherPortCannotRewriteTelemetrySettings()
+    {
+        var game = new DirtRally2();
+        Assert.Null(GameSetupPrompt.Create(game, new()
+        { Code = PrerequisitesCheckResultCode.PORT_ACCESS_DENIED, Params = [44445] }, Text).ActionLabel);
+    }
+
     private sealed class Documents(string root) : IGameDocumentsLocator
     { public IReadOnlyList<string> FindDocumentsDirectories(uint id) => [root]; }
 }

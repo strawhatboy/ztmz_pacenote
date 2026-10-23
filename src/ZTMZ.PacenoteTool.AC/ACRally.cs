@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
@@ -22,7 +22,7 @@ public class ACRally : IGame, ISteamGameIdentity, ILocalGameBridgeControl, IGame
 
     public string ImageUri { get; } = "pack://application:,,,/ZTMZ.PacenoteTool.AC;component/acr.jpg";
 
-    public string Executable => "acr";
+    public string Executable => ProtonGameCatalog.Acr.Executable;
 
     private readonly IGameDataReader _gameDataReader = OperatingSystem.IsWindows()
         ? new ACRGameDataReader()
@@ -60,7 +60,7 @@ public class ACRally : IGame, ISteamGameIdentity, ILocalGameBridgeControl, IGame
 
     public int Order => 4000;
 
-    public uint SteamApplicationId => 3917090;
+    public uint SteamApplicationId => ProtonGameCatalog.Acr.SteamId;
 
 
     public event Action<int, string>? onCustomMessage;

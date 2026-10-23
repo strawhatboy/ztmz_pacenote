@@ -49,6 +49,36 @@ public class WebDashboardGameSessionBridgeTests
         finally { game.IsInitialized = false; }
     }
 
+    [Fact]
+    public void BothRenderersReceiveExistingReplayAndClearItOnGameExit()
+    {
+        var game = new RunningGame();
+        game.Reader.CurrentGameData = new() { Time = 55, LapTime = 55, LapDistance = 500, TrackLength = 1000, CompletionRate = .5f };
+        using var tool = new ZTMZPacenoteTool();
+        using var dashboard = new WebDashboardRuntime();
+        try
+        {
+            tool.ActivateGame(game);
+            tool.BestLocalReplay = new() { finish_time = 100, track_length = 1000 };
+            tool.BestLocalReplayDetailsPerCheckpoints = [new()];
+            tool.BestLocalReplayDetailsPerTimes = [new() { time = 0, distance = 0 }, new() { time = 100, distance = 1000 }];
+            using var web = new WebDashboardGameSessionBridge(tool, dashboard);
+            var native = new GameContext();
+            using var session = new DashboardGameSessionContext(tool, native, (_, _) => { });
+            Assert.True(web.Context.LocalReplayValid);
+            Assert.True(web.Context.LocalReplayComparison.Valid);
+            Assert.Equal(5f, web.Context.LocalReplayComparison.DeltaAtCurrentProgress);
+            Assert.Equal(web.Context.LocalReplayComparison.DeltaAtCurrentProgress, native.LocalReplayComparison.DeltaAtCurrentProgress);
+            Assert.Equal(100f, native.LocalReplayFinishTime);
+            ToolEventTestSource.Raise(tool, "onGameUninitialized", game);
+            Assert.False(web.Context.LocalReplayValid);
+            Assert.False(native.LocalReplayValid);
+            Assert.False(web.Context.LocalReplayComparison.Valid);
+            Assert.Empty(native.LocalReplayDetailsPerTimes);
+        }
+        finally { game.IsInitialized = false; }
+    }
+
     // Already initialized to model a stage whose startup events predate the dashboard.
     private sealed class RunningGame : IGame
     {

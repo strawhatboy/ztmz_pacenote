@@ -13,9 +13,9 @@ public sealed class Wrc7Config : IGameConfig
 public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProviders, IGamePacenoteSourcePolicy, ILocalGameBridgeControl
 {
     public string Name => "WRC 7";
-    public string Executable => "WRC7";
+    public string Executable => ProtonGameCatalog.Wrc7.Executable;
     public string WindowTitle => "WRC7";
-    public uint SteamApplicationId => 621830;
+    public uint SteamApplicationId => ProtonGameCatalog.Wrc7.SteamId;
     public string Description => I18NLoader.Instance["game.wrc7.description"];
     public string ImageUri => new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Games", "wrc7.jpg")).AbsoluteUri;
     public int Order => 4007;

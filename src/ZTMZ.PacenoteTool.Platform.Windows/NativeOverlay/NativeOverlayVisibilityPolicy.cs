@@ -23,29 +23,9 @@ namespace ZTMZ.PacenoteTool.UI.Windows
             bool isStageActive,
             bool hasNativeDashboard)
         {
-            if (!isPreviewActive && !isNativeHudEnabled)
-            {
-                return new NativeOverlayStatus(NativeOverlayState.Disabled, false);
-            }
-
-            if (!hasNativeDashboard)
-            {
-                return new NativeOverlayStatus(NativeOverlayState.NoDashboard, false);
-            }
-
-            if (!isOverlayReady)
-            {
-                return new NativeOverlayStatus(NativeOverlayState.Unavailable, false);
-            }
-
-            if (isPreviewActive)
-            {
-                return new NativeOverlayStatus(NativeOverlayState.Preview, true);
-            }
-
-            return isStageActive
-                ? new NativeOverlayStatus(NativeOverlayState.Active, true)
-                : new NativeOverlayStatus(NativeOverlayState.Ready, false);
+            var result = ZTMZ.PacenoteTool.Base.Game.OverlayVisibilityPolicy.Resolve(
+                isOverlayReady, isPreviewActive, isNativeHudEnabled, isStageActive, hasNativeDashboard);
+            return new NativeOverlayStatus(System.Enum.Parse<NativeOverlayState>(result.State), result.IsVisible);
         }
     }
 }

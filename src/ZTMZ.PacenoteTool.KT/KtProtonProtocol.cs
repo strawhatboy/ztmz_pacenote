@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Text.Json;
 using ZTMZ.PacenoteTool.Base.Game;
 
@@ -28,26 +27,12 @@ internal static class KtProtonProtocol
     internal const int MaximumPayload = 1024 * 1024;
     private static readonly JsonSerializerOptions Options = new() { IncludeFields = true, MaxDepth = 32 };
 
-    public static async Task WriteAsync(Stream stream, KtProtonMessage message, CancellationToken token)
-    {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(message, Options);
-        if (payload.Length > MaximumPayload) throw new InvalidDataException("KT relay frame is too large.");
-        var header = new byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(header, payload.Length);
-        await stream.WriteAsync(header, token);
-        await stream.WriteAsync(payload, token);
-    }
+    public static Task WriteAsync(Stream stream, KtProtonMessage message, CancellationToken token) =>
+        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayload, Options, token);
 
     public static async Task<KtProtonMessage> ReadAsync(Stream stream, CancellationToken token)
     {
-        var header = new byte[4];
-        await stream.ReadExactlyAsync(header, token);
-        var length = BinaryPrimitives.ReadInt32BigEndian(header);
-        if (length is <= 0 or > MaximumPayload) throw new InvalidDataException("Invalid KT relay frame length.");
-        var payload = new byte[length];
-        await stream.ReadExactlyAsync(payload, token);
-        var message = JsonSerializer.Deserialize<KtProtonMessage>(payload, Options)
-            ?? throw new InvalidDataException("Empty KT relay message.");
+        var message = await ProtonJsonFraming.ReadAsync<KtProtonMessage>(stream, MaximumPayload, Options, token).ConfigureAwait(false);
         if (message.Version != 1) throw new InvalidDataException("Unsupported KT relay protocol.");
         return message;
     }

@@ -2,11 +2,7 @@
 set -euo pipefail
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 output="${1:-$repo_root/artifacts/acr-reader-proton}"
-if [[ -z "${DOTNET:-}" ]] && ! command -v dotnet >/dev/null && [[ -x "$repo_root/artifacts/tooling/dotnet/dotnet" ]]; then
-    export DOTNET="$repo_root/artifacts/tooling/dotnet/dotnet"
-    export DOTNET_CLI_HOME="$repo_root/artifacts/tooling/dotnet-home"
-    export NUGET_PACKAGES="$repo_root/artifacts/tooling/nuget"
-fi
+source "$repo_root/build/dotnet-env.sh"
 native="${ZTMZ_ACR_BRIDGE_SOURCE:-$repo_root/artifacts/acr-proton}"
 if [[ -z "${ZTMZ_ACR_BRIDGE_SOURCE:-}" ]]; then
     bash "$repo_root/tools/ACRPacenoteTrace/build-internal.sh" "$native"

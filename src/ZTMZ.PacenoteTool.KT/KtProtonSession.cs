@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
-using System.Security.Cryptography;
 using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.KT;
@@ -37,22 +36,12 @@ internal sealed class KtProtonSession(KtProtonGame game) : IDisposable
                 using var payload = context.PrepareRelay(KtProtonGame.RelayPath);
                 using var listener = new TcpListener(IPAddress.Loopback, 0);
                 listener.Start();
-                var secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                var secret = ProtonRelayTransport.CreateToken();
                 using var process = context.Start(payload.RelayPath, ((IPEndPoint)listener.LocalEndpoint).Port, secret);
                 try
                 {
-                    using var startup = CancellationTokenSource.CreateLinkedTokenSource(token);
-                    startup.CancelAfter(TimeSpan.FromSeconds(45));
-                    var accept = AcceptAuthenticatedAsync(listener, secret, startup.Token, game.Id);
-                    var exited = process.WaitForExitAsync(startup.Token);
-                    if (await Task.WhenAny(accept, exited) == exited && !startup.IsCancellationRequested)
-                    {
-                        startup.Cancel();
-                        try { using var unused = await accept; } catch (OperationCanceledException) { }
-                        throw new IOException($"KT relay exited before connecting (exit code {process.ExitCode}). See the application log.");
-                    }
-                    using var client = await accept;
-                    startup.Cancel();
+                    using var client = await ProtonRelayTransport.AcceptUntilExitAsync(
+                        deadline => AcceptAuthenticatedAsync(listener, secret, deadline, game.Id), process, TimeSpan.FromSeconds(45), token);
                     listener.Stop();
                     var connection = client.GetStream();
                     await KtProtonProtocol.WriteAsync(connection, new("configure") { GameId = game.Id, Vocabulary = vocabulary.ToArray() }, token);
@@ -102,11 +91,7 @@ internal sealed class KtProtonSession(KtProtonGame game) : IDisposable
                 {
                     // Closing the TCP connection asks the relay to stop. Kill only
                     // our own runner if it fails to exit; never kill the game tree.
-                    if (!process.HasExited)
-                    {
-                        try { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3)); }
-                        catch (TimeoutException) { try { process.Kill(); } catch (InvalidOperationException) { } }
-                    }
+                    await ProtonRelayTransport.WaitForHelperExitAsync(process, TimeSpan.FromSeconds(3));
                 }
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
@@ -131,30 +116,9 @@ internal sealed class KtProtonSession(KtProtonGame game) : IDisposable
         }
     }
 
-    internal static async Task<TcpClient> AcceptAuthenticatedAsync(TcpListener listener, string secret, CancellationToken token, string? expectedGameId = null)
-    {
-        while (true)
-        {
-            var client = await listener.AcceptTcpClientAsync(token);
-            try
-            {
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-                timeout.CancelAfter(TimeSpan.FromSeconds(3));
-                var hello = await KtProtonProtocol.ReadAsync(client.GetStream(), timeout.Token);
-                if (hello.Kind != "hello" || (expectedGameId is not null && hello.GameId != expectedGameId) || hello.Token is null ||
-                    !CryptographicOperations.FixedTimeEquals(System.Text.Encoding.UTF8.GetBytes(hello.Token), System.Text.Encoding.UTF8.GetBytes(secret)))
-                    throw new InvalidDataException("KT relay authentication failed.");
-                client.NoDelay = true;
-                return client;
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or OperationCanceledException or System.Text.Json.JsonException)
-            {
-                client.Dispose();
-                token.ThrowIfCancellationRequested();
-            }
-            catch { client.Dispose(); throw; }
-        }
-    }
+    internal static Task<TcpClient> AcceptAuthenticatedAsync(TcpListener listener, string secret, CancellationToken token, string? expectedGameId = null) =>
+        ProtonRelayTransport.AcceptAuthenticatedAsync(listener, secret, KtProtonProtocol.ReadAsync,
+            hello => hello.Kind == "hello" && (expectedGameId is null || hello.GameId == expectedGameId), hello => hello.Token, token);
 
     public async Task<GameIntegrationActionResult> InjectAsync(CancellationToken token)
     {

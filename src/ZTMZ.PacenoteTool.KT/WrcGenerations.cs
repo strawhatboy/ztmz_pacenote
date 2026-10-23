@@ -9,8 +9,8 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public string WindowTitle => "WRCG";
     public string Description => I18NLoader.Instance["game.wrcg.description"];
     public string ImageUri => new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Games", "wrcg.jpg")).AbsoluteUri;
-    public string Executable => "WRCG";
-    public uint SteamApplicationId => 1953520;
+    public string Executable => ProtonGameCatalog.WrcGenerations.Executable;
+    public uint SteamApplicationId => ProtonGameCatalog.WrcGenerations.SteamId;
     public int Order => 4100;
     public bool UseLivePacenotesOnly => true;
     public bool AllowLivePacenotesBeforeGo => true;

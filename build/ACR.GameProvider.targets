@@ -3,7 +3,11 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="StageACRGameProvider" AfterTargets="Build">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);TargetFramework=net10.0-windows">
+    <PropertyGroup>
+      <_ACRProviderTargetFramework Condition="'$(OS)' == 'Windows_NT'">net10.0-windows</_ACRProviderTargetFramework>
+      <_ACRProviderTargetFramework Condition="'$(OS)' != 'Windows_NT'">net10.0</_ACRProviderTargetFramework>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" Targets="GetTargetPath" RemoveProperties="RuntimeIdentifier;SelfContained" Properties="Configuration=$(Configuration);TargetFramework=$(_ACRProviderTargetFramework)">
       <Output TaskParameter="TargetOutputs" ItemName="ACRProviderAssembly" />
     </MSBuild>
     <ItemGroup>
