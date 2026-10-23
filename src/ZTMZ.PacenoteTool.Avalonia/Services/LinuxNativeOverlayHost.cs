@@ -312,8 +312,8 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         RefreshDashboardAvailability();
         if (Config.Instance.UI_ShowHud)
         {
-            // Keep the window and URL stable. Recreating it races stage events and
-            // late browser callbacks; WebSocket clients reconnect to the reloaded server.
+            // Refresh the scene in place for both browser and in-game clients.
+            // Restarting the server here also stalls the Proton control heartbeat.
             lock (_sync) _runtime?.Reload();
             EnsureStarted();
             ApplyWindowVisibility();

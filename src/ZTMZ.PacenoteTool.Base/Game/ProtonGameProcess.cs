@@ -21,9 +21,11 @@ public sealed record ProtonGameProcess(string Proton, string CompatData, IReadOn
             {
                 var arguments = ReadArguments(Path.Combine(directory, "cmdline"));
                 var name = File.ReadAllText(Path.Combine(directory, "comm")).Trim();
-                // Launchers also contain the game executable in their arguments. Wait for the actual
-                // Wine game process before joining its runtime or offering injection.
-                if (!game.MatchesExecutable(name)) continue;
+                // Games can rename their main thread (WRCG uses "Kt-Main" during
+                // a stage), which also changes /proc/PID/comm. Wine retains the
+                // executable in argv[0]. Do not match later launcher arguments.
+                if (!game.MatchesExecutable(name) &&
+                    !(arguments.Length > 0 && game.MatchesExecutable(arguments[0]))) continue;
                 var environment = ReadArguments(Path.Combine(directory, "environ"))
                     .Select(value => value.Split('=', 2)).Where(parts => parts.Length == 2)
                     .ToDictionary(parts => parts[0], parts => parts[1], StringComparer.Ordinal);

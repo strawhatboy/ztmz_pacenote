@@ -25,6 +25,9 @@ public sealed class WebDashboardDefinition
         () => DashboardOutputTarget.None;
     public Func<IReadOnlyDictionary<string, object>> SettingsProvider { get; init; } =
         () => new Dictionary<string, object>();
+    // Catalog-backed definitions refresh their settings snapshot in place. WPF
+    // definitions already read live providers and need no reload callback.
+    public Action? ReloadConfiguration { get; init; }
 
     public DashboardOutputTarget GetOutputTarget() => OutputTargetProvider();
 

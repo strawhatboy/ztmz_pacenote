@@ -13,6 +13,99 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public sealed class WebDashboardRuntimeTest
 {
+    [Theory]
+    [InlineData(DashboardOutputTarget.Overlay)]
+    [InlineData(DashboardOutputTarget.Web)]
+    public async Task WidgetTogglesAndSettingsKeepTheConnectedClientAndOtherDashboards(DashboardOutputTarget target)
+    {
+        using var files = new TemporaryDashboardFiles();
+        var gauges = $"gauges-{Guid.NewGuid():N}";
+        var damage = $"damage-{Guid.NewGuid():N}";
+        files.CreateDashboard(gauges);
+        files.CreateDashboard(damage);
+        Config.Instance.SetDashboardOutputTarget(gauges, target);
+        Config.Instance.SetDashboardOutputTarget(damage, DashboardOutputTarget.None);
+        using var runtime = new WebDashboardRuntime();
+        using var tool = new ZTMZPacenoteTool();
+        using var controller = new WebDashboardRuntimeController(tool,
+            new(files.DashboardsPath, files.RootPath, SupportsNativeOverlay: true,
+                OutputTarget: target, LoopbackOnly: true), runtime);
+        var port = GetAvailablePort();
+        controller.Configure(true, port, 60);
+        var gaugeId = runtime.Dashboards.Select((d, i) => (d, i)).Single(p => p.d.Id == gauges).i;
+        var damageId = runtime.Dashboards.Select((d, i) => (d, i)).Single(p => p.d.Id == damage).i;
+        using var socket = new ClientWebSocket();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try
+        {
+            await socket.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/ws"), timeout.Token);
+            await socket.SendAsync(Encoding.UTF8.GetBytes("{\"type\":\"browserLuaCapabilities\",\"supported\":true}"),
+                WebSocketMessageType.Text, true, timeout.Token);
+            long revision = 0;
+            foreach (var (enabled, value) in new[] { (false, 73), (true, 73), (false, 73), (true, 73), (true, 99) })
+            {
+                Config.Instance.SetDashboardOutputTarget(damage, enabled ? target : DashboardOutputTarget.None);
+                File.WriteAllText(Path.Combine(files.DashboardsPath, damage, Constants.FILE_USER_SETTINGS),
+                    JsonSerializer.Serialize(new { PropertyValue = new[] { value } }));
+                var before = runtime.GetDiagnostics().RenderedFrameCount;
+                await Task.Run(controller.Reload).WaitAsync(timeout.Token);
+                Assert.Equal(port, controller.Status.Port);
+                Assert.True(runtime.GetDiagnostics().RenderedFrameCount >= before);
+                using var scene = await ReadNextSceneAsync(revision);
+                revision = scene.RootElement.GetProperty("sceneRevision").GetInt64();
+                var widgets = scene.RootElement.GetProperty("dashboards").EnumerateArray().ToArray();
+                Assert.Contains(widgets, d => d.GetProperty("id").GetInt32() == gaugeId);
+                Assert.Equal(enabled ? 2 : 1, widgets.Length);
+                if (enabled)
+                    Assert.Equal(value, widgets.Single(d => d.GetProperty("id").GetInt32() == damageId)
+                        .GetProperty("settings").GetProperty("test.value").GetInt32());
+                Assert.Equal(WebSocketState.Open, socket.State);
+                Assert.Equal(1, runtime.ClientCount);
+            }
+
+            using var http = new HttpClient();
+            using var package = JsonDocument.Parse(await http.GetStringAsync($"http://127.0.0.1:{port}/api/dashboard/{damageId}"));
+            Assert.Equal(99, package.RootElement.GetProperty("settings").GetProperty("test.value").GetInt32());
+
+            async Task<JsonDocument> ReadNextSceneAsync(long after)
+            {
+                while (true)
+                {
+                    using var bytes = new MemoryStream();
+                    var buffer = new byte[4096];
+                    WebSocketReceiveResult part;
+                    do
+                    {
+                        var receive = socket.ReceiveAsync(new ArraySegment<byte>(buffer), timeout.Token);
+                        while (!receive.IsCompleted)
+                        {
+                            await runtime.PublishTelemetryAsync(default, new GameContext { TrackName = "Current stage" });
+                            await Task.WhenAny(receive, Task.Delay(20, timeout.Token));
+                            timeout.Token.ThrowIfCancellationRequested();
+                        }
+                        part = await receive;
+                        Assert.Equal(WebSocketMessageType.Text, part.MessageType);
+                        bytes.Write(buffer, 0, part.Count);
+                    } while (!part.EndOfMessage);
+                    var message = JsonDocument.Parse(bytes.ToArray());
+                    if (message.RootElement.TryGetProperty("dashboards", out _) &&
+                        message.RootElement.GetProperty("sceneRevision").GetInt64() > after)
+                    {
+                        Assert.Equal("Current stage", message.RootElement.GetProperty("context").GetProperty("TrackName").GetString());
+                        return message;
+                    }
+                    message.Dispose();
+                }
+            }
+        }
+        finally
+        {
+            socket.Abort();
+            Config.Instance.SetDashboardOutputTarget(gauges, DashboardOutputTarget.None);
+            Config.Instance.SetDashboardOutputTarget(damage, DashboardOutputTarget.None);
+        }
+    }
+
     [Fact]
     public async Task PrivateOverlayRuntimeSurvivesWebStopAndSendsEmptyScenes()
     {

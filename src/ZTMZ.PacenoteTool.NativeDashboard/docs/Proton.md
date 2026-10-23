@@ -26,6 +26,19 @@ the current target, a connected dashboard client, and an active stage.
 Both Avalonia hosts use the same mode-selection confirmation dialog. Declining
 keeps the external overlay; accepting saves the in-game preference.
 
+Widget output/settings changes refresh catalog snapshots in place. The shared
+Web Dashboard scene-revision protocol updates the browser and native clients
+without restarting their server, resetting package IDs or rebuilding the active
+game context. Restarting the server on a damage-widget toggle previously stalled
+the Proton control heartbeat until its helper timed out and stopped the HUD.
+Regression tests keep one WebSocket connected across repeated off/on toggles and
+settings changes for both overlay and web output.
+
+Proton process discovery accepts the actual executable in `argv[0]` when a game
+renames its main thread (`Kt-Main` in WRCG during a stage). Launcher arguments
+after `argv[0]` are not executable identity; Steam app ID and prefix checks still
+apply. This allows an app restart to reconnect without restarting the game.
+
 The external X11 overlay sets an empty input shape on the window and its native
 children and applies `override_redirect` before mapping. This avoids Plasma's
 activation grab intercepting clicks even when pointer hover passes through.

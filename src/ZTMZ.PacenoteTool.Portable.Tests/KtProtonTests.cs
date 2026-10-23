@@ -46,8 +46,12 @@ public sealed class KtProtonTests
             Assert.Equal(Path.Combine(root, "wrc7", "proton"), ProtonGameProcess.Find(root, KtProtonGame.Wrc7)!.Proton);
             File.WriteAllText(Path.Combine(root, "101", "environ"), $"STEAM_COMPAT_DATA_PATH={root}\0SteamAppId=621830\0");
             Assert.Null(ProtonGameProcess.Find(root, KtProtonGame.Wrc9));
-            // Launch arguments alone cannot masquerade as an initialized game.
+            // A running game can rename its main thread after entering a stage.
+            File.WriteAllText(Path.Combine(root, "102", "comm"), "Kt-Main");
+            Assert.Equal(102, ProtonGameProcess.Find(root, KtProtonGame.Generations)!.ProcessId);
+            // Later launcher arguments cannot masquerade as the actual executable.
             File.WriteAllText(Path.Combine(root, "102", "comm"), "python3");
+            File.WriteAllText(Path.Combine(root, "102", "cmdline"), $"python3\0{root}/wrcg/proton\0run\0WRCG.exe\0");
             Assert.Null(ProtonGameProcess.Find(root, KtProtonGame.Generations));
         }
         finally { Directory.Delete(root, true); }
