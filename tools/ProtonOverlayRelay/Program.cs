@@ -17,12 +17,19 @@ await connection.ConnectAsync(IPAddress.Loopback, port, startup.Token);
 var stream = connection.GetStream();
 await ProtonOverlayProtocol.WriteAsync(stream, new("hello") { Token = args[2] }, startup.Token);
 var control = new InGameOverlayControlClient(process);
+var windows = new InGameOverlayWindowTracker(() =>
+{
+    process.Refresh();
+    if (process.HasExited) throw new InvalidOperationException("The game exited while waiting for its window.");
+    return GameWindow.Find(process.Id);
+});
+int dashboardPort = 0;
 bool ownsRenderer = false;
 try
 {
     while (!process.HasExited)
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var request = await ProtonOverlayProtocol.ReadAsync(stream, deadline.Token);
         try
         {
@@ -33,13 +40,26 @@ try
                     process.Refresh();
                     if (!process.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("ztmz_dashboard_overlay.dll", StringComparison.OrdinalIgnoreCase)))
                         await InGameOverlayLoader.LoadAsync(process, Path.Combine(AppContext.BaseDirectory, "ztmz_dashboard_overlay.dll"));
-                    var window = GameWindow.Find(process.Id);
-                    if (window == 0) throw new InvalidOperationException("No visible game window is available.");
+                    // Match the Windows session: reclaim a previously loaded module,
+                    // wait for a window, and keep following it after startup.
+                    await control.StopAsync(deadline.Token);
+                    await windows.WaitUntilReadyAsync(deadline.Token);
+                    dashboardPort = request.Port;
                     // Claim before mutation: a timeout can mean Start already took effect.
                     ownsRenderer = true;
-                    status = await control.StartAsync(request.Port, "dx11", deadline.Token, window);
+                    status = await control.StartAsync(dashboardPort, "dx11", deadline.Token, windows.Window);
+                    Console.WriteLine($"Dashboard started: target HWND={windows.Window}, port={dashboardPort}.");
                     break;
-                case "status": status = await control.QueryAsync(deadline.Token); break;
+                case "status":
+                    status = await control.QueryAsync(deadline.Token);
+                    if (!status.Started || status.Port != dashboardPort)
+                        throw new InvalidOperationException("In-game overlay control ownership changed.");
+                    await windows.RefreshAsync(async (window, token) =>
+                    {
+                        Console.WriteLine($"Dashboard target HWND changed from {windows.Window} to {window}.");
+                        status = await control.StartAsync(dashboardPort, "dx11", token, window);
+                    }, deadline.Token);
+                    break;
                 case "stop":
                     status = await control.StopAsync(deadline.Token);
                     ownsRenderer = status.Started;
@@ -47,8 +67,9 @@ try
                 default: throw new InvalidDataException("Unknown overlay command.");
             }
             await ProtonOverlayProtocol.WriteAsync(stream, new(request.Command)
-            { Started = status.Started, Rendering = status.HasRecentSubmission, Frames = status.SubmittedFrames,
-              Window = status.Window, Error = string.IsNullOrEmpty(status.RenderError) ? null : status.RenderError }, deadline.Token);
+            { Started = status.Started, Rendering = status.HasRecentSubmission && status.Window == windows.Window,
+              Frames = status.SubmittedFrames, Window = status.Window,
+              RenderError = string.IsNullOrEmpty(status.RenderError) ? null : status.RenderError }, deadline.Token);
             if (request.Command == "stop") break;
         }
         catch (Exception error)

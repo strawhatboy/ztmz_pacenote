@@ -46,6 +46,19 @@ public class ProtonOverlayProtocolTests
     }
 
     [Fact]
+    public async Task RenderingDiagnosticsAreNotCommandFailures()
+    {
+        using var stream = new MemoryStream();
+        await ProtonOverlayProtocol.WriteAsync(stream, new("status")
+        { Started = true, RenderError = "DXGI window mismatch" }, default);
+        stream.Position = 0;
+        var status = await ProtonOverlayProtocol.ReadAsync(stream, default);
+        Assert.True(status.Started);
+        Assert.Null(status.Error);
+        Assert.Equal("DXGI window mismatch", status.RenderError);
+    }
+
+    [Fact]
     public async Task UnexpectedVersionIsRejected()
     {
         using var stream = new MemoryStream();

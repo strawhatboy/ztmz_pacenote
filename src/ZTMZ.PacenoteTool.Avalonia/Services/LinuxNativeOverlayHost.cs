@@ -51,6 +51,8 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private bool _inGameRendering;
     private string _backendStatusKey = "overlayBackend.windowActive";
     private bool _stopUncertain;
+    private string? _renderDiagnostic;
+    private DateTime _waitingForFramesSince;
 
     public LinuxNativeOverlayHost(
         ZTMZPacenoteTool tool,
@@ -121,6 +123,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
                 var previous = _inGame;
                 _inGame = null;
                 _inGameRendering = false;
+                _renderDiagnostic = null;
                 try { await previous.DisposeAsync().ConfigureAwait(false); _attemptedPid = 0; }
                 catch { _stopUncertain = Directory.Exists($"/proc/{_inGamePid}"); throw; }
             }
@@ -160,14 +163,26 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
                 // Shutdown may stop the dispatcher before it handles this post.
                 await hidden.Task.WaitAsync(_backendStop.Token).ConfigureAwait(false);
                 await session.StartAsync(game!, runtime.Status.Port).ConfigureAwait(false);
+                _waitingForFramesSince = DateTime.UtcNow;
                 Logger.Info("Proton in-game dashboard attached to {0} (Linux PID {1}).", game!.Name, pid);
             }
             _inGameRendering = false;
             var status = await _inGame.QueryAsync().ConfigureAwait(false);
-            _inGameRendering = status.Rendering && runtime.Diagnostics.ConnectedClientCount > 0;
+            _inGameRendering = status.Rendering && runtime.Diagnostics.ConnectedClientCount > 0 &&
+                Volatile.Read(ref _stageActive) != 0 && runtime.Diagnostics.RenderedFrameCount > 0;
+            if (status.Rendering) _waitingForFramesSince = DateTime.UtcNow;
+            var diagnostic = status.RenderError;
+            if (diagnostic != _renderDiagnostic)
+            {
+                _renderDiagnostic = diagnostic;
+                if (!string.IsNullOrEmpty(diagnostic))
+                    Logger.Warn("Proton dashboard renderer: {0}; continuing window tracking.", diagnostic);
+            }
             if (_inGameRendering && _backendStatusKey != "overlayBackend.inGameActive")
                 Logger.Info("Proton dashboard is rendering: HWND={0}, submitted frames={1}.", status.Window, status.Frames);
-            _backendStatusKey = _inGameRendering ? "overlayBackend.inGameActive" : "overlayBackend.waitingForRenderer";
+            _backendStatusKey = _inGameRendering ? "overlayBackend.inGameActive"
+                : !string.IsNullOrEmpty(diagnostic) || DateTime.UtcNow - _waitingForFramesSince > TimeSpan.FromSeconds(15)
+                    ? "overlayBackend.noFrames" : "overlayBackend.waitingForRenderer";
         }
         catch (Exception error)
         {

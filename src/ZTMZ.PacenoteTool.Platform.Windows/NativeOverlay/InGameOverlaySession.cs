@@ -21,7 +21,7 @@ internal sealed class InGameOverlaySession
     private Task? pump;
     private InGameOverlayStatus? status;
     private Exception? failure;
-    private long expectedWindow;
+    private readonly InGameOverlayWindowTracker windowTracker;
 
     public InGameOverlaySession(Process process, GameOverlayManager overlay, Func<bool> stageActive, Action changed)
     {
@@ -30,12 +30,18 @@ internal sealed class InGameOverlaySession
         this.stageActive = stageActive;
         this.changed = changed;
         client = new(process);
+        windowTracker = new(() =>
+        {
+            process.Refresh();
+            if (process.HasExited) throw new InvalidOperationException("Game exited while waiting for its window.");
+            return unchecked((ulong)process.MainWindowHandle.ToInt64());
+        });
     }
 
     public bool IsActive => Volatile.Read(ref failure) == null && Volatile.Read(ref status)?.HasRecentSubmission == true
         && stageActive() && Config.Instance.UI_ShowHud && runtime.ClientCount > 0
-        && Volatile.Read(ref expectedWindow) != 0
-        && Volatile.Read(ref status)?.Window == (ulong)Volatile.Read(ref expectedWindow)
+        && windowTracker.Window != 0
+        && Volatile.Read(ref status)?.Window == windowTracker.Window
         && runtime.GetDiagnostics().RenderedFrameCount > 0
         && runtime.Dashboards.Any(d => d.SupportsWebDashboardClientLua && d.GetOutputTarget().Includes(DashboardOutputTarget.Overlay));
     public string? Error => Volatile.Read(ref failure)?.Message
@@ -59,24 +65,15 @@ internal sealed class InGameOverlaySession
         if (capabilities.AvailableApis.Length == 0)
             throw new InvalidOperationException("The game has an older overlay DLL loaded. Exit and restart the game to load the multi-API renderer.");
         await client.StopAsync().ConfigureAwait(false); // Reclaim a module left running after a host restart.
-        var waiting = Stopwatch.StartNew();
-        while (true)
-        {
-            process.Refresh();
-            if (process.HasExited) throw new InvalidOperationException("Game exited while waiting for its window.");
-            expectedWindow = process.MainWindowHandle.ToInt64();
-            if (expectedWindow != 0) break;
-            if (waiting.Elapsed > TimeSpan.FromSeconds(10)) throw new TimeoutException("Game window is not ready for in-game rendering.");
-            await Task.Delay(100, stopping.Token).ConfigureAwait(false);
-        }
+        await windowTracker.WaitUntilReadyAsync(stopping.Token).ConfigureAwait(false);
         runtime.Start(new WebDashboardRuntimeOptions(
             AppLevelVariables.Instance.GetPath(Constants.PATH_DASHBOARDS), AppContext.BaseDirectory,
             0, Config.Instance.WebDashboardFrameRate, SupportsNativeOverlay: true,
             CanvasResolution: Config.Instance.WebDashboardCanvasResolution,
             OutputTarget: DashboardOutputTarget.Overlay, LoopbackOnly: true),
             WebDashboardServerExtensions.CreateDefinitions(overlay.Dashboards, overlay.GetDashboardOutputTarget));
-        Logger.Info("Starting in-game overlay PID {0}: API auto, target HWND {1}, loopback port {2}.", process.Id, expectedWindow, runtime.Status.Port);
-        status = await client.StartAsync(runtime.Status.Port, "auto", stopping.Token, (ulong)expectedWindow).ConfigureAwait(false);
+        Logger.Info("Starting in-game overlay PID {0}: API auto, target HWND {1}, loopback port {2}.", process.Id, windowTracker.Window, runtime.Status.Port);
+        status = await client.StartAsync(runtime.Status.Port, "auto", stopping.Token, windowTracker.Window).ConfigureAwait(false);
         Logger.Info("In-game overlay PID {0}: installed candidates [{1}].", process.Id, string.Join(",", status.CandidateApis));
         foreach (var warning in status.HookWarnings) Logger.Warn("In-game overlay PID {0}: {1}", process.Id, warning);
         pump = PumpAsync();
@@ -109,14 +106,13 @@ internal sealed class InGameOverlaySession
                     var current = await client.QueryAsync(stopping.Token).ConfigureAwait(false);
                     if (current.Port != runtime.Status.Port || !current.Started)
                         throw new InvalidOperationException("In-game overlay control ownership changed.");
-                    process.Refresh();
-                    var currentWindow = process.MainWindowHandle.ToInt64();
-                    if (currentWindow != 0 && currentWindow != Volatile.Read(ref expectedWindow))
+                    if (await windowTracker.RefreshAsync(async (currentWindow, token) =>
                     {
                         Logger.Info("In-game overlay PID {0}: target HWND changed from {1} to {2}; updating renderer target.",
-                            process.Id, expectedWindow, currentWindow);
-                        current = await client.StartAsync(runtime.Status.Port, "auto", stopping.Token, (ulong)currentWindow).ConfigureAwait(false);
-                        Volatile.Write(ref expectedWindow, currentWindow);
+                            process.Id, windowTracker.Window, currentWindow);
+                        current = await client.StartAsync(runtime.Status.Port, "auto", token, currentWindow).ConfigureAwait(false);
+                    }, stopping.Token).ConfigureAwait(false))
+                    {
                         firstFrameWait.Restart();
                     }
                     Volatile.Write(ref status, current);

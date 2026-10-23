@@ -13,6 +13,7 @@ public sealed record ProtonOverlayMessage(string Command)
     public int Version { get; init; } = 1;
     public string? Token { get; init; }
     public string? Error { get; init; }
+    public string? RenderError { get; init; }
     public int Port { get; init; }
     public bool Started { get; init; }
     public bool Rendering { get; init; }

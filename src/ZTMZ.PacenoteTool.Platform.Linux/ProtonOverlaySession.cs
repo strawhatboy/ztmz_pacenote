@@ -65,7 +65,7 @@ public sealed class ProtonOverlaySession : IAsyncDisposable
 
     private async Task<ProtonOverlayMessage> SendAsync(ProtonOverlayMessage request)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(request.Command == "start" ? 30 : 15));
         var stream = client?.GetStream() ?? throw new IOException("Overlay helper is disconnected.");
         await ProtonOverlayProtocol.WriteAsync(stream, request, timeout.Token).ConfigureAwait(false);
         var result = await ProtonOverlayProtocol.ReadAsync(stream, timeout.Token).ConfigureAwait(false);

@@ -13,6 +13,11 @@ a connected dashboard client are required before the UI reports active rendering
 Switching back waits for Stop acknowledgement; a failed Stop keeps the external
 window hidden until the game exits. The helper also stops rendering on host
 disconnect or timeout. In-game attachment does not enable a pacenote bridge.
+The Windows desktop session and Proton helper share window tracking: wait for
+the startup window and update the target when the game replaces it. Renderer
+diagnostics (including a temporary DXGI window mismatch) do not end the control
+session; command/transport failures still do. Active status requires frames from
+the current target, a connected dashboard client, and an active stage.
 Both Avalonia hosts use the same mode-selection confirmation dialog. Declining
 keeps the external overlay; accepting saves the in-game preference.
 
@@ -82,7 +87,11 @@ WinHTTP fix, a capture of WRC7's own window showed the dashboards while the
 external HUD was hidden. The user confirmed smooth updates while driving.
 The app's telemetry relay remained connected. DR2 was also tested with Proton 9.0
 (Beta): automatic attachment reported submitted frames, and the user confirmed
-stage pacenotes and smooth in-game updates. The user confirmed external dashboard
+stage pacenotes and smooth in-game updates. A startup-window replacement exposed
+a missing handoff in the first helper implementation; shared window tracking now
+covers that regression. Reconnecting to the same running DR2 process rendered
+on its current window, verified by a game-window capture and user confirmation.
+The user confirmed external dashboard
 reloads and click-through after the XWayland mapping fix. SteamOS Gaming Mode
 and other games/API paths still need separate live testing.
 
