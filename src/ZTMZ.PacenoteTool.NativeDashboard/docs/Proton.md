@@ -129,6 +129,16 @@ selection chose DX12 and reported current submitted frames without errors.
 A capture of the game window during the Moselland stage showed the native
 dashboard gauges and map information. The external HUD remained hidden.
 
+WRC9 was tested on the same machine with Proton Experimental on 2026-10-23.
+Automatic selection chose DX11 and submitted frames without renderer errors.
+During XION Rally Argentina - El Condor reverse in the Ford Fiesta WRC, the
+game-window capture showed gauges, the damage widget, graphical pacenotes and
+correct map/car information. Telemetry included speed, gear, RPM and available
+damage data; the application logged a live corner call played after the countdown.
+The local dashboard WebSocket remained connected throughout a 45-second sample.
+The user confirmed spoken pacenotes and dashboard updates while driving, and
+that toggling the damage widget off/on kept the rest of the HUD visible.
+
 On Ubuntu 24.04 with KDE Wayland/XWayland, MinGW-w64 cross-compilation and the
 real transport regression test passed with Proton Experimental 11.0. WRC7
 accepted the DLL and selected DX11 through its existing swap chain. After the
