@@ -1,6 +1,6 @@
 # Building the ACR bridge
 
-The three Windows x64 bridge binaries are generated artifacts, not Git inputs.
+The two native Windows x64 bridge binaries are generated artifacts, not Git inputs.
 `ZTMZ.PacenoteTool.AC` imports `build/ACR.NativeBridge.targets`: ordinary
 `dotnet build` and `dotnet publish` compile them incrementally on Windows with
 Visual Studio C++ build tools (located using vswhere). Outputs live under the
@@ -9,14 +9,17 @@ Both desktop hosts stage the provider and bridge into `games/ACRExperimentalBrid
 The WPF batch scripts use those same project outputs, without another native build.
 
 The bundle contains `ACRFmodLivePacenoteBridge.dll`,
-`ACRPacenoteTraceInjector.exe`, `ACRProtonRelay.exe`, and the tracked
+`ACRPacenoteTraceInjector.exe`, and the tracked
 `acr-live-bridge.manifest.json`. Missing binaries fail the build rather than
 silently producing an incomplete package.
 
 ## Linux / AppImage
 
-These are Windows x64 binaries even on Linux: the relay runs inside the game's
-Proton prefix. They can be cross-compiled on Linux or built on Windows.
+These are Windows x64 binaries even on Linux. The separate managed Proton
+helper runs the complete shared ACR reader; build it with
+`bash build/build-acr-proton.sh`. Linux publishing also requires its output via
+`-p:AcrProtonBundleDirectory=/absolute/path/to/helper`. The developer and AppImage
+scripts build and package both bundles automatically.
 
 ### Cross-compile on Ubuntu
 
@@ -41,11 +44,14 @@ the helpers use `std::thread` and `std::mutex`. On other distributions, override
 Windows x64 MinGW tools. These variables accept executable names or paths,
 without additional arguments.
 
-Use the resulting bundle for a managed publish:
+Use the resulting bundle to build the shared reader and publish:
 
 ```sh
+ZTMZ_ACR_BRIDGE_SOURCE="$PWD/tools/ACRPacenoteTrace/bin/internal-bridge" \
+  bash build/build-acr-proton.sh
 dotnet publish src/ZTMZ.PacenoteTool.Avalonia -c Release -r linux-x64 \
-  -p:AcrBridgePrebuiltDirectory="$PWD/tools/ACRPacenoteTrace/bin/internal-bridge"
+  -p:AcrBridgePrebuiltDirectory="$PWD/tools/ACRPacenoteTrace/bin/internal-bridge" \
+  -p:AcrProtonBundleDirectory="$PWD/artifacts/acr-reader-proton"
 ```
 
 The AppImage script cross-compiles this bundle automatically when
@@ -70,7 +76,8 @@ to an artifact directory on the Linux build host, then pass its absolute path:
 
 ```sh
 dotnet publish src/ZTMZ.PacenoteTool.Avalonia -c Release -r linux-x64 \
-  -p:AcrBridgePrebuiltDirectory=/path/to/ACRExperimentalBridge
+  -p:AcrBridgePrebuiltDirectory=/path/to/ACRExperimentalBridge \
+  -p:AcrProtonBundleDirectory=/path/to/acr-reader-proton
 ```
 
 The same property works with `dotnet build`, and must be forwarded by any

@@ -79,8 +79,9 @@ between attempts, and false finishes whenever the vehicle stops.
 - With the bridge enabled, FMOD events provide countdown audio, translated
   pacenotes, damage notifications, and authoritative stage transitions.
 - On Windows, Pacenote Tool reads shared memory and the bridge named pipe
-  directly. On Linux, `ACRProtonRelay.exe` remains inside ACR's Proton prefix
-  and forwards both sources to the native Avalonia process.
+  directly. On Linux, `ZTMZ.Acr.ProtonRelay.exe` remains inside ACR's Proton prefix
+  and runs that same complete reader, forwarding its interpreted telemetry,
+  supplemental damage/vehicle data, metadata and events to native Avalonia.
 - Pause remains a usable raw telemetry condition, but is not sufficient to
   establish the rest of the rally lifecycle.
 

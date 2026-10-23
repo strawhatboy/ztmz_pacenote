@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using Xunit;
 using ZTMZ.PacenoteTool.AC;
@@ -58,23 +56,23 @@ public sealed class ForceFeedbackTelemetryTests
     }
 
     [Fact]
-    public void ProtonUsesSamePackedFieldAndClearsOutputOnDisconnect()
+    public async Task ProtonPreservesSharedReaderOutputAndClearsItOnDisconnect()
     {
         var reader = new ACRProtonGameDataReader();
-        var process = typeof(ACRProtonGameDataReader).GetMethod("ProcessTelemetry", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var availability = typeof(ACRProtonGameDataReader).GetMethod("SetDataAvailable", BindingFlags.Instance | BindingFlags.NonPublic)!;
-        var payload = new byte[ACRRelayProtocol.TelemetrySize];
-        var offset = ACRRelayProtocol.GraphicsSize + Marshal.OffsetOf<ACRPhysicsData>(nameof(ACRPhysicsData.ForceFeedbackValue)).ToInt32();
-        foreach (var output in new[] { -.25f, 0f, 1f })
+        foreach (var output in new[] { -.25f, 0f, 1f, float.NaN })
         {
-            BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(offset, 4), output);
-            process.Invoke(reader, [payload]);
-            Assert.Equal(output, reader.CurrentGameData.ForceFeedback.OutputFraction);
+            var data = ACRGameDataConverter.Convert(new()
+            {
+                PhysicsDataValid = true,
+                PhysicsData = new() { ForceFeedbackValue = output }
+            });
+            using var stream = new MemoryStream();
+            await ACRRelayProtocol.WriteAsync(stream, new("snapshot") { Snapshot = new(data, "track", "car", "class") }, default);
+            stream.Position = 0;
+            reader.Apply(await ACRRelayProtocol.ReadAsync(stream, default));
+            Assert.Equal(data.ForceFeedback, reader.CurrentGameData.ForceFeedback);
+            reader.Apply(new("availability") { Available = false });
+            Assert.Null(reader.CurrentGameData.ForceFeedback);
         }
-        availability.Invoke(reader, [false]);
-        Assert.Null(reader.CurrentGameData.ForceFeedback);
-        BinaryPrimitives.WriteSingleLittleEndian(payload.AsSpan(offset, 4), float.NaN);
-        process.Invoke(reader, [payload]);
-        Assert.Null(reader.CurrentGameData.ForceFeedback);
     }
 }

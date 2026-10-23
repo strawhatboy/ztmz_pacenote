@@ -77,13 +77,13 @@ public sealed class Wrc7ProtonLaunchTests : IDisposable
         }
         Assert.Equal(new[] { "/tmp/relay app.exe", "wrc7", "1234", "secret" }, start.ArgumentList.TakeLast(4));
 
-        // The native ACR relay has its own port/token command line, but must
+        // The ACR reader relay has its own port/token command line, but must
         // join the same active Wine runtime as the managed game relays.
         var acr = (context with { Game = new("acr", "acr", 3917090) })
-            .CreateStartInfo("/tmp/ACRProtonRelay.exe", ["1234", "secret"]);
+            .CreateStartInfo("/tmp/ZTMZ.Acr.ProtonRelay.exe", ["1234", "secret"]);
         Assert.Equal(start.FileName, acr.FileName);
         Assert.Equal(start.ArgumentList.SkipLast(4), acr.ArgumentList.SkipLast(3));
-        Assert.Equal(new[] { "/tmp/ACRProtonRelay.exe", "1234", "secret" }, acr.ArgumentList.TakeLast(3));
+        Assert.Equal(new[] { "/tmp/ZTMZ.Acr.ProtonRelay.exe", "1234", "secret" }, acr.ArgumentList.TakeLast(3));
     }
 
     [Fact]

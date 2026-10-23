@@ -8,7 +8,7 @@
     </MSBuild>
     <ItemGroup>
       <ACRProviderLanguage Include="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\lang\*.json" />
-      <ACRProviderBundle Include="@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRPacenoteTraceInjector.exe');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRProtonRelay.exe');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\acr-live-bridge.manifest.json')" />
+      <ACRProviderBundle Include="@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRPacenoteTraceInjector.exe');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\acr-live-bridge.manifest.json')" />
     </ItemGroup>
     <Copy SourceFiles="@(ACRProviderAssembly)" DestinationFolder="$(OutDir)games" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ACRProviderLanguage)" DestinationFolder="$(OutDir)games\lang" SkipUnchangedFiles="true" />

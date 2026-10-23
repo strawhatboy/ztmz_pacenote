@@ -12,7 +12,7 @@ namespace ZTMZ.PacenoteTool.AC;
 
 internal static class ACRProtonBridgeController
 {
-    private const string RelayFileName = "ACRProtonRelay.exe";
+    private const string RelayFileName = "ZTMZ.Acr.ProtonRelay.exe";
     private const string BridgeFileName = "ACRFmodLivePacenoteBridge.dll";
     private const string ManifestFileName = "acr-live-bridge.manifest.json";
     private const string FmodStudioRelativePath = "Engine/Plugins/fmod/FMODStudio/Binaries/Win64/fmodstudio.dll";
@@ -92,7 +92,7 @@ internal static class ACRProtonBridgeController
                         "The ACR Proton relay is already starting. Wait a moment and refresh its status.");
                 }
                 _relayProcess?.Dispose();
-                _relayProcess = StartRelay(context, bundle.RelayPath, endpoint);
+                _relayProcess = StartRelay(context, bundle.RelayPath, endpoint, approvedBuild);
             }
 
             var timeoutAt = DateTime.UtcNow + TimeSpan.FromSeconds(10);
@@ -133,13 +133,15 @@ internal static class ACRProtonBridgeController
     private static Process StartRelay(
         ACRProtonProcessContext context,
         string relayPath,
-        ACRProtonEndpoint endpoint)
+        ACRProtonEndpoint endpoint,
+        string? approvedBuild)
     {
         var payload = ProtonRelayPayload.Prepare(relayPath, context.Session.GameRoot, Path.GetDirectoryName(relayPath));
         try
         {
-            var process = context.Session.Start(payload.RelayPath,
-                [endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), endpoint.Token]);
+            var arguments = new List<string> { endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), endpoint.Token };
+            if (approvedBuild is not null) arguments.Add(approvedBuild);
+            var process = context.Session.Start(payload.RelayPath, arguments);
             // Keep staged DLLs beside the relay until its session has ended.
             process.Exited += (_, _) => payload.Dispose();
             process.EnableRaisingEvents = true;
@@ -227,7 +229,7 @@ internal static class ACRProtonBridgeController
             ?? throw new InvalidOperationException("Cannot locate the ACR game provider directory.");
         var bridgeDirectory = Path.Combine(assemblyDirectory, "ACRExperimentalBridge");
         return (
-            Path.Combine(bridgeDirectory, RelayFileName),
+            Path.Combine(assemblyDirectory, "ACRProton", RelayFileName),
             Path.Combine(bridgeDirectory, BridgeFileName),
             Path.Combine(bridgeDirectory, ManifestFileName));
     }

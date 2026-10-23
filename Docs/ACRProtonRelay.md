@@ -1,165 +1,110 @@
-# Assetto Corsa Rally Proton Relay
+# Assetto Corsa Rally Proton relay
 
-## Purpose
-
-The native Linux Avalonia application cannot directly consume ACR's Windows
-named shared-memory pages or the named pipe created inside its Proton prefix.
-It also must not depend on Wine's internal Linux process layout to inject a
-Windows DLL.
-
-The ACR integration therefore keeps the Windows ABI boundary inside Proton:
+Linux Avalonia uses the same complete ACR game reader as WPF and Windows
+Avalonia. `ZTMZ.Acr.ProtonRelay.exe` is a self-contained Windows .NET helper
+running inside the game's active Proton session:
 
 ```text
-Linux Avalonia host
-    <--- versioned authenticated loopback TCP --->
-ACRProtonRelay.exe in ACR's Proton prefix
-    <--- Windows shared memory / named pipe --->
-acr.exe + ACRFmodLivePacenoteBridge.dll
+Linux Avalonia: ACRProtonGameDataReader (transport adapter)
+    <--- authenticated, versioned loopback TCP --->
+Windows .NET helper: ACRally -> ACRGameDataReader
+    |-- public graphics/physics/static shared-memory pages
+    |-- ACRVehicleMemoryReader: vehicle, damage and native stage state
+    |-- ACRLivePacenoteBridge: translated notes and race/damage events
+    `-- shared ACRExperimentalBridgeController + FMOD hook DLL
 ```
 
-The DLL remains Win64 because the target process is Win64. The provider,
-telemetry model, token translation, and relay protocol are portable .NET.
+The former C++ relay copied only the three public memory pages. It has been
+removed, along with Linux's duplicate conversion, damage-event detection and
+FMOD-message processing. Both hosts now run `ACRGameDataConverter` with the
+same supplemental input inside `ACRGameDataReader`. The relay forwards the full
+`GameData` contract, track/car metadata, availability, stage state, live notes,
+damage events and reset events. Future fields in `GameData` travel with it.
 
-## Components
+This includes normalized damage, handbrake validity/value, shift thresholds,
+maximum gears, idle RPM, wheel-speed radius fallback and force feedback. Native
+stage-entry welcomes use the same memory reader and stage-entry detector.
+Supplemental memory reads retain the Windows executable-hash gate: an unknown
+build can still provide public telemetry without fabricated optional values.
 
-- `tools/ACRPacenoteTrace/ACRProtonRelay.cpp` implements the Win64 relay.
-- `ACRFmodLivePacenoteBridge.dll` remains the in-process FMOD hook and writes
-  its existing JSON messages to `ZTMZPacenote.ACR.Live.v1`.
-- `ACRProtonGameDataReader` owns a loopback listener on an ephemeral port and
-  converts relayed memory pages through the same managed ACR structures used
-  on Windows.
-- `ACRProtonBridgeController` locates the running ACR process, its Proton tool,
-  `STEAM_COMPAT_DATA_PATH`, installation path, and starts the relay.
-- `ACRProtonProcessLocator` uses the shared `ProtonGameProcess` discovery and
-  adds ACR's executable-path resolution for bridge compatibility checks.
+## Session and protocol
 
-ACR advertises Steam App ID `3917090`, allowing the shared Linux process
-detector to identify Proton wrapper processes as well as `acr.exe` itself.
-Relay startup waits for the actual game process. The shared launcher joins its
-Steam runtime namespaces and Wine server, uses its selected Proton version,
-and removes inherited per-process Wine handles. It does not rerun Proton prefix
-setup. Bundles hidden from the Steam container are staged together in shared
-temporary storage and removed when the relay exits.
+The shared `ProtonGameProcess` launcher locates the actual Steam App ID 3917090
+process, including ACR's renamed `GameThread`, and joins its Wine server and
+Steam mount/user namespaces. It follows the selected Proton version on each
+launch, removes process-local Wine handles, and never reruns prefix setup.
+Hidden bundles are staged together in shared temporary storage and cleaned up
+when the helper exits. Executable lookup handles lowercase `acr` on Linux.
 
-ACR also uses the shared Proton in-game dashboard helper. Its supported-game
-registry is shared by the host and helper, and rendering uses the same native
-backends and lifecycle as the Windows desktop application.
+Protocol v2 is a four-byte big-endian length followed by a UTF-8 JSON message,
+limited to 1 MiB. It transports typed reader outputs, replacing v1's raw layout;
+old protocol versions are rejected. No arbitrary CLR type names are accepted.
+Event parameter conversion preserves booleans, integer damage severity and the
+race-finish enum expected by Core. Stage events carry their current metadata
+before Core observes the event, including when ZTMZ attaches mid-stage.
 
-## Protocol v1
+The Linux listener chooses an ephemeral loopback port and a random 192-bit
+token. The helper authenticates first, receives the reader refresh rate, then
+initializes the shared reader and uses the shared Windows injection controller.
+The existing manifest/interface checks and per-build confirmation remain in
+place. The in-game dashboard is independent and uses the shared Proton renderer.
 
-The relay connects only to `127.0.0.1`. The host chooses an ephemeral port and
-a random 192-bit token for each game-reader session. The first frame must be an
-authenticated hello message.
+Messages are ordered through a bounded queue; overflow ends the session instead
+of accumulating stale calls. A receive monitor detects host exit even in menus.
+Host cancellation closes the listener/client; the helper stops its shared reader,
+pipe listener, timers and any injector it started. Disconnect clears optional
+telemetry on Linux, preventing stale handbrake/damage values from surviving.
 
-Every frame has a 12-byte header:
+## Build and packaging
 
-```text
-0..3   ASCII "ZAR1"
-4      protocol version (1)
-5      frame type
-6..7   reserved
-8..11  unsigned payload length, network byte order
+From the repository root:
+
+```sh
+bash build/build-acr-proton.sh
 ```
 
-Frame types are:
+This cross-compiles the native FMOD hook/injector with MinGW and publishes the
+Windows .NET reader to `artifacts/acr-reader-proton`. Set
+`ZTMZ_ACR_BRIDGE_SOURCE=/absolute/path/to/native-bundle` to reuse native binaries.
+The helper's `--probe-only` third argument tests authenticated startup without
+opening a game reader or injecting.
 
-- `1`: hello JSON containing the session token and relay version;
-- `2`: telemetry containing the raw graphics, physics, and static pages;
-- `3`: one UTF-8 live-pacenote JSON message;
-- `4`: relay status JSON.
+Both `build/build-linux-avalonia.sh` and the AppImage script build and package
+the complete helper under `games/ACRProton`, including its .NET runtime and
+`ACRExperimentalBridge` subdirectory. `ZTMZ_ACR_RELAY_SOURCE` reuses an already
+published complete helper. Direct Linux `dotnet publish` requires
+`-p:AcrProtonBundleDirectory=/absolute/path/to/helper`; an incomplete bundle
+fails validation. Windows hosts continue to use their reader directly and ship
+only the native hook/injector bundle.
 
-Telemetry has fixed v1 sizes of 1588, 800, and 820 bytes. Tests assert that
-these sizes still equal the managed `Pack = 4` structure layouts. Any future
-layout change requires a protocol-version or capability update rather than an
-unannounced size change.
+## Validation
 
-The protocol rejects unknown versions, unknown frame types, and payloads over
-1 MiB. The listener rejects a connection whose first frame or token is wrong.
+Portable regression tests exercise fragmented/invalid/versioned frames, complete
+reader-output transport, normalized damage and optional telemetry, force-feedback
+preservation, event parameter types, stage metadata before events, authentication,
+replacement connections, and cancellation with an idle client. Existing ACR
+memory-layout, stage-entry, live-note and damage tests cover the shared reader.
 
-## Launch and injection
+ACR's FMOD bridge and native DX12 dashboard were tested on Ubuntu 24.04/KDE
+Wayland with Proton Experimental on 2026-10-23, on Wales Cwmbiga in the Lancia
+Delta Integrale Evo. The user confirmed spoken pacenotes, smooth dashboard
+updates and widget toggles that preserve the HUD. After replacing the relay,
+the complete reader mapped all three public pages and opened supplemental
+vehicle memory. A 90-second observation received 4,623 dashboard samples,
+handbrake values from 0 to 1 with validity set, shift thresholds of 6,450/7,050
+RPM, five forward gears, available damage and live pacenote dispatches.
+Subsequent samples showed changing bodywork/light damage while healthy
+components retained severity zero. The user rechecked the damage display and
+reported that it appeared correct.
 
-The Linux controller performs these checks before starting Proton:
+Closing the GUI stopped both ZTMZ and its managed ACR helper normally in about
+5.3 seconds while ACR stayed running. Reopening ZTMZ reconnected the complete
+reader, restored optional telemetry and resumed native DX12 submissions without
+restarting the game. The renderer reported no errors. The Linux publish script,
+native cross-build, authenticated managed-helper probe and 124 focused portable
+tests passed; missing/incomplete managed bundles failed publish validation.
 
-1. ACR is running and belongs to App ID `3917090` when that environment value
-   is available.
-2. The exact Proton executable and compatdata path can be recovered from the
-   running process.
-3. `acr.exe` and ACR's FMOD Studio library match the packaged bridge manifest.
-4. The relay, hook DLL, and manifest are present in the provider bundle.
-
-The relay uses Win32 process enumeration inside the same Proton prefix to find
-`acr.exe`. It calculates the target `LoadLibraryW` address from the target
-process's `kernel32.dll` base plus the local export RVA, instead of assuming
-that the local function address is valid in another process.
-
-Injection remains explicit and opt-in through the existing ACR integration
-setting and action. The bridge is intended for offline/private testing and is
-unloaded when ACR exits.
-
-## Packaging
-
-The portable ACR provider output includes:
-
-```text
-games/ZTMZ.PacenoteTool.AC.dll
-games/ACRExperimentalBridge/ACRProtonRelay.exe
-games/ACRExperimentalBridge/ACRPacenoteTraceInjector.exe
-games/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll
-games/ACRExperimentalBridge/acr-live-bridge.manifest.json
-```
-
-Both Avalonia build and publish staging copy this bundle on Windows and Linux.
-The Windows WPF implementation continues to use its existing direct shared
-memory and named-pipe path.
-
-## Validation status
-
-Verified in the repository environment:
-
-- the relay builds as Win64 with the static MSVC runtime;
-- native relay and managed protocol agree on hello/status framing over TCP;
-- both `net10.0` and `net10.0-windows` ACR provider targets build;
-- Windows Avalonia output contains the provider, languages, image, and bridge;
-- an Arch Linux VM builds the complete self-contained AppDir, including all
-  required ACR provider and bridge payloads;
-- portable tests cover fragmented frames, size limits, structure sizes,
-  Steam identity, Wine path conversion, case-sensitive filesystem handling,
-  parent-process Proton discovery, and rejection of a mismatched Steam App ID;
-- all 97 portable tests pass on both Windows and the Arch Linux VM.
-
-Live validation on Ubuntu 24.04/KDE Wayland with Proton Experimental on
-2026-10-23:
-
-- ACR's installed executable and FMOD hashes matched the packaged manifest.
-- Shared process discovery found `acr.exe` despite its `GameThread` thread name
-  and resolved the lowercase `acr` installation directory on the Linux disk.
-- The relay joined the active Steam runtime, authenticated, injected the bridge
-  and connected to its FMOD pipe. All three shared-memory pages were relayed.
-- In Wales Cwmbiga with the Lancia Delta Integrale Evo, the host received
-  countdown/go and logged translated live corner calls being played.
-- The native dashboard selected DX12, reported recent submitted frames without
-  renderer errors, and appeared in a capture of ACR's own game window.
-- A 45-second dashboard WebSocket observation stayed connected and received
-  2,741 telemetry messages. The game was paused during this sample, so it does
-  not establish changing telemetry values while driving.
-- The user then confirmed spoken ZTMZ pacenotes, smooth dashboard updates while
-  driving, and that toggling the damage widget off/on preserved the rest of the HUD.
-- The focused relay, launcher, overlay protocol and backend-policy tests passed
-  (38 cases, then seven ACR cases after adding the live path/name regression).
-
-The current v1 Linux telemetry transport carries the three public shared-memory
-pages. It does not carry the optional `ACRVehicleMemoryReader` data used by the
-Windows host: normalized damage, handbrake, shift-light thresholds and wheel-radius
-fallbacks remain unavailable. Rendering a damage widget successfully is not
-evidence that these fields are supported.
-
-Game/ZTMZ restart ordering, suspend/resume, ACR updates, and SteamOS Gaming Mode
-still require additional live tests.
-
-Linux cross-compilation was additionally checked on Ubuntu 24.04 with MinGW-w64
-GCC 13 POSIX threads. All three helpers build as Windows x64 PE binaries and
-import only Windows system DLLs. In an isolated prefix using the installed
-Proton Experimental Wine runtime, the bridge loads with `LoadLibraryW`, the
-injector prints its usage, and the relay's `--probe-only` path sends the expected
-authenticated hello and `probe-ready` frames to a native Linux TCP listener.
-These smoke checks do not exercise injection into ACR or the FMOD hook.
+SteamOS Gaming Mode, suspend/resume, and compatibility with other ACR executable
+builds still need their own live validation. Fresh-stage welcome/countdown
+behavior is covered by the shared reader's regression tests; this replacement's
+live drive attached mid-stage rather than recording a fresh stage start.

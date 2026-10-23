@@ -38,7 +38,7 @@ if [[ "$acr_bridge_source" != /* ]]; then
     echo "Set ZTMZ_ACR_BRIDGE_SOURCE to an absolute path, or leave it unset to cross-compile the bridge (see Docs/ACRBridgeBuild.md)." >&2
     exit 66
 fi
-for bridge_file in ACRFmodLivePacenoteBridge.dll ACRPacenoteTraceInjector.exe ACRProtonRelay.exe; do
+for bridge_file in ACRFmodLivePacenoteBridge.dll ACRPacenoteTraceInjector.exe; do
     if [[ ! -f "$acr_bridge_source/$bridge_file" ]]; then
         echo "Missing ACR bridge artifact: $acr_bridge_source/$bridge_file" >&2
         exit 66
@@ -70,6 +70,11 @@ if [[ ! -d "$default_profile_source" ]]; then
     exit 66
 fi
 
+acr_relay_source="${ZTMZ_ACR_RELAY_SOURCE:-$work_root/ACRProton}"
+if [[ -z "${ZTMZ_ACR_RELAY_SOURCE:-}" ]]; then
+    ZTMZ_ACR_BRIDGE_SOURCE="$acr_bridge_source" bash "$repo_root/build/build-acr-proton.sh" "$acr_relay_source"
+fi
+
 kt_bridge_source="${ZTMZ_KT_BRIDGE_SOURCE:-$work_root/KTProton}"
 if [[ -z "${ZTMZ_KT_BRIDGE_SOURCE:-}" ]]; then
     bash "$repo_root/build/build-kt-proton.sh" "$kt_bridge_source"
@@ -92,6 +97,7 @@ fi
     --self-contained true \
     --output "$publish_dir" \
     "-p:AcrBridgePrebuiltDirectory=$acr_bridge_source" \
+    "-p:AcrProtonBundleDirectory=$acr_relay_source" \
     "-p:KtProtonBundleDirectory=$kt_bridge_source" \
     "-p:Dr2ProtonBundleDirectory=$dr2_bridge_source" \
     "-p:ProtonOverlayBundleDirectory=$overlay_bridge_source" \
@@ -151,7 +157,9 @@ required_paths=(
     "$publish_dir/games/KTProton/WRC9Bridge/Wrc9BridgeInject.exe"
     "$publish_dir/games/KTProton/WRCGBridge/WrcGenerationsBridge.dll"
     "$publish_dir/games/KTProton/WRCGBridge/WrcGenerationsBridgeInject.exe"
-    "$publish_dir/games/ACRExperimentalBridge/ACRProtonRelay.exe"
+    "$publish_dir/games/ACRProton/ZTMZ.Acr.ProtonRelay.exe"
+    "$publish_dir/games/ACRProton/ZTMZ.PacenoteTool.AC.dll"
+    "$publish_dir/games/ACRProton/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll"
     "$publish_dir/games/ACRExperimentalBridge/ACRPacenoteTraceInjector.exe"
     "$publish_dir/games/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll"
     "$publish_dir/games/ACRExperimentalBridge/acr-live-bridge.manifest.json"

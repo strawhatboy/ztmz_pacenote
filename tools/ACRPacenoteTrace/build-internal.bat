@@ -20,8 +20,6 @@ cl /nologo /std:c++20 /EHsc /LD /O2 /I "%BRIDGE_SOURCE%third_party\minhook\inclu
 if errorlevel 1 goto :failed
 cl /nologo /std:c++20 /EHsc /O2 "%BRIDGE_SOURCE%InjectTrace.cpp" /link /OUT:ACRPacenoteTraceInjector.exe
 if errorlevel 1 goto :failed
-cl /nologo /std:c++20 /EHsc /O2 /MT "%BRIDGE_SOURCE%ACRProtonRelay.cpp" /link /OUT:ACRProtonRelay.exe Ws2_32.lib
-if errorlevel 1 goto :failed
 popd
 exit /b 0
 :failed

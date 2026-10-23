@@ -55,10 +55,8 @@ flags=(-std=c++20 -O2 -static -static-libgcc -static-libstdc++)
     -o "$build_dir/ACRFmodLivePacenoteBridge.dll" -ladvapi32
 "$cxx" "${flags[@]}" -municode "$source_dir/InjectTrace.cpp" \
     -o "$build_dir/ACRPacenoteTraceInjector.exe"
-"$cxx" "${flags[@]}" -municode "$source_dir/ACRProtonRelay.cpp" \
-    -o "$build_dir/ACRProtonRelay.exe" -lws2_32
 
-binaries=(ACRFmodLivePacenoteBridge.dll ACRPacenoteTraceInjector.exe ACRProtonRelay.exe)
+binaries=(ACRFmodLivePacenoteBridge.dll ACRPacenoteTraceInjector.exe)
 for binary in "${binaries[@]}"; do
     headers="$("$objdump" -p "$build_dir/$binary")"
     if [[ "$headers" != *"file format pei-x86-64"* ]]; then
@@ -75,7 +73,7 @@ for binary in "${binaries[@]}"; do
     echo "$binary imports: $(tr '\n' ' ' <<< "$imports")"
 done
 
-# Publish only after all three binaries pass validation.
+# Publish only after both native binaries pass validation.
 for binary in "${binaries[@]}"; do
     install -m0755 -- "$build_dir/$binary" "$output_dir/$binary"
 done

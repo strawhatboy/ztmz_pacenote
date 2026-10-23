@@ -16,6 +16,10 @@ kt="$repo_root/artifacts/kt-proton"
 if [[ -z "${ZTMZ_ACR_BRIDGE_SOURCE:-}" ]]; then
     bash "$repo_root/tools/ACRPacenoteTrace/build-internal.sh" "$acr"
 fi
+acr_relay="${ZTMZ_ACR_RELAY_SOURCE:-$repo_root/artifacts/acr-reader-proton}"
+if [[ -z "${ZTMZ_ACR_RELAY_SOURCE:-}" ]]; then
+    ZTMZ_ACR_BRIDGE_SOURCE="$acr" bash "$repo_root/build/build-acr-proton.sh" "$acr_relay"
+fi
 bash "$repo_root/build/build-kt-proton.sh" "$kt"
 dr2="${ZTMZ_DR2_BRIDGE_SOURCE:-$repo_root/artifacts/dr2-proton}"
 if [[ -z "${ZTMZ_DR2_BRIDGE_SOURCE:-}" ]]; then
@@ -27,10 +31,11 @@ if [[ -z "${ZTMZ_OVERLAY_BRIDGE_SOURCE:-}" ]]; then
 fi
 "$dotnet" publish "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     -c Release -r linux-x64 --self-contained true -o "$output" \
-    "-p:AcrBridgePrebuiltDirectory=$acr" "-p:KtProtonBundleDirectory=$kt" "-p:Dr2ProtonBundleDirectory=$dr2" \
+    "-p:AcrBridgePrebuiltDirectory=$acr" "-p:AcrProtonBundleDirectory=$acr_relay" "-p:KtProtonBundleDirectory=$kt" "-p:Dr2ProtonBundleDirectory=$dr2" \
     "-p:ProtonOverlayBundleDirectory=$overlay" --disable-build-servers -m:1
 python3 "$repo_root/build/stage-default-profiles.py" "$output/resources/profiles/default"
-for required in com.ztmz.PacenoteTool games/ZTMZ.PacenoteTool.KT.dll resources/data.zdb \
+for required in games/ACRProton/ZTMZ.Acr.ProtonRelay.exe games/ACRProton/ZTMZ.PacenoteTool.AC.dll \
+    games/ACRProton/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll com.ztmz.PacenoteTool games/ZTMZ.PacenoteTool.KT.dll resources/data.zdb \
     native-dashboard/proton/ZTMZ.Overlay.ProtonRelay.exe native-dashboard/proton/ztmz_dashboard_overlay.dll \
     games/KTProton/WRC7Bridge/Wrc7BridgeAbsolute.dll games/KTProton/WRC7Bridge/Wrc7BridgeAbsoluteInject.exe \
     games/KTProton/WRC9Bridge/Wrc9Bridge.dll games/KTProton/WRC9Bridge/Wrc9BridgeInject.exe \

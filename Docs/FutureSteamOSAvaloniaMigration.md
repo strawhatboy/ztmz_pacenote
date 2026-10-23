@@ -318,7 +318,7 @@ checker and XML repair implementation remain a single cross-platform code path.
 
 ACR uses Windows named shared-memory pages plus an injected DLL/named-pipe
 bridge. A native Linux process does not attempt to open these Windows IPC
-objects directly. `ACRProtonRelay.exe` runs inside the same Proton prefix and
+objects directly. `ZTMZ.Acr.ProtonRelay.exe` runs inside the same Proton prefix and
 forwards versioned telemetry, lifecycle events, and live pacenotes to the
 native Linux host over authenticated loopback TCP. See `ACRProtonRelay.md` for
 the implemented protocol, packaging, and remaining real-game validation.

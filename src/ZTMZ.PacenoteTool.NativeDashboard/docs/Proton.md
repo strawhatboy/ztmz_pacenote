@@ -144,9 +144,9 @@ shared helper selected DX12 and reported recent submitted frames without errors.
 A capture of its Wales Cwmbiga stage showed native gauges, graphical pacenotes
 and matching stage/car information. The user confirmed spoken pacenotes, smooth
 updates while driving and that damage-widget toggles preserved the rest of the HUD.
-This verifies the renderer path; optional
-damage/handbrake telemetry is a separate limitation of the existing ACR relay,
-documented in `Docs/ACRProtonRelay.md` at the repository root.
+ACR now runs the complete shared Windows reader inside Proton, including
+optional damage/handbrake telemetry. See `Docs/ACRProtonRelay.md` at the
+repository root for its separate transport and validation.
 
 On Ubuntu 24.04 with KDE Wayland/XWayland, MinGW-w64 cross-compilation and the
 real transport regression test passed with Proton Experimental 11.0. WRC7

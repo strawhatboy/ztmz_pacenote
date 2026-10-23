@@ -27,7 +27,9 @@ The Windows x64 ACR bridge helpers are cross-compiled with MinGW-w64 on the
 build host and bundled for execution inside the game's Proton prefix. To reuse
 a bundle built on Windows or previously cross-compiled, set
 `ZTMZ_ACR_BRIDGE_SOURCE=/absolute/path/to/ACRExperimentalBridge`; this skips
-cross-compilation. See `Docs/ACRBridgeBuild.md` for standalone build commands
+cross-compilation. The complete Windows .NET reader is built and packaged
+under `games/ACRProton`; `ZTMZ_ACR_RELAY_SOURCE` reuses that complete bundle.
+See `Docs/ACRBridgeBuild.md` for standalone build commands
 and compiler overrides. Compilation does not replace testing with ACR under
 Proton.
 

@@ -186,7 +186,7 @@
       <BeamNgModFiles Include="$(BeamNgOutput)\BeamNGMod\**\*" Condition="'$(OS)' == 'Windows_NT'" />
       <GameProviderBinaries Include="$(AcrOutput)\ZTMZ.PacenoteTool.AC.dll" />
       <GameProviderLanguages Include="$(AcrOutput)\lang\*.json" />
-      <AcrBridgeFiles Include="$(AcrOutput)\ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll;$(AcrOutput)\ACRExperimentalBridge\ACRPacenoteTraceInjector.exe;$(AcrOutput)\ACRExperimentalBridge\ACRProtonRelay.exe;$(AcrOutput)\ACRExperimentalBridge\acr-live-bridge.manifest.json" />
+      <AcrBridgeFiles Include="$(AcrOutput)\ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll;$(AcrOutput)\ACRExperimentalBridge\ACRPacenoteTraceInjector.exe;$(AcrOutput)\ACRExperimentalBridge\acr-live-bridge.manifest.json" />
     </ItemGroup>
     <MakeDir Directories="$(OutDir)games;$(OutDir)games\lang" />
     <Copy SourceFiles="@(GameProviderBinaries)" DestinationFolder="$(OutDir)games" SkipUnchangedFiles="true" />
@@ -207,6 +207,7 @@
 
   <Import Project="..\..\build\NativeDashboard.Development.targets" />
   <Import Project="..\..\build\KT.GameProvider.targets" />
+  <Import Project="../../build/ACR.Proton.targets" />
   <Import Project="../../build/DR2.Proton.targets" />
   <Import Project="../../build/Overlay.Proton.targets" />
 </Project>

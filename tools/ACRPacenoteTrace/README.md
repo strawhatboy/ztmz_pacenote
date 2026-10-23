@@ -37,14 +37,13 @@ Run `build.bat internal-bridge` to build the release bridge bundle:
 - `ACRFmodLivePacenoteBridge.dll` hooks ACR's FMOD event calls and writes
   countdown, pacenote, damage, and stage-state JSON to the existing named pipe.
 - `ACRPacenoteTraceInjector.exe` is the Windows-host injector.
-- `ACRProtonRelay.exe` runs inside ACR's Proton prefix. It injects the same
-  bridge DLL, reads the three Windows shared-memory pages, and relays telemetry
-  plus named-pipe messages to the native Linux application over authenticated
-  loopback TCP.
 
-The native-only command writes all three files to `bin/internal-bridge`.
+The native-only command writes these two files to `bin/internal-bridge`.
 Normal `dotnet build/publish` compiles them through the ACR project and copies
 them into its output bundle; generated binaries are not tracked in Git.
+For Linux, `build/build-acr-proton.sh` additionally publishes the self-contained
+Windows .NET helper that runs the complete shared ACR reader inside Proton.
+The former partial C++ relay has been removed.
 See `Docs/ACRBridgeBuild.md` for build requirements and Linux artifact handoff,
 and `Docs/ACRProtonRelay.md` for protocol and launch details.
 
