@@ -11,6 +11,7 @@ public sealed class WebDashboardGameSessionBridge : IDisposable
 {
     private readonly ZTMZPacenoteTool _tool;
     private readonly WebDashboardRuntime _dashboard;
+    private IGame? _contextGame;
     private bool _disposed;
 
     public WebDashboardGameSessionBridge(
@@ -25,6 +26,12 @@ public sealed class WebDashboardGameSessionBridge : IDisposable
         _tool.onRaceBegined += OnRaceBegined;
         _tool.onRaceEnd += OnRaceEnd;
         _tool.onNewGameData += OnNewGameData;
+        _tool.onGameInitialized += SynchronizeSession;
+        _tool.onGameUninitialized += OnGameUninitialized;
+        // Dashboards can start/reload after the core has already announced the
+        // stage. Subscribe first, then seed from the current reader and profile.
+        if (_tool.CurrentGame is { IsInitialized: true } game)
+            SynchronizeSession(game);
     }
 
     public GameContext Context { get; } = new();
@@ -43,6 +50,35 @@ public sealed class WebDashboardGameSessionBridge : IDisposable
         _tool.onRaceBegined -= OnRaceBegined;
         _tool.onRaceEnd -= OnRaceEnd;
         _tool.onNewGameData -= OnNewGameData;
+        _tool.onGameInitialized -= SynchronizeSession;
+        _tool.onGameUninitialized -= OnGameUninitialized;
+    }
+
+    private void SynchronizeSession(IGame game)
+    {
+        _contextGame = game;
+        var reader = game.GameDataReader;
+        OnTrackAndCarChanged(game, reader.TrackName, reader.CarName, reader.CarClass);
+        Context.GameState = Context.LastGameState = (int)reader.GameState;
+        Context.GameStateChangedParameters = [];
+        RefreshProfileContext();
+        _dashboard.PublishTelemetry(reader.CurrentGameData, Context);
+    }
+
+    private void RefreshProfileContext()
+    {
+        Context.AudioPackage = _tool.ProfileManager?.CurrentCoDriverSoundPackageInfo?.name ?? string.Empty;
+        Context.ScriptAuthor = _tool.CurrentScriptAuthor;
+    }
+
+    private void OnGameUninitialized(IGame game)
+    {
+        if (!ReferenceEquals(_contextGame, game)) return;
+        _contextGame = null;
+        Context.TrackName = Context.CarName = Context.CarClass = Context.ScriptAuthor = Context.AudioPackage = string.Empty;
+        Context.GameState = Context.LastGameState = (int)GameState.Unknown;
+        Context.GameStateChangedParameters = [];
+        OnRaceEnd(game);
     }
 
     private void OnTrackAndCarChanged(
@@ -54,9 +90,7 @@ public sealed class WebDashboardGameSessionBridge : IDisposable
         Context.TrackName = trackName;
         Context.CarName = carName;
         Context.CarClass = carClass;
-        Context.AudioPackage = _tool.ProfileManager?
-            .CurrentCoDriverSoundPackageInfo?
-            .name ?? string.Empty;
+        RefreshProfileContext();
     }
 
     private void OnGameStateChanged(IGame game, GameStateChangeEvent state)
@@ -83,6 +117,11 @@ public sealed class WebDashboardGameSessionBridge : IDisposable
         Context.LocalReplayComparison = ReplayComparisonSnapshot.Unavailable;
     }
 
-    private void OnNewGameData(IGame game, GameData data) =>
+    private void OnNewGameData(IGame game, GameData data)
+    {
+        if (!ReferenceEquals(_contextGame, game)) SynchronizeSession(game);
+        // Script loading and voice-package selection can finish after stage metadata.
+        RefreshProfileContext();
         _dashboard.PublishTelemetry(data, Context);
+    }
 }
