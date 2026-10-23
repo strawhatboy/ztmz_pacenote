@@ -1,3 +1,4 @@
+using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.KT;
 using Xunit;
 
@@ -21,16 +22,16 @@ public sealed class Wrc7ProtonLaunchTests : IDisposable
         File.WriteAllText(Path.Combine(proc, "42", "status"), "PPid:\t41\n");
         File.WriteAllText(Path.Combine(proc, "42", "environ"), $"STEAM_COMPAT_DATA_PATH={prefix}\0SteamAppId=621830\0");
         File.WriteAllText(Path.Combine(proc, "41", "cmdline"), $"python3\0{first}\0run\0WRC7.exe\0");
-        Assert.Null(KtProtonProcess.Find(proc));
+        Assert.Null(ProtonGameProcess.Find(proc, KtProtonGame.Wrc7));
         File.WriteAllText(Path.Combine(proc, "42", "comm"), "WRC7.exe");
         File.WriteAllText(Path.Combine(proc, "42", "cmdline"), "Z:\\Games\\WRC7.exe\0");
-        var found = KtProtonProcess.Find(proc)!;
+        var found = ProtonGameProcess.Find(proc, KtProtonGame.Wrc7)!;
         Assert.Equal(first, found.Proton);
         Assert.Equal(42, found.ProcessId);
         File.WriteAllText(Path.Combine(proc, "41", "cmdline"), $"python3\0{second}\0run\0WRC7.exe\0");
-        Assert.Equal(second, KtProtonProcess.Find(proc)!.Proton);
+        Assert.Equal(second, ProtonGameProcess.Find(proc, KtProtonGame.Wrc7)!.Proton);
         File.WriteAllText(Path.Combine(proc, "42", "environ"), $"STEAM_COMPAT_DATA_PATH={prefix}\0SteamAppId=3917090\0");
-        Assert.Null(KtProtonProcess.Find(proc));
+        Assert.Null(ProtonGameProcess.Find(proc, KtProtonGame.Wrc7));
     }
 
     [Theory]
@@ -49,11 +50,11 @@ public sealed class Wrc7ProtonLaunchTests : IDisposable
             File.CreateSymbolicLink(Path.Combine(proc, "42", "ns", ns), ns + (container ? ":[2]" : ":[1]"));
         }
         var proton = CreateProton("Selected Proton", loader);
-        var context = new KtProtonProcess(proton, "/prefix", new Dictionary<string, string>
+        var context = new ProtonGameProcess(proton, "/prefix", new Dictionary<string, string>
         {
             ["WINESERVERSOCKET"] = "33", ["WINELOADERNOEXEC"] = "1", ["WINEPREFIX"] = "/prefix/pfx",
             ["LD_PRELOAD"] = "/game/overlay.so"
-        }, 42, proc);
+        }, 42, proc) { Game = KtProtonGame.Wrc7 };
         var start = context.CreateStartInfo("/tmp/relay app.exe", 1234, "secret");
         Assert.DoesNotContain("run", start.ArgumentList);
         Assert.DoesNotContain("waitforexitandrun", start.ArgumentList);
@@ -95,7 +96,7 @@ public sealed class Wrc7ProtonLaunchTests : IDisposable
         File.WriteAllText(Path.Combine(source, "injector.exe"), "injector");
         var hiddenRelay = "/proc/self/root" + relay;
         string staged;
-        using (var payload = KtRelayPayload.Prepare(hiddenRelay, gameRoot))
+        using (var payload = ProtonRelayPayload.Prepare(hiddenRelay, gameRoot))
         {
             staged = payload.RelayPath;
             Assert.NotEqual(hiddenRelay, staged);
@@ -105,7 +106,7 @@ public sealed class Wrc7ProtonLaunchTests : IDisposable
         }
         Assert.False(File.Exists(staged));
         Assert.True(File.Exists(relay));
-        using var visible = KtRelayPayload.Prepare(relay, "/");
+        using var visible = ProtonRelayPayload.Prepare(relay, "/");
         Assert.Equal(relay, visible.RelayPath);
     }
 

@@ -17,8 +17,8 @@ Proton versions, and changing a game's Proton version is supported on its next
 launch. Discovery checks the executable and Steam app ID, finds its runner and
 prefix, and joins its Steam container using `nsenter` from util-linux. It uses
 the already-running Wine server without rerunning Proton prefix setup. This
-process-launch layer is separate from KT data decoding; other game providers do
-not use it yet.
+process-launch layer now lives in `ZTMZ.PacenoteTool.Base` and is shared with
+[DR2](DR2Proton.md); KT and DR2 keep their own data protocols and decoding.
 
 ## Build and launch
 

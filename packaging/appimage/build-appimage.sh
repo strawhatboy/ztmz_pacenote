@@ -72,6 +72,11 @@ if [[ -z "${ZTMZ_KT_BRIDGE_SOURCE:-}" ]]; then
     bash "$repo_root/build/build-kt-proton.sh" "$kt_bridge_source"
 fi
 
+dr2_bridge_source="${ZTMZ_DR2_BRIDGE_SOURCE:-$work_root/DR2Proton}"
+if [[ -z "${ZTMZ_DR2_BRIDGE_SOURCE:-}" ]]; then
+    bash "$repo_root/build/build-dr2-proton.sh" "$dr2_bridge_source"
+fi
+
 "$dotnet" publish \
     "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     --configuration "$configuration" \
@@ -80,6 +85,7 @@ fi
     --output "$publish_dir" \
     "-p:AcrBridgePrebuiltDirectory=$acr_bridge_source" \
     "-p:KtProtonBundleDirectory=$kt_bridge_source" \
+    "-p:Dr2ProtonBundleDirectory=$dr2_bridge_source" \
     --disable-build-servers \
     -m:1
 
@@ -123,6 +129,7 @@ ln -s -- "usr/share/icons/hicolor/512x512/apps/com.ztmz.PacenoteTool.png" \
 ln -s -- "com.ztmz.PacenoteTool.png" "$appdir/.DirIcon"
 
 required_paths=(
+    "$publish_dir/games/DR2Proton/ZTMZ.Dr2.ProtonRelay.exe"
     "$publish_dir/com.ztmz.PacenoteTool"
     "$publish_dir/FluentAvalonia.dll"
     "$publish_dir/games/ZTMZ.PacenoteTool.Codemasters.dll"

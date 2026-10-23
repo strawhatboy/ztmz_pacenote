@@ -1,0 +1,11 @@
+<Project>
+  <Target Name="StageDR2ProtonRelay" AfterTargets="Build">
+    <ItemGroup>
+      <DR2ProtonFile Include="$(Dr2ProtonBundleDirectory)/**/*" Condition="'$(OS)' != 'Windows_NT' and '$(Dr2ProtonBundleDirectory)' != ''" />
+    </ItemGroup>
+    <Copy SourceFiles="@(DR2ProtonFile)" DestinationFiles="@(DR2ProtonFile->'$(OutDir)games/DR2Proton/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishDR2ProtonRelay" AfterTargets="Publish" DependsOnTargets="StageDR2ProtonRelay">
+    <Copy SourceFiles="@(DR2ProtonFile)" DestinationFiles="@(DR2ProtonFile->'$(PublishDir)games/DR2Proton/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

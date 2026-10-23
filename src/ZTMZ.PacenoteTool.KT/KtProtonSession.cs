@@ -30,7 +30,7 @@ internal sealed class KtProtonSession(KtProtonGame game) : IDisposable
             try
             {
                 if (!game.IsAvailable) throw new FileNotFoundException("KT Proton bridge bundle is missing. Run build/build-linux-avalonia.sh.");
-                var context = KtProtonProcess.Find(game: game);
+                var context = ProtonGameProcess.Find(game: game);
                 if (context is null) { StatusKey = game.Status("waitingForGame"); await Task.Delay(1000, token); continue; }
                 StatusKey = game.Status("connecting");
                 Error = null;

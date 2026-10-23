@@ -17,15 +17,19 @@ if [[ -z "${ZTMZ_ACR_BRIDGE_SOURCE:-}" ]]; then
     bash "$repo_root/tools/ACRPacenoteTrace/build-internal.sh" "$acr"
 fi
 bash "$repo_root/build/build-kt-proton.sh" "$kt"
+dr2="${ZTMZ_DR2_BRIDGE_SOURCE:-$repo_root/artifacts/dr2-proton}"
+if [[ -z "${ZTMZ_DR2_BRIDGE_SOURCE:-}" ]]; then
+    bash "$repo_root/build/build-dr2-proton.sh" "$dr2"
+fi
 "$dotnet" publish "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     -c Release -r linux-x64 --self-contained true -o "$output" \
-    "-p:AcrBridgePrebuiltDirectory=$acr" "-p:KtProtonBundleDirectory=$kt" \
+    "-p:AcrBridgePrebuiltDirectory=$acr" "-p:KtProtonBundleDirectory=$kt" "-p:Dr2ProtonBundleDirectory=$dr2" \
     --disable-build-servers -m:1
 for required in com.ztmz.PacenoteTool games/ZTMZ.PacenoteTool.KT.dll resources/data.zdb \
     games/KTProton/WRC7Bridge/Wrc7BridgeAbsolute.dll games/KTProton/WRC7Bridge/Wrc7BridgeAbsoluteInject.exe \
     games/KTProton/WRC9Bridge/Wrc9Bridge.dll games/KTProton/WRC9Bridge/Wrc9BridgeInject.exe \
     games/KTProton/WRCGBridge/WrcGenerationsBridge.dll games/KTProton/WRCGBridge/WrcGenerationsBridgeInject.exe \
-    games/KTProton/relay/ZTMZ.Kt.ProtonRelay.exe; do
+    games/KTProton/relay/ZTMZ.Kt.ProtonRelay.exe games/DR2Proton/ZTMZ.Dr2.ProtonRelay.exe; do
     [[ -f "$output/$required" ]] || { echo "Missing publish payload: $required" >&2; exit 1; }
 done
 echo "Run: $output/com.ztmz.PacenoteTool"

@@ -14,9 +14,10 @@ public sealed class KtProtonTests
         var root = Directory.CreateTempSubdirectory("ztmz-kt-processes-").FullName;
         try
         {
-            for (var index = 0; index < KtProtonGame.All.Count; ++index)
+            var games = KtProtonGame.All.Cast<ProtonGameIdentity>().Append(new("dr2", "dirtrally2", 690790)).ToArray();
+            for (var index = 0; index < games.Length; ++index)
             {
-                var game = KtProtonGame.All[index];
+                var game = games[index];
                 var pid = 100 + index;
                 var parent = 200 + index;
                 var directory = Directory.CreateDirectory(Path.Combine(root, pid.ToString())).FullName;
@@ -31,9 +32,9 @@ public sealed class KtProtonTests
                 File.WriteAllText(Path.Combine(launcher, "comm"), "python3");
                 File.WriteAllText(Path.Combine(launcher, "cmdline"), $"python3\0{proton}\0run\0{game.Executable}.exe\0");
             }
-            foreach (var game in KtProtonGame.All)
+            foreach (var game in games)
             {
-                var context = KtProtonProcess.Find(root, game)!;
+                var context = ProtonGameProcess.Find(root, game)!;
                 Assert.Equal(game, context.Game);
                 Assert.Equal(Path.Combine(root, game.Id, "prefix"), context.CompatData);
                 Assert.Equal(Path.Combine(root, game.Id, "proton"), context.Proton);
@@ -41,13 +42,13 @@ public sealed class KtProtonTests
             var updated = Directory.CreateDirectory(Path.Combine(root, "new-version")).FullName;
             File.WriteAllText(Path.Combine(updated, "proton"), "");
             File.WriteAllText(Path.Combine(root, "201", "cmdline"), $"python3\0{updated}/proton\0run\0WRC9.exe\0");
-            Assert.Equal(Path.Combine(updated, "proton"), KtProtonProcess.Find(root, KtProtonGame.Wrc9)!.Proton);
-            Assert.Equal(Path.Combine(root, "wrc7", "proton"), KtProtonProcess.Find(root, KtProtonGame.Wrc7)!.Proton);
+            Assert.Equal(Path.Combine(updated, "proton"), ProtonGameProcess.Find(root, KtProtonGame.Wrc9)!.Proton);
+            Assert.Equal(Path.Combine(root, "wrc7", "proton"), ProtonGameProcess.Find(root, KtProtonGame.Wrc7)!.Proton);
             File.WriteAllText(Path.Combine(root, "101", "environ"), $"STEAM_COMPAT_DATA_PATH={root}\0SteamAppId=621830\0");
-            Assert.Null(KtProtonProcess.Find(root, KtProtonGame.Wrc9));
+            Assert.Null(ProtonGameProcess.Find(root, KtProtonGame.Wrc9));
             // Launch arguments alone cannot masquerade as an initialized game.
             File.WriteAllText(Path.Combine(root, "102", "comm"), "python3");
-            Assert.Null(KtProtonProcess.Find(root, KtProtonGame.Generations));
+            Assert.Null(ProtonGameProcess.Find(root, KtProtonGame.Generations));
         }
         finally { Directory.Delete(root, true); }
     }

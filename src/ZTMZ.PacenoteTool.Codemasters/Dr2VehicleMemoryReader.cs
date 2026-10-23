@@ -12,7 +12,7 @@ using ZTMZ.PacenoteTool.Base.Game;
 namespace ZTMZ.PacenoteTool.Codemasters;
 
 [SupportedOSPlatform("windows")]
-internal sealed class Dr2VehicleMemoryReader : IDisposable
+internal sealed class Dr2VehicleMemoryReader : IDr2SupplementalReader
 {
     private readonly object gate = new();
     private readonly Logger logger = LogManager.GetCurrentClassLogger();
@@ -22,6 +22,8 @@ internal sealed class Dr2VehicleMemoryReader : IDisposable
     private (int, long) rejected;
     private bool disposed;
     private bool available;
+    public bool Verified { get { lock (gate) return session is not null; } }
+    public string? Error { get; private set; }
     private ulong damagePhysics;
     private long nextDamageRead;
     private CarDamageSnapshot? damage;
@@ -113,9 +115,11 @@ internal sealed class Dr2VehicleMemoryReader : IDisposable
             if (Convert.ToHexString(SHA256.HashData(binary)) != Dr2VehicleMemory.SupportedHash)
             {
                 rejected = identity;
+                Error = "Executable build not verified; supplemental telemetry disabled. UDP remains available.";
                 logger.Warn("DR2 supplemental telemetry disabled: executable build not verified. UDP remains available.");
                 return null;
             }
+            Error = null;
             return new Session(Process.GetProcessById(process.Id), (ulong)module.BaseAddress.ToInt64());
         }
         catch (Exception ex) { logger.Debug(ex, "DR2 telemetry discovery will retry."); return null; }

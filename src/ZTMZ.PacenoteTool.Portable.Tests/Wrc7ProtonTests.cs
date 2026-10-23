@@ -117,12 +117,12 @@ public class Wrc7ProtonTests
             File.WriteAllText(Path.Combine(root, "41", "cmdline"), "python3\0" + proton + "\0run\0");
             var environment = Path.Combine(root, "42", "environ");
             File.WriteAllText(environment, $"STEAM_COMPAT_DATA_PATH={compat}\0STEAM_COMPAT_APP_ID=621830\0");
-            var found = KtProtonProcess.Find(root);
+            var found = ProtonGameProcess.Find(root, KtProtonGame.Wrc7);
             Assert.NotNull(found);
             Assert.Equal(proton, found.Proton);
             Assert.Equal(compat, found.CompatData);
             File.WriteAllText(environment, $"STEAM_COMPAT_DATA_PATH={compat}\0STEAM_COMPAT_APP_ID=3917090\0");
-            Assert.Null(KtProtonProcess.Find(root));
+            Assert.Null(ProtonGameProcess.Find(root, KtProtonGame.Wrc7));
         }
         finally { Directory.Delete(root, true); }
     }

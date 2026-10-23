@@ -1,14 +1,19 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Diagnostics;
 
-namespace ZTMZ.PacenoteTool.KT;
+namespace ZTMZ.PacenoteTool.Base.Game;
 
-internal sealed record KtProtonProcess(string Proton, string CompatData, IReadOnlyDictionary<string, string> Environment, int ProcessId, string ProcRoot = "/proc")
+public sealed record ProtonGameProcess(string Proton, string CompatData, IReadOnlyDictionary<string, string> Environment, int ProcessId, string ProcRoot = "/proc")
 {
-    public KtProtonGame Game { get; init; } = KtProtonGame.Wrc7;
+    public required ProtonGameIdentity Game { get; init; }
 
-    public static KtProtonProcess? Find(string procRoot = "/proc", KtProtonGame? game = null)
+    public static ProtonGameProcess? Find(string procRoot = "/proc", ProtonGameIdentity? game = null)
     {
-        game ??= KtProtonGame.Wrc7;
+        ArgumentNullException.ThrowIfNull(game);
         foreach (var directory in Directory.EnumerateDirectories(procRoot))
         {
             if (!int.TryParse(Path.GetFileName(directory), out var processId)) continue;
@@ -54,11 +59,11 @@ internal sealed record KtProtonProcess(string Proton, string CompatData, IReadOn
         "LD_PRELOAD", "LD_AUDIT", "DOTNET_ROOT", "DOTNET_ROOT_X64", "DOTNET_ROOT_X86"
     ];
 
-    internal string GameRoot => Path.Combine(ProcRoot, ProcessId.ToString(), "root");
+    public string GameRoot => Path.Combine(ProcRoot, ProcessId.ToString(), "root");
 
-    internal KtRelayPayload PrepareRelay(string relay) => KtRelayPayload.Prepare(relay, GameRoot);
+    public ProtonRelayPayload PrepareRelay(string relay) => ProtonRelayPayload.Prepare(relay, GameRoot);
 
-    internal ProcessStartInfo CreateStartInfo(string relay, int port, string token)
+    public ProcessStartInfo CreateStartInfo(string relay, int port, string token)
     {
         var protonDirectory = Path.GetDirectoryName(Proton)!;
         var wine = new[] { "files/bin/wine64", "files/bin/wine", "dist/bin/wine64", "dist/bin/wine" }
@@ -115,7 +120,7 @@ internal sealed record KtProtonProcess(string Proton, string CompatData, IReadOn
     public Process Start(string relay, int port, string token)
     {
         var info = CreateStartInfo(relay, port, token);
-        var process = Process.Start(info) ?? throw new IOException("Unable to start KT Proton relay.");
+        var process = Process.Start(info) ?? throw new IOException("Unable to start Proton relay.");
         var logger = NLog.LogManager.GetCurrentClassLogger();
         logger.Info("Starting {0} relay for game PID {1} using {2} in prefix {3}.", Game.Executable, ProcessId, Proton, CompatData);
         process.OutputDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) logger.Debug("{0} relay: {1}", Game.Executable, e.Data); };
@@ -125,21 +130,21 @@ internal sealed record KtProtonProcess(string Proton, string CompatData, IReadOn
     }
 }
 
-internal sealed class KtRelayPayload(string relayPath, string? temporaryDirectory = null) : IDisposable
+public sealed class ProtonRelayPayload(string relayPath, string? temporaryDirectory = null) : IDisposable
 {
     public string RelayPath { get; } = relayPath;
 
-    internal static KtRelayPayload Prepare(string relay, string gameRoot)
+    public static ProtonRelayPayload Prepare(string relay, string gameRoot, string? bundleDirectory = null)
     {
         bool Visible(string path) => File.Exists(Path.Combine(gameRoot, path.TrimStart(Path.DirectorySeparatorChar)));
         if (Visible(relay)) return new(relay);
 
         // Steam exposes /tmp, but may not expose the disk containing the native
         // app. Keep the entire bridge together because the injector uses relative paths.
-        var staging = Directory.CreateTempSubdirectory("ztmz-kt-relay-").FullName;
+        var staging = Directory.CreateTempSubdirectory("ztmz-proton-relay-").FullName;
         try
         {
-            var source = Directory.GetParent(Path.GetDirectoryName(relay)!)!.FullName;
+            var source = bundleDirectory ?? Directory.GetParent(Path.GetDirectoryName(relay)!)!.FullName;
             foreach (var file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
             {
                 var target = Path.Combine(staging, Path.GetRelativePath(source, file));
@@ -147,7 +152,7 @@ internal sealed class KtRelayPayload(string relayPath, string? temporaryDirector
                 File.Copy(file, target);
             }
             var stagedRelay = Path.Combine(staging, Path.GetRelativePath(source, relay));
-            if (!Visible(stagedRelay)) throw new IOException("Steam cannot access the KT relay's temporary directory.");
+            if (!Visible(stagedRelay)) throw new IOException("Steam cannot access the Proton relay's temporary directory.");
             return new(stagedRelay, staging);
         }
         catch { Directory.Delete(staging, true); throw; }

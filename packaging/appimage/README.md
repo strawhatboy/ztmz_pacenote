@@ -39,6 +39,11 @@ developer publish command and remaining Proton/gameplay validation. The build
 also accepts `DOTNET=/path/to/dotnet` and falls back to the local SDK under
 `artifacts/tooling/dotnet` when dotnet is not on PATH.
 
+DiRT Rally 2.0's read-only supplemental helper is also built and staged under
+`games/DR2Proton`. Set `ZTMZ_DR2_BRIDGE_SOURCE` to reuse a self-contained Windows
+x64 bundle. UDP and stored pacenotes remain native; see [DR2 Proton support](../../Docs/DR2Proton.md)
+for setup and the remaining stage validation.
+
 By default the release resources are read from `~/.local/share/ztmz`. Override
 that root with `ZTMZ_PACKAGE_DATA_HOME`, or set
 `ZTMZ_DEFAULT_CODRIVER_SOURCE` and `ZTMZ_DEFAULT_PROFILE_SOURCE` separately.

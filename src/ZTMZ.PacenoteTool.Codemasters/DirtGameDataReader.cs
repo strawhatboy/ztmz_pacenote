@@ -59,7 +59,10 @@ public class DirtGameDataReader : UdpGameDataReader
     private DirtRawData _currentRawData;
 
     private float _currentCarShiftPercentage = 0.9f;
-    private Dr2VehicleMemoryReader? _vehicleMemory;
+    private IDr2SupplementalReader? _vehicleMemory;
+    private IDr2SupplementalReader? SupplementalReader => _vehicleMemory ??=
+        OperatingSystem.IsWindows() ? new Dr2VehicleMemoryReader() :
+        OperatingSystem.IsLinux() ? new Dr2ProtonMemoryReader() : null;
     private string? _nativeCarCode;
     private readonly Dr2Countdown _countdown = new();
     private bool _preStart;
@@ -88,9 +91,8 @@ public class DirtGameDataReader : UdpGameDataReader
 
     protected virtual Dr2StartLightsSnapshot? ReadDr2StartLights()
     {
-        if (!OperatingSystem.IsWindows() || !isInitialized) return null;
-        _vehicleMemory ??= new Dr2VehicleMemoryReader();
-        return _vehicleMemory.ReadStartLights();
+        if (!isInitialized) return null;
+        return SupplementalReader?.ReadStartLights();
     }
 
     // Poll independently of UDP delivery: some modes stream throughout the
@@ -107,9 +109,8 @@ public class DirtGameDataReader : UdpGameDataReader
 
     protected virtual Dr2RaceStateSnapshot? ReadDr2RaceState()
     {
-        if (!OperatingSystem.IsWindows() || !isInitialized) return null;
-        _vehicleMemory ??= new Dr2VehicleMemoryReader();
-        return _vehicleMemory.ReadRaceState();
+        if (!isInitialized) return null;
+        return SupplementalReader?.ReadRaceState();
     }
 
     private void UpdateDr2RaceResult(bool force)
@@ -159,7 +160,7 @@ public class DirtGameDataReader : UdpGameDataReader
         {
             _countdownTimer?.Dispose();
             _countdownTimer = null;
-            if (OperatingSystem.IsWindows()) _vehicleMemory?.Dispose();
+            _vehicleMemory?.Dispose();
             _vehicleMemory = null;
             _nativeCarCode = null;
             _countdown.Reset();
@@ -448,10 +449,9 @@ public class DirtGameDataReader : UdpGameDataReader
 
         gameData.ShiftLightsRPMValid = float.IsFinite(gameData.MaxRPM) && gameData.MaxRPM > 1000;
         gameData.ShiftLightsRPMEnd = gameData.MaxRPM * _currentCarShiftPercentage;
-        if (_game is DirtRally2 && OperatingSystem.IsWindows())
+        if (_game is DirtRally2)
         {
-            _vehicleMemory ??= new Dr2VehicleMemoryReader();
-            if (_vehicleMemory.Read(data.IdleRPM / 10f, data.MaxRPM / 10f) is { } vehicle)
+            if (SupplementalReader?.Read(data.IdleRPM / 10f, data.MaxRPM / 10f) is { } vehicle)
             {
                 gameData.HandBrake = vehicle.HandBrake;
                 gameData.HandBrakeValid = true;
