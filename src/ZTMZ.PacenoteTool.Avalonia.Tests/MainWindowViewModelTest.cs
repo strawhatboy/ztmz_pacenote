@@ -24,6 +24,8 @@ public class MainWindowViewModelTest
         await using var vm = new MainWindowViewModel(runtime);
         await vm.InitializeAsync();
         var window = new ZTMZ.PacenoteTool.Avalonia.Views.MainWindow(vm);
+        var closed = new TaskCompletionSource();
+        window.Closed += (_, _) => closed.TrySetResult();
         try
         {
             window.Show();
@@ -86,7 +88,60 @@ public class MainWindowViewModelTest
             };
             Assert.NotNull(replay.Content);
         }
-        finally { window.RequestDataFolderMigrationShutdown(); }
+        finally
+        {
+            window.RequestDataFolderMigrationShutdown();
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MainWindowKeepsDispatcherAliveUntilRuntimeCleanupFinishes(bool explicitExit)
+    {
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot()) { Disposal = cleanup.Task };
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        var window = new Views.MainWindow(vm);
+        var closed = new TaskCompletionSource();
+        window.Closed += (_, _) => closed.TrySetResult();
+        var showPrompt = Config.Instance.ShowClosePrompt;
+        var minimize = Config.Instance.CloseWindowToMinimize;
+        Config.Instance.ShowClosePrompt = false;
+        Config.Instance.CloseWindowToMinimize = explicitExit;
+        try
+        {
+            window.Show();
+            if (explicitExit) window.RequestDataFolderMigrationShutdown();
+            else window.Close();
+
+            Assert.Equal(1, runtime.DisposeCalls);
+            Assert.False(closed.Task.IsCompleted);
+            var concurrentCleanup = vm.DisposeAsync().AsTask();
+            Assert.False(concurrentCleanup.IsCompleted);
+            // Native WebView callbacks must still be able to execute here.
+            var callbackRan = false;
+            await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => callbackRan = true);
+            Assert.True(callbackRan);
+            window.Close(); // A second close must not bypass the cleanup wait.
+            Assert.False(closed.Task.IsCompleted);
+
+            cleanup.SetResult();
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await concurrentCleanup;
+            await vm.DisposeAsync(); // App.Exit invokes disposal again.
+            Assert.Equal(1, runtime.DisposeCalls);
+        }
+        finally
+        {
+            cleanup.TrySetResult();
+            window.RequestDataFolderMigrationShutdown();
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Config.Instance.ShowClosePrompt = showPrompt;
+            Config.Instance.CloseWindowToMinimize = minimize;
+        }
     }
 
     [Fact]
@@ -376,6 +431,8 @@ public class MainWindowViewModelTest
         public IGame? CurrentGame => null;
         public IReadOnlyList<IGame> Games => [];
         public bool InitializeCalled { get; private set; }
+        public Task Disposal { get; init; } = Task.CompletedTask;
+        public int DisposeCalls { get; private set; }
         public bool? LastMuted { get; private set; }
         public double? LastPlaybackGainDb { get; private set; }
         public Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -420,6 +477,10 @@ public class MainWindowViewModelTest
         public Task<IReadOnlyList<VoicePackageTokenSnapshot>> GetVoicePackageDetailsAsync(string id) =>
             Task.FromResult<IReadOnlyList<VoicePackageTokenSnapshot>>([]);
         public void PlayVoicePackageFile(string path) { }
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public ValueTask DisposeAsync()
+        {
+            DisposeCalls++;
+            return new ValueTask(Disposal);
+        }
     }
 }

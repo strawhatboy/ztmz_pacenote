@@ -46,12 +46,16 @@ public sealed class OverlaySessionCoordinator : IDisposable
         lock (gate) return !disposed && attachment is { } current && ReferenceEquals(current.Game, game)
             && current.ProcessId == pid && current.Generation == version;
     }
-    public void Synchronize(IGame game) => SetStage(game, GameStateStageActivity.IsActive(game.GameDataReader.GameState));
-    public void Detach(IGame? expected = null)
+    // Renderer initialization can reset its visibility after a stage event has
+    // already reached us. Explicit synchronization must reapply even unchanged state.
+    public void Synchronize(IGame game) =>
+        SetStage(game, GameStateStageActivity.IsActive(game.GameDataReader.GameState), forceNotification: true);
+    public void Detach(IGame? expected = null, int? expectedProcessId = null)
     {
         lock (gate)
         {
-            if (attachment is null || (expected is not null && !ReferenceEquals(attachment.Game, expected))) return;
+            if (attachment is null || (expected is not null && !ReferenceEquals(attachment.Game, expected)) ||
+                (expectedProcessId is { } pid && attachment.ProcessId != pid)) return;
             attachment = null;
             active = false;
             generation++;
@@ -70,17 +74,20 @@ public sealed class OverlaySessionCoordinator : IDisposable
                 return;
             }
         }
-        if (change.Kind == GameActivityChangeKind.Stopped && change.CurrentGame is null) Detach();
+        // Core retains the stopped game as the user's selection. Match the
+        // stopped process instead, without detaching a newer launch of that game.
+        if (change.Kind == GameActivityChangeKind.Stopped)
+            Detach(change.Activity.Game, change.Activity.ProcessId);
     }
     private void OnRaceBegin(IGame game) => SetStage(game, true);
     private void OnRaceEnd(IGame game) => SetStage(game, false);
     private void OnState(IGame game, GameStateChangeEvent state) => SetStage(game, GameStateStageActivity.IsActive(state.NewGameState));
     private void OnGameEnded(IGame game) => Detach(game);
-    private void SetStage(IGame game, bool value)
+    private void SetStage(IGame game, bool value, bool forceNotification = false)
     {
         lock (gate)
         {
-            if (disposed || !ReferenceEquals(attachment?.Game, game) || active == value) return;
+            if (disposed || !ReferenceEquals(attachment?.Game, game) || (active == value && !forceNotification)) return;
             active = value;
         }
         Changed?.Invoke();

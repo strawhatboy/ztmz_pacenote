@@ -664,7 +664,16 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         _ = LoadStartupVoicePackagesAsync();
     }
 
-    public async ValueTask DisposeAsync()
+    private readonly object _disposeSync = new();
+    private Task? _disposeTask;
+
+    public ValueTask DisposeAsync()
+    {
+        lock (_disposeSync)
+            return new ValueTask(_disposeTask ??= DisposeCoreAsync());
+    }
+
+    private async Task DisposeCoreAsync()
     {
         _diagnosticsTimer.Stop();
         Interlocked.Exchange(ref _isDisposing, 1);

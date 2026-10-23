@@ -40,7 +40,11 @@ internal sealed class KtLivePipeSession : IDisposable
                         {
                             if (line.StartsWith("STATS ", StringComparison.Ordinal) || line.StartsWith("DROPPED ", StringComparison.Ordinal))
                             {
-                                if (line != "STATS dropped=0" && line != "STATS dropped=0 countdown=1") Log.Warn("{0} bridge: {1}", game, line);
+                                if (line.StartsWith("DROPPED ", StringComparison.Ordinal) ||
+                                    (line.StartsWith("STATS dropped=", StringComparison.Ordinal) &&
+                                     line != "STATS dropped=0" && line != "STATS dropped=0 countdown=1"))
+                                    Log.Warn("{0} bridge: {1}", game, line);
+                                else Log.Debug("{0} bridge: {1}", game, line);
                                 continue;
                             }
                             var fields = line.Split('\t', 2);

@@ -46,6 +46,45 @@ installed `wha1ing` voice package supplied through
 the common payload check. These checks do not replace live gameplay testing of
 each game after the refactor.
 
-The rebuilt Avalonia app initialized with seven providers and closed normally
-through its GUI in 5.2 seconds with no game running. The final build was then
-deployed and reopened successfully. Gameplay checks were deferred for this pass.
+The initial GUI smoke check observed the normal-stop log message and process
+exit, but did not check the exit code. The follow-up below caught a shutdown
+crash that this missed. Gameplay checks were deferred for this pass.
+
+## Follow-up review
+
+The follow-up review found lifecycle cases that the initial tests missed:
+
+- Core keeps the stopped game selected. Overlay detachment now matches the
+  stopped game and process ID, including protection against a delayed stop from
+  an older launch of the same game.
+- Windows renderer initialization can hide the overlay after a stage-start event
+  has already arrived. Explicit synchronization now reapplies unchanged stage
+  state, restoring visibility after that reset.
+- A replay lookup can complete after game exit. Dashboard context now ignores
+  that completion once its game session has been cleared.
+- A Linux attachment can become obsolete during startup. All backend-switch,
+  obsolete-startup and failed-attachment cleanup paths now preserve a failed
+  renderer Stop acknowledgement through `ProtonOverlayStopGuard`, using the
+  actual game PID when available. A replacement stays blocked until that game
+  exits or its renderer confirms Stop.
+- The Avalonia process could log normal shutdown and then abort with an
+  unhandled WebView dispatcher cancellation. Main-window closure now waits for
+  runtime and page cleanup, GTK disposal and queued UI callbacks. Synchronous
+  server/helper disposal runs off the UI thread, and the overlay browser closes
+  before its server stops. Repeated disposal calls share the same completion.
+
+Regression tests reproduced the first three failures before their fixes. The
+stop guard also has failure/exit and successful-stop coverage. Normal WRCG
+statistics retain debug logging; they are not queue-drop warnings. AppImage
+version discovery now evaluates Avalonia's MSBuild `Version` property instead
+of treating the WPF project's property reference as a literal version string.
+
+Follow-up validation on 2026-10-24: 987 portable tests and 45 Avalonia tests
+passed, with one Windows-only skip. WPF cross-compilation succeeded. The Linux
+publish and AppDir include all 494 official stage-script files; AppDir version
+discovery resolves `2.99.99.57`. Real GUI checks verified exit code 0 with no
+fatal exception after immediate, settled and early-startup close requests.
+Normal closure took about 0.2 seconds; early closure took about 1.2 seconds.
+Headless regressions also verify that repeated close/disposal requests wait
+for pending runtime cleanup while the dispatcher remains responsive. Gameplay
+was not retested during this review.

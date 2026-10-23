@@ -160,7 +160,10 @@ public sealed class DashboardGameSessionContext : IDisposable
 
     private void OnLocalReplayLoaded(bool loaded)
     {
-        if (_tool.CurrentGame is not { } game || !_accepts(game)) return;
+        // An asynchronous replay lookup may finish after uninitialization while
+        // CurrentGame still identifies the stopped game selected in the UI.
+        if (_disposed || _tool.CurrentGame is not { } game ||
+            !ReferenceEquals(_contextGame, game) || !_accepts(game)) return;
         ClearReplay();
         if (!loaded || _tool.BestLocalReplay == null) return;
         Context.LocalReplayValid = true;

@@ -15,6 +15,7 @@ public sealed class ProtonOverlaySession : IAsyncDisposable
     private TcpClient? client;
     private bool startSent;
     private int gameProcessId;
+    public int GameProcessId => gameProcessId;
 
     public static OverlayBackendDecision Decide(OverlayDisplayBackend requested, IGame? game)
     {

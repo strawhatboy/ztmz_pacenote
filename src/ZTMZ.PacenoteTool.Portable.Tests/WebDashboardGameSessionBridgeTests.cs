@@ -75,6 +75,11 @@ public class WebDashboardGameSessionBridgeTests
             Assert.False(native.LocalReplayValid);
             Assert.False(web.Context.LocalReplayComparison.Valid);
             Assert.Empty(native.LocalReplayDetailsPerTimes);
+            // Replay loading is asynchronous; completion can arrive after exit
+            // while Core still keeps this game selected.
+            ToolEventTestSource.Raise(tool, "onLocalReplayLoaded", true);
+            Assert.False(web.Context.LocalReplayValid);
+            Assert.False(native.LocalReplayValid);
         }
         finally { game.IsInitialized = false; }
     }

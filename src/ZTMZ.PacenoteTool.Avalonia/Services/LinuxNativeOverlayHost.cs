@@ -52,7 +52,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private int _suppressWindow;
     private bool _inGameRendering;
     private string _backendStatusKey = "overlayBackend.windowActive";
-    private bool _stopUncertain;
+    private readonly ProtonOverlayStopGuard _stopGuard = new();
     private string? _renderDiagnostic;
     private DateTime _waitingForFramesSince;
 
@@ -126,12 +126,11 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
                 _inGame = null;
                 _inGameRendering = false;
                 _renderDiagnostic = null;
-                try { await previous.DisposeAsync().ConfigureAwait(false); _attemptedGeneration = 0; }
-                catch { _stopUncertain = Directory.Exists($"/proc/{_inGamePid}"); throw; }
+                await _stopGuard.StopAsync(previous, _inGamePid).ConfigureAwait(false);
+                _attemptedGeneration = 0;
             }
-            if (_attemptedGeneration != generation && !_stopUncertain) _attemptedGeneration = 0;
-            if (_stopUncertain && !Directory.Exists($"/proc/{_inGamePid}")) _stopUncertain = false;
-            if (_stopUncertain) { _backendStatusKey = "overlayBackend.loadFailed"; return; }
+            if (_stopGuard.IsBlocked) { _backendStatusKey = "overlayBackend.loadFailed"; return; }
+            if (_attemptedGeneration != generation) _attemptedGeneration = 0;
             Volatile.Write(ref _suppressWindow, wanted ? 1 : 0);
             if (!wanted)
             {
@@ -169,7 +168,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
                 if (!_session.IsCurrent(game!, pid, generation))
                 {
                     _inGame = null;
-                    await session.DisposeAsync().ConfigureAwait(false);
+                    await _stopGuard.StopAsync(session, pid).ConfigureAwait(false);
                     _attemptedGeneration = 0;
                     return;
                 }
@@ -202,10 +201,9 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             if (_inGame is { } failed)
             {
                 _inGame = null;
-                try { await failed.DisposeAsync().ConfigureAwait(false); }
+                try { await _stopGuard.StopAsync(failed, _inGamePid).ConfigureAwait(false); }
                 catch (Exception stopError)
                 {
-                    _stopUncertain = Directory.Exists($"/proc/{_inGamePid}");
                     Logger.Error(stopError, "Could not confirm Proton dashboard Stop; external overlay stays hidden.");
                 }
             }
@@ -560,7 +558,6 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             _runtime = null;
             _startTask = null;
         }
-        runtime?.Dispose();
         Volatile.Write(ref _windowReady, 0);
         Volatile.Write(ref _windowVisible, 0);
         Volatile.Write(ref _isInitializing, 0);
@@ -570,6 +567,8 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             _window = null;
             window?.Close();
         });
+        // Closing the browser lets its WebSocket finish while the server stops.
+        runtime?.Dispose();
     }
 
     private static int FindAvailableLoopbackPort()

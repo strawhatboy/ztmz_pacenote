@@ -68,4 +68,50 @@ public class OverlaySessionCoordinatorTests
         Assert.False(session.IsStageActive);
         Assert.Null(session.Attach(game, 123));
     }
+
+    [Fact]
+    public void StoppedGameDetachesEvenWhenCoreKeepsItSelected()
+    {
+        using var tool = new ZTMZPacenoteTool();
+        using var session = new OverlaySessionCoordinator(tool);
+        var game = new DirtRally2();
+        session.Attach(game, 123);
+        ToolEventTestSource.Raise(tool, "onRaceBegin", (IGame)game);
+        // Core.DeactivateCurrentGame retains CurrentGame as the user's selection.
+        session.HandleActivityChanged(new(GameActivityChangeKind.Stopped,
+            new(game, 123, "game"), false, game, null), (_, _) => Assert.Fail("No fallback"));
+        Assert.Null(session.Attachment);
+        Assert.False(session.IsStageActive);
+    }
+
+    [Fact]
+    public void DelayedStopCannotDetachAnotherProcessOfTheSameGame()
+    {
+        using var tool = new ZTMZPacenoteTool();
+        using var session = new OverlaySessionCoordinator(tool);
+        var game = new DirtRally2();
+        session.Attach(game, 123);
+        var replacement = session.Attach(game, 456)!;
+        session.HandleActivityChanged(new(GameActivityChangeKind.Stopped,
+            new(game, 123, "old process"), false, game, null), (_, _) => Assert.Fail("No fallback"));
+        Assert.Same(replacement, session.Attachment);
+    }
+
+    [Fact]
+    public void SynchronizationRestoresVisibilityAfterRendererInitializationResetsIt()
+    {
+        using var tool = new ZTMZPacenoteTool();
+        using var session = new OverlaySessionCoordinator(tool);
+        var game = new DirtRally2();
+        game.GameDataReader.GameState = GameState.Racing;
+        var visible = false;
+        session.Changed += () => visible = session.IsStageActive;
+        session.Attach(game, 123, synchronizeStage: false);
+        // RaceBegin can arrive while the native renderer is still initializing.
+        ToolEventTestSource.Raise(tool, "onRaceBegin", (IGame)game);
+        Assert.True(visible);
+        visible = false; // GameOverlayManager.UninitializeOverlay resets visibility.
+        session.Synchronize(game);
+        Assert.True(visible);
+    }
 }

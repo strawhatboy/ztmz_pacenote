@@ -11,6 +11,9 @@ internal static class LinuxOverlayGtkInterop
     private static readonly SourceCallback ApplyCallback = ApplyTransparentBackground;
     private static readonly DestroyCallback ReleaseCallback = g_object_unref;
     private static readonly DrawCallback ClearCallback = ClearFrame;
+    private static readonly SourceCallback DrainCallback = CompleteDrain;
+    private static readonly DestroyCallback ReleaseDrainCallback = data => GCHandle.FromIntPtr(data).Free();
+    private static bool _gtkWasUsed;
 
     public static void ConfigureProcessEnvironment()
     {
@@ -36,6 +39,8 @@ internal static class LinuxOverlayGtkInterop
             return;
         }
 
+        _gtkWasUsed = true;
+
         // GTK runs on its own GLib thread. Retain the widget until that thread
         // has applied the settings, even if the overlay closes in the meantime.
         var widget = g_object_ref(gtk.WebKitWebView);
@@ -44,6 +49,31 @@ internal static class LinuxOverlayGtkInterop
             g_object_unref(widget);
             Logger.Warn("Could not schedule the Linux overlay's transparent background.");
         }
+    }
+
+    public static Task DrainPendingCallbacksAsync(bool hasGtkWebView)
+    {
+        if (!_gtkWasUsed && !hasGtkWebView)
+            return Task.CompletedTask;
+
+        // WebView 12.1.1 queues GTK disposal without awaiting it. Run after
+        // those callbacks, then let the caller drain the UI queue before exit.
+        // This prevents WebViewDispatcher's async-void callbacks from posting
+        // into a stopped dispatcher and terminating the process.
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var handle = GCHandle.Alloc(completion);
+        if (g_idle_add_full(300, DrainCallback, GCHandle.ToIntPtr(handle), ReleaseDrainCallback) == 0)
+        {
+            handle.Free();
+            completion.SetException(new InvalidOperationException("Could not drain GTK WebView cleanup."));
+        }
+        return completion.Task;
+    }
+
+    private static int CompleteDrain(IntPtr data)
+    {
+        ((TaskCompletionSource)GCHandle.FromIntPtr(data).Target!).TrySetResult();
+        return 0;
     }
 
     private static int ApplyTransparentBackground(IntPtr widget)

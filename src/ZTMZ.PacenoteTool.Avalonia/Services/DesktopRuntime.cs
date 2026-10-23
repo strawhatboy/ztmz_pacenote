@@ -556,10 +556,15 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             await _gameSessions.DisposeAsync().ConfigureAwait(false);
         }
 
-        _dashboard?.Dispose();
-        _nativeOverlay?.Dispose();
-        _tool?.Dispose();
-        _voicePackageHttpClient?.Dispose();
+        // These legacy synchronous disposers wait for servers and native
+        // helpers. Keep the UI pumping so WebViews can close their connections.
+        await Task.Run(() =>
+        {
+            _dashboard?.Dispose();
+            _nativeOverlay?.Dispose();
+            _tool?.Dispose();
+            _voicePackageHttpClient?.Dispose();
+        }).ConfigureAwait(false);
         GC.SuppressFinalize(this);
     }
 

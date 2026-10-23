@@ -27,10 +27,10 @@ if [[ "$appdir" != "$work_root/"* ]]; then
 fi
 
 version="${ZTMZ_APPIMAGE_VERSION:-dev}"
-wpf_project="$repo_root/src/ZTMZ.PacenoteTool.WpfGUI/ZTMZ.PacenoteTool.WpfGUI.csproj"
-if [[ "$version" == "dev" && -f "$wpf_project" ]]; then
-    version="$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' \
-        "$wpf_project" | head -n 1)"
+if [[ "$version" == "dev" ]]; then
+    source "$repo_root/build/dotnet-env.sh"
+    version="$("$DOTNET" msbuild "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
+        -nologo -getProperty:Version)"
 fi
 version="${version:-dev}"
 
@@ -92,7 +92,7 @@ for required_path in "${required_paths[@]}"; do
 done
 
 if [[ "${ZTMZ_APPDIR_ONLY:-0}" == "1" ]]; then
-    echo "AppDir ready: $appdir"
+    echo "AppDir ready: $appdir (version $version)"
     exit 0
 fi
 
