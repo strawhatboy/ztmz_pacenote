@@ -123,6 +123,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
     private CoDriverPackageUpdateService? _voicePackageUpdates;
     private GameActivitySessionCoordinator? _gameSessions;
     private LocalBridgePromptCoordinator? _bridgePrompts;
+    private GameSetupCoordinator? _gameSetup;
     private RuntimeDiagnosticsService? _diagnostics;
     private long _telemetryCount;
     private long _lastTelemetryUtcTicks;
@@ -402,6 +403,12 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                 new PortAudioAudioOutputDeviceEnumerator(),
                 new PortAudioAudioPlaybackEngineFactory());
             _tool.onStatusReport += SetStatus;
+            _gameSetup = new GameSetupCoordinator(_tool.CheckPrerequisite, game =>
+            {
+                _tool.ForceFixPrerequisite(game);
+                Config.Instance.SaveGameConfig(game);
+                RaiseSnapshotChanged();
+            }, GameSetupDialogs.ConfirmAsync, GameSetupDialogs.ShowAsync, key => I18NLoader.Instance[key]);
             _bridgePrompts = new LocalBridgePromptCoordinator(LocalBridgeDialogs.ConfirmAsync, LocalBridgeDialogs.ShowFailureAsync);
             _tool.onGameInitialized += game => _bridgePrompts.Request(game);
             _tool.onGameInitialized += _ => RaiseSnapshotChanged();
@@ -411,7 +418,12 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                 _currentTrack = string.Empty;
                 RaiseSnapshotChanged();
             };
-            _tool.onGameInitializeFailed += (_, _, _) => RaiseSnapshotChanged();
+            _tool.onGameInitializeFailed += (game, code, parameters) =>
+            {
+                RaiseSnapshotChanged();
+                if (code != PrerequisitesCheckResultCode.PORT_NOT_MATCH || Config.Instance.WarnIfPortMismatch)
+                    _ = _gameSetup.RequestAsync(game, new() { Code = code, Params = parameters });
+            };
             _tool.onGameStateChanged += (_, _) => RaiseSnapshotChanged();
             _tool.onTrackAndCarChanged += (_, track, _, _) =>
             {
@@ -497,7 +509,10 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                 _gameSessions.ActivityChanged += (_, change) =>
                 {
                     if (change.Kind == GameActivityChangeKind.Stopped)
+                    {
                         _bridgePrompts.Reset(change.Activity.Game);
+                        _ = _gameSetup.GameStoppedAsync(change.Activity.Game);
+                    }
                     else
                         _bridgePrompts.Request(change.Activity.Game);
                     _nativeOverlay?.HandleActivityChanged(change);
@@ -534,6 +549,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                 game.onCustomMessage -= OnGameCustomMessage;
         if (_voicePackageUpdates != null)
             _voicePackageUpdates.Notifications.Changed -= OnVoiceNotificationsChanged;
+        _gameSetup?.Dispose();
         _bridgePrompts?.Dispose();
         if (_gameSessions != null)
         {

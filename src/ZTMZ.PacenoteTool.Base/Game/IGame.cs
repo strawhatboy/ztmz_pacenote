@@ -107,6 +107,9 @@ namespace ZTMZ.PacenoteTool.Base.Game
     /// <summary>Signals that a provider has completed a local bridge injection.</summary>
     public static class GameRuntimeNotifications
     {
+        public static event Action<IGame> GameSetupRequested;
+        public static void NotifyGameSetupRequested(IGame game) => GameSetupRequested?.Invoke(game);
+
         public static event Action<IGame> LocalBridgeInjected;
         public static event Action<IGame> LocalBridgeControlsEnabled;
 

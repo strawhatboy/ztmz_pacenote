@@ -26,6 +26,8 @@ public class PrerequisitesCheckResult
 {
     public PrerequisitesCheckResultCode Code { set; get; }
     public bool IsOK { set; get; } = true;
+    public bool? RepairAvailable { get; set; }
+    public string SetupInstructionsKey { get; set; }
     public string Msg { set; get; } = "";
     public List<object> Params { set; get; }
 }

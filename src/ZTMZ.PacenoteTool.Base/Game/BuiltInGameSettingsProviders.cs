@@ -4,6 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace ZTMZ.PacenoteTool.Base.Game;
 
@@ -21,9 +23,9 @@ public static class BuiltInGameSettingsProviders
         _ => null
     };
 
-    private sealed class UdpSettingsProvider : IGameSettingsProvider
+    private sealed class UdpSettingsProvider : IGameIntegrationProvider
     {
-        private static readonly IReadOnlyList<GameSettingField> Fields =
+        public IReadOnlyList<GameSettingField> Fields { get; } =
         [
             new("address", "settings.udpListenAddress", GameSettingFieldKind.Text,
                 "settings.tooltip.udpListenAddress", RequiresRestart: true),
@@ -32,6 +34,19 @@ public static class BuiltInGameSettingsProviders
         ];
 
         public Type ConfigurationType => typeof(UdpGameConfig);
+        public IReadOnlyList<string> InformationKeys => [];
+        public IReadOnlyList<GameIntegrationAction> Actions { get; } = [new("setup", "dialog.gameSetup.check")];
+        public TimeSpan StatusRefreshInterval => TimeSpan.Zero;
+        public GameIntegrationStatus GetStatus(IGameConfig configuration, IGame game) =>
+            new("dialog.gameSetup.hint", EnabledActionIds: new HashSet<string> { "setup" });
+        public Task<GameIntegrationActionResult> ExecuteActionAsync(string actionId, IGameConfig configuration,
+            IGame game, CancellationToken cancellationToken)
+        {
+            if (actionId != "setup") throw UnknownField(actionId);
+            GameRuntimeNotifications.NotifyGameSetupRequested(game);
+            return Task.FromResult(new GameIntegrationActionResult(true, ""));
+        }
+
 
         public IReadOnlyList<GameSettingField> GetFields(IGameConfig configuration) => Fields;
 

@@ -10,6 +10,7 @@ namespace ZTMZ.PacenoteTool.Avalonia.Services;
 internal static class LocalBridgeDialogs
 {
     private static readonly TaskCompletionSource WindowReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    internal static Task WaitForWindowAsync() => WindowReady.Task;
     public static void NotifyWindowReady() => WindowReady.TrySetResult();
 
     public static async Task<bool> ConfirmAsync(ILocalGameBridgeControl bridge, string? detail, Func<bool> isCurrent)

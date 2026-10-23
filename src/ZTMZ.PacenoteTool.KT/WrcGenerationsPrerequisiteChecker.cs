@@ -61,5 +61,6 @@ public sealed class WrcGenerationsPrerequisiteChecker : IGamePrerequisiteChecker
     }
 
     private static PrerequisitesCheckResult Result(PrerequisitesCheckResultCode code) =>
-        new() { Code = code, IsOK = code == PrerequisitesCheckResultCode.OK };
+        new() { Code = code, IsOK = code == PrerequisitesCheckResultCode.OK,
+            RepairAvailable = code is PrerequisitesCheckResultCode.PORT_NOT_OPEN or PrerequisitesCheckResultCode.SETUP_REQUIRED };
 }

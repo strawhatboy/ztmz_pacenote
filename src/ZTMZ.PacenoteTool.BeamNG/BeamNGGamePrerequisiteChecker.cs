@@ -114,6 +114,7 @@ public sealed class BeamNGGamePrerequisiteChecker : IGamePrerequisiteChecker
         return new PrerequisitesCheckResult
         {
             Code = PrerequisitesCheckResultCode.OK,
+            SetupInstructionsKey = "game.beamng.bridge.udpSetup",
             IsOK = true,
             Params = new List<object>()
         };
@@ -124,6 +125,9 @@ public sealed class BeamNGGamePrerequisiteChecker : IGamePrerequisiteChecker
         return new PrerequisitesCheckResult
         {
             Code = code,
+            SetupInstructionsKey = "game.beamng.bridge.udpSetup",
+            RepairAvailable = code == PrerequisitesCheckResultCode.SETUP_REQUIRED &&
+                !(parameters.Length > 0 && Equals(parameters[0], MissingUserFolderReason)),
             IsOK = false,
             Params = new List<object>(parameters)
         };

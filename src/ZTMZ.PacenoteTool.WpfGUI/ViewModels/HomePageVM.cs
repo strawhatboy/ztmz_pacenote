@@ -282,6 +282,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
     private bool _isApplyingRuntimeControls;
     private readonly ZTMZ.PacenoteTool.Core.LocalBridgePromptCoordinator _bridgePrompts;
+    private readonly ZTMZ.PacenoteTool.Core.GameSetupCoordinator _gameSetup;
 
     private void RequestGameOverlayInitialization(IGame game, Process process)
     {
@@ -488,6 +489,13 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         };
         _diagnosticsTimer.Tick += DiagnosticsTimerTick;
         Tool = _tool;
+        _gameSetup = new ZTMZ.PacenoteTool.Core.GameSetupCoordinator(_tool.CheckPrerequisite, game =>
+        {
+            _tool.ForceFixPrerequisite(game);
+            Config.Instance.SaveGameConfig(game);
+            RunOnUiThread(() => RefreshGameSettingsFromConfiguration(game));
+        }, ConfirmGameSetupAsync, ShowGameSetupAsync, key => I18NLoader.Instance[key]);
+        Application.Current.Exit += (_, _) => _gameSetup.Dispose();
         _bridgePrompts = new ZTMZ.PacenoteTool.Core.LocalBridgePromptCoordinator(ConfirmLocalBridgeAsync, ShowLocalBridgeFailureAsync);
         Application.Current.Exit += (_, _) => _bridgePrompts.Dispose();
         _gameOverlayManager.OnNativeOverlayStatusChanged += _ =>
@@ -514,6 +522,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         };
         _tool.onGameEnded += (game) => {
             ResetLocalBridgeInjectionPrompt(game);
+            _ = _gameSetup.GameStoppedAsync(game);
             IsGameRunning = false;
             IsGameInitialized = false;
             IsRacing = false; 
@@ -547,127 +556,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             var message = "";
             bool showToast = false;
 
-            if (code == PrerequisitesCheckResultCode.PORT_NOT_OPEN) {
-                message = string.Format(I18NLoader.Instance["dialog.portNotOpen.content"], parameters[0], parameters[1]);
-                // show port not open dialog
-                _ = Application.Current.Dispatcher.Invoke(async () =>
-                {
-                    var result = await new Wpf.Ui.Controls.MessageBox {
-                        Title = I18NLoader.Instance["dialog.portNotOpen.title"],
-                        Content = message,
-                        PrimaryButtonText = I18NLoader.Instance["dialog.portNotOpen.btn_ok"],
-                        // SecondaryButtonText = "Don't Save",
-                        CloseButtonText = I18NLoader.Instance["dialog.portNotOpen.btn_cancel"]
-                    }.ShowDialogAsync();
-        
-
-                    if (result == Wpf.Ui.Controls.MessageBoxResult.Primary) {
-                        // force fix, show toast when fix failed
-                        showToast = true;
-                        var isFixed = await forceFixGame(game); 
-                        if (isFixed) {
-                            message = I18NLoader.Instance["settings.restartNeeded"];
-                        }
-                    }
-                });
-            } else if (code == PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL) {
-                message = string.Format(I18NLoader.Instance["exception.configFileAbnormal.msg"], parameters[0], parameters[1]);
-                _ = Application.Current.Dispatcher.Invoke(async () =>
-                {
-                    var result = await new Wpf.Ui.Controls.MessageBox {
-                        Title = I18NLoader.Instance["exception.configFileAbnormal.title"],
-                        Content = message,
-                        PrimaryButtonText = I18NLoader.Instance["exception.configFileAbnormal.btn_ok"],
-                        // SecondaryButtonText = "Don't Save",
-                        CloseButtonText = I18NLoader.Instance["exception.configFileAbnormal.btn_cancel"]
-                    }.ShowDialogAsync();
-        
-
-                    if (result == Wpf.Ui.Controls.MessageBoxResult.Primary) {
-                        // force fix, show toast when fix failed
-                        showToast = true;
-                        var isFixed = await forceFixGame(game); 
-                        if (isFixed) {
-                            message = I18NLoader.Instance["settings.restartNeeded"];
-                        }
-                    }
-                });
-            } else if (code == PrerequisitesCheckResultCode.PORT_NOT_MATCH && Config.Instance.WarnIfPortMismatch) {
-                message = string.Format(I18NLoader.Instance["dialog.portMismatch.content"], 
-                    parameters[0], 
-                    parameters[1], 
-                    parameters[2], 
-                    parameters[3]);
-                // show port not match dialog
-                _ = Application.Current.Dispatcher.Invoke(async () =>
-                {
-                    var result = await new Wpf.Ui.Controls.MessageBox
-                    {
-                        Title = I18NLoader.Instance["dialog.portMismatch.title"],
-                        Content = message,
-                        PrimaryButtonText = I18NLoader.Instance["dialog.portMismatch.btn_FORCE"],
-                        SecondaryButtonText = I18NLoader.Instance["dialog.portMismatch.ckbox_show"],
-                        CloseButtonText = I18NLoader.Instance["dialog.portMismatch.btn_ok"]
-                    }.ShowDialogAsync();
-
-                    if (result == Wpf.Ui.Controls.MessageBoxResult.Primary) {
-                        // force fix, show toast when fix failed
-                        showToast = true;
-                        var isFixed = await forceFixGame(game); 
-                        if (isFixed) {
-                            message = I18NLoader.Instance["settings.restartNeeded"];
-                        }
-                    } else if (result == Wpf.Ui.Controls.MessageBoxResult.Secondary) {
-                        Config.Instance.WarnIfPortMismatch = false;
-                        Config.Instance.SaveUserConfig();
-                    }
-                });
-            } else if (code == PrerequisitesCheckResultCode.SETUP_REQUIRED) {
-                var setupReason = parameters?.FirstOrDefault()?.ToString();
-                message = string.Equals(
-                    setupReason,
-                    "missing-user-folder",
-                    StringComparison.Ordinal)
-                    ? I18NLoader.Instance["game.beamng.bridge.setupUserFolderRequired"]
-                    : string.Equals(setupReason, "outdated-rally-bridge", StringComparison.Ordinal)
-                        ? I18NLoader.Instance["game.beamng.bridge.setupBridgeUpdateRequired"]
-                    : I18NLoader.Instance["game.beamng.bridge.setupBridgeRequired"];
-
-                _ = Application.Current.Dispatcher.Invoke(async () =>
-                {
-                    var result = await new Wpf.Ui.Controls.MessageBox
-                    {
-                        Title = I18NLoader.Instance["game.beamng.bridge.setupRequiredTitle"],
-                        Content = message,
-                        PrimaryButtonText = I18NLoader.Instance["game.beamng.bridge.install"],
-                        CloseButtonText = I18NLoader.Instance["dialog.common.btn_cancel"]
-                    }.ShowDialogAsync();
-
-                    if (result == Wpf.Ui.Controls.MessageBoxResult.Primary)
-                    {
-                        var isFixed = await forceFixGame(game);
-                        if (isFixed)
-                        {
-                            message = I18NLoader.Instance["settings.restartNeeded"];
-                        }
-                    }
-                });
-                showToast = true;
-            } else if (code == PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE) {
-                message = string.Format(I18NLoader.Instance["exception.portAlreadyInUse.msg"], parameters[0]);
-                // show port already in use dialog
-                _ = Application.Current.Dispatcher.Invoke(async () =>
-                {
-                    var result = await new Wpf.Ui.Controls.MessageBox
-                    {
-                        Title = I18NLoader.Instance["exception.portAlreadyInUse.title"],
-                        Content = message,
-                        CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
-                    }.ShowDialogAsync();
-                });
-                showToast = true;
-            } else if (code == PrerequisitesCheckResultCode.PORT_ACCESS_DENIED) {
-                var blockedPort = parameters?[0] ?? 0;
+            if (code == PrerequisitesCheckResultCode.PORT_ACCESS_DENIED) {
+                var blockedPort = parameters?.FirstOrDefault() ?? 0;
                 message = string.Format(I18NLoader.Instance["exception.portAccessDenied.msg"], blockedPort);
                 _ = Application.Current.Dispatcher.Invoke(async () =>
                 {
@@ -695,12 +585,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
                     }
                 });
                 showToast = true;
-            } else if (code == PrerequisitesCheckResultCode.GAME_NOT_INSTALLED) {
-                message = I18NLoader.Instance["ui.tooltip.cb_gameNotInstalled"];
-                showToast = true;
-            } else if (code == PrerequisitesCheckResultCode.CONFIG_FILE_CORRUPTED) {
-                message = string.Format(I18NLoader.Instance["exception.configFileCorrupted.msg"], parameters[0], parameters[1]);
-                showToast = true;
+            } else if (code != PrerequisitesCheckResultCode.PORT_NOT_MATCH || Config.Instance.WarnIfPortMismatch) {
+                _ = _gameSetup.RequestAsync(game, new() { Code = code, Params = parameters });
             }
 
             // Finally InfoBar closable issue was fixed in WPF-UI 3.0.0
@@ -843,6 +729,39 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             }.ShowDialogAsync();
         }).Task.Unwrap();
     }
+
+    private Task<bool> ConfirmGameSetupAsync(ZTMZ.PacenoteTool.Core.GameSetupPrompt prompt, Func<bool> current)
+        => Application.Current.Dispatcher.InvokeAsync(async () =>
+        {
+            if (!current()) return false;
+            var result = await new Wpf.Ui.Controls.MessageBox
+            {
+                Title = prompt.Title,
+                Content = new System.Windows.Controls.TextBlock { Text = prompt.Message, TextWrapping = System.Windows.TextWrapping.Wrap, MaxWidth = 520 },
+                PrimaryButtonText = prompt.ActionLabel,
+                SecondaryButtonText = prompt.IsPortMismatch ? I18NLoader.Instance["dialog.portMismatch.ckbox_show"] : string.Empty,
+                CloseButtonText = I18NLoader.Instance["dialog.common.btn_cancel"]
+            }.ShowDialogAsync();
+            if (result == Wpf.Ui.Controls.MessageBoxResult.Secondary && prompt.IsPortMismatch)
+            {
+                Config.Instance.WarnIfPortMismatch = false;
+                Config.Instance.SaveUserConfig();
+            }
+            return result == Wpf.Ui.Controls.MessageBoxResult.Primary;
+        }).Task.Unwrap();
+
+    private Task ShowGameSetupAsync(ZTMZ.PacenoteTool.Core.GameSetupPrompt prompt)
+        => Application.Current.Dispatcher.InvokeAsync(async () =>
+        {
+            InfoBarIsOpen = true;
+            InfoBarMessage = prompt.Message;
+            await new Wpf.Ui.Controls.MessageBox
+            {
+                Title = prompt.Title,
+                Content = new System.Windows.Controls.TextBlock { Text = prompt.Message, TextWrapping = System.Windows.TextWrapping.Wrap, MaxWidth = 520 },
+                CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
+            }.ShowDialogAsync();
+        }).Task.Unwrap();
 
     private async Task<bool> forceFixGame(IGame game) {
         try {
