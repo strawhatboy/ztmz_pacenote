@@ -30,11 +30,20 @@ telemetry model, token translation, and relay protocol are portable .NET.
   on Windows.
 - `ACRProtonBridgeController` locates the running ACR process, its Proton tool,
   `STEAM_COMPAT_DATA_PATH`, installation path, and starts the relay.
-- `ACRProtonProcessLocator` reads `/proc` and also walks process parents when
-  the Proton executable is not present in the ACR command line.
+- `ACRProtonProcessLocator` uses the shared `ProtonGameProcess` discovery and
+  adds ACR's executable-path resolution for bridge compatibility checks.
 
 ACR advertises Steam App ID `3917090`, allowing the shared Linux process
 detector to identify Proton wrapper processes as well as `acr.exe` itself.
+Relay startup waits for the actual game process. The shared launcher joins its
+Steam runtime namespaces and Wine server, uses its selected Proton version,
+and removes inherited per-process Wine handles. It does not rerun Proton prefix
+setup. Bundles hidden from the Steam container are staged together in shared
+temporary storage and removed when the relay exits.
+
+ACR also uses the shared Proton in-game dashboard helper. Its supported-game
+registry is shared by the host and helper, and rendering uses the same native
+backends and lifecycle as the Windows desktop application.
 
 ## Protocol v1
 
@@ -118,13 +127,34 @@ Verified in the repository environment:
   parent-process Proton discovery, and rejection of a mismatched Steam App ID;
 - all 97 portable tests pass on both Windows and the Arch Linux VM.
 
-Still required on a machine with ACR installed under Proton:
+Live validation on Ubuntu 24.04/KDE Wayland with Proton Experimental on
+2026-10-23:
 
-- validate that the selected Proton version permits the Win32 injection APIs;
-- verify all three shared-memory pages and the FMOD pipe are visible to the
-  relay in the same prefix;
-- test game and ZTMZ restart ordering, suspend/resume, and ACR updates;
-- confirm operation inside SteamOS Gaming Mode's pressure-vessel environment.
+- ACR's installed executable and FMOD hashes matched the packaged manifest.
+- Shared process discovery found `acr.exe` despite its `GameThread` thread name
+  and resolved the lowercase `acr` installation directory on the Linux disk.
+- The relay joined the active Steam runtime, authenticated, injected the bridge
+  and connected to its FMOD pipe. All three shared-memory pages were relayed.
+- In Wales Cwmbiga with the Lancia Delta Integrale Evo, the host received
+  countdown/go and logged translated live corner calls being played.
+- The native dashboard selected DX12, reported recent submitted frames without
+  renderer errors, and appeared in a capture of ACR's own game window.
+- A 45-second dashboard WebSocket observation stayed connected and received
+  2,741 telemetry messages. The game was paused during this sample, so it does
+  not establish changing telemetry values while driving.
+- The user then confirmed spoken ZTMZ pacenotes, smooth dashboard updates while
+  driving, and that toggling the damage widget off/on preserved the rest of the HUD.
+- The focused relay, launcher, overlay protocol and backend-policy tests passed
+  (38 cases, then seven ACR cases after adding the live path/name regression).
+
+The current v1 Linux telemetry transport carries the three public shared-memory
+pages. It does not carry the optional `ACRVehicleMemoryReader` data used by the
+Windows host: normalized damage, handbrake, shift-light thresholds and wheel-radius
+fallbacks remain unavailable. Rendering a damage widget successfully is not
+evidence that these fields are supported.
+
+Game/ZTMZ restart ordering, suspend/resume, ACR updates, and SteamOS Gaming Mode
+still require additional live tests.
 
 Linux cross-compilation was additionally checked on Ubuntu 24.04 with MinGW-w64
 GCC 13 POSIX threads. All three helpers build as Windows x64 PE binaries and

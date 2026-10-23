@@ -11,13 +11,25 @@ public class ProtonOverlayProtocolTests
     [InlineData(621830u, "WRC7")]
     [InlineData(1267540u, "WRC9")]
     [InlineData(1953520u, "WRCG")]
+    [InlineData(3917090u, "acr")]
     public void OnlyKnownProtonGamesHaveAnOverlayIdentity(uint id, string executable)
-        => Assert.Equal(executable, ProtonOverlayProtocol.GetGame(id)?.Executable);
+    {
+        var game = ProtonOverlayProtocol.GetGame(id);
+        Assert.NotNull(game);
+        Assert.Equal(executable, game.Executable);
+        Assert.Same(game, ProtonOverlayProtocol.GetGame(game.Id));
+    }
 
     [Theory]
     [InlineData(1849250u)]
     [InlineData(123456u)]
     public void EaWrcAndUnknownGamesCannotBeInjected(uint id)
+        => Assert.Null(ProtonOverlayProtocol.GetGame(id));
+
+    [Theory]
+    [InlineData("eawrc")]
+    [InlineData("arbitrary.exe")]
+    public void HelperRejectsUnsupportedGameNames(string id)
         => Assert.Null(ProtonOverlayProtocol.GetGame(id));
 
     [Fact]

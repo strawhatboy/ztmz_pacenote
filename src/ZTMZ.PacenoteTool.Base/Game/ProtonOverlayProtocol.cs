@@ -2,6 +2,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,14 +24,17 @@ public sealed record ProtonOverlayMessage(string Command)
 
 public static class ProtonOverlayProtocol
 {
-    public static ProtonGameIdentity? GetGame(uint steamId) => steamId switch
-    {
-        690790 => new("dr2", "dirtrally2", steamId),
-        621830 => new("wrc7", "WRC7", steamId),
-        1267540 => new("wrc9", "WRC9", steamId),
-        1953520 => new("wrcg", "WRCG", steamId),
-        _ => null
-    };
+    private static readonly ProtonGameIdentity[] Games =
+    [
+        new("dr2", "dirtrally2", 690790),
+        new("wrc7", "WRC7", 621830),
+        new("wrc9", "WRC9", 1267540),
+        new("wrcg", "WRCG", 1953520),
+        new("acr", "acr", 3917090)
+    ];
+
+    public static ProtonGameIdentity? GetGame(uint steamId) => Games.SingleOrDefault(game => game.SteamId == steamId);
+    public static ProtonGameIdentity? GetGame(string id) => Games.SingleOrDefault(game => game.Id == id);
 
     public static async Task WriteAsync(Stream stream, ProtonOverlayMessage message, CancellationToken token)
     {

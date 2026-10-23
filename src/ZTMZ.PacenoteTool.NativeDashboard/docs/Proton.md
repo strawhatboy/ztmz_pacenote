@@ -9,7 +9,7 @@ The Linux Avalonia build packages a control helper and the same graphics backend
 as the Windows desktop hosts: DX9, DX10, DX11, DX12, and Vulkan. Both build scripts
 load `cmake/DesktopBackends.cmake`, including when reusing an older build directory.
 The helper uses automatic API selection; it does not force a game to DX11.
-Selecting "in-game rendering" attaches inside DR2, WRC7, WRC9 or WRC Generations
+Selecting "in-game rendering" attaches inside DR2, WRC7, WRC9, WRC Generations or ACR
 using that game's running Proton version and prefix. Other games retain the
 external window; EA WRC remains explicitly excluded. Frame acknowledgement and
 a connected dashboard client are required before the UI reports active rendering.
@@ -138,6 +138,15 @@ damage data; the application logged a live corner call played after the countdow
 The local dashboard WebSocket remained connected throughout a 45-second sample.
 The user confirmed spoken pacenotes and dashboard updates while driving, and
 that toggling the damage widget off/on kept the rest of the HUD visible.
+
+ACR was first exercised live under Proton Experimental on 2026-10-23. The
+shared helper selected DX12 and reported recent submitted frames without errors.
+A capture of its Wales Cwmbiga stage showed native gauges, graphical pacenotes
+and matching stage/car information. The user confirmed spoken pacenotes, smooth
+updates while driving and that damage-widget toggles preserved the rest of the HUD.
+This verifies the renderer path; optional
+damage/handbrake telemetry is a separate limitation of the existing ACR relay,
+documented in `Docs/ACRProtonRelay.md` at the repository root.
 
 On Ubuntu 24.04 with KDE Wayland/XWayland, MinGW-w64 cross-compilation and the
 real transport regression test passed with Proton Experimental 11.0. WRC7

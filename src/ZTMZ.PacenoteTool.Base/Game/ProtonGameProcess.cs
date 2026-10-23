@@ -66,6 +66,9 @@ public sealed record ProtonGameProcess(string Proton, string CompatData, IReadOn
     public ProtonRelayPayload PrepareRelay(string relay) => ProtonRelayPayload.Prepare(relay, GameRoot);
 
     public ProcessStartInfo CreateStartInfo(string relay, int port, string token)
+        => CreateStartInfo(relay, [Game.Id, port.ToString(System.Globalization.CultureInfo.InvariantCulture), token]);
+
+    public ProcessStartInfo CreateStartInfo(string relay, IReadOnlyList<string> arguments)
     {
         var protonDirectory = Path.GetDirectoryName(Proton)!;
         var wine = new[] { "files/bin/wine64", "files/bin/wine", "dist/bin/wine64", "dist/bin/wine" }
@@ -110,9 +113,7 @@ public sealed record ProtonGameProcess(string Proton, string CompatData, IReadOn
         // Use the already-running Wine server. Running the Proton setup script
         // again can rewrite the prefix while Steam is still starting the game.
         info.ArgumentList.Add(relay);
-        info.ArgumentList.Add(Game.Id);
-        info.ArgumentList.Add(port.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        info.ArgumentList.Add(token);
+        foreach (var argument in arguments) info.ArgumentList.Add(argument);
         foreach (var name in ProcessLocalVariables) info.Environment.Remove(name);
         if (enterMount || enterUser) info.Environment.Remove("LD_LIBRARY_PATH");
         info.Environment["WINEDEBUG"] = "-all";
@@ -120,8 +121,11 @@ public sealed record ProtonGameProcess(string Proton, string CompatData, IReadOn
     }
 
     public Process Start(string relay, int port, string token)
+        => Start(relay, [Game.Id, port.ToString(System.Globalization.CultureInfo.InvariantCulture), token]);
+
+    public Process Start(string relay, IReadOnlyList<string> arguments)
     {
-        var info = CreateStartInfo(relay, port, token);
+        var info = CreateStartInfo(relay, arguments);
         var process = Process.Start(info) ?? throw new IOException("Unable to start Proton relay.");
         var logger = NLog.LogManager.GetCurrentClassLogger();
         logger.Info("Starting {0} relay for game PID {1} using {2} in prefix {3}.", Game.Executable, ProcessId, Proton, CompatData);

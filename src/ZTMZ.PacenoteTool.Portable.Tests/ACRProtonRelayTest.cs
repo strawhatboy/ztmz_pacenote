@@ -38,12 +38,14 @@ public sealed class ACRProtonRelayTest
         Assert.Equal(ACRRelayProtocol.StaticSize, Marshal.SizeOf<ACRStaticInfo>());
     }
 
-    [Fact]
-    public void LocatorFindsAcrExecutableCaseInsensitivelyAndProtonFromParent()
+    [Theory]
+    [InlineData("ACR", "acr.exe")]
+    [InlineData("acr", "GameThread")]
+    public void LocatorFindsAcrExecutableCaseInsensitivelyAndProtonFromParent(string gameDirectory, string threadName)
     {
         var root = Path.Combine(Path.GetTempPath(), "ztmz-acr-proc-" + Guid.NewGuid().ToString("N"));
         var gameRoot = Path.Combine(root, "steamapps", "common", "Assetto Corsa Rally");
-        var executable = Path.Combine(gameRoot, "ACR", "Binaries", "Win64", "ACR.exe");
+        var executable = Path.Combine(gameRoot, gameDirectory, "Binaries", "Win64", "ACR.exe");
         var protonRoot = Path.Combine(root, "steamapps", "common", "Proton Test");
         var proton = Path.Combine(protonRoot, "proton");
         var compatData = Path.Combine(root, "steamapps", "compatdata", "3917090");
@@ -59,7 +61,7 @@ public sealed class ACRProtonRelayTest
             Directory.CreateDirectory(protonProcess);
             File.WriteAllText(executable, string.Empty);
             File.WriteAllText(proton, string.Empty);
-            File.WriteAllText(Path.Combine(process, "comm"), "acr.exe\n");
+            File.WriteAllText(Path.Combine(process, "comm"), threadName + "\n");
             File.WriteAllBytes(Path.Combine(process, "cmdline"),
                 Encoding.UTF8.GetBytes("Z:\\not-a-linux-path\\ACR.exe\0"));
             File.WriteAllBytes(Path.Combine(process, "environ"), Encoding.UTF8.GetBytes(string.Join('\0',
@@ -78,6 +80,10 @@ public sealed class ACRProtonRelayTest
             Assert.Equal(executable, result.ExecutablePath);
             Assert.Equal(proton, result.ProtonPath);
             Assert.Equal(compatData, result.CompatDataPath);
+
+            File.WriteAllText(Path.Combine(process, "comm"), "python3");
+            File.WriteAllText(Path.Combine(process, "cmdline"), $"python3\0{proton}\0run\0ACR.exe\0");
+            Assert.Null(ACRProtonProcessLocator.Find(root));
         }
         finally
         {

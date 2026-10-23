@@ -6,7 +6,7 @@ using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.Platform.Windows.NativeOverlay;
 
 if (!OperatingSystem.IsWindows() || args.Length != 3 || !int.TryParse(args[1], out var port)) return 64;
-var game = new uint[] { 690790, 621830, 1267540, 1953520 }.Select(ProtonOverlayProtocol.GetGame).SingleOrDefault(g => g?.Id == args[0]);
+var game = ProtonOverlayProtocol.GetGame(args[0]);
 if (game is null) return 64; // Never accept an arbitrary process or EA WRC.
 var candidates = Process.GetProcessesByName(game.Executable);
 if (candidates.Length != 1) { foreach (var item in candidates) item.Dispose(); return 1; }
