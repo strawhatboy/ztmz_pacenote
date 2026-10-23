@@ -208,4 +208,5 @@
   <Import Project="..\..\build\NativeDashboard.Development.targets" />
   <Import Project="..\..\build\KT.GameProvider.targets" />
   <Import Project="../../build/DR2.Proton.targets" />
+  <Import Project="../../build/Overlay.Proton.targets" />
 </Project>

@@ -21,11 +21,17 @@ dr2="${ZTMZ_DR2_BRIDGE_SOURCE:-$repo_root/artifacts/dr2-proton}"
 if [[ -z "${ZTMZ_DR2_BRIDGE_SOURCE:-}" ]]; then
     bash "$repo_root/build/build-dr2-proton.sh" "$dr2"
 fi
+overlay="${ZTMZ_OVERLAY_BRIDGE_SOURCE:-$repo_root/artifacts/overlay-proton}"
+if [[ -z "${ZTMZ_OVERLAY_BRIDGE_SOURCE:-}" ]]; then
+    bash "$repo_root/build/build-overlay-proton.sh" "$overlay"
+fi
 "$dotnet" publish "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     -c Release -r linux-x64 --self-contained true -o "$output" \
     "-p:AcrBridgePrebuiltDirectory=$acr" "-p:KtProtonBundleDirectory=$kt" "-p:Dr2ProtonBundleDirectory=$dr2" \
-    --disable-build-servers -m:1
+    "-p:ProtonOverlayBundleDirectory=$overlay" --disable-build-servers -m:1
+python3 "$repo_root/build/stage-default-profiles.py" "$output/resources/profiles/default"
 for required in com.ztmz.PacenoteTool games/ZTMZ.PacenoteTool.KT.dll resources/data.zdb \
+    native-dashboard/proton/ZTMZ.Overlay.ProtonRelay.exe native-dashboard/proton/ztmz_dashboard_overlay.dll \
     games/KTProton/WRC7Bridge/Wrc7BridgeAbsolute.dll games/KTProton/WRC7Bridge/Wrc7BridgeAbsoluteInject.exe \
     games/KTProton/WRC9Bridge/Wrc9Bridge.dll games/KTProton/WRC9Bridge/Wrc9BridgeInject.exe \
     games/KTProton/WRCGBridge/WrcGenerationsBridge.dll games/KTProton/WRCGBridge/WrcGenerationsBridgeInject.exe \

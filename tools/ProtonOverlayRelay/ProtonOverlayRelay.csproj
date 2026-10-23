@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>ZTMZ.Overlay.ProtonRelay</AssemblyName>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/ZTMZ.PacenoteTool.Base/ZTMZ.PacenoteTool.Base.csproj" />
+    <!-- Use the same validated loader/control protocol as the Windows desktop host. -->
+    <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayControlClient.cs" Link="InGameOverlayControlClient.cs" />
+    <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/InGameOverlayLoader.cs" Link="InGameOverlayLoader.cs" />
+    <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/OverlayComponentValidation.cs" Link="OverlayComponentValidation.cs" />
+    <Compile Include="../../src/ZTMZ.PacenoteTool.Platform.Windows/NativeOverlay/OverlayLoadAttemptCache.cs" Link="OverlayLoadAttemptCache.cs" />
+  </ItemGroup>
+</Project>

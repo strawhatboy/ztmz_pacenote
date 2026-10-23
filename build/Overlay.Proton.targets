@@ -1,0 +1,9 @@
+<Project>
+  <ItemGroup Condition="'$(OS)' != 'Windows_NT' and '$(ProtonOverlayBundleDirectory)' != ''">
+    <Content Include="$(ProtonOverlayBundleDirectory)/**/*">
+      <Link>native-dashboard/proton/%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+    </Content>
+  </ItemGroup>
+</Project>

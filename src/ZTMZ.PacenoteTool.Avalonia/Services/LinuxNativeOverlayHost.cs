@@ -12,6 +12,7 @@ using Avalonia.Threading;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.Core;
+using ZTMZ.PacenoteTool.Platform.Linux;
 using ZTMZ.PacenoteTool.WebDashboard;
 
 namespace ZTMZ.PacenoteTool.Avalonia.Services;
@@ -40,6 +41,16 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private int _hasOverlayDashboards;
     private long _startGeneration;
     private bool _disposed;
+    private readonly CancellationTokenSource _backendStop = new();
+    private readonly SemaphoreSlim _backendGate = new(1, 1);
+    private readonly Task _backendMonitor;
+    private ProtonOverlaySession? _inGame;
+    private int _inGamePid;
+    private int _attemptedPid;
+    private int _suppressWindow;
+    private bool _inGameRendering;
+    private string _backendStatusKey = "overlayBackend.windowActive";
+    private bool _stopUncertain;
 
     public LinuxNativeOverlayHost(
         ZTMZPacenoteTool tool,
@@ -51,11 +62,14 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             throw new ArgumentNullException(nameof(dashboardPackagesPath));
         _staticAssetsRoot = staticAssetsRoot ?? throw new ArgumentNullException(nameof(staticAssetsRoot));
 
+        OverlayBackendSettings.ConfirmSelection = OverlayBackendDialogs.ConfirmAsync;
+
         _tool.onRaceBegin += OnRaceBegin;
         _tool.onRaceEnd += OnRaceEnd;
         _tool.onGameEnded += OnGameEnded;
         _tool.onGameUninitialized += OnGameUninitialized;
         _tool.onGameStateChanged += OnGameStateChanged;
+        OverlayBackendSettings.Changed += OnBackendChanged;
 
         RefreshDashboardAvailability();
         if (Config.Instance.UI_ShowHud)
@@ -66,6 +80,112 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         {
             _state = "Disabled";
         }
+        _backendMonitor = Task.Run(MonitorBackendAsync);
+    }
+
+    private void OnBackendChanged()
+    {
+        if (ProtonOverlaySession.Decide(OverlayBackendSettings.Requested, _attachedGame).CanAttachInGame)
+        {
+            Volatile.Write(ref _suppressWindow, 1);
+            ApplyWindowVisibility();
+        }
+        _ = UpdateBackendAsync();
+    }
+
+    private async Task MonitorBackendAsync()
+    {
+        try
+        {
+            while (!_backendStop.IsCancellationRequested)
+            {
+                await UpdateBackendAsync().ConfigureAwait(false);
+                await Task.Delay(500, _backendStop.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task UpdateBackendAsync()
+    {
+        await _backendGate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (_disposed) return;
+            var game = _attachedGame;
+            var pid = _attachedProcessId;
+            var decision = ProtonOverlaySession.Decide(OverlayBackendSettings.Requested, game);
+            var wanted = Config.Instance.UI_ShowHud && decision.CanAttachInGame && game != null && pid != 0;
+            if (_inGame != null && (!wanted || pid != _inGamePid))
+            {
+                var previous = _inGame;
+                _inGame = null;
+                _inGameRendering = false;
+                try { await previous.DisposeAsync().ConfigureAwait(false); _attemptedPid = 0; }
+                catch { _stopUncertain = Directory.Exists($"/proc/{_inGamePid}"); throw; }
+            }
+            if (_attemptedPid != pid && !_stopUncertain) _attemptedPid = 0;
+            if (_stopUncertain && !Directory.Exists($"/proc/{_inGamePid}")) _stopUncertain = false;
+            if (_stopUncertain) { _backendStatusKey = "overlayBackend.loadFailed"; return; }
+            Volatile.Write(ref _suppressWindow, wanted ? 1 : 0);
+            if (!wanted)
+            {
+                _backendStatusKey = decision.StatusKey;
+                ApplyWindowVisibility();
+                return;
+            }
+            SetWindowVisible(false);
+            EnsureStarted(); // Both renderers use the same private loopback dashboard runtime.
+            var runtime = _runtime;
+            if (runtime is not { Status.IsRunning: true }) return;
+            if (_inGame == null)
+            {
+                if (_attemptedPid == pid) return;
+                if (!ProtonOverlaySession.IsGameReady(game!))
+                {
+                    _backendStatusKey = "overlayBackend.waitingForRenderer";
+                    return;
+                }
+                _attemptedPid = pid;
+                _backendStatusKey = "overlayBackend.waitingForRenderer";
+                var session = new ProtonOverlaySession();
+                _inGame = session;
+                _inGamePid = pid;
+                var hidden = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Dispatcher.UIThread.Post(() =>
+                {
+                    _window?.SetOverlayVisible(false, game, pid);
+                    hidden.TrySetResult();
+                });
+                // Shutdown may stop the dispatcher before it handles this post.
+                await hidden.Task.WaitAsync(_backendStop.Token).ConfigureAwait(false);
+                await session.StartAsync(game!, runtime.Status.Port).ConfigureAwait(false);
+                Logger.Info("Proton in-game dashboard attached to {0} (Linux PID {1}).", game!.Name, pid);
+            }
+            _inGameRendering = false;
+            var status = await _inGame.QueryAsync().ConfigureAwait(false);
+            _inGameRendering = status.Rendering && runtime.Diagnostics.ConnectedClientCount > 0;
+            if (_inGameRendering && _backendStatusKey != "overlayBackend.inGameActive")
+                Logger.Info("Proton dashboard is rendering: HWND={0}, submitted frames={1}.", status.Window, status.Frames);
+            _backendStatusKey = _inGameRendering ? "overlayBackend.inGameActive" : "overlayBackend.waitingForRenderer";
+        }
+        catch (Exception error)
+        {
+            _inGameRendering = false;
+            _backendStatusKey = "overlayBackend.loadFailed";
+            Logger.Error(error, "Proton in-game dashboard failed. Restart the game before retrying attachment.");
+            if (_inGame is { } failed)
+            {
+                _inGame = null;
+                try { await failed.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception stopError)
+                {
+                    _stopUncertain = Directory.Exists($"/proc/{_inGamePid}");
+                    Logger.Error(stopError, "Could not confirm Proton dashboard Stop; external overlay stays hidden.");
+                }
+            }
+        }
+        finally { _backendGate.Release(); RaiseChanged(); }
     }
 
     public static bool IsSupportedEnvironment => Program.SupportsLinuxX11Overlay();
@@ -78,6 +198,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         var enabled = supported && Config.Instance.UI_ShowHud;
         var state = supported ? _state : "Unavailable";
         if (state == "Active" && Volatile.Read(ref _windowVisible) == 0) state = "Ready";
+        if (Volatile.Read(ref _suppressWindow) != 0) state = _inGameRendering ? "Active" : "Ready";
         if (supported && !enabled)
         {
             state = "Disabled";
@@ -95,7 +216,8 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
             Config.Instance.HudLockFPS,
             Config.Instance.HudTopMost,
             state,
-            Volatile.Read(ref _windowVisible) != 0);
+            _inGameRendering || Volatile.Read(ref _windowVisible) != 0,
+            _backendStatusKey);
     }
 
     public bool SetEnabled(bool enabled)
@@ -175,7 +297,11 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         RefreshDashboardAvailability();
         if (Config.Instance.UI_ShowHud)
         {
-            Restart();
+            // Keep the window and URL stable. Recreating it races stage events and
+            // late browser callbacks; WebSocket clients reconnect to the reloaded server.
+            lock (_sync) _runtime?.Reload();
+            EnsureStarted();
+            ApplyWindowVisibility();
         }
         RaiseChanged();
     }
@@ -332,6 +458,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         // Showing once initializes the browser before the race starts. The fully
         // transparent window is hidden again as soon as navigation completes.
         window.Opacity = 0;
+        LinuxX11OverlayInterop.Configure(window.TryGetPlatformHandle());
         window.Show();
     }
 
@@ -360,6 +487,7 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private void ApplyWindowVisibility()
     {
         var visible = !_disposed &&
+            Volatile.Read(ref _suppressWindow) == 0 &&
             Config.Instance.UI_ShowHud &&
             Volatile.Read(ref _stageActive) != 0 &&
             Volatile.Read(ref _windowReady) != 0 &&
@@ -468,12 +596,6 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
     private static int GetEffectiveFrameRate() =>
         Config.Instance.HudLockFPS ? Config.Instance.HudFPS : Config.WebDashboardFrameRateMaximum;
 
-    private void Restart()
-    {
-        StopInfrastructure();
-        EnsureStarted();
-    }
-
     private void StopInfrastructure()
     {
         WebDashboardRuntimeController? runtime;
@@ -527,6 +649,19 @@ internal sealed class LinuxNativeOverlayHost : IDesktopNativeOverlayHost
         }
 
         _disposed = true;
+        if (OverlayBackendSettings.ConfirmSelection == OverlayBackendDialogs.ConfirmAsync)
+            OverlayBackendSettings.ConfirmSelection = null;
+        OverlayBackendSettings.Changed -= OnBackendChanged;
+        _backendStop.Cancel();
+        // The control helper does not use the UI dispatcher. Acknowledge Stop
+        // before disposing the transport; its disconnect path also stops on crashes.
+        Task.Run(async () =>
+        {
+            await _backendGate.WaitAsync().ConfigureAwait(false);
+            try { if (_inGame != null) await _inGame.DisposeAsync().ConfigureAwait(false); }
+            catch (Exception error) { Logger.Error(error, "Stopping Proton dashboard during shutdown failed."); }
+            finally { _inGame = null; _backendGate.Release(); }
+        }).GetAwaiter().GetResult();
         _tool.onRaceBegin -= OnRaceBegin;
         _tool.onRaceEnd -= OnRaceEnd;
         _tool.onGameEnded -= OnGameEnded;
@@ -561,6 +696,7 @@ internal sealed class LinuxOverlayWindow : Window
         ShowActivated = false;
         CanResize = false;
         Focusable = false;
+        IsHitTestVisible = false;
         Background = Brushes.Transparent;
         TransparencyLevelHint = [WindowTransparencyLevel.Transparent];
         WindowStartupLocation = WindowStartupLocation.Manual;
@@ -628,12 +764,19 @@ internal sealed class LinuxOverlayWindow : Window
             _ownerWindow = gameWindow.Window;
         }
         SetShown(true);
+        // Avalonia/XWayland may reset the input shape when mapping/resizing.
+        // Reapply after the native window has adopted the game's current bounds.
+        LinuxX11OverlayInterop.Configure(TryGetPlatformHandle());
     }
 
     private void SetShown(bool visible)
     {
         Opacity = visible ? 1 : 0;
-        if (visible && !IsVisible) Show();
+        if (visible && !IsVisible)
+        {
+            LinuxX11OverlayInterop.Configure(TryGetPlatformHandle());
+            Show();
+        }
         else if (!visible && IsVisible) Hide();
         if (_overlayVisible == visible) return;
         _overlayVisible = visible;
@@ -711,6 +854,11 @@ internal static class LinuxX11OverlayInterop
         var inputPassthrough = false;
         try
         {
+            // A managed Plasma/XWayland frame can grab button presses for
+            // activation even when the client's input shape is empty. The HUD
+            // already follows game bounds/focus itself, so bypass that frame.
+            var attributes = new XSetWindowAttributes { OverrideRedirect = 1 };
+            XChangeWindowAttributes(display, platformHandle.Handle, (nuint)(1 << 9), ref attributes);
             var overlayAtom = XInternAtom(display, "GAMESCOPE_EXTERNAL_OVERLAY", false);
             var cardinalAtom = XInternAtom(display, "CARDINAL", false);
             if (overlayAtom != IntPtr.Zero && cardinalAtom != IntPtr.Zero)
@@ -740,6 +888,7 @@ internal static class LinuxX11OverlayInterop
                     0,
                     ShapeSet,
                     Unsorted);
+                ClearChildInputRegions(display, platformHandle.Handle);
                 inputPassthrough = true;
             }
             catch (DllNotFoundException exception)
@@ -751,7 +900,9 @@ internal static class LinuxX11OverlayInterop
                 Logger.Warn(exception, "XShape is unavailable; the overlay may intercept pointer input.");
             }
 
-            XFlush(display);
+            // Map happens on Avalonia's separate connection. Complete this
+            // request first so the compositor sees override_redirect on Map.
+            XSync(display, false);
             return overlayMarked && inputPassthrough;
         }
         finally
@@ -759,6 +910,45 @@ internal static class LinuxX11OverlayInterop
             XCloseDisplay(display);
         }
     }
+
+    private static void ClearChildInputRegions(IntPtr display, IntPtr window, int depth = 0)
+    {
+        if (depth >= 8 || XQueryTree(display, window, out _, out _, out var children, out var count) == 0) return;
+        try
+        {
+            for (var index = 0; index < Math.Min(count, 256u); index++)
+            {
+                var child = Marshal.ReadIntPtr(children, index * IntPtr.Size);
+                XShapeCombineRectangles(display, child, ShapeInput, 0, 0, IntPtr.Zero, 0, ShapeSet, Unsorted);
+                ClearChildInputRegions(display, child, depth + 1);
+            }
+        }
+        finally { if (children != IntPtr.Zero) XFree(children); }
+    }
+
+    [DllImport("libX11.so.6")]
+    private static extern int XQueryTree(IntPtr display, IntPtr window, out IntPtr root, out IntPtr parent, out IntPtr children, out uint count);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XFree(IntPtr pointer);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct XSetWindowAttributes
+    {
+        public nuint BackgroundPixmap, BackgroundPixel, BorderPixmap, BorderPixel;
+        public int BitGravity, WindowGravity, BackingStore;
+        public nuint BackingPlanes, BackingPixel;
+        public int SaveUnder;
+        public nint EventMask, DoNotPropagateMask;
+        public int OverrideRedirect;
+        public nuint Colormap, Cursor;
+    }
+
+    [DllImport("libX11.so.6")]
+    private static extern int XChangeWindowAttributes(IntPtr display, IntPtr window, nuint mask, ref XSetWindowAttributes attributes);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XSync(IntPtr display, [MarshalAs(UnmanagedType.Bool)] bool discard);
 
     [DllImport("libX11.so.6")]
     private static extern IntPtr XOpenDisplay(string? displayName);

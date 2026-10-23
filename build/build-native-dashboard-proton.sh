@@ -16,6 +16,11 @@ flock 9
 
 # Wine runs only the Windows shader compilers. The output DLL still runs in
 # whichever Proton version owns the game; this prefix is never a game prefix.
+if [[ -z "${ZTMZ_PROTON_DIR:-}" && -z "${ZTMZ_SHADER_WINE:-}" ]] && ! command -v wine >/dev/null; then
+    for candidate in "$HOME/.local/share/Steam/steamapps/common/Proton - Experimental" "$HOME/.steam/steam/steamapps/common/Proton - Experimental"; do
+        if [[ -x "$candidate/files/bin/wine" ]]; then export ZTMZ_PROTON_DIR="$candidate"; break; fi
+    done
+fi
 if [[ -n "${ZTMZ_PROTON_DIR:-}" ]]; then
     ZTMZ_SHADER_WINE="$ZTMZ_PROTON_DIR/files/bin/wine"
 else
@@ -48,4 +53,4 @@ fi
     -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
 "$cmake" --build "$output/cmake" --target ztmz_dashboard_overlay --parallel "${ZTMZ_BUILD_JOBS:-4}"
 echo "Windows x64 DX11 dashboard ready: $output/cmake/ztmz_dashboard_overlay.dll"
-echo 'This builds the experimental Proton renderer; Avalonia does not yet launch it on Linux.'
+echo 'Package with build/build-overlay-proton.sh for Linux Avalonia attachment.'

@@ -5,9 +5,21 @@ Proton session. The Linux Avalonia application supplies the dashboard packages
 and telemetry over loopback HTTP/WebSocket. It is separate from the external
 GTK/WebKit overlay.
 
-The Avalonia Linux UI currently falls back to the external overlay when
-"in-game rendering" is selected. Building this DLL does not enable automatic
-Proton injection or change that policy.
+The Linux Avalonia build packages a control helper and the DX11 renderer.
+Selecting "in-game rendering" attaches inside DR2, WRC7, WRC9 or WRC Generations
+using that game's running Proton version and prefix. Other games retain the
+external window; EA WRC remains explicitly excluded. Frame acknowledgement and
+a connected dashboard client are required before the UI reports active rendering.
+Switching back waits for Stop acknowledgement; a failed Stop keeps the external
+window hidden until the game exits. The helper also stops rendering on host
+disconnect or timeout. In-game attachment does not enable a pacenote bridge.
+Both Avalonia hosts use the same mode-selection confirmation dialog. Declining
+keeps the external overlay; accepting saves the in-game preference.
+
+The external X11 overlay sets an empty input shape on the window and its native
+children and applies `override_redirect` before mapping. This avoids Plasma's
+activation grab intercepting clicks even when pointer hover passes through.
+The application tracks the game window's bounds and foreground visibility itself.
 
 ## Build
 
@@ -28,6 +40,12 @@ Output: `artifacts/native-dashboard-proton/cmake/ztmz_dashboard_overlay.dll`
 and its adjacent `fonts/` directory. This initial script builds **DX11 only**
 and statically links the compiler runtime. It does not modify a Steam prefix,
 launch a game, or inject the DLL.
+
+`bash build/build-overlay-proton.sh` additionally publishes the Windows control
+helper using the shared Windows loader/control code. The Linux build and AppImage
+scripts include this bundle; `ZTMZ_OVERLAY_BRIDGE_SOURCE` accepts an existing
+bundle. Default stage profiles for DR1, DR2 and EA WRC are exported and verified
+against `build/release-resources.json` by both Linux packaging scripts.
 
 Windows shader compilers run through CMake's cross-compilation emulator using
 an isolated `shader-wine-prefix` inside the output directory. This prefix and
@@ -62,9 +80,11 @@ real transport regression test passed with Proton Experimental 11.0. WRC7
 accepted the DLL and selected DX11 through its existing swap chain. After the
 WinHTTP fix, a capture of WRC7's own window showed the dashboards while the
 external HUD was hidden. The user confirmed smooth updates while driving.
-The app's telemetry relay remained connected. This was a manual session trial;
-automatic Linux UI attachment, SteamOS Gaming Mode, and other games/API paths
-still need separate implementation or testing.
+The app's telemetry relay remained connected. DR2 was also tested with Proton 9.0
+(Beta): automatic attachment reported submitted frames, and the user confirmed
+stage pacenotes and smooth in-game updates. The user confirmed external dashboard
+reloads and click-through after the XWayland mapping fix. SteamOS Gaming Mode
+and other games/API paths still need separate live testing.
 
 An injected module is pinned until the game exits. Stop disables rendering and
 disconnects telemetry; replacing the DLL requires restarting the game. Do not

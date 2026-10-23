@@ -19,7 +19,10 @@ runtime_identifier="${ZTMZ_RUNTIME_IDENTIFIER:-linux-x64}"
 appimage_arch="${ARCH:-x86_64}"
 package_data_home="${ZTMZ_PACKAGE_DATA_HOME:-$HOME/.local/share/ztmz}"
 default_codriver_source="${ZTMZ_DEFAULT_CODRIVER_SOURCE:-$package_data_home/codrivers/default}"
-default_profile_source="${ZTMZ_DEFAULT_PROFILE_SOURCE:-$package_data_home/profiles/default}"
+default_profile_source="${ZTMZ_DEFAULT_PROFILE_SOURCE:-$work_root/default-profiles}"
+if [[ -z "${ZTMZ_DEFAULT_PROFILE_SOURCE:-}" ]]; then
+    python3 "$repo_root/build/stage-default-profiles.py" "$default_profile_source"
+fi
 if [[ "$runtime_identifier" != "linux-x64" || "$appimage_arch" != "x86_64" ]]; then
     echo "Only the linux-x64 AppImage is currently supported." >&2
     exit 64
@@ -77,6 +80,11 @@ if [[ -z "${ZTMZ_DR2_BRIDGE_SOURCE:-}" ]]; then
     bash "$repo_root/build/build-dr2-proton.sh" "$dr2_bridge_source"
 fi
 
+overlay_bridge_source="${ZTMZ_OVERLAY_BRIDGE_SOURCE:-$work_root/OverlayProton}"
+if [[ -z "${ZTMZ_OVERLAY_BRIDGE_SOURCE:-}" ]]; then
+    bash "$repo_root/build/build-overlay-proton.sh" "$overlay_bridge_source"
+fi
+
 "$dotnet" publish \
     "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     --configuration "$configuration" \
@@ -86,6 +94,7 @@ fi
     "-p:AcrBridgePrebuiltDirectory=$acr_bridge_source" \
     "-p:KtProtonBundleDirectory=$kt_bridge_source" \
     "-p:Dr2ProtonBundleDirectory=$dr2_bridge_source" \
+    "-p:ProtonOverlayBundleDirectory=$overlay_bridge_source" \
     --disable-build-servers \
     -m:1
 
