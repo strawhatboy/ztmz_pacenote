@@ -483,7 +483,6 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         ("[MS-LT] WindowsAPICodePack-Shell", "https://github.com/aybe/Windows-API-Code-Pack-1.1"),
         ("[Apache-2.0] Vosk", "https://alphacephei.com/vosk/"),
         ("[MIT] GameOverlay.Net", "https://github.com/michel-pi/GameOverlay.Net"),
-        ("[MIT] CoDriver-Splitter", "https://github.com/CookiePLMonster/CoDriver-Splitter"),
         ("[MIT] Material Design Xaml Toolkit", "https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit"),
         ("[Inno Setup License] Inno Setup", "https://jrsoftware.org/isinfo.php"),
         ("[MIT] Inno Setup Chinese Simplified Translation", "https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation"),

@@ -121,13 +121,6 @@ namespace ZTMZ.PacenoteTool.Base
             get => this._AutoScript_RecognizePatience;
         }
 
-        private bool _AutoScript_HackGameWhenStart = false;
-        public bool AutoScript_HackGameWhenStart
-        {
-            set { this._AutoScript_HackGameWhenStart = value; this._userconfig["AutoScript_HackGameWhenStart"] = value; }
-            get => this._AutoScript_HackGameWhenStart;
-        }
-
         private bool _UseDefaultSoundPackageByDefault = true;
         public bool UseDefaultSoundPackageByDefault
         {
