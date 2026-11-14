@@ -118,7 +118,7 @@
                         <TextBlock Text="{DynamicResource misc.update}" />
                       </StackPanel>
                     </Button>
-                    <Button Width="116" IsVisible="{Binding IsInstalled}" Click="OnExportVoicePackageClick"
+                    <Button Width="116" IsVisible="{Binding CanExport}" Click="OnExportVoicePackageClick"
                             Tag="{Binding}" ToolTip.Tip="{DynamicResource misc.export}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <materialIcons:MaterialIcon Kind="Export" Width="16" Height="16" />

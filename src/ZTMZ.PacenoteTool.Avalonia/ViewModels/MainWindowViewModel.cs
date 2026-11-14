@@ -68,11 +68,11 @@ internal sealed partial class VoicePackageChoice : ObservableObject
     public string OriginalVersion { get; }
     public string PackagePath { get; set; }
     public string DownloadUrl { get; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsAction))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsAction)), NotifyPropertyChangedFor(nameof(CanExport))]
     private bool _needsUpdate;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsAction)), NotifyPropertyChangedFor(nameof(ActionLabel))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsAction)), NotifyPropertyChangedFor(nameof(ActionLabel)), NotifyPropertyChangedFor(nameof(CanExport))]
     private bool _needsDownload;
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))]
     private bool _isInstalled;
     public float IntegritySimple { get; }
     public float IntegrityNormal { get; }
@@ -86,9 +86,10 @@ internal sealed partial class VoicePackageChoice : ObservableObject
         _ => new SolidColorBrush(Color.Parse("#66727D"))
     };
     public bool NeedsAction => NeedsUpdate || NeedsDownload;
+    public bool CanExport => IsInstalled && !NeedsAction && !IsDownloading && !IsInstalling;
 
-    [ObservableProperty] private bool _isDownloading;
-    [ObservableProperty] private bool _isInstalling;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private bool _isDownloading;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private bool _isInstalling;
     [ObservableProperty] private double _downloadProgress;
 }
 internal sealed record VoicePackageAudioFileChoice(int Index, string Path);

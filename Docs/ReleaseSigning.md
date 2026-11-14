@@ -35,3 +35,29 @@ For a deliberate rotation, review the new certificate's public identity and upda
 Run `powershell -NoProfile -ExecutionPolicy Bypass -File build/test_release_signing.ps1`. Tests use ephemeral synthetic certificates, temporary files, mocked signing/compiler operations and read-only WinVerifyTrust checks. They do not use real signing credentials, install certificates, build products, publish, or mutate real release artifacts.
 
 Optionally pass `-ReadOnlyInstaller <existing-rc28-installer.exe>` to validate the real self-signed trust result and check its SHA256 remains unchanged. The test also copies that installer into its isolated temporary directory, flips a byte within a PE code section (outside headers/checksum and the certificate table), and requires the real WinVerifyTrust result `0x80096010` (`TRUST_E_BAD_DIGEST`) plus rejection by the release guard. The original is never modified; its hash is checked again even if the tamper test fails. Neither installer is executed. This reads only the public signature, not the PFX/password. Real signing and a complete oneKey run still require separate authorized release validation.
+
+## SignPath evaluation (2026-10-18)
+
+Status: researched only. No application, account setup, upload, or signing integration has been performed. The existing signing identity remains in use. GitHub is a possible integration route, not a requirement of the signing API.
+
+- SignPath provides a REST API and PowerShell commands. A local script can submit a package, poll its signing status, and download the signed artifact. The API requires an account/token, a configured project and signing policy, and a usable certificate. API availability alone does not provide a free publicly trusted certificate.
+- The free SignPath Foundation certificate program requires project approval, verifiable builds from source, and manual approval for each release. Uploading an arbitrary local EXE through the API does not satisfy or bypass origin verification. Acceptance of ZTMZ's current local build workflow has not been established.
+- SignPath supports multiple trusted build systems, including GitHub and Jenkins; it is not GitHub-only. Gitee is not listed in the verified integrations checked. A Gitee-only or self-hosted workflow would need confirmation from SignPath for the Foundation program.
+- A candidate workflow is to retain Gitee as the main repository, mirror the release commit to GitHub, build and sign through an approved GitHub Actions integration, and distribute the resulting signed installer on Gitee. This remains a proposal, subject to eligibility and implementation work.
+- Ask SignPath whether it can approve our Gitee source plus local/self-hosted build provenance before investing in that integration. Review bundled component licensing and explain the legitimate game-overlay hooks as part of eligibility assessment. Do not assume acceptance or that signing will resolve Kaspersky's detection.
+
+References checked on 2026-10-18:
+
+- [Signing API and build-system integration](https://docs.signpath.io/build-system-integration)
+- [Foundation eligibility and build-verification requirements](https://signpath.org/terms) (the page labels its code of conduct as draft)
+- [GitHub verified integration](https://docs.signpath.io/trusted-build-systems/github)
+- [Foundation application](https://signpath.org/apply)
+
+## Prioritized follow-up work
+
+These are recommendations, not completed changes. Evidence was checked against commit `460ff9d` on 2026-10-18.
+
+1. **Verify updates before launching them.** `ApplicationUpdateDefinition` has no expected SHA256/size fields, `TemporaryFileDownloadService` transfers bytes without release-identity verification, and WPF `UpdateService.Update` calls `Process.Start` on the downloaded file. Add expected hash/size metadata and a Windows signature/signer check before execution, with clear download/verification/launch failure messages. Design compatibility with older update feeds and deliberate signer rotation, including a possible future SignPath certificate. A hash supplied by the same feed detects corruption but does not independently authenticate the publisher. Keep the app open if verification or launching fails.
+2. **Verify the actual installer automatically.** `verify_installer_payload.ps1` already compares extracted files with the publish tree, but the oneKey/package flow does not invoke it. Add a pinned extraction tool and an isolated extraction/verification step before accepting the final installer. Continue preserving the intentional exclusion of third-party language resource DLLs. The current inventory alone does not prove that all required files were packaged.
+3. **Validate the rc29 upgrade on a clean Windows VM.** Exercise a fresh installation and an upgrade from rc28, including a custom installation path, existing volume/mute settings, preloaded codriver sounds, and unavailable/quarantined overlay components. Unit tests do not replace this check, and the new full signing/packaging flow has not yet been exercised end to end.
+4. **Remove the PFX password from signing-process arguments.** The current wrapper suppresses logging but signtool still receives `/p`. Evaluate a Windows certificate-store/key-provider or hosted-signing workflow that retains explicit signer selection. This is separate from replacing the certificate; changing PFX encryption credentials can preserve the existing signing identity. Never record passwords in this document.
