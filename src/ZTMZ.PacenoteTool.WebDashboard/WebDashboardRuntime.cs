@@ -48,6 +48,15 @@ public sealed class WebDashboardRuntime : IDisposable
 
     public int ClientCount => _server?.ClientCount ?? 0;
 
+    public void ReloadConfigurations()
+    {
+        // Keep package IDs, sockets, scene revisions and the active game context.
+        // The next telemetry frame carries changed settings/output targets through
+        // the same scene-revision protocol used by WPF's live providers.
+        foreach (var dashboard in _dashboards)
+            dashboard.ReloadConfiguration?.Invoke();
+    }
+
     public void SetTargetFrameRate(int frameRate)
     {
         _targetFrameRate = Math.Clamp(

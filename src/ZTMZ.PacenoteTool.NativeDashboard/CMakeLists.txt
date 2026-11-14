@@ -115,6 +115,18 @@ if(WIN32 AND ZTMZ_RENDER_BACKENDS)
   # CPU networking/image decoding has no dependency on any graphics API.
   add_library(ztmz_transport_winhttp STATIC src/transport_winhttp.cpp)
   target_link_libraries(ztmz_transport_winhttp PUBLIC ztmz_dashboard_core ztmz_windows_options winhttp windowscodecs ole32)
+  if(BUILD_TESTING)
+    add_executable(transport_tests tests/transport_tests.cpp)
+    target_link_libraries(transport_tests PRIVATE ztmz_transport_winhttp Threads::Threads)
+    set(transport_test_runner "")
+    if(CMAKE_CROSSCOMPILING)
+      set(transport_test_runner ${CMAKE_CROSSCOMPILING_EMULATOR})
+    endif()
+    add_test(NAME winhttp_transport COMMAND "${Python3_EXECUTABLE}"
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_transport.py"
+      ${transport_test_runner} $<TARGET_FILE:transport_tests>)
+    set_tests_properties(winhttp_transport PROPERTIES TIMEOUT 30)
+  endif()
 
   # Platform input is separate from both ImGui core and its GPU backend.
   add_library(ztmz_imgui_win32 STATIC ${imgui_SOURCE_DIR}/backends/imgui_impl_win32.cpp)
@@ -126,7 +138,7 @@ if(WIN32 AND ZTMZ_RENDER_BACKENDS)
     ztmz_precompiled_imgui(dx11 4_0 dx11_imgui)
     set(glass_header "${CMAKE_CURRENT_BINARY_DIR}/generated/glass_shaders.hpp")
     add_custom_command(OUTPUT "${glass_header}"
-      COMMAND $<TARGET_FILE:ztmz_compile_glass_shaders>
+      COMMAND ztmz_compile_glass_shaders
         "${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/dx11/glass.hlsl" "${glass_header}"
       DEPENDS ztmz_compile_glass_shaders src/graphics/dx11/glass.hlsl VERBATIM)
     add_library(ztmz_backend_dx11 STATIC src/graphics/dx11/backend.cpp
@@ -302,4 +314,14 @@ if(WIN32 AND ZTMZ_RENDER_BACKENDS)
         "${CMAKE_CURRENT_SOURCE_DIR}/../ZTMZ.PacenoteTool.WebDashboard/fonts" "$<TARGET_FILE_DIR:${target}>/fonts")
     endif()
   endforeach()
+  if(MINGW)
+    # These Windows test/tools use wmain; GCC needs the Unicode CRT entry point.
+    foreach(target IN ITEMS ztmz_dashboard_injector dx9_injection_host
+        dx9_hook_host dx10_hook_host dx11_hook_host dx12_hook_host
+        dx12_capture_host dx12_association_probe vulkan_hook_host)
+      if(TARGET ${target})
+        target_link_options(${target} PRIVATE -municode)
+      endif()
+    endforeach()
+  endif()
 endif()

@@ -4,19 +4,18 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.AC;
 
 internal static class ACRProtonBridgeController
 {
-    private const string RelayFileName = "ACRProtonRelay.exe";
+    private const string RelayFileName = "ZTMZ.Acr.ProtonRelay.exe";
     private const string BridgeFileName = "ACRFmodLivePacenoteBridge.dll";
     private const string ManifestFileName = "acr-live-bridge.manifest.json";
     private const string FmodStudioRelativePath = "Engine/Plugins/fmod/FMODStudio/Binaries/Win64/fmodstudio.dll";
-    private const string AcrSteamApplicationId = "3917090";
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private static readonly object ProcessLock = new();
     private static Process? _relayProcess;
@@ -93,7 +92,7 @@ internal static class ACRProtonBridgeController
                         "The ACR Proton relay is already starting. Wait a moment and refresh its status.");
                 }
                 _relayProcess?.Dispose();
-                _relayProcess = StartRelay(context, bundle.RelayPath, endpoint);
+                _relayProcess = StartRelay(context, bundle.RelayPath, endpoint, approvedBuild);
             }
 
             var timeoutAt = DateTime.UtcNow + TimeSpan.FromSeconds(10);
@@ -134,64 +133,25 @@ internal static class ACRProtonBridgeController
     private static Process StartRelay(
         ACRProtonProcessContext context,
         string relayPath,
-        ACRProtonEndpoint endpoint)
+        ACRProtonEndpoint endpoint,
+        string? approvedBuild)
     {
-        var startInfo = new ProcessStartInfo
+        var payload = ProtonRelayPayload.Prepare(relayPath, context.Session.GameRoot, Path.GetDirectoryName(relayPath));
+        try
         {
-            FileName = context.ProtonPath,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            WorkingDirectory = Path.GetDirectoryName(relayPath) ?? AppContext.BaseDirectory
-        };
-        startInfo.ArgumentList.Add("run");
-        startInfo.ArgumentList.Add(relayPath);
-        startInfo.ArgumentList.Add(endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        startInfo.ArgumentList.Add(endpoint.Token);
-
-        foreach (var pair in context.Environment)
-        {
-            if (ShouldForwardEnvironmentVariable(pair.Key))
-            {
-                startInfo.Environment[pair.Key] = pair.Value;
-            }
+            var arguments = new List<string> { endpoint.Port.ToString(System.Globalization.CultureInfo.InvariantCulture), endpoint.Token };
+            if (approvedBuild is not null) arguments.Add(approvedBuild);
+            var process = context.Session.Start(payload.RelayPath, arguments);
+            // Keep staged DLLs beside the relay until its session has ended.
+            process.Exited += (_, _) => payload.Dispose();
+            process.EnableRaisingEvents = true;
+            return process;
         }
-        startInfo.Environment["STEAM_COMPAT_DATA_PATH"] = context.CompatDataPath;
-        startInfo.Environment["STEAM_COMPAT_APP_ID"] = AcrSteamApplicationId;
-        startInfo.Environment["SteamAppId"] = AcrSteamApplicationId;
-        startInfo.Environment["SteamGameId"] = AcrSteamApplicationId;
-
-        var process = Process.Start(startInfo)
-            ?? throw new InvalidOperationException("Proton did not return a relay process.");
-        process.OutputDataReceived += (_, args) =>
+        catch
         {
-            if (!string.IsNullOrWhiteSpace(args.Data))
-            {
-                Logger.Debug("ACR Proton relay: {0}", args.Data);
-            }
-        };
-        process.ErrorDataReceived += (_, args) =>
-        {
-            if (!string.IsNullOrWhiteSpace(args.Data))
-            {
-                Logger.Warn("ACR Proton relay: {0}", args.Data);
-            }
-        };
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        return process;
-    }
-
-    private static bool ShouldForwardEnvironmentVariable(string name)
-    {
-        return name.StartsWith("STEAM_COMPAT_", StringComparison.OrdinalIgnoreCase) ||
-            name.StartsWith("PROTON_", StringComparison.OrdinalIgnoreCase) ||
-            name.StartsWith("WINE", StringComparison.OrdinalIgnoreCase) ||
-            name.StartsWith("DXVK_", StringComparison.OrdinalIgnoreCase) ||
-            name.StartsWith("VKD3D_", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(name, "SteamAppId", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(name, "SteamGameId", StringComparison.OrdinalIgnoreCase);
+            payload.Dispose();
+            throw;
+        }
     }
 
     private static async Task<ACRExperimentalBridgeResult> ValidateCompatibilityAsync(
@@ -269,7 +229,7 @@ internal static class ACRProtonBridgeController
             ?? throw new InvalidOperationException("Cannot locate the ACR game provider directory.");
         var bridgeDirectory = Path.Combine(assemblyDirectory, "ACRExperimentalBridge");
         return (
-            Path.Combine(bridgeDirectory, RelayFileName),
+            Path.Combine(assemblyDirectory, "ACRProton", RelayFileName),
             Path.Combine(bridgeDirectory, BridgeFileName),
             Path.Combine(bridgeDirectory, ManifestFileName));
     }
@@ -282,97 +242,37 @@ internal static class ACRProtonBridgeController
     }
 }
 
-internal sealed record ACRProtonProcessContext(
-    int ProcessId,
-    string ExecutablePath,
-    string ProtonPath,
-    string CompatDataPath,
-    IReadOnlyDictionary<string, string> Environment);
+internal sealed record ACRProtonProcessContext(ProtonGameProcess Session, string ExecutablePath)
+{
+    public int ProcessId => Session.ProcessId;
+    public string ProtonPath => Session.Proton;
+    public string CompatDataPath => Session.CompatData;
+}
 
 internal static class ACRProtonProcessLocator
 {
-    private const string AcrSteamApplicationId = "3917090";
+    private static readonly ProtonGameIdentity Game = ProtonGameCatalog.Acr;
 
     public static ACRProtonProcessContext? Find(string procRoot = "/proc")
     {
-        if (!Directory.Exists(procRoot))
+        if (!Directory.Exists(procRoot)) return null;
+        var session = ProtonGameProcess.Find(procRoot, Game);
+        if (session is null) return null;
+        try
         {
-            return null;
+            var arguments = File.ReadAllText(Path.Combine(procRoot, session.ProcessId.ToString(), "cmdline"))
+                .Split('\0', StringSplitOptions.RemoveEmptyEntries);
+            return new(session, FindAcrExecutable(arguments, session.Environment));
         }
-
-        ACRProtonProcessContext? fallback = null;
-        foreach (var processDirectory in Directory.EnumerateDirectories(procRoot))
-        {
-            if (!int.TryParse(Path.GetFileName(processDirectory), out var processId))
-            {
-                continue;
-            }
-
-            try
-            {
-                var arguments = ReadNullSeparated(Path.Combine(processDirectory, "cmdline"));
-                var processName = ReadText(Path.Combine(processDirectory, "comm")).Trim();
-                var environment = ReadEnvironment(Path.Combine(processDirectory, "environ"));
-                if (!IsAcrProcess(processName, arguments, environment))
-                {
-                    continue;
-                }
-
-                var executablePath = FindAcrExecutable(arguments, environment);
-                var protonPath = FindProtonPath(processDirectory, arguments, environment, procRoot);
-                environment.TryGetValue("STEAM_COMPAT_DATA_PATH", out var compatDataPath);
-                var candidate = new ACRProtonProcessContext(
-                    processId,
-                    executablePath,
-                    protonPath,
-                    compatDataPath ?? string.Empty,
-                    environment);
-                if (!string.IsNullOrWhiteSpace(candidate.ExecutablePath) &&
-                    !string.IsNullOrWhiteSpace(candidate.ProtonPath) &&
-                    !string.IsNullOrWhiteSpace(candidate.CompatDataPath))
-                {
-                    return candidate;
-                }
-                fallback ??= candidate;
-            }
-            catch (IOException)
-            {
-            }
-            catch (UnauthorizedAccessException)
-            {
-            }
-        }
-        return fallback;
-    }
-
-    private static bool IsAcrProcess(
-        string processName,
-        IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment)
-    {
-        var executableMatch = IsAcrExecutableName(processName) || arguments.Any(IsAcrExecutableName);
-        if (!executableMatch)
-        {
-            return false;
-        }
-
-        return !environment.TryGetValue("STEAM_COMPAT_APP_ID", out var appId) ||
-            string.IsNullOrWhiteSpace(appId) ||
-            string.Equals(appId, AcrSteamApplicationId, StringComparison.Ordinal);
-    }
-
-    private static bool IsAcrExecutableName(string value)
-    {
-        var name = Path.GetFileName(value.Replace('\\', '/'));
-        return string.Equals(name, "acr", StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(name, "acr.exe", StringComparison.OrdinalIgnoreCase);
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
     }
 
     private static string FindAcrExecutable(
         IReadOnlyList<string> arguments,
         IReadOnlyDictionary<string, string> environment)
     {
-        foreach (var argument in arguments.Where(IsAcrExecutableName))
+        foreach (var argument in arguments.Where(Game.MatchesExecutable))
         {
             var direct = ConvertWinePath(argument);
             if (File.Exists(direct))
@@ -383,19 +283,17 @@ internal static class ACRProtonProcessLocator
 
         if (environment.TryGetValue("STEAM_COMPAT_INSTALL_PATH", out var installPath))
         {
-            var directory = Path.Combine(installPath, "ACR", "Binaries", "Win64");
-            if (Directory.Exists(directory))
+            // Steam depots can use lowercase "acr" on a case-sensitive disk;
+            // the Windows command line may also refer to Steam's S: drive.
+            var candidate = installPath;
+            foreach (var component in new[] { "acr", "Binaries", "Win64", "acr.exe" })
             {
-                var candidate = Directory.EnumerateFiles(directory)
-                    .FirstOrDefault(path => string.Equals(
-                        Path.GetFileName(path),
-                        "acr.exe",
-                        StringComparison.OrdinalIgnoreCase));
-                if (!string.IsNullOrWhiteSpace(candidate))
-                {
-                    return candidate;
-                }
+                if (!Directory.Exists(candidate)) return string.Empty;
+                candidate = Directory.EnumerateFileSystemEntries(candidate)
+                    .FirstOrDefault(path => string.Equals(Path.GetFileName(path), component, StringComparison.OrdinalIgnoreCase));
+                if (candidate is null) return string.Empty;
             }
+            if (File.Exists(candidate)) return candidate;
         }
         return string.Empty;
     }
@@ -406,89 +304,5 @@ internal static class ACRProtonProcessLocator
         return normalized.StartsWith("Z:/", StringComparison.OrdinalIgnoreCase)
             ? normalized[2..]
             : path;
-    }
-
-    private static string FindProtonPath(
-        string processDirectory,
-        IReadOnlyList<string> arguments,
-        IReadOnlyDictionary<string, string> environment,
-        string procRoot)
-    {
-        var argumentPath = arguments.FirstOrDefault(IsProtonExecutable);
-        if (!string.IsNullOrWhiteSpace(argumentPath))
-        {
-            return argumentPath;
-        }
-
-        if (environment.TryGetValue("STEAM_COMPAT_TOOL_PATHS", out var toolPaths))
-        {
-            foreach (var toolPath in toolPaths.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            {
-                var candidate = Path.Combine(toolPath, "proton");
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-        }
-
-        var currentDirectory = processDirectory;
-        for (var depth = 0; depth < 12; depth++)
-        {
-            var parentId = ReadParentProcessId(Path.Combine(currentDirectory, "status"));
-            if (parentId <= 0)
-            {
-                break;
-            }
-            currentDirectory = Path.Combine(procRoot, parentId.ToString(System.Globalization.CultureInfo.InvariantCulture));
-            var parentArguments = ReadNullSeparated(Path.Combine(currentDirectory, "cmdline"));
-            argumentPath = parentArguments.FirstOrDefault(IsProtonExecutable);
-            if (!string.IsNullOrWhiteSpace(argumentPath))
-            {
-                return argumentPath;
-            }
-        }
-        return string.Empty;
-    }
-
-    private static bool IsProtonExecutable(string value)
-    {
-        return string.Equals(Path.GetFileName(value), "proton", StringComparison.OrdinalIgnoreCase) && File.Exists(value);
-    }
-
-    private static int ReadParentProcessId(string statusPath)
-    {
-        if (!File.Exists(statusPath))
-        {
-            return 0;
-        }
-        var line = File.ReadLines(statusPath).FirstOrDefault(candidate => candidate.StartsWith("PPid:", StringComparison.Ordinal));
-        return line != null && int.TryParse(line[5..].Trim(), out var parentId) ? parentId : 0;
-    }
-
-    private static string ReadText(string path) => File.Exists(path) ? File.ReadAllText(path) : string.Empty;
-
-    private static IReadOnlyList<string> ReadNullSeparated(string path)
-    {
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-        return Encoding.UTF8.GetString(File.ReadAllBytes(path))
-            .Split('\0', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-    }
-
-    private static IReadOnlyDictionary<string, string> ReadEnvironment(string path)
-    {
-        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in ReadNullSeparated(path))
-        {
-            var separator = entry.IndexOf('=');
-            if (separator > 0)
-            {
-                result[entry[..separator]] = entry[(separator + 1)..];
-            }
-        }
-        return result;
     }
 }

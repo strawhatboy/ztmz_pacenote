@@ -7,14 +7,16 @@ std::unique_ptr<OverlayHook> createDxgiHook(SharedScene&,RenderApiRouter&,std::v
 std::vector<std::unique_ptr<OverlayHook>> createOverlayHooks(SharedScene& shared,RenderApiRouter& router) {
     std::vector<std::unique_ptr<OverlayHook>> hooks;
     std::vector<std::unique_ptr<DxgiPresenter>> dxgi;
-#ifdef ZTMZ_HAS_DX10
-    dxgi.push_back(createDx10Presenter());
+    // Prefer the newer device interface when a translation layer also exposes
+    // legacy interfaces (DXVK's D3D11 device can answer ID3D10Device queries).
+#ifdef ZTMZ_HAS_DX12
+    dxgi.push_back(createDx12Presenter());
 #endif
 #ifdef ZTMZ_HAS_DX11
     dxgi.push_back(createDx11Presenter());
 #endif
-#ifdef ZTMZ_HAS_DX12
-    dxgi.push_back(createDx12Presenter());
+#ifdef ZTMZ_HAS_DX10
+    dxgi.push_back(createDx10Presenter());
 #endif
 #ifdef ZTMZ_HAS_DX9
     hooks.push_back(createDx9Hook(shared,router));

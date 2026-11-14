@@ -101,7 +101,13 @@ void receive(std::stop_token stop, SharedScene& shared, unsigned short port) {
             // RECEIVE_TIMEOUT is an HTTP request option, not a WebSocket receive
             // deadline. Closing the socket cancels a pending synchronous receive.
             DWORD closeTimeout = 500;
-            check(WinHttpSetOption(ws.value, WINHTTP_OPTION_WEB_SOCKET_CLOSE_TIMEOUT, &closeTimeout, sizeof(closeTimeout)));
+            if (!WinHttpSetOption(ws.value, WINHTTP_OPTION_WEB_SOCKET_CLOSE_TIMEOUT, &closeTimeout, sizeof(closeTimeout))) {
+                // Proton's WinHTTP supports WebSockets but can reject this optional
+                // timeout. Retain its default instead of discarding a healthy connection.
+                const auto error = GetLastError();
+                if (error != ERROR_WINHTTP_INVALID_OPTION)
+                    throw std::runtime_error("WebSocket close timeout error " + std::to_string(error));
+            }
             std::stop_callback cancelReceive(stop, [&] {
                 WinHttpWebSocketClose(ws.value, WINHTTP_WEB_SOCKET_SUCCESS_CLOSE_STATUS, nullptr, 0);
             });

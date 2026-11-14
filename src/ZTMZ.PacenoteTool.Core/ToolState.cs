@@ -19,7 +19,6 @@ namespace ZTMZ.PacenoteTool.Core
             {
                 // dev mode
                 return ToolVersion.DEV;
-                    // GameHacker.HackDLLs(Config.Instance.DirtGamePath);
             }
             
             // For test only

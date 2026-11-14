@@ -20,6 +20,7 @@ struct State {
     std::vector<size_t> offsets;
     std::vector<ComPtr<ID3D12CommandQueue>> candidates;
     HMODULE dxgi=nullptr;
+    uintptr_t swapVtable=0;
     std::atomic<bool> ready{false};
     std::atomic<const char*> phase{"not started"};
 };
@@ -87,14 +88,26 @@ void initialize(ID3D12Device* device) {
             chain=nativeDxgiInterface(chain.Get());
             if(!chain) throw std::runtime_error("Cannot resolve native calibration swapchain");
         }
-        for(size_t offset=sizeof(void*);offset<512*sizeof(void*);offset+=sizeof(void*)) {
+        // DXVK deliberately exposes the creation device (the D3D12 queue) in
+        // the first field of DxgiSwapChainDispatcher for overlay compatibility:
+        // https://github.com/doitsujin/dxvk/blob/a78a467cadb22be/src/dxgi/dxgi_swapchain_dispatcher.h
+        // Identify its factory through IDXGIVkMonitorInfo, then validate that
+        // field with two distinct queues. Do not relax native DXGI's scan rule.
+        constexpr GUID dxvkMonitorInfo={0xc06a236f,0x5be3,0x448a,{0x89,0x43,0x89,0xc6,0x11,0xc0,0xc2,0xc1}};
+        ComPtr<IUnknown> dxvkFactory;
+        const bool dxvk=SUCCEEDED(factory->QueryInterface(dxvkMonitorInfo,reinterpret_cast<void**>(dxvkFactory.GetAddressOf())));
+        const size_t scanEnd=dxvk?2*sizeof(void*):512*sizeof(void*);
+        for(size_t offset=sizeof(void*);offset<scanEnd;offset+=sizeof(void*)) {
             uintptr_t first=0,second=0;
             if(readPointer(base[0].Get(),offset,first)&&readPointer(base[1].Get(),offset,second)&&
                 first==reinterpret_cast<uintptr_t>(queues[0].Get())&&second==reinterpret_cast<uintptr_t>(queues[1].Get()))
                 s.offsets.push_back(offset);
         }
-        // A single incidental pointer is insufficient evidence for this fallback.
-        if(s.offsets.size()<2) {s.phase="insufficient matching calibration slots";return;}
+        if(s.offsets.size()<(dxvk?1u:2u)) {s.phase="insufficient matching calibration slots";return;}
+        uintptr_t otherVtable=0;
+        if(!readPointer(base[0].Get(),0,s.swapVtable)||!readPointer(base[1].Get(),0,otherVtable)||s.swapVtable!=otherVtable) {
+            s.phase="calibration swapchain vtable mismatch";return;
+        }
         s.dxgi=ownerOfVtable(base[0].Get());
         if(!s.dxgi||s.dxgi!=ownerOfVtable(base[1].Get())) {s.phase="calibration swapchain owner mismatch";return;}
         s.phase="installing submission observer";
@@ -121,7 +134,8 @@ ComPtr<ID3D12CommandQueue> findLateDx12Queue(IDXGISwapChain* swap) {
     lastLookup="calibration pending/failed";
     if(!s.ready) return {};
     lastLookup="swapchain implementation differs from calibration";
-    if(ownerOfVtable(base.Get())!=s.dxgi) return {};
+    uintptr_t vtable=0;
+    if(!readPointer(base.Get(),0,vtable)||vtable!=s.swapVtable||ownerOfVtable(base.Get())!=s.dxgi) return {};
     lastLookup="device removed";
     if(FAILED(device->GetDeviceRemovedReason())) return {};
     // Every calibrated slot must agree; never chase or call an untrusted pointer.

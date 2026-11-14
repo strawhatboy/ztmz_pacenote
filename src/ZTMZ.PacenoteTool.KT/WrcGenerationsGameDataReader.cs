@@ -6,8 +6,14 @@ namespace ZTMZ.PacenoteTool.KT;
 public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLivePacenoteSource
 {
     private WrcGenerationsLiveSession? live;
-    public bool BridgeConnected => live?.Connected == true;
-    public string? BridgeError => live?.Error;
+    private KtProtonSession? proton;
+    private CancellationTokenSource? protonLifetime;
+    private Task? protonWorker;
+    public bool BridgeConnected => live?.Connected == true || proton?.Connected == true;
+    public string? BridgeError => proton?.Error ?? live?.Error;
+    internal string? ProtonStatusKey => proton?.StatusKey;
+    internal Task<GameIntegrationActionResult> InjectProtonAsync(CancellationToken token) => proton?.InjectAsync(token)
+        ?? Task.FromResult(new GameIntegrationActionResult(false, "WRCG Proton receiver is not initialized."));
     public event Action<LivePacenoteEvent>? onLivePacenote;
     private long lastProgress;
     private readonly Func<long> clock;
@@ -35,6 +41,7 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
     public override bool Initialize(IGame game)
     {
         if (!base.Initialize(game)) return false;
+        if (OperatingSystem.IsLinux()) StartProton(game);
         BeginMetadataDiscovery();
         if (OperatingSystem.IsWindows())
         {
@@ -46,6 +53,45 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
             catch (Exception error) { NLog.LogManager.GetCurrentClassLogger().Warn(error, "WRCG bridge discovery failed; UDP remains available"); }
         }
         return true;
+    }
+
+    private void StartProton(IGame game)
+    {
+        lock (dataLock)
+        {
+            if (protonLifetime is not null) return;
+            var cancellation = protonLifetime = new CancellationTokenSource();
+            var previous = protonWorker;
+            var source = new KtProtonGenerationsSource();
+            metadata = source;
+            var relay = proton = new KtProtonSession(KtProtonGame.Generations);
+            protonWorker = Task.Run(async () =>
+            {
+                try
+                {
+                    if (previous is not null) await previous;
+                    await relay.RunAsync(Base.Script.ScriptResource.Instance.FilenameToIdDict.Keys.ToHashSet(StringComparer.Ordinal),
+                        message => source.Update(message?.Generations), evt =>
+                        {
+                            lock (dataLock)
+                                if (protonLifetime == cancellation && !cancellation.IsCancellationRequested &&
+                                    ((WrcGenerationsConfig)game.GameConfigurations[WrcGenerationsConfig.Name]).ControlsEnabled)
+                                    onLivePacenote?.Invoke(evt);
+                        }, cancellation.Token);
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                catch (Exception error) { Log.Error(error, "WRCG Proton receiver failed; UDP remains available."); }
+                finally
+                {
+                    relay.Dispose(); source.Dispose();
+                    lock (dataLock)
+                    {
+                        if (protonLifetime == cancellation) { protonLifetime = null; proton = null; }
+                        cancellation.Dispose();
+                    }
+                }
+            });
+        }
     }
 
     internal Task EnsureBridgeSession(int pid, string directory)
@@ -248,6 +294,8 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
         lock (sessionLock) { live?.Dispose(); live = null; }
         lock (dataLock)
         {
+            protonLifetime?.Cancel(); protonLifetime = null;
+            proton?.Dispose(); proton = null;
             ++lifetime;
             ResetResult();
             metadata?.Dispose(); metadata = null; snapshot = null;

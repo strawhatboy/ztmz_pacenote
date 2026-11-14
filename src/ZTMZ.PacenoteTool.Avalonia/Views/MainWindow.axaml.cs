@@ -39,6 +39,7 @@ public sealed partial class MainWindow : FAAppWindow
     private readonly ISystemNotificationService _systemNotificationService;
     private MainWindowViewModel? _viewModel;
     private bool _exitRequested;
+    private bool _skipClosePrompt;
     private bool _closeFlowActive;
     private AvaloniaTrayService? _trayService;
 
@@ -361,28 +362,52 @@ public sealed partial class MainWindow : FAAppWindow
         _closeFlowActive = true;
         try
         {
-            if (Config.Instance.ShowClosePrompt && !await ConfirmCloseAsync())
+            if (!_skipClosePrompt && Config.Instance.ShowClosePrompt && !await ConfirmCloseAsync())
             {
                 return;
             }
 
 #if WINDOWS
-            if (Config.Instance.CloseWindowToMinimize && _trayService != null)
+            if (!_skipClosePrompt && Config.Instance.CloseWindowToMinimize && _trayService != null)
             {
                 Hide();
                 return;
             }
 #endif
 
-            if (_pages.TryGetValue("scriptEditor", out var scriptEditorPage) &&
+            if (!_skipClosePrompt && _pages.TryGetValue("scriptEditor", out var scriptEditorPage) &&
                 scriptEditorPage is ScriptEditorView scriptEditor &&
                 !await scriptEditor.ConfirmDiscardChangesAsync())
             {
                 return;
             }
 
+            // Keep the dispatcher alive while runtime shutdown closes the HUD
+            // and WebView finishes its asynchronous native cleanup.
+            IsEnabled = false;
+            if (_viewModel != null)
+                await _viewModel.DisposeAsync();
+#if !WINDOWS
+            var hasGtkWebView = this.GetVisualDescendants().OfType<NativeWebView>()
+                .Any(view => view.TryGetPlatformHandle() is global::Avalonia.Platform.IGtkWebViewPlatformHandle);
+#endif
+            _pageHost.Children.Clear();
+            foreach (var page in _pages.Values.OfType<IAsyncDisposable>())
+                await page.DisposeAsync();
+
+            // The overlay host posts its window close to this dispatcher.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+#if !WINDOWS
+            await LinuxOverlayGtkInterop.DrainPendingCallbacksAsync(hasGtkWebView);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+#endif
             _exitRequested = true;
             Close();
+        }
+        catch (Exception exception)
+        {
+            Logger.Error(exception, "Failed to finish Avalonia shutdown.");
+            IsEnabled = true;
         }
         finally
         {
@@ -436,11 +461,11 @@ public sealed partial class MainWindow : FAAppWindow
 
     internal void RequestDataFolderMigrationShutdown()
     {
-        _exitRequested = true;
+        _skipClosePrompt = true;
         Close();
     }
 
-    private async void OnClosed(object? sender, EventArgs eventArgs)
+    private void OnClosed(object? sender, EventArgs eventArgs)
     {
         AvaloniaLocalization.CultureChanged -= OnCultureChanged;
         _generalSettingsViewModel.NotificationRequested -= OnSystemNotificationRequested;
@@ -448,10 +473,6 @@ public sealed partial class MainWindow : FAAppWindow
         _generalSettingsViewModel.Dispose();
         _playSettingsViewModel.Dispose();
         DetachViewModel();
-        foreach (var page in _pages.Values.OfType<IAsyncDisposable>())
-        {
-            await page.DisposeAsync();
-        }
         if (_trayService != null)
         {
             _trayService.ShowRequested -= OnTrayShowRequested;
@@ -569,7 +590,7 @@ public sealed partial class MainWindow : FAAppWindow
 
     private void RequestTrayExit()
     {
-        _exitRequested = true;
+        _skipClosePrompt = true;
         Close();
     }
 

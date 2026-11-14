@@ -8,10 +8,10 @@
       <AcrNativeOutput Condition="'$(AcrBridgePrebuiltDirectory)' != ''">$([System.IO.Path]::GetFullPath('$(AcrBridgePrebuiltDirectory)'))</AcrNativeOutput>
     </PropertyGroup>
     <ItemGroup>
-      <AcrNativeInputs Include="$(AcrNativeSource)ACRFmodLivePacenoteBridge.cpp;$(AcrNativeSource)InjectTrace.cpp;$(AcrNativeSource)ACRProtonRelay.cpp;$(AcrNativeSource)*.h;$(AcrNativeSource)third_party\minhook\**\*.c;$(AcrNativeSource)third_party\minhook\**\*.h;$(AcrNativeSource)build-internal.bat;$(MSBuildThisFileFullPath)" />
-      <AcrNativeFiles Include="$(AcrNativeOutput)\ACRFmodLivePacenoteBridge.dll;$(AcrNativeOutput)\ACRPacenoteTraceInjector.exe;$(AcrNativeOutput)\ACRProtonRelay.exe" />
+      <AcrNativeInputs Include="$(AcrNativeSource)ACRFmodLivePacenoteBridge.cpp;$(AcrNativeSource)InjectTrace.cpp;$(AcrNativeSource)*.h;$(AcrNativeSource)third_party\minhook\**\*.c;$(AcrNativeSource)third_party\minhook\**\*.h;$(AcrNativeSource)build-internal.bat;$(MSBuildThisFileFullPath)" />
+      <AcrNativeFiles Include="$(AcrNativeOutput)\ACRFmodLivePacenoteBridge.dll;$(AcrNativeOutput)\ACRPacenoteTraceInjector.exe" />
     </ItemGroup>
-    <Error Condition="'$(OS)' != 'Windows_NT' and '$(AcrBridgePrebuiltDirectory)' == ''" Text="ACR requires Windows native bridge artifacts. Build ZTMZ.PacenoteTool.AC on Windows, then supply -p:AcrBridgePrebuiltDirectory=/absolute/path/to/ACRExperimentalBridge on this host." />
+    <Error Condition="'$(OS)' != 'Windows_NT' and '$(AcrBridgePrebuiltDirectory)' == ''" Text="ACR requires Windows x64 bridge artifacts. Cross-compile with bash tools/ACRPacenoteTrace/build-internal.sh on Linux, or build ZTMZ.PacenoteTool.AC on Windows, then supply -p:AcrBridgePrebuiltDirectory=/absolute/path/to/bundle. See Docs/ACRBridgeBuild.md." />
   </Target>
   <Target Name="CompileAcrNativeBridge" DependsOnTargets="PrepareAcrNativeBridge"
           Condition="'$(DesignTimeBuild)' != 'true' and '$(OS)' == 'Windows_NT' and '$(AcrBridgePrebuiltDirectory)' == ''"

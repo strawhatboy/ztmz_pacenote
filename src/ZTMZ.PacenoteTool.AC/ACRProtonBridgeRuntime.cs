@@ -2,7 +2,7 @@ using System;
 
 namespace ZTMZ.PacenoteTool.AC;
 
-internal sealed record ACRProtonEndpoint(int Port, string Token);
+internal sealed record ACRProtonEndpoint(int Port, string Token, double RefreshRate);
 
 internal static class ACRProtonBridgeRuntime
 {
@@ -67,6 +67,7 @@ internal static class ACRProtonBridgeRuntime
 
     public static void SetRelayStatus(string state, string? detail)
     {
+        if (state == "heartbeat") return;
         lock (Sync)
         {
             _detail = string.IsNullOrWhiteSpace(detail) ? state : $"{state}: {detail}";

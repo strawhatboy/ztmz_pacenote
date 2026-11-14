@@ -26,7 +26,6 @@ $required = @(
     'games/WRCGBridge/LICENSE.txt', 'games/WRC7Bridge/LICENSE.txt',
     'games/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll',
     'games/ACRExperimentalBridge/ACRPacenoteTraceInjector.exe',
-    'games/ACRExperimentalBridge/ACRProtonRelay.exe',
     'games/ACRExperimentalBridge/acr-live-bridge.manifest.json',
     'fonts/WRCCleanRoman.ttf', 'fonts/WRCCleanBold.ttf',
     'WebView2Loader.dll', 'ThirdPartyNotices/Aim_2_MoTeC.txt',

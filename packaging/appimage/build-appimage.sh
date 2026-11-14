@@ -1,31 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-repo_root="$(cd -- "$script_dir/../.." && pwd)"
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+repo_root="$(cd -- "$script_dir/../.." && pwd -P)"
 work_root="${ZTMZ_APPIMAGE_WORK_DIR:-$repo_root/artifacts/appimage}"
 output_dir="${ZTMZ_APPIMAGE_OUTPUT_DIR:-$work_root/output}"
 appdir="$work_root/ZTMZ_PacenoteTool.AppDir"
 publish_dir="$appdir/usr/lib/ztmz"
 resource_dir="$appdir/usr/share/ztmz"
-configuration="${ZTMZ_BUILD_CONFIGURATION:-Release}"
 runtime_identifier="${ZTMZ_RUNTIME_IDENTIFIER:-linux-x64}"
 appimage_arch="${ARCH:-x86_64}"
 package_data_home="${ZTMZ_PACKAGE_DATA_HOME:-$HOME/.local/share/ztmz}"
 default_codriver_source="${ZTMZ_DEFAULT_CODRIVER_SOURCE:-$package_data_home/codrivers/default}"
-default_profile_source="${ZTMZ_DEFAULT_PROFILE_SOURCE:-$package_data_home/profiles/default}"
-acr_bridge_source="${ZTMZ_ACR_BRIDGE_SOURCE:-}"
-if [[ -z "$acr_bridge_source" || "$acr_bridge_source" != /* ]]; then
-    echo "Set ZTMZ_ACR_BRIDGE_SOURCE to the absolute path of a Windows-built ACRExperimentalBridge bundle (see Docs/ACRBridgeBuild.md)." >&2
-    exit 66
+default_profile_source="${ZTMZ_DEFAULT_PROFILE_SOURCE:-$work_root/default-profiles}"
+if [[ -z "${ZTMZ_DEFAULT_PROFILE_SOURCE:-}" ]]; then
+    python3 "$repo_root/build/stage-default-profiles.py" "$default_profile_source"
 fi
-for bridge_file in ACRFmodLivePacenoteBridge.dll ACRPacenoteTraceInjector.exe ACRProtonRelay.exe; do
-    if [[ ! -f "$acr_bridge_source/$bridge_file" ]]; then
-        echo "Missing ACR bridge artifact: $acr_bridge_source/$bridge_file" >&2
-        exit 66
-    fi
-done
-
 if [[ "$runtime_identifier" != "linux-x64" || "$appimage_arch" != "x86_64" ]]; then
     echo "Only the linux-x64 AppImage is currently supported." >&2
     exit 64
@@ -37,10 +27,10 @@ if [[ "$appdir" != "$work_root/"* ]]; then
 fi
 
 version="${ZTMZ_APPIMAGE_VERSION:-dev}"
-wpf_project="$repo_root/src/ZTMZ.PacenoteTool.WpfGUI/ZTMZ.PacenoteTool.WpfGUI.csproj"
-if [[ "$version" == "dev" && -f "$wpf_project" ]]; then
-    version="$(sed -n 's:.*<Version>\([^<]*\)</Version>.*:\1:p' \
-        "$wpf_project" | head -n 1)"
+if [[ "$version" == "dev" ]]; then
+    source "$repo_root/build/dotnet-env.sh"
+    version="$("$DOTNET" msbuild "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
+        -nologo -getProperty:Version)"
 fi
 version="${version:-dev}"
 
@@ -56,27 +46,8 @@ if [[ ! -d "$default_profile_source" ]]; then
     exit 66
 fi
 
-dotnet publish \
-    "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
-    --configuration "$configuration" \
-    --runtime "$runtime_identifier" \
-    --self-contained true \
-    --output "$publish_dir" \
-    "-p:AcrBridgePrebuiltDirectory=$acr_bridge_source" \
-    --disable-build-servers \
-    -m:1
+ZTMZ_LINUX_BUNDLE_ROOT="$work_root" bash "$repo_root/build/publish-linux-avalonia.sh" "$publish_dir"
 
-dotnet build \
-    "$repo_root/src/ZTMZ.PacenoteTool.Codemasters/ZTMZ.PacenoteTool.Codemasters.csproj" \
-    --framework net10.0 \
-    --configuration "$configuration" \
-    --runtime "$runtime_identifier" \
-    --disable-build-servers \
-    -m:1
-
-codemasters_dll="$repo_root/src/ZTMZ.PacenoteTool.Codemasters/bin/$configuration/net10.0/$runtime_identifier/ZTMZ.PacenoteTool.Codemasters.dll"
-install -Dm0644 -- "$codemasters_dll" \
-    "$publish_dir/games/ZTMZ.PacenoteTool.Codemasters.dll"
 install -Dm0644 -- "$repo_root/src/ZTMZ.PacenoteTool.Base/data.zdb" \
     "$resource_dir/data.zdb"
 install -m0644 -- "$repo_root"/src/ZTMZ.PacenoteTool.I18N/lang/*.json \
@@ -106,26 +77,12 @@ ln -s -- "usr/share/icons/hicolor/512x512/apps/com.ztmz.PacenoteTool.png" \
 ln -s -- "com.ztmz.PacenoteTool.png" "$appdir/.DirIcon"
 
 required_paths=(
-    "$publish_dir/com.ztmz.PacenoteTool"
-    "$publish_dir/FluentAvalonia.dll"
-    "$publish_dir/games/ZTMZ.PacenoteTool.Codemasters.dll"
-    "$publish_dir/games/ZTMZ.PacenoteTool.AC.dll"
-    "$publish_dir/games/ACRExperimentalBridge/ACRProtonRelay.exe"
-    "$publish_dir/games/ACRExperimentalBridge/ACRPacenoteTraceInjector.exe"
-    "$publish_dir/games/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll"
-    "$publish_dir/games/ACRExperimentalBridge/acr-live-bridge.manifest.json"
-    "$publish_dir/wwwroot/index.html"
-    "$publish_dir/dashboards"
-    "$publish_dir/Assets/PacenoteIcons"
-    "$publish_dir/Assets/Games/dirtrally.jpg"
-    "$publish_dir/Assets/Games/acr.jpg"
     "$appdir/usr/share/applications/com.ztmz.PacenoteTool.desktop"
     "$resource_dir/data.zdb"
     "$resource_dir/codrivers/default/info.json"
     "$resource_dir/profiles/default"
     "$resource_dir/lang/en-us.json"
     "$resource_dir/lang/en-us.cm.json"
-    "$publish_dir/games/lang/en-us.acr.json"
 )
 for required_path in "${required_paths[@]}"; do
     if [[ ! -e "$required_path" ]]; then
@@ -135,7 +92,7 @@ for required_path in "${required_paths[@]}"; do
 done
 
 if [[ "${ZTMZ_APPDIR_ONLY:-0}" == "1" ]]; then
-    echo "AppDir ready: $appdir"
+    echo "AppDir ready: $appdir (version $version)"
     exit 0
 fi
 

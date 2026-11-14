@@ -1,19 +1,24 @@
 {
-  "game": { "wrcg": {
-    "description": "WRC Generations — experimental telemetry and live pacenotes",
-    "title": "WRC Generations live pacenotes",
-    "enable": "Enable experimental live pacenote bridge",
-    "disabled": "Live pacenote bridge controls disabled",
-    "privilegeWarning": "Run ZTMZ and WRC Generations at the same Windows privilege level, preferably both as a normal user.",
-    "forwarded": "Receive forwarded telemetry",
-    "forwardedHint": "Receive UDP from SimHub or another relay. ZTMZ will not change the game's telemetry destination.",
-    "limitations": "Experimental Windows bridge. Original game speech remains enabled. Stage/car names and synchronized countdown are not available yet. Finish detection uses the telemetry result time; penalties are not included. Unmapped calls are left to the original co-driver.",
-    "inject": "Connect live pacenotes",
-    "warning": "This experimental feature injects a DLL into WRC Generations and may affect game stability. Use offline. It remains loaded until the game exits. Continue?",
-    "connected": "Live pacenote bridge connected",
-    "disconnected": "Live pacenote bridge not connected",
-    "windowsOnly": "The WRCG live bridge currently supports Windows only.",
-    "startGame": "Start WRC Generations first.",
-    "unsupportedFmod": "This FMOD version has not been verified; bridge injection was not performed."
-  } }
+  "game": {
+    "wrcg": {
+      "description": "WRC Generations — experimental telemetry and live pacenotes",
+      "title": "WRC Generations live pacenotes",
+      "enable": "Enable experimental live pacenote bridge",
+      "disabled": "Live pacenote bridge controls disabled",
+      "privilegeWarning": "On Windows, run ZTMZ and the game at the same privilege level. On Linux, run ZTMZ and Steam as the same normal user.",
+      "forwarded": "Receive forwarded telemetry",
+      "forwardedHint": "Receive UDP from SimHub or another relay. ZTMZ will not change the game's telemetry destination.",
+      "limitations": "Experimental single-player support on Windows and Linux/Proton. UDP supplies vehicle telemetry; verified game builds also provide session metadata and live pacenotes. Original game speech remains enabled; unmapped calls are left to the original co-driver.",
+      "inject": "Connect live pacenotes",
+      "warning": "This experimental feature injects a DLL into WRC Generations and may affect game stability. Use offline. It remains loaded until the game exits. Continue?",
+      "connected": "Live pacenote bridge connected",
+      "disconnected": "Live pacenote bridge not connected",
+      "windowsOnly": "This live bridge requires Windows or Linux with Proton.",
+      "startGame": "Start WRC Generations first.",
+      "unsupportedFmod": "This FMOD version has not been verified; bridge injection was not performed.",
+      "waitingForGame": "Waiting for the game’s Proton process",
+      "connecting": "Connecting to the game’s Proton session",
+      "telemetryReady": "Proton relay ready; live pacenote bridge not connected"
+    }
+  }
 }

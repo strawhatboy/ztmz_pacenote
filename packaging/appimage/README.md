@@ -10,6 +10,8 @@ Steam Proton games without a host lifecycle relay.
 Run the build on an x86_64 Linux host with the .NET 10 SDK:
 
 ```bash
+sudo apt install g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64 # Ubuntu
+git submodule update --init -- tools/ACRPacenoteTrace/third_party/minhook
 chmod +x packaging/appimage/build-appimage.sh
 APPIMAGETOOL=/path/to/appimagetool \
   packaging/appimage/build-appimage.sh
@@ -20,6 +22,39 @@ publish, packages the portable Codemasters plugin, official `data.zdb`,
 localization files, Web Dashboard client and packages, fonts, pacenote icons,
 the default co-driver, and the default profile, then writes the AppImage under
 `artifacts/appimage/output`.
+
+Developer builds (`build/build-linux-avalonia.sh`) and AppImage packaging call
+the same `build/publish-linux-avalonia.sh` pipeline. It builds the Proton
+helpers, publishes Avalonia, stages the verified official pacenotes and checks
+`build/linux-payload.json`. AppImage packaging then adds release resources and
+desktop integration. Check an existing publish with:
+
+```bash
+python3 build/verify-linux-payload.py artifacts/avalonia-linux
+```
+
+The Windows x64 ACR bridge helpers are cross-compiled with MinGW-w64 on the
+build host and bundled for execution inside the game's Proton prefix. To reuse
+a bundle built on Windows or previously cross-compiled, set
+`ZTMZ_ACR_BRIDGE_SOURCE=/absolute/path/to/ACRExperimentalBridge`; this skips
+cross-compilation. The complete Windows .NET reader is built and packaged
+under `games/ACRProton`; `ZTMZ_ACR_RELAY_SOURCE` reuses that complete bundle.
+See `Docs/ACRBridgeBuild.md` for standalone build commands
+and compiler overrides. Compilation does not replace testing with ACR under
+Proton.
+
+WRC7, WRC9 and WRC Generations use a shared Windows relay and .NET runtime,
+with a separate native bridge pair for each game. These are built on Linux and
+staged under `games/KTProton`. To reuse the complete bundle, set
+`ZTMZ_KT_BRIDGE_SOURCE` to its absolute path. See `Docs/KTProton.md` for the
+developer publish command and remaining Proton/gameplay validation. The build
+also accepts `DOTNET=/path/to/dotnet` and falls back to the local SDK under
+`artifacts/tooling/dotnet` when dotnet is not on PATH.
+
+DiRT Rally 2.0's read-only supplemental helper is also built and staged under
+`games/DR2Proton`. Set `ZTMZ_DR2_BRIDGE_SOURCE` to reuse a self-contained Windows
+x64 bundle. UDP and stored pacenotes remain native; see [DR2 Proton support](../../Docs/DR2Proton.md)
+for setup and the remaining stage validation.
 
 By default the release resources are read from `~/.local/share/ztmz`. Override
 that root with `ZTMZ_PACKAGE_DATA_HOME`, or set

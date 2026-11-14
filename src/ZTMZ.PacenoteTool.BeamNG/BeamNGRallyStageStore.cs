@@ -43,9 +43,10 @@ public static class BeamNGRallyStageStore
     public static string GetExportFileName(string? stageId)
     {
         var source = string.IsNullOrWhiteSpace(stageId) ? "unknown-stage" : stageId.Trim();
-        var invalidCharacters = Path.GetInvalidFileNameChars();
+        // Stage exports can be moved between Linux and Windows.
+        var invalidCharacters = Path.GetInvalidFileNameChars().Concat("<>:\"/\\|?*").ToArray();
         var sanitized = new string(source.Select(character =>
-            invalidCharacters.Contains(character) || character == Path.DirectorySeparatorChar || character == Path.AltDirectorySeparatorChar
+            char.IsControl(character) || invalidCharacters.Contains(character) || character == Path.DirectorySeparatorChar || character == Path.AltDirectorySeparatorChar
                 ? '_'
                 : character).ToArray()).Trim();
 

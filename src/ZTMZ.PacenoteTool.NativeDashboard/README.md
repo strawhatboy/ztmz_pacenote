@@ -39,6 +39,8 @@ below. Other native GPU paths and game compatibility remain unverified.
 ## Build and test
 
 Requires CMake 3.24+, a C++20 compiler, and Python 3 when tests are enabled.
+For the experimental Windows DX11 DLL built on Linux, see the
+[Proton cross-build and validation notes](docs/Proton.md).
 The first configure downloads pinned, SHA-256-verified dependencies: Lua 5.4.8,
 nlohmann/json 3.11.3, ImGui 1.91.9b, and MinHook 1.3.4 (Windows only).
 

@@ -1,0 +1,19 @@
+<Project>
+  <Target Name="ValidateACRProtonPublish" BeforeTargets="Publish" Condition="'$(OS)' != 'Windows_NT'">
+    <Error Condition="'$(AcrProtonBundleDirectory)' == ''" Text="Linux publishing requires the shared ACR reader. Use build/build-linux-avalonia.sh, or supply -p:AcrProtonBundleDirectory=/path/to/build-acr-proton-output." />
+    <ItemGroup>
+      <RequiredACRProtonFile Include="$(AcrProtonBundleDirectory)/ZTMZ.Acr.ProtonRelay.exe;$(AcrProtonBundleDirectory)/ZTMZ.PacenoteTool.AC.dll;$(AcrProtonBundleDirectory)/coreclr.dll;$(AcrProtonBundleDirectory)/ACRExperimentalBridge/ACRFmodLivePacenoteBridge.dll;$(AcrProtonBundleDirectory)/ACRExperimentalBridge/ACRPacenoteTraceInjector.exe;$(AcrProtonBundleDirectory)/ACRExperimentalBridge/acr-live-bridge.manifest.json" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(RequiredACRProtonFile.Identity)')" Text="Incomplete ACR Proton reader bundle: %(RequiredACRProtonFile.Identity)" />
+  </Target>
+  <Target Name="StageACRProtonRelay" AfterTargets="Build">
+    <Error Condition="'$(OS)' != 'Windows_NT' and '$(AcrProtonBundleDirectory)' != '' and !Exists('$(AcrProtonBundleDirectory)/ZTMZ.Acr.ProtonRelay.exe')" Text="The complete ACR Proton reader is missing. Run build/build-acr-proton.sh and supply its output as AcrProtonBundleDirectory." />
+    <ItemGroup>
+      <ACRProtonFile Include="$(AcrProtonBundleDirectory)/**/*" Condition="'$(OS)' != 'Windows_NT' and '$(AcrProtonBundleDirectory)' != ''" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ACRProtonFile)" DestinationFiles="@(ACRProtonFile->'$(OutDir)games/ACRProton/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishACRProtonRelay" AfterTargets="Publish" DependsOnTargets="StageACRProtonRelay">
+    <Copy SourceFiles="@(ACRProtonFile)" DestinationFiles="@(ACRProtonFile->'$(PublishDir)games/ACRProton/%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

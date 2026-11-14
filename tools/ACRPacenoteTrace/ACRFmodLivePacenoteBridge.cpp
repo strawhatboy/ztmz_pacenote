@@ -415,7 +415,7 @@ DWORD WINAPI InitializeBridge(void*)
     OpenLogFile();
 
     const HMODULE fmod = GetModuleHandleA(FmodStudioModule);
-    const auto getSoundInfo = fmod ? GetProcAddress(fmod, GetSoundInfoExport) : nullptr;
+    const auto getSoundInfo = fmod ? reinterpret_cast<void*>(GetProcAddress(fmod, GetSoundInfoExport)) : nullptr;
     if (!getSoundInfo)
     {
         WriteLog("bridge-init-failed: FMOD getSoundInfo export unavailable");
@@ -423,7 +423,7 @@ DWORD WINAPI InitializeBridge(void*)
     }
 
     if (MH_Initialize() != MH_OK ||
-        MH_CreateHook(getSoundInfo, DetourGetSoundInfo, reinterpret_cast<void**>(&OriginalGetSoundInfo)) != MH_OK ||
+        MH_CreateHook(getSoundInfo, reinterpret_cast<void*>(&DetourGetSoundInfo), reinterpret_cast<void**>(&OriginalGetSoundInfo)) != MH_OK ||
         MH_EnableHook(getSoundInfo) != MH_OK)
     {
         MH_Uninitialize();

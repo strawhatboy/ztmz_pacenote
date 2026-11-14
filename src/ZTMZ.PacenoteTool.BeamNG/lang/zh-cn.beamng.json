@@ -3,6 +3,7 @@
     "beamng": {
       "description": "BeamNG.drive 内置拉力模式。仪表遥测使用 OutGauge，赛段和路书数据通过本地拉力桥接模块获得。",
       "bridge": {
+        "udpSetup": "在 BeamNG 的设置中启用 OutGauge，并将目标设为 {0}。在模组管理器中启用 ZTMZ Rally 桥接，安装或更新后重启游戏。ZTMZ 不会自动启用 OutGauge。",
         "userFolder": "BeamNG 用户文件夹",
         "browseUserFolder": "选择 BeamNG.drive 用户文件夹",
         "install": "安装/修复拉力桥接模块",

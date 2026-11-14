@@ -128,6 +128,55 @@ public sealed class PortAudioAudioOutputDeviceEnumerator :
         };
     }
 
+    internal static string? CreatePipeWireOutputFingerprint(string output)
+    {
+        // wpctl includes its own PID and all clients/streams. Only output topology
+        // should reopen playback; volume changes and new clients must not do so.
+        var foundAudio = false;
+        var section = string.Empty;
+        var devices = new List<string>();
+        foreach (var line in output.Split('\n'))
+        {
+            var entry = line.Trim();
+            if (entry == "Audio")
+            {
+                foundAudio = true;
+                continue;
+            }
+
+            if (!foundAudio)
+            {
+                continue;
+            }
+
+            if (entry is "Video" or "Settings")
+            {
+                break;
+            }
+
+            entry = Regex.Replace(entry, @"^[\s│├└─]*", string.Empty);
+            if (entry.EndsWith(':'))
+            {
+                section = entry;
+                continue;
+            }
+
+            if (section is not ("Devices:" or "Sinks:" or "Sink endpoints:") ||
+                !Regex.IsMatch(entry, @"^(?:\*\s*)?\d+\."))
+            {
+                continue;
+            }
+
+            entry = Regex.Replace(entry, @"\s+\[(?:vol:[^\]]+|MUTED)\]",
+                string.Empty, RegexOptions.IgnoreCase);
+            devices.Add(section + Regex.Replace(entry, @"\s+", " ").Trim());
+        }
+
+        return foundAudio
+            ? "pipewire\n" + string.Join("\n", devices.Order(StringComparer.Ordinal))
+            : null;
+    }
+
     private static async Task<string?> TryGetPipeWireFingerprintAsync(
         CancellationToken cancellationToken)
     {
@@ -146,6 +195,7 @@ public sealed class PortAudioAudioOutputDeviceEnumerator :
             };
             process.StartInfo.ArgumentList.Add("status");
             process.StartInfo.ArgumentList.Add("--name");
+            process.StartInfo.Environment["LC_ALL"] = "C";
             if (!process.Start())
             {
                 return null;
@@ -162,12 +212,7 @@ public sealed class PortAudioAudioOutputDeviceEnumerator :
             }
 
             var output = await outputTask.ConfigureAwait(false);
-            return Regex.Replace(
-                    output,
-                    @"\s+\[(?:vol:[^\]]+|MUTED)\]",
-                    string.Empty,
-                    RegexOptions.IgnoreCase)
-                .Trim();
+            return CreatePipeWireOutputFingerprint(output);
         }
         catch (Exception exception) when (
             exception is not OperationCanceledException ||

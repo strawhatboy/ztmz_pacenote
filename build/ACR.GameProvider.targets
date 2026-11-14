@@ -3,12 +3,16 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <Target Name="StageACRGameProvider" AfterTargets="Build">
-    <MSBuild Projects="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);TargetFramework=net10.0-windows">
+    <PropertyGroup>
+      <_ACRProviderTargetFramework Condition="'$(OS)' == 'Windows_NT'">net10.0-windows</_ACRProviderTargetFramework>
+      <_ACRProviderTargetFramework Condition="'$(OS)' != 'Windows_NT'">net10.0</_ACRProviderTargetFramework>
+    </PropertyGroup>
+    <MSBuild Projects="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" Targets="GetTargetPath" RemoveProperties="RuntimeIdentifier;SelfContained" Properties="Configuration=$(Configuration);TargetFramework=$(_ACRProviderTargetFramework)">
       <Output TaskParameter="TargetOutputs" ItemName="ACRProviderAssembly" />
     </MSBuild>
     <ItemGroup>
       <ACRProviderLanguage Include="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.AC\lang\*.json" />
-      <ACRProviderBundle Include="@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRPacenoteTraceInjector.exe');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRProtonRelay.exe');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\acr-live-bridge.manifest.json')" />
+      <ACRProviderBundle Include="@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\ACRPacenoteTraceInjector.exe');@(ACRProviderAssembly->'%(RootDir)%(Directory)ACRExperimentalBridge\acr-live-bridge.manifest.json')" />
     </ItemGroup>
     <Copy SourceFiles="@(ACRProviderAssembly)" DestinationFolder="$(OutDir)games" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ACRProviderLanguage)" DestinationFolder="$(OutDir)games\lang" SkipUnchangedFiles="true" />

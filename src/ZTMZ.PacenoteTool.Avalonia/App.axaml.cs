@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using ZTMZ.PacenoteTool.Avalonia.Services;
@@ -23,6 +24,9 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            // Hidden/prewarmed HUD windows must not keep the application alive
+            // after an explicit exit. Minimizing to the tray only hides MainWindow.
+            desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             if (AvaloniaDataFolderMigrationLauncher.TryParseRequest(
                     Environment.GetCommandLineArgs(), out var migrationRequest))
             {

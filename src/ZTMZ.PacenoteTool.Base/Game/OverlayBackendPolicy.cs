@@ -39,7 +39,7 @@ public static class OverlayBackendPolicy
 
         // Identify the provider independently of translated display names. Check this
         // before availability so WRC never becomes eligible when a DLL is installed.
-        if (steamId == 1849250 ||
+        if (steamId == ProtonGameCatalog.EaWrc.SteamId ||
             string.Equals(executable, "WRC", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(executable, "WRC.exe", StringComparison.OrdinalIgnoreCase))
             return Window(requested, "overlayBackend.antiCheat");

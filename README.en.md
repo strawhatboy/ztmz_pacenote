@@ -72,7 +72,6 @@ The pacenote tool from ZTMZ Club, can be used to customize the pacenotes in the 
 * [WindowsAPICodePack-Shell](https://github.com/aybe/Windows-API-Code-Pack-1.1)
 * [Vosk](https://alphacephei.com/vosk/)
 * [GameOverlay.Net](https://github.com/michel-pi/GameOverlay.Net)
-* [CoDriver-Splitter](https://github.com/CookiePLMonster/CoDriver-Splitter)
 * [Material Design Xaml Toolkit](https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit)
 * [Inno Setup](https://jrsoftware.org/isinfo.php)
 * [Inno Setup Chinese Simplified Translation](https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation)

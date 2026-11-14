@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
 
@@ -49,7 +50,7 @@ internal static class ACRExperimentalBridgeController
                 ACRExperimentalBridgeStatusKind.BundleUnavailable);
         }
 
-        var process = FindRunningAcr();
+        using var process = FindRunningAcr();
         if (process is null)
         {
             return new ACRExperimentalBridgeStatus(true, false, false,
@@ -75,7 +76,7 @@ internal static class ACRExperimentalBridgeController
         return I18NLoader.Instance[key];
     }
 
-    public static async Task<ACRExperimentalBridgeResult> InjectAsync(string? approvedBuild = null)
+    public static async Task<ACRExperimentalBridgeResult> InjectAsync(string? approvedBuild = null, CancellationToken cancellationToken = default)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -93,7 +94,7 @@ internal static class ACRExperimentalBridgeController
             return new ACRExperimentalBridgeResult(false, FormatStatus(status));
         }
 
-        var process = FindRunningAcr();
+        using var process = FindRunningAcr();
         if (process is null)
         {
             return new ACRExperimentalBridgeResult(false, "Assetto Corsa Rally is no longer running.");
@@ -125,9 +126,14 @@ internal static class ACRExperimentalBridgeController
                 return new ACRExperimentalBridgeResult(false, "Unable to start the internal bridge injector.");
             }
 
-            var stdoutTask = injector.StandardOutput.ReadToEndAsync();
-            var stderrTask = injector.StandardError.ReadToEndAsync();
-            await injector.WaitForExitAsync();
+            var stdoutTask = injector.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = injector.StandardError.ReadToEndAsync(cancellationToken);
+            try { await injector.WaitForExitAsync(cancellationToken); }
+            finally
+            {
+                if (!injector.HasExited)
+                    try { injector.Kill(); } catch (InvalidOperationException) { }
+            }
             var stdout = await stdoutTask;
             var stderr = await stderrTask;
             if (injector.ExitCode != 0)
@@ -206,7 +212,9 @@ internal static class ACRExperimentalBridgeController
     private static Process? FindRunningAcr()
     {
         var processes = Process.GetProcessesByName("acr");
-        return processes.Length == 1 ? processes[0] : null;
+        if (processes.Length == 1) return processes[0];
+        foreach (var process in processes) process.Dispose();
+        return null;
     }
 
     private static bool IsBridgeLoaded(Process process)

@@ -12,11 +12,16 @@ public sealed class Wrc7GameDataReader : IGameDataReader
     private CancellationTokenSource? cancellation;
     private Task? worker;
     private Wrc7LiveSession? live;
+    private KtProtonSession? proton;
     private Wrc7Snapshot? snapshot;
     private TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private GameState state;
-    public bool BridgeConnected => live?.Connected == true;
-    public string? Error { get; private set; }
+    public bool BridgeConnected => live?.Connected == true || proton?.Connected == true;
+    private string? error;
+    public string? Error { get => proton?.Error ?? error; private set => error = value; }
+    internal string? ProtonStatusKey => proton?.StatusKey;
+    internal Task<GameIntegrationActionResult> InjectProtonAsync(CancellationToken token) => proton?.InjectAsync(token)
+        ?? Task.FromResult(new GameIntegrationActionResult(false, "WRC7 Proton receiver is not initialized."));
     internal Task Listening => listening.Task;
     internal Task BridgeReady => live?.Ready.Task ?? Task.FromException(new InvalidOperationException("WRC7 receiver is not initialized"));
     public GameState GameState
@@ -39,7 +44,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
 
     public bool Initialize(IGame game)
     {
-        if (!OperatingSystem.IsWindows()) return false;
+        if (!OperatingSystem.IsWindows() && !OperatingSystem.IsLinux()) return false;
         lock (gate)
         {
             if (cancellation is not null) return true;
@@ -49,7 +54,6 @@ public sealed class Wrc7GameDataReader : IGameDataReader
             var previousWorker = worker;
             worker = Task.Run(async () =>
             {
-                if (!OperatingSystem.IsWindows()) return;
                 Wrc7LiveSession? receiver = null;
                 try
                 {
@@ -57,6 +61,35 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                     // starts another receiver for the same process.
                     if (previousWorker is not null) await previousWorker;
                     lifetime.Token.ThrowIfCancellationRequested();
+                    if (OperatingSystem.IsLinux())
+                    {
+                        using var relay = new KtProtonSession(KtProtonGame.Wrc7);
+                        lock (gate)
+                        {
+                            if (cancellation != lifetime) return;
+                            proton = relay;
+                        }
+                        var race = new Wrc7RaceSession();
+                        var damage = new Wrc7DamageEvents();
+                        var available = false;
+                        var vehicleTelemetry = false;
+                        await relay.RunAsync(ScriptResource.Instance.FilenameToIdDict.Keys.ToHashSet(StringComparer.Ordinal), current =>
+                        {
+                            lock (gate)
+                            {
+                                if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
+                                listening.TrySetResult();
+                                ApplySnapshot(current?.Snapshot, race, damage, ref available, ref vehicleTelemetry);
+                            }
+                        }, evt =>
+                        {
+                            lock (gate)
+                                if (cancellation == lifetime && !lifetime.IsCancellationRequested && ((Wrc7Config)game.GameConfigurations[Wrc7Config.Name]).ControlsEnabled)
+                                    onLivePacenote?.Invoke(evt);
+                        }, lifetime.Token);
+                        return;
+                    }
+                    if (!OperatingSystem.IsWindows()) return;
                     while (!lifetime.IsCancellationRequested)
                     {
                     // Selecting a game before launching it is normal. Keep the
@@ -84,38 +117,10 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                     while (!lifetime.IsCancellationRequested && !process.HasExited)
                     {
                         var current = memory.Read();
-                        var nextState = session.Update(current, Environment.TickCount64);
                         lock (gate)
                         {
                             if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
-                            snapshot = current;
-                            if (available != (current is not null)) { available = current is not null; onGameDataAvailabilityChanged?.Invoke(available); }
-                            LastGameData = CurrentGameData;
-                            CurrentGameData = current?.Telemetry ?? new() { TimeStamp = DateTime.Now };
-                            var hasVehicleTelemetry = CurrentGameData.MaxRPM > 0;
-                            if (hasVehicleTelemetry != vehicleTelemetryAvailable)
-                            {
-                                vehicleTelemetryAvailable = hasVehicleTelemetry;
-                                Log.Info("WRC7 vehicle telemetry {0}: speed={1:F1} km/h, gear={2}, RPM={3:F0}, maxRPM={4:F0}",
-                                    hasVehicleTelemetry ? "available" : "unavailable", CurrentGameData.Speed,
-                                    CurrentGameData.Gear, CurrentGameData.RPM, CurrentGameData.MaxRPM);
-                            }
-                            if (session.IsNewSession && nextState != GameState.RaceEnd) GameState = current!.RawMilliseconds > 0 ? GameState.AdHocRaceBegin : GameState.RaceBegin;
-                            if (nextState == GameState.RaceEnd && state != GameState.RaceEnd)
-                            {
-                                var oldState = state;
-                                state = GameState.RaceEnd;
-                                Log.Info("WRC7 verified finish: state={0}, raw={1} ms, penalty={2} ms, total={3} ms",
-                                    session.FinishState, current!.RawMilliseconds, current.PenaltyMilliseconds, current.ResultMilliseconds);
-                                onGameStateChanged?.Invoke(new()
-                                {
-                                    LastGameState = oldState, NewGameState = state,
-                                    Parameters = session.EndParameters(current)
-                                });
-                            }
-                            else GameState = nextState;
-                            foreach (var damage in damageEvents.Update(current, nextState, session.IsNewSession)) onCarDamaged?.Invoke(damage);
-                            if (current is not null) onNewGameData?.Invoke(LastGameData, CurrentGameData);
+                            ApplySnapshot(current, session, damageEvents, ref available, ref vehicleTelemetryAvailable);
                         }
                         await Task.Delay(50, lifetime.Token);
                     }
@@ -139,11 +144,44 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                 finally
                 {
                     receiver?.Dispose();
-                    lock (gate) if (cancellation == lifetime) { live = null; snapshot = null; GameState = GameState.Unknown; onGameDataAvailabilityChanged?.Invoke(false); }
+                    lock (gate) if (cancellation == lifetime) { live = null; proton = null; snapshot = null; GameState = GameState.Unknown; onGameDataAvailabilityChanged?.Invoke(false); }
                 }
             });
             return true;
         }
+    }
+    private void ApplySnapshot(Wrc7Snapshot? current, Wrc7RaceSession session, Wrc7DamageEvents damageEvents,
+        ref bool available, ref bool vehicleTelemetryAvailable)
+    {
+        var nextState = session.Update(current, Environment.TickCount64);
+        snapshot = current;
+        if (available != (current is not null)) { available = current is not null; onGameDataAvailabilityChanged?.Invoke(available); }
+        LastGameData = CurrentGameData;
+        CurrentGameData = current?.Telemetry ?? new() { TimeStamp = DateTime.Now };
+        var hasVehicleTelemetry = CurrentGameData.MaxRPM > 0;
+        if (hasVehicleTelemetry != vehicleTelemetryAvailable)
+        {
+            vehicleTelemetryAvailable = hasVehicleTelemetry;
+            Log.Info("WRC7 vehicle telemetry {0}: speed={1:F1} km/h, gear={2}, RPM={3:F0}, maxRPM={4:F0}",
+                hasVehicleTelemetry ? "available" : "unavailable", CurrentGameData.Speed,
+                CurrentGameData.Gear, CurrentGameData.RPM, CurrentGameData.MaxRPM);
+        }
+        if (session.IsNewSession && nextState != GameState.RaceEnd) GameState = current!.RawMilliseconds > 0 ? GameState.AdHocRaceBegin : GameState.RaceBegin;
+        if (nextState == GameState.RaceEnd && state != GameState.RaceEnd)
+        {
+            var oldState = state;
+            state = GameState.RaceEnd;
+            Log.Info("WRC7 verified finish: state={0}, raw={1} ms, penalty={2} ms, total={3} ms",
+                session.FinishState, current!.RawMilliseconds, current.PenaltyMilliseconds, current.ResultMilliseconds);
+            onGameStateChanged?.Invoke(new()
+            {
+                LastGameState = oldState, NewGameState = state,
+                Parameters = session.EndParameters(current)
+            });
+        }
+        else GameState = nextState;
+        foreach (var damage in damageEvents.Update(current, nextState, session.IsNewSession)) onCarDamaged?.Invoke(damage);
+        if (current is not null) onNewGameData?.Invoke(LastGameData, CurrentGameData);
     }
     private static async Task<Process> WaitForProcessAsync(CancellationToken token)
     {
@@ -195,7 +233,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
         lock (gate)
         {
             var old = cancellation; if (old is null) return;
-            cancellation = null; old.Cancel(); listening.TrySetCanceled(); live = null; snapshot = null;
+            cancellation = null; old.Cancel(); listening.TrySetCanceled(); live = null; proton?.Dispose(); proton = null; snapshot = null;
             GameState = GameState.Unknown; onGameDataAvailabilityChanged?.Invoke(false);
             _ = worker!.ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
         }

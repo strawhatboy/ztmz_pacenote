@@ -13,9 +13,9 @@ public sealed class Wrc7Config : IGameConfig
 public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProviders, IGamePacenoteSourcePolicy, ILocalGameBridgeControl
 {
     public string Name => "WRC 7";
-    public string Executable => "WRC7";
+    public string Executable => ProtonGameCatalog.Wrc7.Executable;
     public string WindowTitle => "WRC7";
-    public uint SteamApplicationId => 621830;
+    public uint SteamApplicationId => ProtonGameCatalog.Wrc7.SteamId;
     public string Description => I18NLoader.Instance["game.wrc7.description"];
     public string ImageUri => new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Games", "wrc7.jpg")).AbsoluteUri;
     public int Order => 4007;
@@ -39,9 +39,11 @@ public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     internal static string BridgeDirectory => Path.Combine(Path.GetDirectoryName(typeof(Wrc7).Assembly.Location)!, "WRC7Bridge");
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics() => new("WRC7 live bridge",
         ((Wrc7Config)GameConfigurations[Wrc7Config.Name]).ControlsEnabled,
-        OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe")),
+        (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe"))) || (OperatingSystem.IsLinux() && KtProtonGame.Wrc7.IsAvailable),
         ((Wrc7GameDataReader)GameDataReader).BridgeConnected,
-        ((Wrc7GameDataReader)GameDataReader).Error ?? I18NLoader.Instance[((Wrc7GameDataReader)GameDataReader).BridgeConnected ? "game.wrc7.connected" : "game.wrc7.disconnected"]);
+        ((Wrc7GameDataReader)GameDataReader).Error ?? I18NLoader.Instance[
+            ((Wrc7GameDataReader)GameDataReader).BridgeConnected ? "game.wrc7.connected" :
+            ((Wrc7GameDataReader)GameDataReader).ProtonStatusKey ?? "game.wrc7.disconnected"]);
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()
     {
         var result = await IntegrationProviders[0].ExecuteActionAsync("inject", GameConfigurations[Wrc7Config.Name], this, CancellationToken.None);
@@ -51,8 +53,8 @@ public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     {
         public PrerequisitesCheckResult CheckPrerequisites(IGame game) => new()
         {
-            Code = OperatingSystem.IsWindows() ? PrerequisitesCheckResultCode.OK : PrerequisitesCheckResultCode.SETUP_REQUIRED,
-            IsOK = OperatingSystem.IsWindows(), Msg = OperatingSystem.IsWindows() ? "" : I18NLoader.Instance["game.wrc7.windowsOnly"]
+            Code = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? PrerequisitesCheckResultCode.OK : PrerequisitesCheckResultCode.SETUP_REQUIRED,
+            IsOK = OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), Msg = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? "" : I18NLoader.Instance["game.wrc7.windowsOnly"]
         };
         public void ForceFix(IGame game) { }
     }

@@ -12,7 +12,7 @@ foreach(api IN ITEMS dx9 dx10)
   endif()
   set(legacy_glass_header "${CMAKE_CURRENT_BINARY_DIR}/generated/${api}_glass_shaders.hpp")
   add_custom_command(OUTPUT "${legacy_glass_header}"
-    COMMAND $<TARGET_FILE:ztmz_compile_glass_shaders> "${glass_source}" "${legacy_glass_header}" "${glass_profile}"
+    COMMAND ztmz_compile_glass_shaders "${glass_source}" "${legacy_glass_header}" "${glass_profile}"
     DEPENDS ztmz_compile_glass_shaders "${glass_source}" VERBATIM)
   target_sources(ztmz_backend_${api} PRIVATE src/graphics/${api}/glass.cpp "${legacy_glass_header}")
   target_include_directories(ztmz_backend_${api} PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")

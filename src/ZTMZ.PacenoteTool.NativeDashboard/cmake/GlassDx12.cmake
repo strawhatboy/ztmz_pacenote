@@ -2,7 +2,7 @@ if(TARGET ztmz_backend_dx12)
   set(dx12_glass_header "${CMAKE_CURRENT_BINARY_DIR}/generated/dx12/glass_shaders.hpp")
   add_custom_command(OUTPUT "${dx12_glass_header}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/generated/dx12"
-    COMMAND $<TARGET_FILE:ztmz_compile_glass_shaders>
+    COMMAND ztmz_compile_glass_shaders
       "${CMAKE_CURRENT_SOURCE_DIR}/src/graphics/dx11/glass.hlsl" "${dx12_glass_header}" 5_0
     DEPENDS ztmz_compile_glass_shaders src/graphics/dx11/glass.hlsl VERBATIM)
   target_sources(ztmz_backend_dx12 PRIVATE src/graphics/dx12/glass.cpp "${dx12_glass_header}")

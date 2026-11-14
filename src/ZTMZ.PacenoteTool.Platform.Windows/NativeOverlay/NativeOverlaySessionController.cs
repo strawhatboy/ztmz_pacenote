@@ -15,14 +15,13 @@ public sealed class NativeOverlaySessionController : IDisposable
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private readonly object _initializationLock = new();
     private readonly ZTMZPacenoteTool _tool;
-    private readonly Func<CoDriverPackageInfo?> _selectedCoDriver;
+    private readonly ZTMZ.PacenoteTool.WebDashboard.DashboardGameSessionContext _context;
     private readonly GameOverlayManager _overlay;
     private readonly bool _ownsOverlay;
-    private IGame? _attachedGame;
-    private int _initializationProcessId = -1;
-    private long _initializationGeneration;
+    private readonly OverlaySessionCoordinator _session;
+    private IGame? _attachedGame => _session.Attachment?.Game;
+    private int _initializationProcessId => _session.Attachment?.ProcessId ?? -1;
     private int _isInitializing;
-    private int _stageActive;
     private bool _disposed;
     private readonly SemaphoreSlim _backendGate = new(1, 1);
     private InGameOverlaySession? _inGame;
@@ -37,7 +36,8 @@ public sealed class NativeOverlaySessionController : IDisposable
         Func<Func<bool>, Task<bool>>? confirmSelection = null)
     {
         _tool = tool ?? throw new ArgumentNullException(nameof(tool));
-        _selectedCoDriver = selectedCoDriver ?? throw new ArgumentNullException(nameof(selectedCoDriver));
+        _session = new(tool);
+        ArgumentNullException.ThrowIfNull(selectedCoDriver);
         _overlay = overlay ?? throw new ArgumentNullException(nameof(overlay));
         _ownsOverlay = ownsOverlay;
         _confirmSelection = confirmSelection;
@@ -50,16 +50,10 @@ public sealed class NativeOverlaySessionController : IDisposable
             Volatile.Write(ref _isInitializing, isInitializing ? 1 : 0);
             RaiseChanged();
         };
-        _tool.onGameEnded += OnGameEnded;
-        _tool.onGameUninitialized += OnGameUninitialized;
-        _tool.onRaceBegin += OnRaceBegin;
-        _tool.onRaceEnd += OnRaceEnd;
-        _tool.onRaceBegined += OnRaceBegined;
-        _tool.onTrackAndCarChanged += OnTrackAndCarChanged;
-        _tool.onLocalReplayLoaded += OnLocalReplayLoaded;
-        _tool.onNewGameData += OnNewGameData;
-        _tool.onPacenoteDispatched += OnPacenoteDispatched;
-        _tool.onGameStateChanged += OnGameStateChanged;
+        _session.Changed += OnSessionChanged;
+        _session.Detached += OnSessionDetached;
+        _context = new(tool, overlay.DashboardScriptArguments.GameContext,
+            (_, data) => { if (IsStageActive) UpdateTelemetry(data); }, IsAttachedGame);
     }
 
     public event EventHandler? Changed;
@@ -99,21 +93,21 @@ public sealed class NativeOverlaySessionController : IDisposable
 
     private void OnBackendChanged()
     {
-        IGame? game;int processId;
-        lock (_initializationLock)
+        var current = _session.Attachment;
+        if (!_disposed && current != null)
         {
-            game = _attachedGame;processId = _initializationProcessId;
-            _initializationProcessId = -1; // A backend change is a new attachment generation.
+            _inGame?.CancelPendingWork();
+            try { EnsureAttached(current.Game, Process.GetProcessById(current.ProcessId), force: true); }
+            catch (Exception error) { Logger.Warn(error, "Cannot change overlay backend for exited game."); }
         }
-        if (!_disposed && game != null && processId > 0) TryEnsureAttached(game, processId);
         RaiseChanged();
     }
 
     public bool IsInitializing => Volatile.Read(ref _isInitializing) != 0;
 
-    public bool IsStageActive => Volatile.Read(ref _stageActive) != 0;
+    public bool IsStageActive => _session.IsStageActive;
 
-    public bool EnsureAttached(IGame game, Process process)
+    public bool EnsureAttached(IGame game, Process process, bool force = false)
     {
         ArgumentNullException.ThrowIfNull(game);
         ArgumentNullException.ThrowIfNull(process);
@@ -133,73 +127,40 @@ public sealed class NativeOverlaySessionController : IDisposable
             return false;
         }
 
-        long generation;
+        OverlayAttachment? attachment;
         lock (_initializationLock)
         {
-            if (_initializationProcessId == processId && ReferenceEquals(_attachedGame, game))
-            {
-                Logger.Debug("Ignoring duplicate native-overlay attachment request for process {0}.", processId);
-                return false;
-            }
-
-            _attachedGame = game;
-            _initializationProcessId = processId;
-            generation = ++_initializationGeneration;
+            attachment = _session.Attach(game, processId, synchronizeStage: false, force: force);
+            if (attachment is null) return false;
             Volatile.Write(ref _backendFailure, null);
         }
-
-        // A state reset belongs to the accepted new session only. A late duplicate
-        // request must never blank a dashboard that is already active.
+        var generation = attachment.Generation;
         _inGame?.CancelPendingWork();
-        SetStageActive(false);
         _ = Task.Run(() => InitializeOverlayAsync(game, process, processId, generation));
         return true;
     }
 
-    public void HandleActivityChanged(GameActivitySessionChange change)
+    public void HandleActivityChanged(GameActivitySessionChange change) =>
+        _session.HandleActivityChanged(change, TryEnsureAttached);
+
+    private void OnSessionDetached()
     {
-        if (_disposed)
-        {
-            return;
-        }
-
-        if (change.Kind == GameActivityChangeKind.Started &&
-            change.SessionActivated &&
-            ReferenceEquals(change.CurrentGame, change.Activity.Game))
-        {
-            TryEnsureAttached(change.Activity.Game, change.Activity.ProcessId);
-            return;
-        }
-
-        if (change.Kind == GameActivityChangeKind.Stopped &&
-            change.SessionActivated &&
-            change.CurrentActivity is { } fallback &&
-            ReferenceEquals(change.CurrentGame, fallback.Game))
-        {
-            TryEnsureAttached(fallback.Game, fallback.ProcessId);
-            return;
-        }
-
-        if (change.Kind == GameActivityChangeKind.Stopped && change.CurrentGame == null)
-        {
-            Detach();
-        }
+        lock (_initializationLock)
+            if (_session.Attachment is null) Detach();
     }
 
     public void Detach()
     {
-        _inGame?.CancelPendingWork();
         lock (_initializationLock)
         {
-            _attachedGame = null;
-            _initializationProcessId = -1;
-            _initializationGeneration++;
+            _inGame?.CancelPendingWork();
+            _session.Detached -= OnSessionDetached;
+            _session.Detach();
+            if (!_disposed) _session.Detached += OnSessionDetached;
             Volatile.Write(ref _backendFailure, null);
+            _overlay.UninitializeOverlay();
+            _ = StopInGameAsync();
         }
-
-        SetStageActive(false);
-        _overlay.UninitializeOverlay();
-        _ = StopInGameAsync();
     }
 
     private async Task StopInGameAsync()
@@ -326,8 +287,9 @@ public sealed class NativeOverlaySessionController : IDisposable
 
     private void SynchronizeStageState(IGame game, string reason)
     {
+        _context.SynchronizeSession(game);
         var state = game.GameDataReader.GameState;
-        SetStageActive(GameStateStageActivity.IsActive(state));
+        _session.Synchronize(game);
         if (IsStageActive)
         {
             UpdateTelemetry(game.GameDataReader.CurrentGameData);
@@ -341,9 +303,7 @@ public sealed class NativeOverlaySessionController : IDisposable
     }
 
     private bool IsCurrentInitialization(IGame game, int processId, long generation) =>
-        ReferenceEquals(_attachedGame, game) &&
-        _initializationProcessId == processId &&
-        _initializationGeneration == generation;
+        _session.IsCurrent(game, processId, generation);
 
     private bool IsAttachedGame(IGame game)
     {
@@ -353,133 +313,14 @@ public sealed class NativeOverlaySessionController : IDisposable
         }
     }
 
-    private void OnGameEnded(IGame game)
-    {
-        if (IsAttachedGame(game))
-        {
-            Detach();
-        }
-    }
-
-    private void OnGameUninitialized(IGame game)
-    {
-        if (IsAttachedGame(game))
-        {
-            SetStageActive(false);
-        }
-    }
-
-    private void OnRaceBegin(IGame game)
-    {
-        if (!IsAttachedGame(game))
-        {
-            return;
-        }
-
-        SetStageActive(true);
-        var context = _overlay.DashboardScriptArguments.GameContext;
-        context.LocalReplayComparison = ReplayComparisonSnapshot.Unavailable;
-        context.CurrentPacenote = PacenotePlaybackSnapshot.Empty;
-    }
-
-    private void OnRaceEnd(IGame game)
-    {
-        if (!IsAttachedGame(game))
-        {
-            return;
-        }
-
-        SetStageActive(false);
-        var context = _overlay.DashboardScriptArguments.GameContext;
-        context.LocalReplayComparison = ReplayComparisonSnapshot.Unavailable;
-        context.CurrentPacenote = PacenotePlaybackSnapshot.Empty;
-    }
-
-    private void OnRaceBegined(IGame game)
-    {
-        if (IsAttachedGame(game))
-        {
-            _overlay.DashboardScriptArguments.GameContext.ScriptAuthor = _tool.CurrentScriptAuthor;
-        }
-    }
-
-    private void OnTrackAndCarChanged(IGame game, string trackName, string carName, string carClass)
-    {
-        if (!IsAttachedGame(game))
-        {
-            return;
-        }
-
-        var context = _overlay.DashboardScriptArguments.GameContext;
-        context.TrackName = trackName;
-        context.CarName = carName;
-        context.CarClass = carClass;
-        context.AudioPackage = _selectedCoDriver()?.name ?? string.Empty;
-    }
-
-    private void OnLocalReplayLoaded(bool loaded)
-    {
-        var context = _overlay.DashboardScriptArguments.GameContext;
-        context.LocalReplayValid = loaded;
-        context.LocalReplay = _tool.BestLocalReplay;
-        context.LocalReplayDetailsPerCheckpoints = _tool.BestLocalReplayDetailsPerCheckpoints;
-        context.LocalReplayDetailsPerTimes = _tool.BestLocalReplayDetailsPerTimes;
-        context.LocalReplayDetailsPerTimesDict = _tool.BestLocalReplayDetailsPerTimes
-            .GroupBy(item => item.time)
-            .ToDictionary(group => group.Key, group => group.First().distance);
-        context.LocalReplayFinishTime = _tool.BestLocalReplay?.finish_time ?? 0;
-        context.GetDelta = _tool.GetDelta;
-        context.GetDeltaByDistanceAndTime = _tool.GetDeltaByDistanceAndTime;
-        context.GetDeltaByCheckpoint = _tool.GetDeltaByCheckpoint;
-        context.GetTimeByDistance = _tool.GetTimeByDistance;
-        context.GetBestTimeByDistance = _tool.GetBestTimeByDistance;
-        context.GetBestDistanceByTime = _tool.GetBestDistanceByTime;
-        context.LocalReplayComparison = ReplayComparisonSnapshot.Unavailable;
-    }
-
-    private void OnNewGameData(IGame game, GameData data)
-    {
-        if (IsAttachedGame(game) && IsStageActive)
-        {
-            UpdateTelemetry(data);
-        }
-    }
-
-    private void OnPacenoteDispatched(PacenotePlaybackSnapshot snapshot)
-    {
-        _overlay.DashboardScriptArguments.GameContext.CurrentPacenote = snapshot;
-    }
-
-    private void OnGameStateChanged(IGame game, GameStateChangeEvent state)
-    {
-        if (!IsAttachedGame(game))
-        {
-            return;
-        }
-
-        var context = _overlay.DashboardScriptArguments.GameContext;
-        context.LastGameState = (int)state.LastGameState;
-        context.GameState = (int)state.NewGameState;
-        context.GameStateChangedParameters = state.Parameters;
-        SetStageActive(GameStateStageActivity.IsActive(state.NewGameState));
-        if (!IsStageActive)
-        {
-            context.LocalReplayComparison = ReplayComparisonSnapshot.Unavailable;
-            context.CurrentPacenote = PacenotePlaybackSnapshot.Empty;
-        }
-    }
-
     private void UpdateTelemetry(GameData data)
     {
         _overlay.DashboardScriptArguments.GameData = data;
-        _overlay.DashboardScriptArguments.GameContext.LocalReplayComparison =
-            _tool.GetReplayComparison(data);
     }
 
-    private void SetStageActive(bool active)
+    private void OnSessionChanged()
     {
-        Volatile.Write(ref _stageActive, active ? 1 : 0);
-        _overlay.SetStageActive(active);
+        _overlay.SetStageActive(_session.IsStageActive);
         RaiseChanged();
     }
 
@@ -493,20 +334,13 @@ public sealed class NativeOverlaySessionController : IDisposable
         }
 
         _disposed = true;
+        _context.Dispose();
         OverlayBackendSettings.Changed -= OnBackendChanged;
         if (OverlayBackendSettings.ConfirmSelection == _confirmSelection)
             OverlayBackendSettings.ConfirmSelection = null;
-        _tool.onGameEnded -= OnGameEnded;
-        _tool.onGameUninitialized -= OnGameUninitialized;
-        _tool.onRaceBegin -= OnRaceBegin;
-        _tool.onRaceEnd -= OnRaceEnd;
-        _tool.onRaceBegined -= OnRaceBegined;
-        _tool.onTrackAndCarChanged -= OnTrackAndCarChanged;
-        _tool.onLocalReplayLoaded -= OnLocalReplayLoaded;
-        _tool.onNewGameData -= OnNewGameData;
-        _tool.onPacenoteDispatched -= OnPacenoteDispatched;
-        _tool.onGameStateChanged -= OnGameStateChanged;
         Detach();
+        _session.Changed -= OnSessionChanged;
+        _session.Dispose();
         if (_ownsOverlay)
         {
             _overlay.Dispose();

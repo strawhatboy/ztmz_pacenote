@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ZTMZ.PacenoteTool.Base;
@@ -43,24 +44,8 @@ public sealed class WebDashboardCatalog
             {
                 var descriptor = JsonConvert.DeserializeObject<DashboardDescriptorData>(
                     File.ReadAllText(descriptorPath)) ?? new DashboardDescriptorData();
-                var settings = LoadSettings(packagePath);
                 var dashboardId = Path.GetFileName(Path.TrimEndingDirectorySeparator(packagePath));
-                var legacyEnabled = ReadBooleanSetting(
-                    settings,
-                    "dashboards.settings.enabled",
-                    descriptor.IsEnabled);
-                var outputTarget = Config.Instance.GetDashboardOutputTarget(
-                    dashboardId,
-                    legacyEnabled);
-                if (!supportsNativeOverlay)
-                {
-                    outputTarget = outputTarget switch
-                    {
-                        DashboardOutputTarget.Overlay => DashboardOutputTarget.None,
-                        DashboardOutputTarget.Both => DashboardOutputTarget.Web,
-                        _ => outputTarget
-                    };
-                }
+                var configuration = LoadConfiguration(packagePath, dashboardId, descriptor.IsEnabled, supportsNativeOverlay);
 
                 dashboards.Add(new WebDashboardDefinition
                 {
@@ -81,8 +66,10 @@ public sealed class WebDashboardCatalog
                         pair => pair.Value == null
                             ? null
                             : new WebDashboardImageResource(pair.Value.Path, pair.Value.FormatGUID)),
-                    OutputTargetProvider = () => outputTarget,
-                    SettingsProvider = () => settings
+                    OutputTargetProvider = () => Volatile.Read(ref configuration).OutputTarget,
+                    SettingsProvider = () => Volatile.Read(ref configuration).Settings,
+                    ReloadConfiguration = () => Volatile.Write(ref configuration,
+                        LoadConfiguration(packagePath, dashboardId, descriptor.IsEnabled, supportsNativeOverlay))
                 });
             }
             catch (Exception exception)
@@ -99,6 +86,23 @@ public sealed class WebDashboardCatalog
         return DashboardPackageSettings.Load(packagePath)
             .Where(setting => setting.Value != null)
             .ToDictionary(setting => setting.Key, setting => setting.Value!, StringComparer.Ordinal);
+    }
+
+    private sealed record Configuration(DashboardOutputTarget OutputTarget, IReadOnlyDictionary<string, object> Settings);
+
+    private static Configuration LoadConfiguration(string packagePath, string id, bool defaultEnabled, bool supportsNativeOverlay)
+    {
+        var settings = LoadSettings(packagePath);
+        var legacyEnabled = ReadBooleanSetting(settings, "dashboards.settings.enabled", defaultEnabled);
+        var outputTarget = Config.Instance.GetDashboardOutputTarget(id, legacyEnabled);
+        if (!supportsNativeOverlay)
+            outputTarget = outputTarget switch
+            {
+                DashboardOutputTarget.Overlay => DashboardOutputTarget.None,
+                DashboardOutputTarget.Both => DashboardOutputTarget.Web,
+                _ => outputTarget
+            };
+        return new(outputTarget, settings);
     }
 
     private static bool ReadBooleanSetting(

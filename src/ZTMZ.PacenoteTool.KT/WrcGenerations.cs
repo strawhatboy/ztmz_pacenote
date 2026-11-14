@@ -9,8 +9,8 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public string WindowTitle => "WRCG";
     public string Description => I18NLoader.Instance["game.wrcg.description"];
     public string ImageUri => new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Games", "wrcg.jpg")).AbsoluteUri;
-    public string Executable => "WRCG";
-    public uint SteamApplicationId => 1953520;
+    public string Executable => ProtonGameCatalog.WrcGenerations.Executable;
+    public uint SteamApplicationId => ProtonGameCatalog.WrcGenerations.SteamId;
     public int Order => 4100;
     public bool UseLivePacenotesOnly => true;
     public bool AllowLivePacenotesBeforeGo => true;
@@ -39,10 +39,12 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     {
         var enabled = ((WrcGenerationsConfig)GameConfigurations[WrcGenerationsConfig.Name]).ControlsEnabled;
         var connected = ((WrcGenerationsGameDataReader)GameDataReader).BridgeConnected;
-        var available = OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "WrcGenerationsBridge.dll"))
-            && File.Exists(Path.Combine(BridgeDirectory, "WrcGenerationsBridgeInject.exe"));
+        var available = (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "WrcGenerationsBridge.dll"))
+            && File.Exists(Path.Combine(BridgeDirectory, "WrcGenerationsBridgeInject.exe"))) ||
+            (OperatingSystem.IsLinux() && KtProtonGame.Generations.IsAvailable);
+        var reader = (WrcGenerationsGameDataReader)GameDataReader;
         return new("WRCG live bridge", enabled, available, connected,
-            I18NLoader.Instance[connected ? "game.wrcg.connected" : "game.wrcg.disconnected"]);
+            reader.BridgeError ?? I18NLoader.Instance[connected ? "game.wrcg.connected" : reader.ProtonStatusKey ?? "game.wrcg.disconnected"]);
     }
 
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()

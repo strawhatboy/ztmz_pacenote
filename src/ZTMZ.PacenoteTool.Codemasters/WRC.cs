@@ -12,7 +12,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
 
         public string Name => GameName;
         public static string GameName = "EA SPORTS™ WRC";
-        public const uint SteamAppId = 1849250;
+        public const uint SteamAppId = ProtonGameCatalog.EaWrcSteamId;
         public uint SteamApplicationId => SteamAppId;
 
         public IReadOnlyList<GameResourceLink> ResourceLinks { get; } =
@@ -31,7 +31,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
 
         public string Description { get; private set; } = "";
 
-        public string Executable => "WRC";
+        public string Executable => ProtonGameCatalog.EaWrc.Executable;
 
         public IGamePacenoteReader GamePacenoteReader { get; } = new BasePacenoteReader();
 

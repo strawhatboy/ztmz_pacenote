@@ -26,7 +26,7 @@
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="12.1.0" />
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.1" />
     <PackageReference Include="Avalonia.Wayland" Version="12.1.1" />
-    <PackageReference Include="Avalonia.Controls.WebView" Version="12.0.1" />
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.1" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="FluentAvaloniaUI" Version="3.0.2" />
     <PackageReference Include="Material.Icons.Avalonia" Version="3.0.3-nightly.0.2" />
@@ -170,7 +170,7 @@
       <CodemastersOutput>$(MSBuildProjectDirectory)\..\ZTMZ.PacenoteTool.Codemasters\bin\$(Configuration)\net10.0</CodemastersOutput>
       <BeamNgOutput>$(MSBuildProjectDirectory)\..\ZTMZ.PacenoteTool.BeamNG\bin\$(Configuration)\net10.0</BeamNgOutput>
     </PropertyGroup>
-    <MSBuild Projects="$(MSBuildProjectDirectory)\..\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration);TargetFramework=net10.0">
+    <MSBuild Projects="$(MSBuildProjectDirectory)\..\ZTMZ.PacenoteTool.AC\ZTMZ.PacenoteTool.AC.csproj" Targets="GetTargetPath" RemoveProperties="RuntimeIdentifier;SelfContained" Properties="Configuration=$(Configuration);TargetFramework=net10.0">
       <Output TaskParameter="TargetOutputs" ItemName="AcrProviderTarget" />
     </MSBuild>
     <PropertyGroup>
@@ -186,7 +186,7 @@
       <BeamNgModFiles Include="$(BeamNgOutput)\BeamNGMod\**\*" Condition="'$(OS)' == 'Windows_NT'" />
       <GameProviderBinaries Include="$(AcrOutput)\ZTMZ.PacenoteTool.AC.dll" />
       <GameProviderLanguages Include="$(AcrOutput)\lang\*.json" />
-      <AcrBridgeFiles Include="$(AcrOutput)\ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll;$(AcrOutput)\ACRExperimentalBridge\ACRPacenoteTraceInjector.exe;$(AcrOutput)\ACRExperimentalBridge\ACRProtonRelay.exe;$(AcrOutput)\ACRExperimentalBridge\acr-live-bridge.manifest.json" />
+      <AcrBridgeFiles Include="$(AcrOutput)\ACRExperimentalBridge\ACRFmodLivePacenoteBridge.dll;$(AcrOutput)\ACRExperimentalBridge\ACRPacenoteTraceInjector.exe;$(AcrOutput)\ACRExperimentalBridge\acr-live-bridge.manifest.json" />
     </ItemGroup>
     <MakeDir Directories="$(OutDir)games;$(OutDir)games\lang" />
     <Copy SourceFiles="@(GameProviderBinaries)" DestinationFolder="$(OutDir)games" SkipUnchangedFiles="true" />
@@ -207,4 +207,7 @@
 
   <Import Project="..\..\build\NativeDashboard.Development.targets" />
   <Import Project="..\..\build\KT.GameProvider.targets" />
+  <Import Project="../../build/ACR.Proton.targets" />
+  <Import Project="../../build/DR2.Proton.targets" />
+  <Import Project="../../build/Overlay.Proton.targets" />
 </Project>

@@ -19,8 +19,12 @@ bool verifiedExecutable(const wchar_t* path) {
     std::vector<unsigned char> bytes(static_cast<size_t>(size));file.seekg(0);
     if(!file.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()))) return false;
     std::array<unsigned char,32> hash{};
-    return BCryptHash(BCRYPT_SHA256_ALG_HANDLE,nullptr,0,bytes.data(),static_cast<ULONG>(bytes.size()),hash.data(),static_cast<ULONG>(hash.size()))>=0
-        && hash==expected;
+    // Open the provider explicitly: older MinGW headers lack the pseudo-handle.
+    BCRYPT_ALG_HANDLE algorithm=nullptr;
+    if(BCryptOpenAlgorithmProvider(&algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0) return false;
+    auto result=BCryptHash(algorithm,nullptr,0,bytes.data(),static_cast<ULONG>(bytes.size()),hash.data(),static_cast<ULONG>(hash.size()));
+    BCryptCloseAlgorithmProvider(algorithm,0);
+    return result>=0 && hash==expected;
 }
 bool executableAddress(uintptr_t address) {
     MEMORY_BASIC_INFORMATION region{};

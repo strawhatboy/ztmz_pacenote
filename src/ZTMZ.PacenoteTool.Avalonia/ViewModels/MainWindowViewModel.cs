@@ -344,6 +344,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private bool _lastStageActive;
     private string _lastGameName = string.Empty;
     private string _lastTrackName = string.Empty;
+    public HomeDiagnosticsViewModel Diagnostics { get; } = new();
+    private readonly DispatcherTimer _diagnosticsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _dashboardReloadTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly SemaphoreSlim _dashboardOperationGate = new(1, 1);
     private long _dashboardOperationVersion;
@@ -568,6 +570,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     {
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
         AppLogo = LoadBitmap(Path.Combine(AppContext.BaseDirectory, "Assets", "app.png"));
+        _diagnosticsTimer.Tick += (_, _) =>
+        {
+            var snapshot = _runtime.GetSnapshot();
+            ApplyActiveGame(snapshot.ActiveGame, snapshot.ActiveGameCount);
+            Diagnostics.Apply(snapshot);
+        };
+        _diagnosticsTimer.Start();
         _dashboardReloadTimer.Tick += (_, _) =>
         {
             _dashboardReloadTimer.Stop();
@@ -656,8 +665,18 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         _ = LoadStartupVoicePackagesAsync();
     }
 
-    public async ValueTask DisposeAsync()
+    private readonly object _disposeSync = new();
+    private Task? _disposeTask;
+
+    public ValueTask DisposeAsync()
     {
+        lock (_disposeSync)
+            return new ValueTask(_disposeTask ??= DisposeCoreAsync());
+    }
+
+    private async Task DisposeCoreAsync()
+    {
+        _diagnosticsTimer.Stop();
         Interlocked.Exchange(ref _isDisposing, 1);
         Interlocked.Increment(ref _dashboardOperationVersion);
         Interlocked.Increment(ref _dashboardReloadVersion);
@@ -930,6 +949,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         _applyingSnapshot = true;
         try
         {
+            Diagnostics.Apply(snapshot);
             Status = LocalizeRuntimeStatus(snapshot.Status);
             UpdateStartupStatusHistory(Status);
             ApplyActiveGame(snapshot.ActiveGame, snapshot.ActiveGameCount);
@@ -1109,15 +1129,18 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
         ActiveGameName = game.Name;
         ActiveGameDescription = game.Description;
-        GameConnectionStatus = game.ConnectionState == DesktopGameConnectionState.Connected
-            ? AvaloniaLocalization.Get("gameSession.connected")
-            : AvaloniaLocalization.Get("gameSession.connectionFailed");
+        GameConnectionStatus = AvaloniaLocalization.Get(game.ConnectionState switch
+        {
+            DesktopGameConnectionState.Connected => "gameSession.connected",
+            DesktopGameConnectionState.Waiting => "homeStatus.connectionPending",
+            _ => "gameSession.connectionFailed"
+        });
         GameDetectionSummary = activeGameCount > 1
             ? AvaloniaLocalization.Format("gameSession.gamesDetectedUsing", activeGameCount, game.Name)
             : AvaloniaLocalization.Get("gameSession.selectedAutomatically");
         GameStatusBrush = game.ConnectionState == DesktopGameConnectionState.Connected
             ? ConnectedBrush
-            : FailedBrush;
+            : game.ConnectionState == DesktopGameConnectionState.Waiting ? WaitingBrush : FailedBrush;
         SetActiveGameImage(game.ImageFileName);
     }
 

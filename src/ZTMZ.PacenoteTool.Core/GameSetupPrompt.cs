@@ -1,0 +1,64 @@
+#nullable enable
+using System;
+using System.Linq;
+using System.Net;
+using ZTMZ.PacenoteTool.Base.Game;
+
+namespace ZTMZ.PacenoteTool.Core;
+
+public sealed record GameSetupPrompt(string Title, string Message, string? ActionLabel = null, bool IsPortMismatch = false)
+{
+    public static bool CanRepair(PrerequisitesCheckResult result) => result.RepairAvailable ?? result.Code is
+        PrerequisitesCheckResultCode.PORT_NOT_OPEN or PrerequisitesCheckResultCode.PORT_NOT_MATCH or
+        PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL or PrerequisitesCheckResultCode.SETUP_REQUIRED;
+
+    public static bool CanSelectSafeUdpPort(IGame game, PrerequisitesCheckResult result) =>
+        result.RepairAvailable != false &&
+        result.Code is PrerequisitesCheckResultCode.PORT_ACCESS_DENIED or PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE &&
+        game.GameConfigurations.Values.OfType<UdpGameConfig>().FirstOrDefault() is { } udp &&
+        IPAddress.TryParse(udp.IPAddress, out _) &&
+        (result.Params?.FirstOrDefault() is not int blocked || blocked == udp.Port);
+
+    public static string Instructions(IGame game, PrerequisitesCheckResult result, Func<string, string> text)
+    {
+        if (string.IsNullOrWhiteSpace(result.SetupInstructionsKey)) return "";
+        var udp = game.GameConfigurations.Values.OfType<UdpGameConfig>().FirstOrDefault();
+        return string.Format(text(result.SetupInstructionsKey), udp is null ? "" : $"{udp.IPAddress}:{udp.Port}");
+    }
+
+    public static GameSetupPrompt Create(IGame game, PrerequisitesCheckResult result, Func<string, string> text)
+    {
+        var udp = game.GameConfigurations.Values.OfType<UdpGameConfig>().FirstOrDefault();
+        var endpoint = udp is null ? game.Name : $"{udp.IPAddress}:{udp.Port}";
+        if (result.Code is PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE or PrerequisitesCheckResultCode.PORT_ACCESS_DENIED &&
+            result.Params?.FirstOrDefault() is int blockedPort)
+            endpoint = blockedPort.ToString();
+        var key = result.Code switch
+        {
+            PrerequisitesCheckResultCode.OK => "ready",
+            PrerequisitesCheckResultCode.PORT_NOT_OPEN => "udpRequired",
+            PrerequisitesCheckResultCode.PORT_NOT_MATCH => "udpRequired",
+            PrerequisitesCheckResultCode.SETUP_REQUIRED => "setupRequired",
+            PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL => "abnormal",
+            PrerequisitesCheckResultCode.CONFIG_FILE_CORRUPTED => "corrupted",
+            PrerequisitesCheckResultCode.GAME_NOT_INSTALLED => "missingSettings",
+            PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE => "portInUse",
+            PrerequisitesCheckResultCode.PORT_ACCESS_DENIED => "portDenied",
+            _ => "unknown"
+        };
+        var message = string.Format(text("dialog.gameSetup." + key), game.Name, endpoint);
+        var reason = result.Params?.FirstOrDefault()?.ToString();
+        if (reason == "missing-user-folder") message = text("game.beamng.bridge.setupUserFolderRequired");
+        else if (reason == "missing-rally-bridge") message = text("game.beamng.bridge.setupBridgeRequired");
+        else if (reason == "outdated-rally-bridge") message = text("game.beamng.bridge.setupBridgeUpdateRequired");
+        if (!string.IsNullOrWhiteSpace(result.Msg)) message += "\n\n" + result.Msg;
+        if (!string.IsNullOrWhiteSpace(result.SetupInstructionsKey)) message += "\n\n" + Instructions(game, result, text);
+        var safePort = CanSelectSafeUdpPort(game, result);
+        var repair = CanRepair(result) || safePort;
+        if (repair && game.IsRunning) message += "\n\n" + text("dialog.gameSetup.deferExplanation");
+        return new(string.Format(text("dialog.gameSetup.title"), game.Name), message,
+            repair ? text(game.IsRunning ? "dialog.gameSetup.configureOnExit"
+                : safePort ? "exception.portAccessDenied.btn_useSafePort" : "dialog.gameSetup.configure") : null,
+            result.Code == PrerequisitesCheckResultCode.PORT_NOT_MATCH);
+    }
+}
