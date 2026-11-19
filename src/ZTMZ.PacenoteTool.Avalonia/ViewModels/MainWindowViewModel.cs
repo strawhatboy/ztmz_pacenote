@@ -610,7 +610,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             ? [AvaloniaLocalization.Get("tabs.voices"), SelectedVoicePackage.Name]
             : [AvaloniaLocalization.Get("tabs.voices")];
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NavigationBreadcrumbItems))]
+    [NotifyPropertyChangedFor(nameof(HasNavigationBreadcrumb))]
+    private string? _championshipDetailName;
+
     public IReadOnlyList<string> NavigationBreadcrumbItems =>
+        ActiveNavigationPage == "championship" && ChampionshipDetailName is { Length: > 0 } name
+            ? [AvaloniaLocalization.Get("tabs.championship"), name] :
         string.Equals(ActiveNavigationPage, "codriver", StringComparison.OrdinalIgnoreCase)
             ? VoiceBreadcrumbItems
             : [AvaloniaLocalization.Get(ActiveNavigationPage switch
@@ -621,6 +628,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
                 "play" => "tabs.playback",
                 "dashboard" => "tabs.dashboard",
                 "replay" => "tabs.replay",
+                "championship" => "tabs.championship",
                 "scriptEditor" => "tabs.scriptEditor",
                 "about" => "tabs.about",
                 _ => "tabs.home"

@@ -244,6 +244,12 @@
               <TextBlock Text="{DynamicResource tabs.replay}" />
             </StackPanel>
           </ListBoxItem>
+          <ListBoxItem Classes="left-fluent-nav-item" Tag="championship" ToolTip.Tip="{DynamicResource tabs.championship}">
+            <StackPanel Spacing="3" HorizontalAlignment="Center">
+              <materialIcons:MaterialIcon Kind="TrophyOutline" Width="23" Height="23" />
+              <TextBlock Text="{DynamicResource tabs.championship}" TextWrapping="Wrap" />
+            </StackPanel>
+          </ListBoxItem>
           </ListBox>
         </Border>
         <Border Grid.Row="1"

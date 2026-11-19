@@ -1,3 +1,4 @@
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using ZTMZ.PacenoteTool.Base.Game;

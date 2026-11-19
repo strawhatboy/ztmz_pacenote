@@ -179,6 +179,13 @@ public partial class MainWindowVM : ObservableObject
         home.SetResourceReference(NavigationViewItem.ContentProperty, "tabs.home");
         items.Add(home);
 
+        var championship = new NavigationViewItem() {
+            Icon = new SymbolIcon { Symbol = SymbolRegular.Trophy20 },
+            TargetPageType = typeof(Views.ChampionshipPage)
+        };
+        championship.SetResourceReference(NavigationViewItem.ContentProperty, "tabs.championship");
+        items.Add(championship);
+
         var general = new NavigationViewItem() {
             Icon = new SymbolIcon { Symbol = SymbolRegular.Settings20 },
             TargetPageType = typeof(Views.GeneralPage)

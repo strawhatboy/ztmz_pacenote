@@ -86,9 +86,16 @@ public sealed partial class MainWindow : FAAppWindow
             ["dashboard"] = new DashboardView(),
             ["play"] = new PlayView { DataContext = _playSettingsViewModel },
             ["replay"] = new ReplayExportView { DataContext = new ReplayExportViewModel(viewModel.Runtime) },
-            ["about"] = new AboutView()
+            ["about"] = new AboutView(),
+            ["championship"] = new ChampionshipView()
         };
 
+        var championship = (ChampionshipView)_pages["championship"];
+        championship.Model.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName is nameof(championship.Model.IsDetail) or nameof(championship.Model.SelectedChampionship))
+                viewModel.ChampionshipDetailName = championship.Model.IsDetail ? championship.Model.SelectedChampionship?.Name : null;
+        };
         _navigationList.SelectionChanged += OnNavigationSelectionChanged;
         DataContextChanged += OnDataContextChanged;
         Opened += OnOpened;
@@ -190,6 +197,7 @@ public sealed partial class MainWindow : FAAppWindow
         }
 
         page.IsVisible = true;
+        if (page is ChampionshipView championship) _ = championship.EnsureLoadedAsync();
         if (page.DataContext is ReplayExportViewModel replay) _ = replay.RefreshAsync();
         _viewModel?.SetActiveNavigationPage(pageKey);
     }
@@ -295,6 +303,11 @@ public sealed partial class MainWindow : FAAppWindow
         FABreadcrumbBar sender,
         FABreadcrumbBarItemClickedEventArgs eventArgs)
     {
+        if (eventArgs.Index == 0 && _viewModel?.ActiveNavigationPage == "championship")
+        {
+            ((ChampionshipView)_pages["championship"]).Model.BackCommand.Execute(null);
+            return;
+        }
         if (eventArgs.Index != 0 || _viewModel == null ||
             !string.Equals(_viewModel.ActiveNavigationPage, "codriver", StringComparison.OrdinalIgnoreCase))
         {

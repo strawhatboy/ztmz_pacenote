@@ -1,0 +1,186 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:ZTMZ.PacenoteTool.Avalonia.Views" x:Class="ZTMZ.PacenoteTool.Avalonia.Views.ChampionshipView">
+    <UserControl.Resources>
+        <local:ChampionshipCardImageConverter x:Key="CardImage"/>
+    </UserControl.Resources>
+    <Grid>
+        <Grid IsVisible="{Binding IsGallery}" Margin="42,30,42,42">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <StackPanel>
+                <TextBlock Text="{DynamicResource tabs.championship}" FontSize="{DynamicResource AppTitleFontSize}" FontWeight="SemiBold" Margin="0,0,0,18"/>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl ItemsSource="{Binding Cards}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Click="OnCardClick" Width="320" Margin="0,0,16,16" Padding="0" HorizontalContentAlignment="Stretch">
+                                <StackPanel>
+                                    <Grid Height="180">
+                                        <Border Background="#232323">
+                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
+                                        </Border>
+                                        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image, Converter={StaticResource CardImage}}" Stretch="Uniform"/>
+                                    </Grid>
+                                    <StackPanel Margin="16">
+                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                        <TextBlock Text="{Binding Years}" Margin="0,12,0,0"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Grid.Row="2" Text="{Binding Status}" Margin="0,12,0,0"/>
+        </Grid>
+        <Grid IsVisible="{Binding IsDetail}" Margin="42,30,42,42">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Border Grid.Row="1" Padding="16,12,4,4" Margin="0,0,0,12" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+                <WrapPanel>
+                    <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="{DynamicResource championship.year}" Margin="0,0,0,4"/>
+                        <ComboBox MinWidth="120" MaxWidth="270" ItemsSource="{Binding Years}" SelectedItem="{Binding SelectedYear}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="{DynamicResource championship.phase}" Margin="0,0,0,4"/>
+                        <ComboBox MinWidth="120" MaxWidth="270" ItemsSource="{Binding Phases}" SelectedItem="{Binding SelectedPhase}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="{DynamicResource championship.division}" Margin="0,0,0,4"/>
+                        <ComboBox MinWidth="120" MaxWidth="270" ItemsSource="{Binding Divisions}" SelectedItem="{Binding SelectedDivision}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"/>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
+                </WrapPanel>
+            </Border>
+            <WrapPanel Grid.Row="2" Margin="0,0,0,10">
+                <StackPanel Margin="0,0,16,0">
+                    <TextBlock Text="{DynamicResource championship.search}"/>
+                    <TextBox Width="190" Text="{Binding Search}"/>
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource championship.myDriver}"/>
+                    <TextBox Width="190" Text="{Binding MyDriver}"/>
+                </StackPanel>
+            </WrapPanel>
+            <TabControl Grid.Row="3">
+                <TabItem Header="{DynamicResource championship.standings}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="{Binding StandingsMessage}" Margin="0,2"/>
+                        <DataGrid Grid.Row="1" ItemsSource="{Binding StandingsRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="{DynamicResource championship.mine}" Binding="{Binding Marker}" Width="32"/>
+                                <DataGridTextColumn Header="{DynamicResource championship.rank}" Binding="{Binding Rank}" Width="55"/>
+                                <DataGridTextColumn Header="{DynamicResource championship.driver}" Binding="{Binding Driver}" Width="170"/>
+                                <DataGridTextColumn Header="{DynamicResource championship.points}" Binding="{Binding Points}" Width="70"/>
+                                <DataGridTextColumn Header="{DynamicResource championship.roundPoints}" Binding="{Binding Breakdown}" Width="*"/>
+                                <DataGridTextColumn Header="{DynamicResource championship.warning}" Binding="{Binding Warning}" Width="170"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="{DynamicResource championship.results}">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Margin="0,8">
+                            <ComboBox ItemsSource="{Binding Rounds}" SelectedItem="{Binding SelectedRound}" MinWidth="230">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}"/>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Text="{Binding EmptyMessage}" Margin="0,4"/>
+                        </StackPanel>
+                        <Grid Grid.Row="1">
+                            <DataGrid ItemsSource="{Binding ResultRows}" SelectedItem="{Binding SelectedResult}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="{DynamicResource championship.mine}" Binding="{Binding Marker}" Width="32"/>
+                                    <DataGridTextColumn Header="{DynamicResource championship.rank}" Binding="{Binding Rank}" Width="50"/>
+                                    <DataGridTextColumn Header="{DynamicResource championship.driver}" Binding="{Binding Driver}" Width="160"/>
+                                    <DataGridTextColumn Header="{DynamicResource championship.points}" Binding="{Binding Points}" Width="60"/>
+                                    <DataGridTextColumn Header="{DynamicResource championship.time}" Binding="{Binding Time}" Width="115"/>
+                                    <DataGridTextColumn Header="{DynamicResource championship.gap}" Binding="{Binding Gap}" Width="115"/>
+                                    <DataGridTextColumn Header="{DynamicResource championship.completed}" Binding="{Binding Completed}" Width="70"/>
+                                    <DataGridTextColumn Header="{DynamicResource championship.warning}" Binding="{Binding Warning}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                        <Expander Grid.Row="2" Header="{DynamicResource championship.stageTimes}">
+                            <ScrollViewer MaxHeight="170">
+                                <TextBlock Text="{Binding StageDetails}" Margin="12"/>
+                            </ScrollViewer>
+                        </Expander>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="{DynamicResource championship.calendar}">
+                    <DataGrid ItemsSource="{Binding CalendarRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{DynamicResource championship.round}" Binding="{Binding Round}" Width="60"/>
+                            <DataGridTextColumn Header="{DynamicResource championship.location}" Binding="{Binding Location}" Width="140"/>
+                            <DataGridTextColumn Header="{DynamicResource championship.dates}" Binding="{Binding Dates}" Width="240"/>
+                            <DataGridTextColumn Header="{DynamicResource championship.cars}" Binding="{Binding Cars}" Width="140"/>
+                            <DataGridTextColumn Header="{DynamicResource championship.availability}" Binding="{Binding Availability}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="{DynamicResource championship.information}">
+                    <ScrollViewer>
+                        <StackPanel Margin="12">
+                            <Image RenderOptions.BitmapInterpolationMode="HighQuality" x:Name="CoverImage" Stretch="Uniform" MaxWidth="720" HorizontalAlignment="Left"/>
+                            <TextBlock Text="{Binding ReferenceMessage}" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource championship.references}" FontWeight="SemiBold" Margin="0,16,0,8"/>
+                            <ItemsControl ItemsSource="{Binding References}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Content="{Binding Name}" Click="OnReferenceClick" Margin="0,4" Padding="10,6"/>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </TabItem>
+            </TabControl>
+            <TextBlock Grid.Row="4" Text="{Binding Status}"/>
+        </Grid>
+    </Grid>
+</UserControl>

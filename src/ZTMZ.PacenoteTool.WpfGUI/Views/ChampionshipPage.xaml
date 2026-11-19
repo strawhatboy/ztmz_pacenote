@@ -1,0 +1,42 @@
+<Page xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:ZTMZ.PacenoteTool.WpfGUI.Views" x:Class="ZTMZ.PacenoteTool.WpfGUI.Views.ChampionshipPage" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <Page.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
+        <local:ChampionshipCardImageConverter x:Key="CardImage"/>
+    </Page.Resources>
+    <Grid Margin="0,0,0,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Cards}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Click="OnCardClick" Width="320" Margin="0,0,16,16" Padding="0" HorizontalContentAlignment="Stretch">
+                            <StackPanel>
+                                <Grid Height="180">
+                                    <Border Background="#232323">
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
+                                    </Border>
+                                    <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Image, Converter={StaticResource CardImage}}" Stretch="Uniform"/>
+                                </Grid>
+                                <StackPanel Margin="16">
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    <TextBlock Text="{Binding Years}" Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+        <TextBlock Grid.Row="2" Text="{Binding Status}" Margin="0,12,0,0"/>
+    </Grid>
+</Page>

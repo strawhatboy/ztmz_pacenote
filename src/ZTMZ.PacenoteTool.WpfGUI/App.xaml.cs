@@ -178,6 +178,9 @@ public partial class App : Application
             services.AddScoped<Views.VrPage>();
             services.AddScoped<ViewModels.VrPageVM>();
             services.AddScoped<Views.ReplayPage>();
+            services.AddScoped(_ => new ZTMZ.PacenoteTool.Core.Championships.ChampionshipViewModel(key => I18NLoader.Instance[key], uri => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true })));
+            services.AddScoped<Views.ChampionshipDetailPage>();
+            services.AddScoped<Views.ChampionshipPage>();
             services.AddScoped<ViewModels.ReplayPageVM>();
             services.AddScoped<Views.ReplaySettingsPage>();
             services.AddScoped<ViewModels.ReplaySettingsPageVM>();

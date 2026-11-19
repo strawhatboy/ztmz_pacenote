@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
@@ -442,9 +442,9 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
                 ? Visibility.Collapsed
                 : Visibility.Visible;
 
-            // HomePage owns its scroll surface so its diagnostics row can remain pinned.
-            // Other pages retain NavigationView's normal automatic scroll behavior.
-            SetNavigationDynamicScrollEnabled(!isHomePage);
+            // These pages own their scroll surfaces so tables and status rows stay in the viewport.
+            var ownsScrolling = isHomePage || navigationView.SelectedItem?.TargetPageType == typeof(ChampionshipPage) || navigationView.SelectedItem?.TargetPageType == typeof(ChampionshipDetailPage);
+            SetNavigationDynamicScrollEnabled(!ownsScrolling);
         }
 
         private void SetNavigationDynamicScrollEnabled(bool isEnabled)
