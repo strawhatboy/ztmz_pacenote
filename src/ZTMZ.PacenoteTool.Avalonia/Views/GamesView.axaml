@@ -7,8 +7,8 @@
     <StackPanel Margin="42,30,42,24" Spacing="20">
       <StackPanel Orientation="Horizontal" Spacing="10">
         <materialIcons:MaterialIcon Kind="GamepadVariant" Width="28" Height="28" />
-        <TextBlock Text="{DynamicResource gameSettings}"
-                   FontSize="28"
+        <TextBlock Text="{DynamicResource tabs.games}"
+                   FontSize="{DynamicResource AppTitleFontSize}"
                    FontWeight="SemiBold"
                    VerticalAlignment="Center" />
       </StackPanel>
@@ -30,6 +30,7 @@
                         Background="{DynamicResource ControlFillColorDefaultBrush}">
                   <Image Source="{Binding Image}"
                          Margin="4"
+                         RenderOptions.BitmapInterpolationMode="HighQuality"
                          Stretch="Uniform" />
                 </Border>
 

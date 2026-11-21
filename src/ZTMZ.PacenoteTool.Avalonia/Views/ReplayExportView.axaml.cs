@@ -19,7 +19,7 @@ public partial class ReplayExportView : UserControl
             if (storage == null) return;
             var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
-                Title = AvaloniaLocalization.Get("ui.replayExportMotec"), AllowMultiple = false
+                Title = AvaloniaLocalization.Get("settings.replayExportMotec"), AllowMultiple = false
             });
             if (folders.FirstOrDefault()?.TryGetLocalPath() is { } path) await vm.ExportAsync(path);
         }
