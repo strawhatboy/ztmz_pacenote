@@ -38,12 +38,19 @@ rem copy built games to target folder
 echo copying built games to target folder
 if exist "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games" rmdir /S /Q "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games"
 mkdir "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games"
+if errorlevel 1 goto :build_failed
 xcopy ZTMZ.PacenoteTool.Codemasters\bin\Release\net10.0-windows\ ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\ /Y /V /S /Q
+if errorlevel 1 goto :build_failed
 xcopy ZTMZ.PacenoteTool.RBR\bin\Release\net10.0-windows\ ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\ /Y /V /S /Q
+if errorlevel 1 goto :build_failed
 copy /Y "ZTMZ.PacenoteTool.BeamNG\bin\Release\net10.0-windows\ZTMZ.PacenoteTool.BeamNG.dll" "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\" >nul
+if errorlevel 1 goto :build_failed
 xcopy "ZTMZ.PacenoteTool.BeamNG\bin\Release\net10.0-windows\BeamNGMod\*" "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\BeamNGMod\" /E /I /Y /V /Q
+if errorlevel 1 goto :build_failed
 xcopy "ZTMZ.PacenoteTool.BeamNG\bin\Release\net10.0-windows\lang\*" "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\lang\" /E /I /Y /V /Q
+if errorlevel 1 goto :build_failed
 xcopy ZTMZ.PacenoteTool.AC\bin\Release\net10.0-windows\ ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\ /Y /V /S /Q
+if errorlevel 1 goto :build_failed
 copy /Y "ZTMZ.PacenoteTool.KT\bin\Release\net10.0\ZTMZ.PacenoteTool.KT.dll" "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\" >nul
 if errorlevel 1 goto :build_failed
 xcopy "ZTMZ.PacenoteTool.KT\bin\Release\net10.0\WRCGBridge\*" "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\WRCGBridge\" /E /I /Y /Q
@@ -58,16 +65,21 @@ if errorlevel 1 goto :build_failed
 
 echo copying i18n files to target folder
 xcopy ZTMZ.PacenoteTool.I18N\lang\ "%userprofile%\Documents\My Games\ZTMZClub_nextgen\lang\" /Y /V /S /Q
+if errorlevel 1 goto :build_failed
 
 echo copying dashboards files to target folder
 xcopy ZTMZ.PacenoteTool.WebDashboard\dashboards\ "%userprofile%\Documents\My Games\ZTMZClub_nextgen\dashboards\" /Y /S /V /Q
+if errorlevel 1 goto :build_failed
 
 echo copying custom fonts to target folder
 xcopy ZTMZ.PacenoteTool.WebDashboard\fonts\ "%userprofile%\Documents\My Games\ZTMZClub_nextgen\fonts\" /Y /V /S /Q
+if errorlevel 1 goto :build_failed
 
 echo copying pacenote definitions database to target folder
 xcopy ZTMZ.PacenoteTool.Base\*.zdb "%userprofile%\Documents\My Games\ZTMZClub_nextgen\" /Y /V /Q
+if errorlevel 1 goto :build_failed
 xcopy ZTMZ.PacenoteTool.RBR\*.zdb "%userprofile%\Documents\My Games\ZTMZClub_nextgen\games\" /Y /V /Q
+if errorlevel 1 goto :build_failed
 
 cd /D "%currentDir%"
 
@@ -75,6 +87,6 @@ echo done.
 exit /b 0
 
 :build_failed
-echo Build failed. No files were copied.
+echo Build or file copy failed.
 cd /D "%currentDir%"
 exit /b 1
