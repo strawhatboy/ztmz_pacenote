@@ -49,6 +49,10 @@
     "referencesUnavailable": "离线缓存中没有这些参考资料。"
   },
   "aboutVersion": {
+    "check": "检查更新",
+    "checking": "正在检查更新…",
+    "current": "已是最新版本。",
+    "failed": "检查更新失败：{0}",
     "copy": "复制版本号",
     "copied": "版本号已复制",
     "copyFailed": "无法复制版本号，请重试。"

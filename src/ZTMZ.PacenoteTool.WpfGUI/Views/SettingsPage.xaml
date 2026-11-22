@@ -37,7 +37,9 @@
             <ui:ToggleSwitch OnContent="{DynamicResource settings.checkUpdateWhenStartup_On}"
                 OffContent="{DynamicResource settings.checkUpdateWhenStartup_Off}"
                 IsChecked="{Binding ViewModel.IsAutoUpdate, Mode=TwoWay}" />
+            <ui:Button Margin="10,0,0,0" Content="{DynamicResource aboutVersion.check}" Command="{Binding ViewModel.CheckForUpdateCommand}"/>
         </StackPanel>
+        <TextBlock Text="{Binding ViewModel.UpdateCheckStatus}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
         <TextBlock Text="{Binding ViewModel.VersionCopyStatus}" HorizontalAlignment="Center"
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
         
@@ -98,40 +100,46 @@
                         </Grid>
                     </ui:CardAction>
                 </Grid>
-                <!-- update history -->
-                <ui:CardAction
-                    Margin="0 4 0 0"
-                    Padding="16"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch"
-                    IsChevronVisible="False"
-                    Command="{Binding ViewModel.OpenUpdateHistoryDialogCommand}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ui:TextBlock VerticalAlignment="Center" Grid.Column="0" Text="{DynamicResource ui.tb_updates}" />
-                        <ui:SymbolIcon FontSize="26" Grid.Column="1" Symbol="DualScreenUpdate20" />
-                    </Grid>
-                </ui:CardAction>
-                <!-- EULA -->
-                <ui:CardAction
-                    Margin="0 4 0 0"
-                    Padding="16"
-                    HorizontalAlignment="Stretch"
-                    HorizontalContentAlignment="Stretch"
-                    IsChevronVisible="False"
-                    Command="{Binding ViewModel.OpenEULADialogCommand}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <ui:TextBlock VerticalAlignment="Center" Grid.Column="0" Text="{DynamicResource ui.eula}" />
-                        <ui:SymbolIcon FontSize="26" Grid.Column="1" Symbol="DocumentBulletList20" />
-                    </Grid>
-                </ui:CardAction>
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition/>
+                        <ColumnDefinition/>
+                    </Grid.ColumnDefinitions>
+                    <!-- update history -->
+                    <ui:CardAction
+                        Grid.Column="0" Margin="0 0 2 0"
+                        Padding="16"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        IsChevronVisible="False"
+                        Command="{Binding ViewModel.OpenUpdateHistoryDialogCommand}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock VerticalAlignment="Center" Grid.Column="0" Text="{DynamicResource ui.tb_updates}" />
+                            <ui:SymbolIcon FontSize="26" Grid.Column="1" Symbol="DualScreenUpdate20" />
+                        </Grid>
+                    </ui:CardAction>
+                    <!-- EULA -->
+                    <ui:CardAction
+                        Grid.Column="1" Margin="2 0 0 0"
+                        Padding="16"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch"
+                        IsChevronVisible="False"
+                        Command="{Binding ViewModel.OpenEULADialogCommand}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:TextBlock VerticalAlignment="Center" Grid.Column="0" Text="{DynamicResource ui.eula}" />
+                            <ui:SymbolIcon FontSize="26" Grid.Column="1" Symbol="DocumentBulletList20" />
+                        </Grid>
+                    </ui:CardAction>
+                </Grid>
                 <!-- opensource licenses -->
                 <Grid 
                     Margin="0 4 0 0">

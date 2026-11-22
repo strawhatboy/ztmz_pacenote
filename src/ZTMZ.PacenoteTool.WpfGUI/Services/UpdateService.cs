@@ -26,10 +26,6 @@ public class UpdateService {
         _updateDownload = updateDownload;
     }
 
-    string updateURL = Config.Instance.UpdateDefinitionUrl;
-
-    string betaUpdateURL = Config.Instance.UpdateDefinitionUrl_Beta;
-
     public static string CurrentVersion => Assembly.GetExecutingAssembly().GetName().Version.ToString();
 
     public UpdateFile? UpdateFile { private set; get; }
@@ -45,18 +41,9 @@ public class UpdateService {
         return await ShowUpdateDialogAsync(updateFile) ? updateFile : null;
     }
 
-    public async Task<UpdateFile?> CheckForUpdate()
+    public async Task<UpdateFile?> CheckForUpdate(bool manual = false)
     {
-        var skippedVersion = Version.TryParse(Config.Instance.SkippedVersion, out var skipped)
-            ? skipped
-            : null;
-        var definition = await _updateQuery.FindUpdateAsync(
-            new ApplicationUpdateQueryOptions(
-                updateURL,
-                betaUpdateURL,
-                new Version(CurrentVersion),
-                skippedVersion,
-                Config.Instance.OptInBetaPlan || ToolUtils.GetToolVersion() == ToolVersion.TEST));
+        var definition = await _updateQuery.CheckBuildAsync(new Version(CurrentVersion), manual);
         var updateFile = definition == null ? null : UpdateFile.FromDefinition(definition);
         UpdateFile = updateFile;
         return updateFile;

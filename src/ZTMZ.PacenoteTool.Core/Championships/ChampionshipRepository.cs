@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using ZTMZ.PacenoteTool.Base;
 
 namespace ZTMZ.PacenoteTool.Core.Championships;
 
@@ -168,25 +169,9 @@ public sealed class ChampionshipRepository
     }
 
     private string CacheFile(string path) => Path.Combine(CacheDirectory, Revision, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path))));
-    private async Task<byte[]> DownloadAsync(Uri uri, int maximum, CancellationToken token)
-    {
-        // ResponseHeadersRead ends HttpClient's timeout when the headers arrive.
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(_http.Timeout);
-        using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength > maximum) throw new InvalidDataException("Document is too large.");
-        using var input = await response.Content.ReadAsStreamAsync(deadline.Token);
-        using var output = new MemoryStream();
-        var buffer = new byte[16384];
-        int read;
-        while ((read = await input.ReadAsync(buffer, deadline.Token)) > 0)
-        {
-            if (output.Length + read > maximum) throw new InvalidDataException("Document is too large.");
-            output.Write(buffer, 0, read);
-        }
-        return output.ToArray();
-    }
+    private Task<byte[]> DownloadAsync(Uri uri, int maximum, CancellationToken token) =>
+        RepositoryHttpReader.GetBytesAsync(_http, uri, maximum, token);
+
     private static async Task SaveAsync(string path, byte[] data, CancellationToken token)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path));

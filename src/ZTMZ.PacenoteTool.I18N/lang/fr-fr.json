@@ -49,6 +49,10 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "check": "Vérifier les mises à jour",
+    "checking": "Recherche en cours…",
+    "current": "Votre version est à jour.",
+    "failed": "Échec de la vérification : {0}",
     "copy": "Copier la version",
     "copied": "Version copiée",
     "copyFailed": "Impossible de copier la version. Veuillez réessayer."

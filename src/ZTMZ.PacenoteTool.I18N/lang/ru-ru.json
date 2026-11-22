@@ -49,6 +49,10 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "check": "Проверить обновления",
+    "checking": "Проверка обновлений…",
+    "current": "Установлена последняя версия.",
+    "failed": "Ошибка проверки: {0}",
     "copy": "Копировать версию",
     "copied": "Версия скопирована",
     "copyFailed": "Не удалось скопировать версию. Попробуйте ещё раз."

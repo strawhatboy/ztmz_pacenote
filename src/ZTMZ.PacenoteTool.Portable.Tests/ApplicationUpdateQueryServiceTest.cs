@@ -10,6 +10,19 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public sealed class ApplicationUpdateQueryServiceTest
 {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void ManualCheckUsesOnlyTheBuildChannelAndIncludesSkippedVersions(bool testBuild, bool beta)
+    {
+        var build = testBuild ? ZTMZ.PacenoteTool.Base.ToolVersion.TEST : ZTMZ.PacenoteTool.Base.ToolVersion.STANDARD;
+        var options = ApplicationUpdateQueryOptions.ForBuild("stable", "beta", new Version(1, 0), build,
+            manual: true, optInBeta: true, skipped: new Version(2, 0));
+        Assert.Equal(beta ? "beta" : "stable", options.StableDefinitionUrl);
+        Assert.False(options.IncludeBetaChannel);
+        Assert.Null(options.SkippedVersion);
+    }
+
     [Fact]
     public async Task FindUpdateAsyncPrefersApplicableStableDefinition()
     {

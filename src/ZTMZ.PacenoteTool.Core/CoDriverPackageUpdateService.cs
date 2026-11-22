@@ -77,16 +77,8 @@ public sealed class CoDriverPackageUpdateService
         ArgumentNullException.ThrowIfNull(installedPackages);
         var revision = Notifications.Revision;
 
-        using var response = await _httpClient.GetAsync(
-            catalogUrl,
-            HttpCompletionOption.ResponseHeadersRead,
-            cancellationToken);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var definitions = await JsonSerializer.DeserializeAsync<List<CoDriverPackageUpdateDefinition>>(
-            stream,
-            JsonOptions,
-            cancellationToken) ?? [];
+        var definitions = await RepositoryHttpReader.GetJsonAsync<List<CoDriverPackageUpdateDefinition>>(
+            _httpClient, catalogUrl, JsonOptions, cancellationToken) ?? [];
 
         var statuses = definitions.Select(definition =>
         {

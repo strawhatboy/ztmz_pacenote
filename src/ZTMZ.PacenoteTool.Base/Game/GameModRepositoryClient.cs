@@ -43,19 +43,7 @@ public sealed class GameModRepositoryClient
             if (!repositoryUri.IsAbsoluteUri || repositoryUri.Scheme != Uri.UriSchemeHttps)
                 throw new InvalidDataException("The Mod repository must use HTTPS.");
 
-            using var response = await HttpClient.GetAsync(
-                repositoryUri, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            response.EnsureSuccessStatusCode();
-            if (response.Content.Headers.ContentLength > MaximumCatalogBytes)
-                throw new InvalidDataException("The Mod repository is too large.");
-
-            await using var responseStream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var memory = new MemoryStream();
-            await responseStream.CopyToAsync(memory, cancellationToken);
-            if (memory.Length > MaximumCatalogBytes)
-                throw new InvalidDataException("The Mod repository is too large.");
-
-            var json = memory.ToArray();
+            var json = await RepositoryHttpReader.GetBytesAsync(HttpClient, repositoryUri, MaximumCatalogBytes, cancellationToken);
             var mods = Parse(json, gameId);
             try
             {

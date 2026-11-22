@@ -27,6 +27,7 @@ public sealed class SuggestedFontCatalogService
 {
     public const string SuggestedFontPrefix = "suggested:";
     private const string FontCatalogUrl = "https://gitee.com/ztmz/fonts/raw/master/repo.json";
+    private static readonly HttpClient CatalogClient = new();
     private const string FontCatalogCacheFileName = "repo.json";
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
@@ -159,8 +160,8 @@ public sealed class SuggestedFontCatalogService
     public async Task<IReadOnlyList<SuggestedFont>> RefreshAsync(
         CancellationToken cancellationToken = default)
     {
-        using var client = new HttpClient();
-        var json = await client.GetStringAsync(FontCatalogUrl, cancellationToken);
+        var json = await RepositoryHttpReader.GetAsync(CatalogClient, FontCatalogUrl,
+            (content, token) => content.ReadAsStringAsync(token), cancellationToken);
         var fonts = ParseFonts(json);
         SaveCache(json);
         _fonts = fonts;

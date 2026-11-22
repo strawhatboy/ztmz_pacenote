@@ -49,6 +49,10 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "check": "更新を確認",
+    "checking": "更新を確認中…",
+    "current": "最新バージョンです。",
+    "failed": "更新を確認できませんでした：{0}",
     "copy": "バージョンをコピー",
     "copied": "バージョンをコピーしました",
     "copyFailed": "バージョンをコピーできませんでした。もう一度お試しください。"

@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using ZTMZ.PacenoteTool.Base;
 
 namespace ZTMZ.PacenoteTool.Core;
 
@@ -61,7 +62,16 @@ public sealed record ApplicationUpdateQueryOptions(
     string BetaDefinitionUrl,
     Version CurrentVersion,
     Version? SkippedVersion,
-    bool IncludeBetaChannel);
+    bool IncludeBetaChannel)
+{
+    internal static ApplicationUpdateQueryOptions ForBuild(string stableUrl, string betaUrl, Version version,
+        ToolVersion build, bool manual, bool optInBeta, Version? skipped)
+    {
+        var test = build == ToolVersion.TEST;
+        return new(test ? betaUrl : stableUrl, betaUrl, version, manual ? null : skipped,
+            !test && !manual && optInBeta);
+    }
+}
 
 public sealed class ApplicationUpdateQueryService
 {
@@ -75,6 +85,16 @@ public sealed class ApplicationUpdateQueryService
     public ApplicationUpdateQueryService(HttpClient httpClient)
     {
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+    }
+
+    public Task<ApplicationUpdateDefinition?> CheckBuildAsync(Version currentVersion, bool manual,
+        CancellationToken token = default)
+    {
+        var config = Config.Instance;
+        Version.TryParse(config.SkippedVersion, out var skipped);
+        var options = ApplicationUpdateQueryOptions.ForBuild(config.UpdateDefinitionUrl, config.UpdateDefinitionUrl_Beta,
+            currentVersion, ToolUtils.GetToolVersion(), manual, config.OptInBetaPlan, skipped);
+        return FindUpdateAsync(options, token);
     }
 
     public async Task<ApplicationUpdateDefinition?> FindUpdateAsync(
@@ -107,11 +127,8 @@ public sealed class ApplicationUpdateQueryService
             return null;
         }
 
-        await using var stream = await _httpClient.GetStreamAsync(url, cancellationToken);
-        var definition = await JsonSerializer.DeserializeAsync<ApplicationUpdateDefinition>(
-            stream,
-            JsonOptions,
-            cancellationToken);
+        var definition = await RepositoryHttpReader.GetJsonAsync<ApplicationUpdateDefinition>(
+            _httpClient, url, JsonOptions, cancellationToken);
         if (definition == null ||
             !Version.TryParse(definition.version, out var availableVersion) ||
             !Version.TryParse(definition.minVersionSupported, out var minimumVersion))

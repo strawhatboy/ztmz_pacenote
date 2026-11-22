@@ -55,13 +55,35 @@ public partial class SettingsVM : ObservableObject, INavigationAware
     private readonly IContentDialogService _contentDialogService;
     private readonly DataFolderMigrationService _dataFolderMigrationService = new();
     private readonly ReplayCatalogService _replayCatalog;
+    private readonly UpdateService _updates;
+
+    [ObservableProperty]
+    private string _updateCheckStatus = string.Empty;
+
+    [RelayCommand]
+    private async Task CheckForUpdateAsync()
+    {
+        UpdateCheckStatus = I18NLoader.Instance["aboutVersion.checking"];
+        try
+        {
+            var update = await _updates.CheckForUpdate(manual: true);
+            UpdateCheckStatus = update == null ? I18NLoader.Instance["aboutVersion.current"] : string.Empty;
+            if (update != null) await _updates.ShowUpdateDialogAsync(update);
+        }
+        catch (Exception error)
+        {
+            _logger.Warn(error, "Manual update check failed.");
+            UpdateCheckStatus = string.Format(I18NLoader.Instance["aboutVersion.failed"], error.Message);
+        }
+    }
 
     public SettingsVM(
         IContentDialogService contentDialogService,
-        ReplayCatalogService replayCatalog)
+        ReplayCatalogService replayCatalog, UpdateService updates)
     {
         _contentDialogService = contentDialogService;
         _replayCatalog = replayCatalog;
+        _updates = updates;
     }
 
     partial void OnIsAutoUpdateChanged(bool value)
