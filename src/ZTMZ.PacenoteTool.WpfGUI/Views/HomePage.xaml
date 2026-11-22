@@ -36,12 +36,19 @@
             <ColumnDefinition Width="480"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
-        <ui:InfoBar Grid.Row="0"
-                    Grid.ColumnSpan="2"
-                    Title="{Binding ViewModel.InfoBarTitle}"
-                    Message="{Binding ViewModel.InfoBarMessage}"
-                    IsOpen="{Binding ViewModel.InfoBarIsOpen}"
-                    Severity="{Binding ViewModel.InfoBarSeverity}"/>
+        <StackPanel Grid.Row="0" Grid.ColumnSpan="2">
+            <ui:InfoBar
+                        Title="{Binding ViewModel.InfoBarTitle}"
+                        Message="{Binding ViewModel.InfoBarMessage}"
+                        IsOpen="{Binding ViewModel.InfoBarIsOpen}"
+                        Severity="{Binding ViewModel.InfoBarSeverity}"/>
+            <ui:InfoBar DataContext="{Binding ViewModel, RelativeSource={RelativeSource AncestorType={x:Type Window}}}" IsOpen="{Binding VoiceUpdatesAvailable, Mode=TwoWay}"
+                        Severity="Informational" Message="{Binding VoiceUpdatesMessage}">
+                <ui:InfoBar.Content>
+                    <ui:Button Content="{DynamicResource voiceStartup.review}" Command="{Binding ReviewVoiceUpdatesCommand}" />
+                </ui:InfoBar.Content>
+            </ui:InfoBar>
+        </StackPanel>
 
         <!-- Scroll the page content as one surface; keep diagnostics outside it. -->
         <ui:DynamicScrollViewer Grid.Row="1"

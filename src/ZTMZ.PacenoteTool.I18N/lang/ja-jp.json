@@ -1,5 +1,8 @@
 {
   "championship": {
+    "subscribe": "購読する",
+    "unsubscribe": "購読解除",
+    "subscriptionSaveFailed": "購読設定を保存できませんでした。",
     "back": "← All championships",
     "noMatches": "No matching drivers.",
     "title": "Championships",
@@ -19,6 +22,7 @@
     "time": "Total time",
     "gap": "Gap",
     "completed": "Stages",
+    "roundHeader": "Round{0} ({1})",
     "round": "Round",
     "location": "Location",
     "dates": "Dates",

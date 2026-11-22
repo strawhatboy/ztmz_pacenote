@@ -6,12 +6,10 @@
     <Grid Margin="0,0,0,16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Border Grid.Row="1" Padding="16,12,4,4" Margin="0,0,0,12" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+        <Border Grid.Row="0" Padding="16,12,4,4" Margin="0,0,0,12" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
             <WrapPanel>
                 <StackPanel Margin="0,0,12,8">
                     <TextBlock Text="{DynamicResource championship.year}" Margin="0,0,0,4"/>
@@ -43,19 +41,17 @@
                         </ComboBox.ItemTemplate>
                     </ComboBox>
                 </StackPanel>
+                <StackPanel Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource championship.search}" Margin="0,0,0,4"/>
+                    <TextBox Width="156" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
+                <StackPanel Margin="0,0,12,8">
+                    <TextBlock Text="{DynamicResource championship.myDriver}" Margin="0,0,0,4"/>
+                    <TextBox Width="156" Text="{Binding MyDriver, UpdateSourceTrigger=PropertyChanged}"/>
+                </StackPanel>
             </WrapPanel>
         </Border>
-        <WrapPanel Grid.Row="2" Margin="0,0,0,10">
-            <StackPanel Margin="0,0,16,0">
-                <TextBlock Text="{DynamicResource championship.search}"/>
-                <TextBox Width="190" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
-            </StackPanel>
-            <StackPanel>
-                <TextBlock Text="{DynamicResource championship.myDriver}"/>
-                <TextBox Width="190" Text="{Binding MyDriver, UpdateSourceTrigger=PropertyChanged}"/>
-            </StackPanel>
-        </WrapPanel>
-        <TabControl Grid.Row="3">
+        <TabControl Grid.Row="1">
             <TabItem Header="{DynamicResource championship.standings}">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -63,13 +59,12 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
                     <TextBlock Text="{Binding StandingsMessage}" Margin="0,2"/>
-                    <DataGrid Grid.Row="1" ItemsSource="{Binding StandingsRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
+                    <DataGrid x:Name="StandingsGrid" Grid.Row="1" ItemsSource="{Binding StandingsRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="{DynamicResource championship.mine}" Binding="{Binding Marker}" Width="32"/>
                             <DataGridTextColumn Header="{DynamicResource championship.rank}" Binding="{Binding Rank}" Width="55"/>
                             <DataGridTextColumn Header="{DynamicResource championship.driver}" Binding="{Binding Driver}" Width="170"/>
                             <DataGridTextColumn Header="{DynamicResource championship.points}" Binding="{Binding Points}" Width="70"/>
-                            <DataGridTextColumn Header="{DynamicResource championship.roundPoints}" Binding="{Binding Breakdown}" Width="*"/>
                             <DataGridTextColumn Header="{DynamicResource championship.warning}" Binding="{Binding Warning}" Width="170"/>
                         </DataGrid.Columns>
                     </DataGrid>
@@ -141,6 +136,6 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
-        <TextBlock Grid.Row="4" Text="{Binding Status}"/>
+        <TextBlock Grid.Row="2" Text="{Binding Status}"/>
     </Grid>
 </Page>

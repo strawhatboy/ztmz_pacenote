@@ -246,7 +246,10 @@
           </ListBoxItem>
           <ListBoxItem Classes="left-fluent-nav-item" Tag="championship" ToolTip.Tip="{DynamicResource tabs.championship}">
             <StackPanel Spacing="3" HorizontalAlignment="Center">
-              <materialIcons:MaterialIcon Kind="TrophyOutline" Width="23" Height="23" />
+              <Grid Width="36">
+                <materialIcons:MaterialIcon Kind="TrophyOutline" Width="23" Height="23" />
+                <Ellipse x:Name="ChampionshipUpdateDot" IsVisible="{Binding HasUnread}" Width="9" Height="9" Fill="#D13438" HorizontalAlignment="Right" VerticalAlignment="Top" />
+              </Grid>
               <TextBlock Text="{DynamicResource tabs.championship}" TextWrapping="Wrap" />
             </StackPanel>
           </ListBoxItem>

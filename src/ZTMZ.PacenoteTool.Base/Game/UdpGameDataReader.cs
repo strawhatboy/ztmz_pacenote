@@ -34,6 +34,7 @@ public abstract class UdpGameDataReader : IGameDataReader, IDisposable
 
     public UdpReceiverStatus UdpStatus => _udpReceiver?.Status ?? UdpReceiverStatus.NotListening;
 
+    public virtual bool RequiresRunningGame => false;
     public virtual bool IsUdpTelemetryOptional => false;
 
     public int SecondsWithoutUdpMessage => Math.Max(

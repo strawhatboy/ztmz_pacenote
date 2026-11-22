@@ -1,5 +1,8 @@
 {
   "championship": {
+    "subscribe": "订阅",
+    "unsubscribe": "取消订阅",
+    "subscriptionSaveFailed": "无法保存赛事订阅。",
     "back": "← 所有赛事",
     "noMatches": "没有匹配的车手。",
     "title": "赛事",
@@ -19,6 +22,7 @@
     "time": "总时间",
     "gap": "差时",
     "completed": "场次",
+    "roundHeader": "分站{0} ({1})",
     "round": "分站",
     "location": "地点",
     "dates": "日期",

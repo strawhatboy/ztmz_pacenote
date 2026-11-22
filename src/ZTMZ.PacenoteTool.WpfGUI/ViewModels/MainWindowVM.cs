@@ -130,7 +130,6 @@ public partial class MainWindowVM : ObservableObject
             if (count == 0 || Application.Current.Dispatcher.HasShutdownStarted) return;
             VoiceUpdatesMessage = string.Format(I18NLoader.Instance["voiceStartup.available"], count);
             VoiceUpdatesAvailable = true;
-            App.GetService<SystemNotificationService>().ShowVoicePackageUpdates(count);
         }
         catch (Exception ex) { _logger.Warn(ex, "Unable to present co-driver update notice."); }
     }
@@ -184,6 +183,14 @@ public partial class MainWindowVM : ObservableObject
             TargetPageType = typeof(Views.ChampionshipPage)
         };
         championship.SetResourceReference(NavigationViewItem.ContentProperty, "tabs.championship");
+        var model = App.GetService<ZTMZ.PacenoteTool.Core.Championships.ChampionshipViewModel>();
+        var badge = new InfoBadge { Severity = InfoBadgeSeverity.Critical };
+        badge.SetResourceReference(FrameworkElement.StyleProperty, "DotInfoBadgeStyle");
+        badge.SetBinding(UIElement.VisibilityProperty, new Binding(nameof(model.HasUnread))
+        {
+            Source = model, Converter = new System.Windows.Controls.BooleanToVisibilityConverter()
+        });
+        championship.InfoBadge = badge;
         items.Add(championship);
 
         var general = new NavigationViewItem() {

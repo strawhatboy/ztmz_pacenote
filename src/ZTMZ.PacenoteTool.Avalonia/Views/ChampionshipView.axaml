@@ -2,6 +2,30 @@
     <UserControl.Resources>
         <local:ChampionshipCardImageConverter x:Key="CardImage"/>
     </UserControl.Resources>
+    <UserControl.Styles>
+        <Style Selector="ToggleButton.subscriptionStar">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="PART_StarSurface" Background="Transparent" CornerRadius="4">
+                        <TextBlock Name="PART_StarGlyph" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="Content" Value="☆"/>
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource championship.subscribe}"/>
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource championship.subscribe}"/>
+        </Style>
+        <Style Selector="ToggleButton.subscriptionStar:pointerover /template/ Border#PART_StarSurface">
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+        </Style>
+        <Style Selector="ToggleButton.subscriptionStar:checked">
+            <Setter Property="Content" Value="★"/>
+            <Setter Property="ToolTip.Tip" Value="{DynamicResource championship.unsubscribe}"/>
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource championship.unsubscribe}"/>
+        </Style>
+    </UserControl.Styles>
     <Grid>
         <Grid IsVisible="{Binding IsGallery}" Margin="42,30,42,42">
             <Grid.RowDefinitions>
@@ -21,21 +45,29 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <Button Click="OnCardClick" Width="320" Margin="0,0,16,16" Padding="0" HorizontalContentAlignment="Stretch">
-                                <StackPanel>
-                                    <Grid Height="180">
-                                        <Border Background="#232323">
-                                            <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
-                                        </Border>
-                                        <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image, Converter={StaticResource CardImage}}" Stretch="Uniform"/>
-                                    </Grid>
-                                    <StackPanel Margin="16">
-                                        <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                        <TextBlock Text="{Binding Years}" Margin="0,12,0,0"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Button>
+                            <Border Width="320" Margin="0,0,16,16" CornerRadius="4" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                <Grid>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                    <Button Click="OnCardClick" VerticalAlignment="Stretch" VerticalContentAlignment="Top" BorderThickness="0" Background="Transparent" Padding="0" HorizontalContentAlignment="Stretch">
+                                        <StackPanel>
+                                            <Grid Height="180">
+                                                <Border Background="#232323">
+                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
+                                                </Border>
+                                                <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image, Converter={StaticResource CardImage}}" Stretch="Uniform"/>
+                                                <Ellipse Width="10" Height="10" Fill="#D13438" Stroke="White" StrokeThickness="1" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding Unread}"/>
+                                            </Grid>
+                                            <StackPanel Margin="12,8,44,8">
+                                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock Text="{Binding SeasonSummary}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip.Tip="{Binding SeasonSummary}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Button>
+                                    <ToggleButton Classes="subscriptionStar" Width="32" Height="32" Padding="0" Margin="0,0,6,6"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                                  Background="Transparent" BorderThickness="0" FontSize="22" IsChecked="{Binding IsSubscribed, Mode=TwoWay}"/>
+                                </Grid>
+                            </Border>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -45,12 +77,10 @@
         <Grid IsVisible="{Binding IsDetail}" Margin="42,30,42,42">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Border Grid.Row="1" Padding="16,12,4,4" Margin="0,0,0,12" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
+            <Border Grid.Row="0" Padding="16,12,4,4" Margin="0,0,0,12" CornerRadius="6" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1">
                 <WrapPanel>
                     <StackPanel Margin="0,0,12,8">
                         <TextBlock Text="{DynamicResource championship.year}" Margin="0,0,0,4"/>
@@ -82,19 +112,17 @@
                             </ComboBox.ItemTemplate>
                         </ComboBox>
                     </StackPanel>
+                    <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="{DynamicResource championship.search}" Margin="0,0,0,4"/>
+                        <TextBox Width="156" Text="{Binding Search}"/>
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,8">
+                        <TextBlock Text="{DynamicResource championship.myDriver}" Margin="0,0,0,4"/>
+                        <TextBox Width="156" Text="{Binding MyDriver}"/>
+                    </StackPanel>
                 </WrapPanel>
             </Border>
-            <WrapPanel Grid.Row="2" Margin="0,0,0,10">
-                <StackPanel Margin="0,0,16,0">
-                    <TextBlock Text="{DynamicResource championship.search}"/>
-                    <TextBox Width="190" Text="{Binding Search}"/>
-                </StackPanel>
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource championship.myDriver}"/>
-                    <TextBox Width="190" Text="{Binding MyDriver}"/>
-                </StackPanel>
-            </WrapPanel>
-            <TabControl Grid.Row="3">
+            <TabControl Grid.Row="1">
                 <TabItem Header="{DynamicResource championship.standings}">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -102,13 +130,12 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <TextBlock Text="{Binding StandingsMessage}" Margin="0,2"/>
-                        <DataGrid Grid.Row="1" ItemsSource="{Binding StandingsRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
+                        <DataGrid x:Name="StandingsGrid" Grid.Row="1" ItemsSource="{Binding StandingsRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="{DynamicResource championship.mine}" Binding="{Binding Marker}" Width="32"/>
                                 <DataGridTextColumn Header="{DynamicResource championship.rank}" Binding="{Binding Rank}" Width="55"/>
                                 <DataGridTextColumn Header="{DynamicResource championship.driver}" Binding="{Binding Driver}" Width="170"/>
                                 <DataGridTextColumn Header="{DynamicResource championship.points}" Binding="{Binding Points}" Width="70"/>
-                                <DataGridTextColumn Header="{DynamicResource championship.roundPoints}" Binding="{Binding Breakdown}" Width="*"/>
                                 <DataGridTextColumn Header="{DynamicResource championship.warning}" Binding="{Binding Warning}" Width="170"/>
                             </DataGrid.Columns>
                         </DataGrid>
@@ -180,7 +207,7 @@
                     </ScrollViewer>
                 </TabItem>
             </TabControl>
-            <TextBlock Grid.Row="4" Text="{Binding Status}"/>
+            <TextBlock Grid.Row="2" Text="{Binding Status}"/>
         </Grid>
     </Grid>
 </UserControl>

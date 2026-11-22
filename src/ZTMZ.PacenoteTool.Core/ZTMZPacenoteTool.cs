@@ -1419,6 +1419,12 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
         this._currentGame = game;
 
+        if (!game.IsRunning && game.GameDataReader.RequiresRunningGame)
+        {
+            _logger.Info("Waiting for {0} to start before initializing its data reader.", game.Name);
+            return gameRunning;
+        }
+
         _logger.Info("Game selection changed to {0}, trying to initialize it.", this._currentGame.Name);
         initializeGame(_currentGame);
         return gameRunning;

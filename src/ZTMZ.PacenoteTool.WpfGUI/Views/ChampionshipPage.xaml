@@ -2,6 +2,34 @@
     <Page.Resources>
         <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
         <local:ChampionshipCardImageConverter x:Key="CardImage"/>
+        <Style x:Key="SubscriptionStar" TargetType="ToggleButton" BasedOn="{StaticResource {x:Type ToggleButton}}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Surface" Background="Transparent" CornerRadius="4">
+                            <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Content" Value="☆"/>
+            <Setter Property="ToolTip" Value="{DynamicResource championship.subscribe}"/>
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource championship.subscribe}"/>
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Content" Value="★"/>
+                    <Setter Property="ToolTip" Value="{DynamicResource championship.unsubscribe}"/>
+                    <Setter Property="AutomationProperties.Name" Value="{DynamicResource championship.unsubscribe}"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
     </Page.Resources>
     <Grid Margin="0,0,0,16">
         <Grid.RowDefinitions>
@@ -18,21 +46,29 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Button Click="OnCardClick" Width="320" Margin="0,0,16,16" Padding="0" HorizontalContentAlignment="Stretch">
-                            <StackPanel>
-                                <Grid Height="180">
-                                    <Border Background="#232323">
-                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
-                                    </Border>
-                                    <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Image, Converter={StaticResource CardImage}}" Stretch="Uniform"/>
-                                </Grid>
-                                <StackPanel Margin="16">
-                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                    <TextBlock Text="{Binding Years}" Margin="0,12,0,0"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Button>
+                        <Border Width="320" Margin="0,0,16,16" CornerRadius="4" BorderThickness="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                            <Grid>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                <Button Click="OnCardClick" VerticalAlignment="Stretch" VerticalContentAlignment="Top" BorderThickness="0" Background="Transparent" Padding="0" HorizontalContentAlignment="Stretch">
+                                    <StackPanel>
+                                        <Grid Height="180">
+                                            <Border Background="#232323">
+                                                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
+                                            </Border>
+                                            <Image RenderOptions.BitmapScalingMode="HighQuality" Source="{Binding Image, Converter={StaticResource CardImage}}" Stretch="Uniform"/>
+                                            <Ellipse Width="10" Height="10" Fill="#D13438" Stroke="White" StrokeThickness="1" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="{Binding Unread, Converter={StaticResource BoolVisibility}}"/>
+                                        </Grid>
+                                        <StackPanel Margin="12,8,44,8">
+                                            <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding SeasonSummary}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip="{Binding SeasonSummary}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Button>
+                                <ToggleButton Style="{StaticResource SubscriptionStar}" Width="32" Height="32" Padding="0" Margin="0,0,6,6"
+                                              HorizontalAlignment="Right" VerticalAlignment="Bottom" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                              Background="Transparent" BorderThickness="0" FontSize="22" IsChecked="{Binding IsSubscribed, Mode=TwoWay}"/>
+                            </Grid>
+                        </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

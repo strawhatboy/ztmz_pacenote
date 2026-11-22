@@ -1,5 +1,8 @@
 {
   "championship": {
+    "subscribe": "Subscribe",
+    "unsubscribe": "Unsubscribe",
+    "subscriptionSaveFailed": "Could not save subscription.",
     "back": "← All championships",
     "noMatches": "No matching drivers.",
     "title": "Championships",
@@ -19,6 +22,7 @@
     "time": "Total time",
     "gap": "Gap",
     "completed": "Stages",
+    "roundHeader": "Round {0} ({1})",
     "round": "Round",
     "location": "Location",
     "dates": "Dates",

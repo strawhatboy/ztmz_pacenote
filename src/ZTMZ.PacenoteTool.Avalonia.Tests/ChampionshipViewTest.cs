@@ -1,6 +1,9 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.LogicalTree;
+using Avalonia.VisualTree;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Xunit;
 using ZTMZ.PacenoteTool.Avalonia.Views;
 using ZTMZ.PacenoteTool.Core.Championships;
@@ -9,6 +12,48 @@ namespace ZTMZ.PacenoteTool.Avalonia.Tests;
 
 public sealed class ChampionshipViewTest
 {
+    public sealed class CardFixture
+    {
+        public bool IsSubscribed { get; set; }
+    }
+
+    [AvaloniaFact]
+    public void GalleryStarUpdatesSubscriptionAndActionTooltip()
+    {
+        using var model = new ChampionshipViewModel(key => key, _ => {});
+        var view = new ChampionshipView(model);
+        view.Resources["championship.subscribe"] = "订阅";
+        view.Resources["championship.unsubscribe"] = "取消订阅";
+        var gallery = view.GetLogicalDescendants().OfType<ItemsControl>()
+            .First(items => items.ItemsPanel != null && items.ItemTemplate != null);
+        var fixture = new CardFixture();
+        var card = gallery.ItemTemplate!.Build(fixture)!;
+        card.DataContext = fixture;
+        ((Grid)view.Content!).Children.Add(card);
+        var window = new Window { Content = view, RequestedThemeVariant = ThemeVariant.Light };
+        window.Styles.Add(new FluentAvalonia.Styling.FluentAvaloniaTheme());
+        try
+        {
+            window.Show();
+            var star = card.GetLogicalDescendants().OfType<global::Avalonia.Controls.Primitives.ToggleButton>().Single();
+            Assert.Equal("☆", star.Content);
+            Assert.Equal("订阅", ToolTip.GetTip(star));
+            star.SetCurrentValue(global::Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty, true);
+            Assert.True(fixture.IsSubscribed);
+            Assert.Equal("★", star.Content);
+            Assert.Equal("取消订阅", ToolTip.GetTip(star));
+            star.ApplyTemplate();
+            var glyph = star.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_StarGlyph");
+            Assert.Equal("★", glyph.Text);
+            Assert.True(Assert.IsAssignableFrom<ISolidColorBrush>(glyph.Foreground).Color.R < 128);
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(Assert.IsAssignableFrom<ISolidColorBrush>(glyph.Foreground).Color.R > 128);
+            Assert.True(model.IsGallery);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public void NativePageLoadsWithSharedViewModelAndFourSections()
     {
@@ -32,6 +77,20 @@ public sealed class ChampionshipViewTest
         {
             window.Show();
             window.UpdateLayout();
+            var filters = view.GetLogicalDescendants().OfType<WrapPanel>()
+                .Single(panel => panel.GetLogicalDescendants().OfType<TextBox>().Count() == 2);
+            var fields = filters.Children.OfType<StackPanel>().ToArray();
+            void LayoutFilters(int width)
+            {
+                filters.Measure(new global::Avalonia.Size(width, double.PositiveInfinity));
+                filters.Arrange(new global::Avalonia.Rect(0, 0, width, filters.DesiredSize.Height));
+            }
+            LayoutFilters(990);
+            Assert.Equal(5, fields.Length);
+            Assert.All(fields, field => Assert.Equal(fields[0].Bounds.Y, field.Bounds.Y));
+            Assert.True(fields[3].Bounds.X >= fields[2].Bounds.Right);
+            LayoutFilters(530);
+            Assert.True(fields[^1].Bounds.Y > fields[0].Bounds.Y);
             foreach(var item in tabs.Items.Cast<TabItem>())
             {
                 tabs.SelectedItem=item; window.UpdateLayout();

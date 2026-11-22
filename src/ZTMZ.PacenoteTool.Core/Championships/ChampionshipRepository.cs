@@ -35,11 +35,7 @@ public sealed class ChampionshipRepository
         var previous = Revision;
         try
         {
-            var bytes = await DownloadAsync(new Uri("https://gitee.com/api/v5/repos/ztmz/ztmz_championship/commits/master"), 1024 * 1024, token);
-            var commit = JsonNode.Parse(bytes);
-            var sha = commit?["sha"]?.GetValue<string>();
-            if (sha == null || !Regex.IsMatch(sha, "^[a-fA-F0-9]{40}$")) throw new InvalidDataException("Invalid repository revision.");
-            Revision = sha;
+            Revision = await LatestRevisionAsync(token);
             IsOffline = false;
             var catalog = await ReadAsync("index.json", "catalog", token);
             LastChecked = DateTimeOffset.UtcNow;
@@ -50,6 +46,39 @@ public sealed class ChampionshipRepository
             Revision = previous;
             return await OpenCachedAsync(token);
         }
+    }
+
+    internal async Task<string> LatestRevisionAsync(CancellationToken token)
+    {
+        var bytes = await DownloadAsync(new Uri("https://gitee.com/api/v5/repos/ztmz/ztmz_championship/commits/master"), 1024 * 1024, token);
+        var commit = JsonNode.Parse(bytes);
+        var sha = commit?["sha"]?.GetValue<string>();
+        if (sha == null || !Regex.IsMatch(sha, "^[a-fA-F0-9]{40}$")) throw new InvalidDataException("Invalid repository revision.");
+        return sha;
+    }
+
+    internal async Task<Dictionary<string, string>> ChampionshipVersionsAsync(string revision, CancellationToken token)
+    {
+        if (!Regex.IsMatch(revision, "^[a-fA-F0-9]{40}$")) throw new InvalidDataException("Invalid revision.");
+        var snapshot = new ChampionshipRepository(CacheDirectory, _http) { Revision = revision };
+        var catalog = await snapshot.ReadAsync("index.json", "catalog", token);
+        var uri = new Uri($"https://gitee.com/api/v5/repos/ztmz/ztmz_championship/git/trees/{revision}?recursive=1");
+        var tree = JsonNode.Parse(await DownloadAsync(uri, 8 * 1024 * 1024, token));
+        if (tree?["tree"] is not JsonArray entries || tree["truncated"]?.GetValue<bool>() == true)
+            throw new InvalidDataException("Incomplete championship tree.");
+        var folders = entries.Where(e => (string)e?["type"] == "tree")
+            .ToDictionary(e => (string)e["path"], e => (string)e["sha"]);
+        var versions = new Dictionary<string, string>();
+        foreach (var item in catalog["championships"].AsArray())
+        {
+            var path = (string)item["path"];
+            ValidatePath(path);
+            var separator = path.LastIndexOf('/');
+            if (separator < 0 || !folders.TryGetValue(path[..separator], out var hash))
+                throw new InvalidDataException("Missing championship directory.");
+            versions[(string)item["id"]] = hash + item.ToJsonString();
+        }
+        return versions;
     }
 
     // Promote a revision only after the selected edition/results have loaded successfully.
@@ -141,14 +170,17 @@ public sealed class ChampionshipRepository
     private string CacheFile(string path) => Path.Combine(CacheDirectory, Revision, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path))));
     private async Task<byte[]> DownloadAsync(Uri uri, int maximum, CancellationToken token)
     {
-        using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
+        // ResponseHeadersRead ends HttpClient's timeout when the headers arrive.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(_http.Timeout);
+        using var response = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, deadline.Token);
         response.EnsureSuccessStatusCode();
         if (response.Content.Headers.ContentLength > maximum) throw new InvalidDataException("Document is too large.");
-        using var input = await response.Content.ReadAsStreamAsync(token);
+        using var input = await response.Content.ReadAsStreamAsync(deadline.Token);
         using var output = new MemoryStream();
         var buffer = new byte[16384];
         int read;
-        while ((read = await input.ReadAsync(buffer, token)) > 0)
+        while ((read = await input.ReadAsync(buffer, deadline.Token)) > 0)
         {
             if (output.Length + read > maximum) throw new InvalidDataException("Document is too large.");
             output.Write(buffer, 0, read);

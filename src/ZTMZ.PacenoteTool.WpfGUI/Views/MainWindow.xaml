@@ -34,7 +34,6 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -123,16 +122,9 @@
                 </StackPanel>
             </ui:TitleBar.TrailingContent>
         </ui:TitleBar>
-        <ui:InfoBar Grid.Row="1" Margin="42 0 42 0" IsOpen="{Binding ViewModel.VoiceUpdatesAvailable, Mode=TwoWay}"
-                    Severity="Informational" Message="{Binding ViewModel.VoiceUpdatesMessage}">
-            <ui:InfoBar.Content>
-                <ui:Button Content="{DynamicResource voiceStartup.review}" Command="{Binding ViewModel.ReviewVoiceUpdatesCommand}" />
-            </ui:InfoBar.Content>
-        </ui:InfoBar>
-
         <ui:NavigationView
             x:Name="RootNavigation"
-            Grid.Row="2"
+            Grid.Row="1"
             FooterMenuItemsSource="{Binding ViewModel.NavigationFooter, Mode=OneWay}"
             MenuItemsSource="{Binding ViewModel.NavigationItems, Mode=OneWay, diag:PresentationTraceSources.TraceLevel=High}"
             Padding="42,0,42,0"
@@ -153,6 +145,6 @@
             </ui:NavigationView.Header> -->
         </ui:NavigationView>
 
-        <ui:ContentDialogHost x:Name="RootContentDialog" Grid.Row="0" Grid.RowSpan="3"/>
+        <ui:ContentDialogHost x:Name="RootContentDialog" Grid.Row="0" Grid.RowSpan="2"/>
     </Grid>
 </ui:FluentWindow>

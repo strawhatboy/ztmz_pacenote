@@ -20,6 +20,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
 
         event Action onCarReset;
 
+        bool RequiresRunningGame => false;
         bool Initialize(IGame game);
         void Uninitialize(IGame game);
     }

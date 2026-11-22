@@ -6,6 +6,8 @@
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.HomeView">
   <Grid RowDefinitions="Auto,*,Auto">
     <StackPanel>
+    <fa:FAInfoBar Margin="42,0" IsOpen="{Binding HasVoiceUpdates, Mode=OneWay}"
+                  Severity="Informational" Message="{Binding VoiceUpdateMessage}" />
     <fa:FAInfoBar Margin="42,0"
                   IsOpen="{Binding HasError}"
                   Severity="Error"

@@ -5,7 +5,6 @@ using System.IO;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
 using ZTMZ.PacenoteTool.Avalonia.Services;
 using ZTMZ.PacenoteTool.Core.Championships;
@@ -20,9 +19,10 @@ public sealed partial class ChampionshipView : UserControl
     public ChampionshipView() : this(null) { }
     internal ChampionshipView(ChampionshipViewModel? model)
     {
-        AvaloniaXamlLoader.Load(this);
+        InitializeComponent();
         _model = model ?? new ChampionshipViewModel(AvaloniaLocalization.Get, uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }));
         DataContext = _model;
+        UpdateRoundColumns(_model);
         _model.PropertyChanged += OnModelChanged;
         DetachedFromVisualTree += (_, _) => { _model.Dispose(); };
     }
@@ -31,12 +31,36 @@ public sealed partial class ChampionshipView : UserControl
     {
         if (sender is Button button) _model.OpenChampionshipCommand.Execute(button.DataContext);
     }
+    private int _roundColumnCount;
+
+    private void UpdateRoundColumns(ChampionshipViewModel model)
+    {
+        // The notes column stays at the end of the standings.
+        var columns = StandingsGrid.Columns;
+        while (_roundColumnCount > 0)
+        {
+            columns.RemoveAt(columns.Count - 2);
+            _roundColumnCount--;
+        }
+        foreach (var header in model.RoundHeaders)
+        {
+            columns.Insert(columns.Count - 1, new DataGridTextColumn
+            {
+                Header = header,
+                Binding = new global::Avalonia.Data.Binding($"RoundPoints[{_roundColumnCount}]"),
+                Width = DataGridLength.Auto
+            });
+            _roundColumnCount++;
+        }
+    }
+
     private void OnReferenceClick(object? sender, RoutedEventArgs e)
     {
         if (sender is Button button) _model.OpenReferenceCommand.Execute(button.DataContext);
     }
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(ChampionshipViewModel.RoundHeaders)) UpdateRoundColumns(_model);
         if (e.PropertyName != nameof(ChampionshipViewModel.CoverBytes)) return;
         var image = this.FindControl<Image>("CoverImage")!;
         image.Source = null; _bitmap?.Dispose(); _bitmap = null;

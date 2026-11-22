@@ -648,7 +648,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     public bool HasError => !string.IsNullOrWhiteSpace(ErrorMessage);
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasVoiceUpdates))]
+    [NotifyPropertyChangedFor(nameof(VoiceUpdateMessage))]
     private int _voiceUpdateCount;
+    public string VoiceUpdateMessage => AvaloniaLocalization.Format("voiceStartup.available", VoiceUpdateCount);
     public bool HasVoiceUpdates => VoiceUpdateCount > 0;
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasGameMessage))]
@@ -1407,8 +1409,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             await LoadVoicePackagesAsync(true);
         if (Volatile.Read(ref _isDisposing) != 0) return;
         RefreshSnapshot();
-        if (HasVoiceUpdates && Config.Instance.EnableWindowsNotifications)
-            PublishNotification("voiceStartup.available", VoiceUpdateCount.ToString());
     }
 
     [RelayCommand]
@@ -1646,6 +1646,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     {
         Dispatcher.UIThread.Post(() =>
         {
+            OnPropertyChanged(nameof(VoiceUpdateMessage));
             OnPropertyChanged(nameof(CoDriverPackageSummary));
             OnPropertyChanged(nameof(DashboardDisplayUrl));
             OnPropertyChanged(nameof(VoiceBreadcrumbItems));

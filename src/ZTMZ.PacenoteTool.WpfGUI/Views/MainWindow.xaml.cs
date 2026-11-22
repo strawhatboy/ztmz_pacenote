@@ -38,6 +38,7 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
         private readonly SystemNotificationService _systemNotificationService;
         private readonly bool _startMinimizedToTray = Config.Instance.StartMinimizedToTray;
         private bool _isTrayExitRequested;
+        private readonly System.Threading.CancellationTokenSource _championshipChecks = new();
         private bool _isClosed;
         private int _trayRegistrationAttempts;
         private SystemNotificationMessage? _pendingUpdateNotification;
@@ -48,6 +49,7 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
             SystemNotificationService systemNotificationService)
         {
             ViewModel = viewModel;
+            Loaded += StartChampionshipChecks;
             DataContext = this;
 
             InitializeComponent();
@@ -367,9 +369,17 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
         {
             this.Close();
         }
+        private void StartChampionshipChecks(object sender, RoutedEventArgs e)
+        {
+            Loaded -= StartChampionshipChecks;
+            _ = App.GetService<Core.Championships.ChampionshipViewModel>().MonitorSubscriptionsAsync(_championshipChecks.Token);
+        }
+
         protected override void OnClosed(EventArgs e)
         {
             ViewModel.SettingSearchRequested -= OnSettingSearchRequested;
+            _championshipChecks.Cancel();
+            _championshipChecks.Dispose();
             _isClosed = true;
             ViewModel.TrayWindowActionRequested -= OnTrayWindowActionRequested;
             ViewModel.UpdateAvailableInTray -= OnUpdateAvailableInTray;

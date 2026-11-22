@@ -17,14 +17,47 @@ public sealed record ChampionshipChoice(string Id, string Name, JsonNode Data)
 {
     public override string ToString() => Name;
 }
-public sealed record ChampionshipCard(ChampionshipChoice Choice, string Name, string Description, string Years, byte[] Image);
-public sealed record ChampionshipTableRow(string Rank, string Driver, string Points, string Breakdown, string Time, string Gap, string Completed, string Details, string Warning, string Marker);
+public sealed record ChampionshipCard(ChampionshipChoice Choice, string Name, string Description, string Years, byte[] Image) : INotifyPropertyChanged
+{
+    public string SeasonSummary => string.Join(" · ", new[] { Years, Description }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    internal Action<bool> SaveSubscription { get; init; }
+    private bool _subscribed;
+    public bool IsSubscribed
+    {
+        get => _subscribed;
+        set
+        {
+            if (value == _subscribed) return;
+            SaveSubscription(value);
+            PropertyChanged?.Invoke(this, new(nameof(IsSubscribed)));
+        }
+    }
+    public bool Unread { get; private set; }
+    public event PropertyChangedEventHandler PropertyChanged;
+
+    internal void UpdateSubscription(bool subscribed, bool unread)
+    {
+        if (_subscribed != subscribed)
+        {
+            _subscribed = subscribed;
+            PropertyChanged?.Invoke(this, new(nameof(IsSubscribed)));
+        }
+        if (Unread != unread)
+        {
+            Unread = unread;
+            PropertyChanged?.Invoke(this, new(nameof(Unread)));
+        }
+    }
+}
+public sealed record ChampionshipTableRow(string Rank, string Driver, string Points, IReadOnlyList<string> RoundPoints, string Time, string Gap, string Completed, string Details, string Warning, string Marker);
 public sealed record ChampionshipCalendarRow(string Round, string Location, string Dates, string Cars, string Availability);
 
 /// <summary>Shared UI state. Construct and call on the desktop UI thread.</summary>
 public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
 {
     private readonly ChampionshipRepository _repository;
+    private readonly ChampionshipSubscriptions _subscriptions;
+    private string _loadedChampionship;
     private readonly Func<string, string> _text;
     private readonly Action<Uri> _open;
     private CancellationTokenSource _operation;
@@ -47,11 +80,22 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
     public ChampionshipViewModel(Func<string, string> text, Action<Uri> open, ChampionshipRepository repository = null)
     {
         _text = text; _open = open; _repository = repository ?? new();
+        _subscriptions = new(_repository);
+        _subscriptions.Changed += () =>
+        {
+            Notify(nameof(HasUnread));
+            foreach (var card in Cards) UpdateCardSubscription(card);
+        };
         BackCommand = new ActionCommand(_ => IsDetail = false);
         OpenChampionshipCommand = new ActionCommand(x => {
             if (x is ChampionshipCard card) {
-                if (SelectedChampionship?.Id != card.Choice.Id) SelectedChampionship = card.Choice;
                 IsDetail = true;
+                if (_subscriptions.Unread(card.Choice.Id))
+                    _ = RefreshAsync(card.Choice.Id);
+                else if (SelectedChampionship?.Id != card.Choice.Id)
+                    SelectedChampionship = card.Choice;
+                else if (!IsBusy)
+                    MarkViewed();
             }
         });
         RefreshCommand = new ActionCommand(_ => _ = RefreshAsync(), _ => !IsBusy);
@@ -67,6 +111,25 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
 
     private bool _isDetail;
     public bool IsDetail { get => _isDetail; private set { Set(ref _isDetail, value); Notify(nameof(IsGallery)); } }
+    public Task MonitorSubscriptionsAsync(CancellationToken token) => _subscriptions.MonitorAsync(token);
+    public bool HasUnread => _subscriptions.HasUnread;
+    private void UpdateCardSubscription(ChampionshipCard card) =>
+        card.UpdateSubscription(_subscriptions.Contains(card.Choice.Id), _subscriptions.Unread(card.Choice.Id));
+
+    private void SetSubscription(string id, string revision, bool value)
+    {
+        try { _subscriptions.Set(id, revision, value); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Status = T("subscriptionSaveFailed");
+        }
+    }
+    private void MarkViewed()
+    {
+        if (!IsDetail || _loadedChampionship != SelectedChampionship?.Id || !_subscriptions.Contains(_loadedChampionship)) return;
+        try { _subscriptions.Viewed(_loadedChampionship, _repository.Revision, _repository.IsOffline); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { Status = T("subscriptionSaveFailed"); }
+    }
     public bool IsGallery => !IsDetail;
     private IReadOnlyList<ChampionshipCard> _cards = [];
     public IReadOnlyList<ChampionshipCard> Cards { get => _cards; private set => Set(ref _cards, value); }
@@ -99,7 +162,12 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<ChampionshipChoice> Years { get => _years; private set => Set(ref _years, value); }
     public IReadOnlyList<ChampionshipChoice> Phases { get => _phases; private set => Set(ref _phases, value); }
     public IReadOnlyList<ChampionshipChoice> Divisions { get => _divisions; private set => Set(ref _divisions, value); }
-    public IReadOnlyList<ChampionshipChoice> Rounds { get => _rounds; private set => Set(ref _rounds, value); }
+    public IReadOnlyList<string> RoundHeaders => Rounds.Select((r, i) =>
+        string.Format(CultureInfo.CurrentCulture, T("roundHeader"), RoundNumber(r, i), S(r.Data, "location"))).ToArray();
+
+    private static int RoundNumber(ChampionshipChoice round, int index) =>
+        round.Data["number"]?.GetValue<int>() is > 0 and var number ? number : index + 1;
+    public IReadOnlyList<ChampionshipChoice> Rounds { get => _rounds; private set { Set(ref _rounds, value); Notify(nameof(RoundHeaders)); } }
     public IReadOnlyList<ChampionshipChoice> References { get => _references; private set => Set(ref _references, value); }
     public IReadOnlyList<ChampionshipTableRow> StandingsRows { get => _standingsRows; private set => Set(ref _standingsRows, value); }
     public IReadOnlyList<ChampionshipTableRow> ResultRows { get => _resultRows; private set => Set(ref _resultRows, value); }
@@ -114,12 +182,20 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
     private ChampionshipChoice Pick(IReadOnlyList<ChampionshipChoice> values, string key) => values.FirstOrDefault(x => x.Id == S(_preferences, key)) ?? values.FirstOrDefault();
     private static IReadOnlyList<ChampionshipChoice> Choices(JsonArray array) => array.Select(n => new ChampionshipChoice(S(n, "id"), S(n, "name"), n)).ToArray();
     public Task EnsureLoadedAsync() => _initialized ? Task.CompletedTask : RefreshAsync();
-    public Task RefreshAsync() => RunAsync(async ct =>
+    public Task RefreshAsync() => RefreshAsync(null);
+    private Task RefreshAsync(string preferredId) => RunAsync(async ct =>
     {
         async Task Apply(JsonObject catalog)
         {
             ct.ThrowIfCancellationRequested();
-            Assign(() => { Championships = Choices(A(catalog, "championships")); SelectedChampionship = Pick(Championships, "championship"); });
+            Assign(() =>
+            {
+                Championships = Choices(A(catalog, "championships"));
+                SelectedChampionship = preferredId == null
+                    ? Pick(Championships, "championship")
+                    : Championships.FirstOrDefault(c => c.Id == preferredId);
+            });
+            var revision = _repository.Revision;
             var cards = new List<ChampionshipCard>();
             foreach (var choice in Championships) {
                 byte[] image = null;
@@ -127,9 +203,14 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
                     try { image = await _repository.ReadAssetAsync(S(cover, "path"), S(cover, "sha256"), ct); }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or System.Net.Http.HttpRequestException or ArgumentException or OperationCanceledException) { ct.ThrowIfCancellationRequested(); }
                 }
-                cards.Add(new ChampionshipCard(choice, choice.Name, S(choice.Data, "description"), string.Join(" · ", A(choice.Data, "years").Select(x => x?.GetValue<string>())), image));
+                cards.Add(new ChampionshipCard(choice, choice.Name, S(choice.Data, "description"), string.Join(" · ", A(choice.Data, "years").Select(x => x?.GetValue<string>())), image)
+                {
+                    SaveSubscription = value => SetSubscription(choice.Id, revision, value)
+                });
             }
-            ct.ThrowIfCancellationRequested(); Cards = cards;
+            ct.ThrowIfCancellationRequested();
+            foreach (var card in cards) UpdateCardSubscription(card);
+            Cards = cards;
             await LoadChampionshipAsync(ct);
         }
         try
@@ -167,11 +248,15 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
 
     private async Task LoadChampionshipAsync(CancellationToken ct)
     {
+        _loadedChampionship = null;
         ClearEdition(); Assign(() => { Years = []; SelectedYear = null; }); CoverBytes = null;
         if (SelectedChampionship == null) return;
         var data = await _repository.ReadAsync(S(SelectedChampionship.Data, "path"), "championship", ct); ct.ThrowIfCancellationRequested();
         Assign(() => { Years = Choices(A(data, "editions")); SelectedYear = Pick(Years, "year"); });
         await LoadEditionAsync(ct);
+        ct.ThrowIfCancellationRequested();
+        _loadedChampionship = SelectedChampionship.Id;
+        MarkViewed();
     }
 
     private void ClearEdition()
@@ -265,8 +350,10 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
             }).ToList();
             if (x["rank"] == null) warnings.Add(T("unclassified"));
             var details = results ? string.Join("\n", A(x,"stageTimesMs").Select((time,i) => $"{A(group,"stageIds")[i]?.GetValue<string>()}:  {Time(time)}")) : "";
-            var breakdown = string.Join("   ·   ", A(x,"roundPoints").Select((p,i) => $"R{i+1}: {Number(p)}"));
-            return new ChampionshipTableRow(Number(x["rank"]),driver,Number(x[results ? "points" : "totalPoints"]),breakdown,Time(x["totalTimeMs"]),Time(x["gapMs"]),Number(x["completedStages"]),details,string.Join("; ",warnings),driver.Equals(MyDriver,StringComparison.OrdinalIgnoreCase) ? "★" : "");
+            var points = A(x, "roundPoints");
+            var roundPoints = results ? Array.Empty<string>() : Rounds.Select((r, i) => RoundNumber(r, i) - 1)
+                .Select(i => i < points.Count ? Number(points[i]) : "—").ToArray();
+            return new ChampionshipTableRow(Number(x["rank"]),driver,Number(x[results ? "points" : "totalPoints"]),roundPoints,Time(x["totalTimeMs"]),Time(x["gapMs"]),Number(x["completedStages"]),details,string.Join("; ",warnings),driver.Equals(MyDriver,StringComparison.OrdinalIgnoreCase) ? "★" : "");
         }).ToArray();
     }
 

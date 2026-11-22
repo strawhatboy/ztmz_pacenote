@@ -91,6 +91,7 @@ public sealed partial class MainWindow : FAAppWindow
         };
 
         var championship = (ChampionshipView)_pages["championship"];
+        this.FindControl<global::Avalonia.Controls.Shapes.Ellipse>("ChampionshipUpdateDot")!.DataContext = championship.Model;
         championship.Model.PropertyChanged += (_, change) =>
         {
             if (change.PropertyName is nameof(championship.Model.IsDetail) or nameof(championship.Model.SelectedChampionship))
@@ -196,6 +197,8 @@ public sealed partial class MainWindow : FAAppWindow
             _pageHost.Children.Add(page);
         }
 
+        if (pageKey != "championship" && _pages["championship"] is ChampionshipView { Model.IsDetail: true } previous)
+            previous.Model.BackCommand.Execute(null);
         page.IsVisible = true;
         if (page is ChampionshipView championship) _ = championship.EnsureLoadedAsync();
         if (page.DataContext is ReplayExportViewModel replay) _ = replay.RefreshAsync();
@@ -348,8 +351,11 @@ public sealed partial class MainWindow : FAAppWindow
         }
     }
 
+    private readonly System.Threading.CancellationTokenSource _championshipChecks = new();
+
     private void OnOpened(object? sender, EventArgs eventArgs)
     {
+        _ = ((ChampionshipView)_pages["championship"]).Model.MonitorSubscriptionsAsync(_championshipChecks.Token);
         LocalBridgeDialogs.NotifyWindowReady();
 #if WINDOWS
         if (Config.Instance.StartMinimizedToTray && _trayService != null)
@@ -480,6 +486,8 @@ public sealed partial class MainWindow : FAAppWindow
 
     private void OnClosed(object? sender, EventArgs eventArgs)
     {
+        _championshipChecks.Cancel();
+        _championshipChecks.Dispose();
         AvaloniaLocalization.CultureChanged -= OnCultureChanged;
         _generalSettingsViewModel.NotificationRequested -= OnSystemNotificationRequested;
         _generalSettingsViewModel.LogDirectoryViewRequested -= OnLogDirectoryViewRequested;
