@@ -15,6 +15,8 @@ namespace ZTMZ.PacenoteTool.Codemasters
         public const uint SteamAppId = ProtonGameCatalog.EaWrcSteamId;
         public uint SteamApplicationId => SteamAppId;
 
+        public string ResourceCatalogGameId => ProtonGameCatalog.EaWrc.Id;
+
         public IReadOnlyList<GameResourceLink> ResourceLinks { get; } =
         [
             new("replacement-chinese-pacenotes", "game.resources.replacementChinesePacenotes",
@@ -22,7 +24,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
                 GameResourceKind.Pacenotes,
                 DescriptionKey: "game.resources.wrcReplacementChinesePacenotesDescription"),
             new("chinese-localization", "game.resources.chineseLocalization",
-                new Uri("https://gitee.com/ztmz/ea_wrc_chinese_translation/releases"),
+                new Uri("https://gitee.com/ztmz/eawrc-cn-pak/releases"),
                 GameResourceKind.Localization,
                 DescriptionKey: "game.resources.wrcChineseLocalizationDescription")
         ];

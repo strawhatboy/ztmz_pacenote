@@ -13,7 +13,27 @@ namespace ZTMZ.PacenoteTool.UI.Windows.Game;
 
 public sealed class GameResourceLinksPane : UserControl
 {
+    public GameResourceLinksPane(IGameWithResourceLinks game) : this(game.ResourceLinks)
+    {
+        if (game.ResourceCatalogGameId is null)
+            return;
+        Loaded += RefreshLinks;
+
+        async void RefreshLinks(object? sender, RoutedEventArgs args)
+        {
+            Loaded -= RefreshLinks;
+            var links = await new GameModRepositoryClient().LoadResourcesAsync(game);
+            if (!ReferenceEquals(links, game.ResourceLinks))
+                ShowLinks(links);
+        }
+    }
+
     public GameResourceLinksPane(IReadOnlyList<GameResourceLink> links)
+    {
+        ShowLinks(links);
+    }
+
+    private void ShowLinks(IReadOnlyList<GameResourceLink> links)
     {
         ArgumentNullException.ThrowIfNull(links);
 
@@ -56,7 +76,10 @@ public sealed class GameResourceLinksPane : UserControl
                 FontWeight = FontWeights.SemiBold,
                 TextWrapping = TextWrapping.Wrap
             };
-            label.SetResourceReference(Wpf.Ui.Controls.TextBlock.TextProperty, link.LabelKey);
+            if (link.GetCatalogName(ZTMZ.PacenoteTool.Base.I18NLoader.Instance.CurrentCultureName) is { } name)
+                label.Text = name;
+            else
+                label.SetResourceReference(Wpf.Ui.Controls.TextBlock.TextProperty, link.LabelKey);
             text.Children.Add(label);
 
             if (!string.IsNullOrWhiteSpace(link.DescriptionKey))

@@ -17,6 +17,8 @@ namespace ZTMZ.PacenoteTool.Codemasters
         public bool UseLivePacenotesOnly => false;
         public bool UseImmediateRaceCues => true;
 
+        public string ResourceCatalogGameId => ProtonGameCatalog.DirtRally2.Id;
+
         public IReadOnlyList<GameResourceLink> ResourceLinks { get; } =
         [
             new("chinese-localization", "game.resources.chineseLocalization",

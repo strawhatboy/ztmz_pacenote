@@ -116,7 +116,7 @@ namespace ZTMZ.PacenoteTool.RBR
         public string ModCatalogGameId => "rbr";
 
         public Uri ModRepositoryUri { get; } =
-            new("https://gitee.com/ztmz/game-mods/raw/master/repo.json");
+            GameModRepositoryClient.DefaultRepositoryUri;
 
         public IGameModManager ModManager { get; } = new RBRModManager();
 

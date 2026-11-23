@@ -23,7 +23,7 @@ public sealed class ACRResourceLinksTest
             link.DescriptionKey);
         Assert.Equal(GameResourceKind.Pacenotes, link.Kind);
         Assert.Equal(
-            "https://gitee.com/ztmz/acr_pacenotes/releases/tag/0.0.1",
+            "https://gitee.com/ztmz/acr_pacenotes/releases",
             link.Uri.AbsoluteUri);
     }
 }

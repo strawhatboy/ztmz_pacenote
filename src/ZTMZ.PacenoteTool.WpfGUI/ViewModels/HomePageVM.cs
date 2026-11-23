@@ -804,9 +804,10 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         {
             gameResources.Children.Add(new GameModCatalogPane(game.Game, modGame));
         }
-        if (game.Game is IGameWithResourceLinks { ResourceLinks.Count: > 0 } resourceGame)
+        if (game.Game is IGameWithResourceLinks resourceGame &&
+            (resourceGame.ResourceCatalogGameId is not null || resourceGame.ResourceLinks.Count > 0))
         {
-            var links = new GameResourceLinksPane(resourceGame.ResourceLinks);
+            var links = new GameResourceLinksPane(resourceGame);
             if (gameResources.Children.Count > 0)
                 links.Margin = new System.Windows.Thickness(0, 12, 0, 0);
             gameResources.Children.Add(links);

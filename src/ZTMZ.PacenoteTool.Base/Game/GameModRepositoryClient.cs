@@ -20,6 +20,7 @@ public sealed record GameModCatalogLoadResult(
 public sealed class GameModRepositoryClient
 {
     private const int MaximumCatalogBytes = 1024 * 1024;
+    public static Uri DefaultRepositoryUri { get; } = new("https://gitee.com/ztmz/game-mods/raw/master/repo.json");
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(15) };
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
     private readonly string _cacheRoot;
@@ -34,6 +35,24 @@ public sealed class GameModRepositoryClient
         string gameId,
         CancellationToken cancellationToken)
     {
+        var (mods, cached, error) = await LoadCatalogAsync(repositoryUri, gameId,
+            json => Parse(json, gameId), cancellationToken);
+        return new(mods ?? [], cached, error);
+    }
+
+    public async Task<IReadOnlyList<GameResourceLink>> LoadResourcesAsync(
+        IGameWithResourceLinks game, CancellationToken cancellationToken = default)
+    {
+        if (game.ResourceCatalogGameId is not { } gameId)
+            return game.ResourceLinks;
+        var (links, _, _) = await LoadCatalogAsync(DefaultRepositoryUri, gameId,
+            json => ParseResources(json, gameId, game.ResourceLinks), cancellationToken);
+        return links ?? game.ResourceLinks;
+    }
+
+    private async Task<(T? Data, bool Cached, string? Error)> LoadCatalogAsync<T>(
+        Uri repositoryUri, string gameId, Func<byte[], T> parse, CancellationToken cancellationToken) where T : class
+    {
         ArgumentNullException.ThrowIfNull(repositoryUri);
         ValidateIdentifier(gameId, nameof(gameId));
         var cachePath = Path.Combine(_cacheRoot, gameId + ".json");
@@ -44,7 +63,7 @@ public sealed class GameModRepositoryClient
                 throw new InvalidDataException("The Mod repository must use HTTPS.");
 
             var json = await RepositoryHttpReader.GetBytesAsync(HttpClient, repositoryUri, MaximumCatalogBytes, cancellationToken);
-            var mods = Parse(json, gameId);
+            var data = parse(json);
             try
             {
                 Directory.CreateDirectory(_cacheRoot);
@@ -64,7 +83,7 @@ public sealed class GameModRepositoryClient
             {
                 // A valid online catalog remains usable even if the offline cache cannot be updated.
             }
-            return new GameModCatalogLoadResult(mods, false);
+            return (data, false, null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -76,29 +95,61 @@ public sealed class GameModRepositoryClient
             {
                 if (File.Exists(cachePath))
                 {
-                    return new GameModCatalogLoadResult(
-                        Parse(await File.ReadAllBytesAsync(cachePath, cancellationToken), gameId),
+                    return (
+                        parse(await File.ReadAllBytesAsync(cachePath, cancellationToken)),
                         true,
                         exception.Message);
                 }
             }
             catch (Exception cacheException) when (cacheException is not OperationCanceledException)
             {
-                return new GameModCatalogLoadResult([], false, $"{exception.Message} {cacheException.Message}");
+                return (null, false, $"{exception.Message} {cacheException.Message}");
             }
-            return new GameModCatalogLoadResult([], false, exception.Message);
+            return (null, false, exception.Message);
         }
     }
 
-    public static IReadOnlyList<GameModDefinition> Parse(byte[] json, string gameId)
+    private static GameDto? FindGame(byte[] json, string gameId)
     {
         var repository = JsonSerializer.Deserialize<GameModRepositoryDto>(json, JsonOptions)
                          ?? throw new InvalidDataException("The Mod repository is empty.");
         if (repository.SchemaVersion != 1)
             throw new InvalidDataException($"Unsupported Mod repository schema: {repository.SchemaVersion}.");
 
-        var game = repository.Games.SingleOrDefault(candidate =>
+        return repository.Games.SingleOrDefault(candidate =>
             string.Equals(candidate.Id, gameId, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static IReadOnlyList<GameResourceLink> ParseResources(byte[] json, string gameId,
+        IReadOnlyList<GameResourceLink> defaults)
+    {
+        var resources = FindGame(json, gameId)?.Resources;
+        if (resources is null || resources.Value.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null)
+            return defaults;
+
+        var links = new List<GameResourceLink>();
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var resource in resources.Value.Deserialize<List<GameResourceDto>>(JsonOptions)!)
+        {
+            ValidateIdentifier(resource.Id, "Resource id");
+            if (!ids.Add(resource.Id) || !Uri.TryCreate(resource.Url, UriKind.Absolute, out var uri) ||
+                uri.Scheme != Uri.UriSchemeHttps || string.IsNullOrEmpty(uri.Host))
+                throw new InvalidDataException($"Invalid resource link: {resource.Id}.");
+
+            var existing = defaults.FirstOrDefault(link => string.Equals(link.Id, resource.Id, StringComparison.OrdinalIgnoreCase));
+            if (existing is null && resource.Names.Count == 0)
+                continue; // A newer plug-in may provide a localized label for this ID.
+            var link = existing ?? new GameResourceLink(resource.Id, string.Empty, uri);
+            var names = resource.Names.Count == 0 ? link.Names :
+                new Dictionary<string, string>(resource.Names, StringComparer.OrdinalIgnoreCase);
+            links.Add(link with { Uri = uri, Names = names });
+        }
+        return links;
+    }
+
+    public static IReadOnlyList<GameModDefinition> Parse(byte[] json, string gameId)
+    {
+        var game = FindGame(json, gameId);
         if (game is null)
             return [];
 
@@ -184,6 +235,14 @@ public sealed class GameModRepositoryClient
     {
         public string Id { get; set; } = string.Empty;
         public List<GameModDto> Mods { get; set; } = [];
+        public JsonElement Resources { get; set; }
+    }
+
+    private sealed class GameResourceDto
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
+        public Dictionary<string, string> Names { get; set; } = [];
     }
 
     private sealed class GameModDto

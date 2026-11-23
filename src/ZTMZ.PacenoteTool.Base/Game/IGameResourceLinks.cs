@@ -20,7 +20,12 @@ public sealed record GameResourceLink(
     Uri Uri,
     GameResourceKind Kind = GameResourceKind.General,
     string? DescriptionKey = null,
-    string? ToolTipKey = null);
+    string? ToolTipKey = null)
+{
+    public IReadOnlyDictionary<string, string>? Names { get; init; }
+    public string? GetCatalogName(string culture) =>
+        Names is null ? null : GameModDefinition.GetLocalizedText(Names, culture, Id);
+}
 
 /// <summary>
 /// Optional capability for games that publish documentation, localization, or mod resources.
@@ -28,5 +33,6 @@ public sealed record GameResourceLink(
 /// </summary>
 public interface IGameWithResourceLinks
 {
+    string? ResourceCatalogGameId => null;
     IReadOnlyList<GameResourceLink> ResourceLinks { get; }
 }

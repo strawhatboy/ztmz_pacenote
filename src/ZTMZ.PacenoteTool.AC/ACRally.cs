@@ -47,10 +47,12 @@ public class ACRally : IGame, ISteamGameIdentity, ILocalGameBridgeControl, IGame
         new ACRIntegrationProvider()
     ];
 
+    public string ResourceCatalogGameId => ProtonGameCatalog.Acr.Id;
+
     public IReadOnlyList<GameResourceLink> ResourceLinks { get; } =
     [
         new("replacement-chinese-pacenotes", "game.acr.resources.replacementChinesePacenotes",
-            new Uri("https://gitee.com/ztmz/acr_pacenotes/releases/tag/0.0.1"),
+            new Uri("https://gitee.com/ztmz/acr_pacenotes/releases"),
             GameResourceKind.Pacenotes,
             DescriptionKey: "game.acr.resources.replacementChinesePacenotesDescription")
     ];

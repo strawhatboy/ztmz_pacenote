@@ -16,7 +16,27 @@ namespace ZTMZ.PacenoteTool.Avalonia.Views.GameSettings;
 
 public sealed class GameResourceLinksPane : GameSettingsPane
 {
+    public GameResourceLinksPane(IGameWithResourceLinks game) : this(game.ResourceLinks)
+    {
+        if (game.ResourceCatalogGameId is null)
+            return;
+        AttachedToVisualTree += RefreshLinks;
+
+        async void RefreshLinks(object? sender, VisualTreeAttachmentEventArgs args)
+        {
+            AttachedToVisualTree -= RefreshLinks;
+            var links = await new GameModRepositoryClient().LoadResourcesAsync(game);
+            if (!ReferenceEquals(links, game.ResourceLinks))
+                ShowLinks(links);
+        }
+    }
+
     public GameResourceLinksPane(IReadOnlyList<GameResourceLink> links)
+    {
+        ShowLinks(links);
+    }
+
+    private void ShowLinks(IReadOnlyList<GameResourceLink> links)
     {
         ArgumentNullException.ThrowIfNull(links);
 
@@ -31,7 +51,7 @@ public sealed class GameResourceLinksPane : GameSettingsPane
             text.Children.Add(new TextBlock
             {
                 FontWeight = FontWeight.SemiBold,
-                Text = I18NLoader.Instance[link.LabelKey],
+                Text = link.GetCatalogName(I18NLoader.Instance.CurrentCultureName) ?? I18NLoader.Instance[link.LabelKey],
                 TextWrapping = TextWrapping.Wrap
             });
             if (!string.IsNullOrWhiteSpace(link.DescriptionKey))

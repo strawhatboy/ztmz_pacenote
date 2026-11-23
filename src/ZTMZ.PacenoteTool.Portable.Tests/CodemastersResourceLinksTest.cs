@@ -28,7 +28,7 @@ public sealed class CodemastersResourceLinksTest
             {
                 Assert.Equal("chinese-localization", link.Id);
                 Assert.Equal(GameResourceKind.Localization, link.Kind);
-                Assert.Equal("https://gitee.com/ztmz/ea_wrc_chinese_translation/releases", link.Uri.AbsoluteUri);
+                Assert.Equal("https://gitee.com/ztmz/eawrc-cn-pak/releases", link.Uri.AbsoluteUri);
             });
 
         var dirtRally2 = Assert.IsAssignableFrom<IGameWithResourceLinks>(new DirtRally2());
@@ -39,6 +39,29 @@ public sealed class CodemastersResourceLinksTest
         Assert.Equal(
             "https://gitee.com/ztmz/dr2_-chinese_localization/releases",
             localization.Uri.AbsoluteUri);
+    }
+
+    [Fact]
+    public void CatalogCanRedirectAddAndRemoveCardsWhileOlderCatalogsUseBundledLinks()
+    {
+        var wrc = new WRC();
+        var updated = GameModRepositoryClient.ParseResources("""
+            {"schemaVersion":1,"games":[{"id":"eawrc","resources":[
+              {"id":"guide","url":"https://example.com/guide","names":{"zh-cn":"指南"}},
+              {"id":"chinese-localization","url":"https://example.com/releases"}
+            ]}]}
+            """u8.ToArray(), wrc.ResourceCatalogGameId, wrc.ResourceLinks);
+
+        Assert.Equal(new[] { "guide", "chinese-localization" }, updated.Select(link => link.Id));
+        Assert.Equal("指南", updated[0].GetCatalogName("zh-CN"));
+        Assert.Equal(wrc.ResourceLinks[1] with { Uri = new Uri("https://example.com/releases") }, updated[1]);
+        Assert.Same(wrc.ResourceLinks, GameModRepositoryClient.ParseResources(
+            """{"schemaVersion":1,"games":[{"id":"eawrc","mods":[]}]}"""u8.ToArray(), "eawrc", wrc.ResourceLinks));
+        Assert.Empty(GameModRepositoryClient.ParseResources(
+            """{"schemaVersion":1,"games":[{"id":"eawrc","resources":[]}]}"""u8.ToArray(), "eawrc", wrc.ResourceLinks));
+        Assert.Throws<InvalidDataException>(() => GameModRepositoryClient.ParseResources(
+            """{"schemaVersion":1,"games":[{"id":"eawrc","resources":[{"id":"guide","url":"file:///guide"}]}]}"""u8.ToArray(),
+            "eawrc", wrc.ResourceLinks));
     }
 
     [Fact]
