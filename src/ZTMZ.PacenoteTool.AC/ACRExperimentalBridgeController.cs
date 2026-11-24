@@ -154,11 +154,11 @@ internal static class ACRExperimentalBridgeController
 
     private static async Task<ACRExperimentalBridgeResult> ValidateCompatibilityAsync(Process process, string manifestPath)
     {
-        ACRExperimentalBridgeManifest? manifest;
+        ACRBridgeManifest? manifest;
         try
         {
             await using var manifestStream = File.OpenRead(manifestPath);
-            manifest = await JsonSerializer.DeserializeAsync<ACRExperimentalBridgeManifest>(manifestStream, ManifestJsonOptions);
+            manifest = await JsonSerializer.DeserializeAsync<ACRBridgeManifest>(manifestStream, ManifestJsonOptions);
         }
         catch (Exception exception)
         {
@@ -187,8 +187,7 @@ internal static class ACRExperimentalBridgeController
             var executableHashTask = CalculateSha256Async(executablePath);
             var fmodHashTask = CalculateSha256Async(fmodPath);
             await Task.WhenAll(executableHashTask, fmodHashTask);
-            if (!string.Equals(await executableHashTask, manifest.AcrExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(await fmodHashTask, manifest.FmodStudioSha256, StringComparison.OrdinalIgnoreCase))
+            if (!manifest.Matches(await executableHashTask, await fmodHashTask))
             {
                 return new ACRExperimentalBridgeResult(false,
                     I18NLoader.Instance["game.acr.experimental.unverifiedBuild"],
@@ -253,12 +252,6 @@ internal static class ACRExperimentalBridgeController
             Path.Combine(directoryPath, ManifestFileName));
     }
 
-    private sealed class ACRExperimentalBridgeManifest
-    {
-        public int SchemaVersion { get; init; }
-        public string AcrExecutableSha256 { get; init; } = string.Empty;
-        public string FmodStudioSha256 { get; init; } = string.Empty;
-    }
 }
 
 internal static class ProcessStartInfoExtensions

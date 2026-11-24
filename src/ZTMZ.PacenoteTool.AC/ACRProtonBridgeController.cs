@@ -201,8 +201,7 @@ internal static class ACRProtonBridgeController
             var executableHash = CalculateSha256Async(context.ExecutablePath);
             var fmodHash = CalculateSha256Async(fmodPath);
             await Task.WhenAll(executableHash, fmodHash).ConfigureAwait(false);
-            if (!string.Equals(await executableHash, manifest.AcrExecutableSha256, StringComparison.OrdinalIgnoreCase) ||
-                !string.Equals(await fmodHash, manifest.FmodStudioSha256, StringComparison.OrdinalIgnoreCase))
+            if (!manifest.Matches(await executableHash, await fmodHash))
             {
                 return new ACRExperimentalBridgeResult(false,
                     ZTMZ.PacenoteTool.Base.I18NLoader.Instance["game.acr.experimental.unverifiedBuild"],
@@ -234,12 +233,6 @@ internal static class ACRProtonBridgeController
             Path.Combine(bridgeDirectory, ManifestFileName));
     }
 
-    private sealed class ACRBridgeManifest
-    {
-        public int SchemaVersion { get; init; }
-        public string AcrExecutableSha256 { get; init; } = string.Empty;
-        public string FmodStudioSha256 { get; init; } = string.Empty;
-    }
 }
 
 internal sealed record ACRProtonProcessContext(ProtonGameProcess Session, string ExecutablePath)

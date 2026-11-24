@@ -1,20 +1,19 @@
 v2.99.99.57-3.0-rc29
 
-* Startup and dashboard diagnostics
-  - WPF checks the data folder, settings, installed files and runtimes before startup, with explanations and recovery options when a problem is found.
-  - Provides a local diagnostic report if startup fails or takes too long. Damaged settings can be backed up before resetting.
-  - Missing, inaccessible or damaged in-game dashboard components show the affected file and recovery guidance, with diagnostics available to copy in both desktop versions. Pacenote playback remains available.
+* Championships and game resources
+  - Browse calendars, standings and round results by year, season and class. Search by EA ID or highlight your own results. Subscribe to a championship to see a red dot on the Championships tab when it has updates.
+  - Game mod cards show progress, results and a cancel button. Resource links for EA SPORTS WRC, DiRT Rally 2.0 and Assetto Corsa Rally refresh from the online catalog. The EA WRC Chinese localization and ACR Chinese pacenote links open their release lists.
 
-* Pacenote playback
-  - Fixes the BeamNG.drive bridge stopping after switching tracks and needing the mod toggled off and on. Update the bridge to 1.1.12 in the game settings and restart BeamNG once.
-  - Fixes the ACR stage welcome playing alongside the countdown on supported Windows builds. It now plays on entering the stage without repeating when restarting the current time trial.
+* Game support and dashboards
+  - Fixes the BeamNG.drive bridge stopping after a track change. Update the bridge to 1.1.12 in the game settings and restart BeamNG once.
+  - On supported Windows builds of ACR, the welcome plays on stage entry without overlapping the countdown or repeating when you restart the current time trial.
+  - On Linux, Proton supports live pacenotes for WRC 7, WRC 9, WRC Generations and ACR, plus additional telemetry for supported DiRT Rally 2.0 builds.
+  - Fixes the Windows HUD occasionally missing the first stage in EA SPORTS WRC. Closing Preview fits the HUD to the game window. Web dashboards recover stage information when opened or refreshed mid-stage and stay connected when widgets change.
 
-* Voice packages and game mods
-  - Fixes sound file counts showing zero and preview buttons disappearing when sound preloading is enabled, in both WPF and Avalonia.
-  - Game mods now have individual cards showing operation progress, cancellation and results beside the affected mod in both desktop versions.
-
-* Playback volume
-  - Uses a consistent −60 to +24 dB scale in both desktop versions, with a 0 dB reset. Existing playback levels and mute settings are preserved when upgrading.
+* Playback, updates and diagnostics
+  - Both desktop apps support −60 to +24 dB volume adjustment and a one-click reset to 0 dB. Upgrades preserve your volume and mute settings. Sound preloading no longer hides preview buttons or makes voice packages show zero files.
+  - WPF adds a Check for updates button that works with automatic updates turned off. App, voice package, championship and game mod catalog checks retry temporary network failures.
+  - WPF checks the data folder, settings, installed files and runtimes at startup. A local report helps diagnose failed or slow starts, and damaged settings can be backed up before resetting. Both desktop apps identify faulty dashboard components with file locations, recovery steps and diagnostics you can copy while pacenote playback continues.
 
 v2.99.99.56-3.0-rc28
 

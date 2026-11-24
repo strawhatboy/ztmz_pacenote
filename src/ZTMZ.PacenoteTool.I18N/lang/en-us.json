@@ -604,8 +604,8 @@
       "portDenied": "The system denied access to the telemetry port for {0} ({1}). Choose an available port in game settings, then check setup again.",
       "unknown": "ZTMZ could not verify setup for {0}. Check its game settings and application log, then try again.",
       "configure": "Configure",
-      "configureOnExit": "Configure after game exits",
-      "deferExplanation": "The game is running. If you confirm, ZTMZ will wait until you exit the game normally before changing its settings. Keep ZTMZ open, then relaunch the game after setup completes.",
+      "configureOnExit": "Wait for game to exit",
+      "deferExplanation": "Click “Wait for game to exit” and leave ZTMZ open. Then return to the game and quit from its menu.\nOnce the game closes, ZTMZ will apply the settings automatically. Launch the game again when ZTMZ confirms setup is complete.",
       "closeFirst": "Close the game before changing its settings, then check setup again.",
       "configured": "Setup completed and configuration checks passed. Launch the game again to use the new settings."
     },
