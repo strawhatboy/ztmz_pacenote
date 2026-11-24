@@ -54,6 +54,7 @@ namespace ZTMZ.PacenoteTool.UI.Windows
         };
 
         private volatile bool _timeToShowTelemetry = false;
+        private volatile bool _logFirstStageFrame;
         private readonly object _nativeOverlayStatusLock = new();
         private NativeOverlayStatus _nativeOverlayStatus = new(NativeOverlayState.Unavailable, false);
 
@@ -1001,6 +1002,7 @@ namespace ZTMZ.PacenoteTool.UI.Windows
             _hudShowInSeparateWindow = false;
             if (_window != null && TryGetGameWindowHandle(out var gameWindowHandle)) {
                 _window.ParentWindowHandle = gameWindowHandle;
+                _window.FitTo(gameWindowHandle, _window.AttachToClientArea);
             } else {
                 _logger.Warn("Unable to restore the game window as the overlay parent.");
                 UninitializeOverlay();
@@ -1075,6 +1077,7 @@ namespace ZTMZ.PacenoteTool.UI.Windows
                 }
 
                 _nativeOverlayStatus = status;
+                _logFirstStageFrame = status.State == NativeOverlayState.Active;
                 handler = OnNativeOverlayStatusChanged;
             }
 
@@ -1182,11 +1185,11 @@ namespace ZTMZ.PacenoteTool.UI.Windows
                 var mainWindow = gameProcess.MainWindowHandle;
                 var targetWindow = GameOverlayWindowTargetPolicy.SelectTarget(
                     foregroundWindow,
-                    IsWindowOwnedByProcess(foregroundWindow, processId),
+                    IsUsableGameWindow(foregroundWindow, processId),
                     mainWindow,
-                    IsWindowOwnedByProcess(mainWindow, processId),
+                    IsUsableGameWindow(mainWindow, processId),
                     _lastKnownGameWindowHandle,
-                    IsWindowOwnedByProcess(_lastKnownGameWindowHandle, processId));
+                    IsUsableGameWindow(_lastKnownGameWindowHandle, processId));
 
                 if (targetWindow == IntPtr.Zero) {
                     return false;
@@ -1239,12 +1242,14 @@ namespace ZTMZ.PacenoteTool.UI.Windows
             }
         }
 
-        private static bool IsWindowOwnedByProcess(IntPtr windowHandle, int processId)
+        private static bool IsUsableGameWindow(IntPtr windowHandle, int processId)
         {
             return windowHandle != IntPtr.Zero
                 && processId > 0
-                && WindowHelper.IsWindow(windowHandle)
-                && WindowHelper.GetProcessIdFromWindow(windowHandle) == processId;
+                && WindowHelper.IsWindowVisible(windowHandle)
+                && WindowHelper.GetProcessIdFromWindow(windowHandle) == processId
+                && WindowHelper.GetWindowClientBounds(windowHandle, out var bounds)
+                && bounds.Right > bounds.Left && bounds.Bottom > bounds.Top;
         }
 
         private void _window_SetupGraphics(object sender, SetupGraphicsEventArgs e) {
@@ -1335,6 +1340,7 @@ namespace ZTMZ.PacenoteTool.UI.Windows
                 DashboardScriptArguments.NativeStaticLayerGraphics = null;
 
                 var renderNativeHud = Config.Instance.UI_ShowHud || _hudShowInSeparateWindow;
+                int drawnDashboards = 0;
                 if (TimeToShowTelemetry || _hudShowInSeparateWindow) {
                     for (var i = 0; i < Dashboards.Count; i++) {
                         var dashboard = Dashboards[i];
@@ -1362,6 +1368,7 @@ namespace ZTMZ.PacenoteTool.UI.Windows
                         if (renderNativeHud && DashboardLoaded[i]) {
                             try {
                                 RenderNativeDashboard(i, dashboard, gfx);
+                                drawnDashboards++;
                             } catch (Exception ex) {
                                 // log error for the first time for this dashboard
                                 if (!DashboardErrorEncountered[i]) {
@@ -1373,6 +1380,26 @@ namespace ZTMZ.PacenoteTool.UI.Windows
                     }
                 }
 
+                if (_logFirstStageFrame && sender is StickyWindow window)
+                {
+                    _logFirstStageFrame = false;
+                    var hud = window.Handle;
+                    var game = window.ParentWindowHandle;
+                    bool aboveGame = false;
+                    for (var next = WindowHelper.GetPreviousWindow(game); next != IntPtr.Zero;
+                         next = WindowHelper.GetPreviousWindow(next))
+                    {
+                        if (next == hud)
+                        {
+                            aboveGame = true;
+                            break;
+                        }
+                    }
+                    WindowHelper.GetWindowBounds(hud, out var bounds);
+                    _logger.Info($"First stage HUD draw: dashboards={drawnDashboards}, surface={gfx.Width}x{gfx.Height}, " +
+                        $"bounds=({bounds.Left},{bounds.Top},{bounds.Right},{bounds.Bottom}), visible={WindowHelper.IsWindowVisible(hud)}, " +
+                        $"aboveGame={aboveGame}, game={game:X}, foreground={WindowHelper.GetForegroundWindow():X}.");
+                }
             }
         }
 
