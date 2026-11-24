@@ -11,9 +11,10 @@ using Microsoft.Data.Sqlite;
 
 namespace ZTMZ.PacenoteTool.Base.Script;
 
+#nullable enable annotations
 public class ScriptResourcePacenote {
     public int id;
-    public string description;
+    public string? description;
     public int type;
     public int complexity;
 
@@ -21,7 +22,7 @@ public class ScriptResourcePacenote {
 
 public class ScriptResourceComplexity {
     public int id;
-    public string name;
+    public string? name;
 }
 
 public enum ScriptResourceComplexities {
@@ -33,7 +34,7 @@ public enum ScriptResourceComplexities {
 
 public class ScriptResourceType {
     public int id;
-    public string name;
+    public string? name;
 }
 
 public enum ScriptResourceTypes {
@@ -57,15 +58,15 @@ public enum ScriptResourceTypes {
 
 public class ScriptResourceFilenames {
     public int id;
-    public string filename;
+    public string? filename;
     public bool is_primary;
 }
 
 public class ScriptResourcePacenoteLocalization {
     public int pacenote_id;
-    public string locale;
-    public string display_name;
-    public string description;
+    public string? locale;
+    public string? display_name;
+    public string? description;
 }
 
 public class ScriptResourceFallbacks {
@@ -79,6 +80,7 @@ public class ScriptResourceReverseCorners {
     public int replacement_id;
 }
 
+#nullable restore annotations
 public class ScriptResourcePacenoteView {
     
 }

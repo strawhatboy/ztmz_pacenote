@@ -13,6 +13,8 @@ namespace ZTMZ.PacenoteTool.Base;
 
 public static class RepositoryHttpReader
 {
+    private const int MaxAttempts = 5;
+    private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private static readonly HttpClient Tls12Client = new(new HttpClientHandler
     {
         SslProtocols = SslProtocols.Tls12
@@ -48,11 +50,13 @@ public static class RepositoryHttpReader
                 response.EnsureSuccessStatusCode();
                 return await read(response.Content, deadline.Token).ConfigureAwait(false);
             }
-            catch (Exception error) when (attempt < 3 && !deadline.IsCancellationRequested &&
+            catch (Exception error) when (attempt < MaxAttempts && !deadline.IsCancellationRequested &&
                 delay <= TimeSpan.FromSeconds(10) && IsTransient(error))
             {
                 if (IsHandshakeReset(error) && IsOfficialGiteeRequest(uri))
                     transport = tls12Client;
+                Logger.Info("Repository request to {Host} failed ({Reason}). Starting attempt {Attempt}/{MaxAttempts} after {DelayMs} ms.",
+                    uri.Host, error.GetBaseException().Message, attempt + 1, MaxAttempts, delay.TotalMilliseconds);
             }
             await Task.Delay(delay, deadline.Token).ConfigureAwait(false);
         }
@@ -98,6 +102,8 @@ public static class RepositoryHttpReader
         (uri.AbsolutePath is "/ztmz/ztmz_audio_pkgs/raw/master/repo.json" or
             "/ztmz/game-mods/raw/master/repo.json" or "/ztmz/fonts/raw/master/repo.json" or
             "/ztmz/ztmz_pacenote/raw/master/autoupdate.json" or "/ztmz/ztmz_pacenote/raw/master/autoupdate_beta.json" ||
+         uri.AbsolutePath.StartsWith("/ztmz/avalonia_release/raw/master/", StringComparison.Ordinal) ||
+         uri.AbsolutePath.StartsWith("/ztmz/avalonia_release/releases/download/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/ztmz/ztmz_championship/raw/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/api/v5/repos/ztmz/ztmz_championship/", StringComparison.Ordinal));
 }

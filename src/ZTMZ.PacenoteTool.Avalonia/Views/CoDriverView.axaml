@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:dataGrid="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.DataGrid"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.CoDriverView">
@@ -7,8 +8,8 @@
     <Grid Margin="42,28,42,40" HorizontalAlignment="Stretch">
       <StackPanel IsVisible="{Binding IsVoicePackageListVisible}" Spacing="8">
         <StackPanel Spacing="4">
-          <TextBlock Text="{DynamicResource tabs.voices}" FontSize="28" FontWeight="SemiBold" />
-          <TextBlock Text="{Binding CoDriverPackageSummary}"
+          <TextBlock Text="{DynamicResource tabs.voices}" FontSize="{DynamicResource AppTitleFontSize}" FontWeight="SemiBold" />
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding CoDriverPackageSummary}"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
 
@@ -19,7 +20,7 @@
             <StackPanel Grid.Column="1" Spacing="2">
               <TextBlock Text="{DynamicResource settings.subsection.voicePackage}" />
               <TextBlock Text="{DynamicResource settings.subsection.tooltip.voicePackage}"
-                         FontSize="{DynamicResource AppSmallFontSize}"
+                         FontSize="{DynamicResource AppSettingDescriptionFontSize}"
                          TextWrapping="Wrap"
                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
@@ -32,7 +33,7 @@
             <StackPanel Grid.Column="1" Spacing="2">
               <TextBlock Text="{DynamicResource settings.importAudioPackage}" />
               <TextBlock Text="{DynamicResource settings.tooltip.importAudioPackage}"
-                         FontSize="{DynamicResource AppSmallFontSize}"
+                         FontSize="{DynamicResource AppSettingDescriptionFontSize}"
                          TextWrapping="Wrap"
                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
@@ -40,14 +41,15 @@
         </Button>
 
         <Grid Margin="0,14,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <TextBlock Text="{DynamicResource tabs.voices}" FontSize="18" FontWeight="SemiBold" />
+          <TextBlock Text="{DynamicResource tabs.voices}" FontSize="{DynamicResource AppSectionFontSize}" FontWeight="SemiBold" />
           <Button Grid.Column="1" Command="{Binding RefreshVoicePackagesCommand}"
-                  ToolTip.Tip="{DynamicResource misc.update}">
-            <materialIcons:MaterialIcon Kind="Refresh" Width="17" Height="17" />
-          </Button>
+                  IsEnabled="{Binding !IsVoicePackageCatalogLoading}" Content="{DynamicResource voiceCatalog.refresh}" />
         </Grid>
         <ProgressBar IsVisible="{Binding IsVoicePackageCatalogLoading}" IsIndeterminate="True" Height="3" />
-        <TextBlock Text="{Binding VoiceCatalogError}" TextWrapping="Wrap" Foreground="{DynamicResource SystemFillColorCautionBrush}" />
+        <StackPanel IsVisible="{Binding VoiceCatalogError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}" Spacing="3" Margin="0,4">
+          <TextBlock Text="{DynamicResource voiceCatalog.failureTitle}" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding VoiceCatalogError}" TextWrapping="Wrap" />
+        </StackPanel>
         <ItemsControl ItemsSource="{Binding VoicePackages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
@@ -62,38 +64,38 @@
                       <TextBlock Text="{Binding GenderSymbol}" Foreground="{Binding GenderBrush}"
                                  FontSize="26" VerticalAlignment="Center" HorizontalAlignment="Center" />
                       <StackPanel Grid.Column="1" Spacing="3">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
+                        <WrapPanel ItemSpacing="8" LineSpacing="3">
                           <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                           <Ellipse Width="8" Height="8" Fill="#D13438" IsVisible="{Binding NeedsUpdate}"
                                    ToolTip.Tip="{DynamicResource voiceStartup.review}" />
-                          <TextBlock Text="{Binding Language}"
+                          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Language}"
                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                          <TextBlock Text="{Binding Version}"
+                          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Version}"
                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                          <TextBlock Text="{Binding OriginalVersion}"
+                          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding OriginalVersion}"
                                      IsVisible="{Binding NeedsUpdate}"
                                      TextDecorations="Strikethrough"
                                      Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                          <Border Padding="5,1" BorderThickness="1" CornerRadius="3"
-                                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-                            <TextBlock Text="{Binding IntegritySimple, StringFormat={}{0:P0}}"
-                                       ToolTip.Tip="{DynamicResource integrityLevel.simple}"
-                                       FontSize="{DynamicResource AppSmallFontSize}" />
+                          <Border Padding="5,1" CornerRadius="3" Background="{Binding SimpleCoverageBrush}">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.simple}" />
+                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{Binding IntegritySimple, StringFormat={}{0:P0}}" />
+                            </StackPanel>
                           </Border>
-                          <Border Padding="5,1" BorderThickness="1" CornerRadius="3"
-                                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-                            <TextBlock Text="{Binding IntegrityNormal, StringFormat={}{0:P0}}"
-                                       ToolTip.Tip="{DynamicResource integrityLevel.normal}"
-                                       FontSize="{DynamicResource AppSmallFontSize}" />
+                          <Border Padding="5,1" CornerRadius="3" Background="{Binding NormalCoverageBrush}">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.normal}" />
+                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{Binding IntegrityNormal, StringFormat={}{0:P0}}" />
+                            </StackPanel>
                           </Border>
-                          <Border Padding="5,1" BorderThickness="1" CornerRadius="3"
-                                  BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
-                            <TextBlock Text="{Binding IntegrityComplex, StringFormat={}{0:P0}}"
-                                       ToolTip.Tip="{DynamicResource integrityLevel.complex}"
-                                       FontSize="{DynamicResource AppSmallFontSize}" />
+                          <Border Padding="5,1" CornerRadius="3" Background="{Binding ComplexCoverageBrush}">
+                            <StackPanel Orientation="Horizontal" Spacing="3">
+                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.complex}" />
+                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{Binding IntegrityComplex, StringFormat={}{0:P0}}" />
+                            </StackPanel>
                           </Border>
-                        </StackPanel>
-                        <TextBlock Text="{Binding Description}" MaxLines="2" TextWrapping="Wrap"
+                        </WrapPanel>
+                        <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Description}" MaxLines="2" TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                       </StackPanel>
                     </Grid>
@@ -102,7 +104,7 @@
                               Margin="0,0,12,0" VerticalAlignment="Center">
                     <ProgressBar Width="72" Height="4" Maximum="1"
                                  IsVisible="{Binding IsDownloading}" Value="{Binding DownloadProgress}" />
-                    <Button Width="116" IsVisible="{Binding NeedsDownload}"
+                    <Button Width="116" Classes="accent" IsVisible="{Binding NeedsDownload}"
                             Command="{Binding $parent[UserControl].DataContext.UpdateVoicePackageCommand}"
                             CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
@@ -114,8 +116,8 @@
                             Command="{Binding $parent[UserControl].DataContext.UpdateVoicePackageCommand}"
                             CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
-                        <materialIcons:MaterialIcon Kind="Refresh" Width="16" Height="16" />
-                        <TextBlock Text="{DynamicResource misc.update}" />
+                          <materialIcons:MaterialIcon Kind="Refresh" Width="16" Height="16" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
+                          <TextBlock Text="{DynamicResource misc.update}" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
                       </StackPanel>
                     </Button>
                     <Button Width="116" IsVisible="{Binding CanExport}" Click="OnExportVoicePackageClick"
@@ -136,67 +138,67 @@
       <StackPanel IsVisible="{Binding IsVoiceSettingsOpen}" Spacing="3">
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.playStartAndEndSound}" /><TextBlock Text="{DynamicResource settings.tooltip.playStartAndEndSound}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.playStartAndEndSound}" /><TextBlock Text="{DynamicResource settings.tooltip.playStartAndEndSound}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
             <ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.PlayStartAndEndSound, Mode=TwoWay}" OnContent="" OffContent="" />
           </Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.playGoSound}" /><TextBlock Text="{DynamicResource settings.tooltip.playGoSound}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.playGoSound}" /><TextBlock Text="{DynamicResource settings.tooltip.playGoSound}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
             <ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.PlayGoSound, Mode=TwoWay}" OnContent="" OffContent="" />
           </Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
           <Grid ColumnDefinitions="*,56,160" ColumnSpacing="12">
-            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.pacenoteDropoutPercentage}" /><TextBlock Text="{DynamicResource settings.tooltip.pacenoteDropoutPercentage}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.pacenoteDropoutPercentage}" /><TextBlock Text="{DynamicResource settings.tooltip.pacenoteDropoutPercentage}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
             <TextBlock Grid.Column="1" Text="{Binding VoiceSettings.PacenoteDropoutPercentage, StringFormat={}{0}%}" VerticalAlignment="Center" />
             <Slider Grid.Column="2" Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding VoiceSettings.PacenoteDropoutPercentage, Mode=TwoWay}" VerticalAlignment="Center" />
           </Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.removeIntoAndOnto}" /><TextBlock Text="{DynamicResource settings.tooltip.removeIntoAndOnto}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.removeIntoAndOnto}" /><TextBlock Text="{DynamicResource settings.tooltip.removeIntoAndOnto}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
             <ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.RemoveIntoAndOnto, Mode=TwoWay}" OnContent="" OffContent="" />
           </Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.useReversePacenote}" /><TextBlock Text="{DynamicResource settings.tooltip.useReversePacenote}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.useReversePacenote}" /><TextBlock Text="{DynamicResource settings.tooltip.useReversePacenote}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
             <ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.UseReversePacenote, Mode=TwoWay}" OnContent="" OffContent="" />
           </Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
           <Grid ColumnDefinitions="*,160" ColumnSpacing="16">
-            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.playCollisionSound}" /><TextBlock Text="{DynamicResource settings.tooltip.playCollisionSound}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.playCollisionSound}" /><TextBlock Text="{DynamicResource settings.tooltip.playCollisionSound}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel>
             <ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.PlayCollisionSound, Mode=TwoWay}" OnContent="" OffContent="" />
           </Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.collision_slight}" /><TextBlock Text="{DynamicResource settings.tooltip.collision_slight}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding VoiceSettings.CollisionSpeedChangeThresholdSlight, Mode=TwoWay}" /></Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.collision_slight}" /><TextBlock Text="{DynamicResource settings.tooltip.collision_slight}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding VoiceSettings.CollisionSpeedChangeThresholdSlight, Mode=TwoWay}" /></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.collision_medium}" /><TextBlock Text="{DynamicResource settings.tooltip.collision_medium}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding VoiceSettings.CollisionSpeedChangeThresholdMedium, Mode=TwoWay}" /></Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.collision_medium}" /><TextBlock Text="{DynamicResource settings.tooltip.collision_medium}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding VoiceSettings.CollisionSpeedChangeThresholdMedium, Mode=TwoWay}" /></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.collision_severe}" /><TextBlock Text="{DynamicResource settings.tooltip.collision_severe}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding VoiceSettings.CollisionSpeedChangeThresholdSevere, Mode=TwoWay}" /></Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.collision_severe}" /><TextBlock Text="{DynamicResource settings.tooltip.collision_severe}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><NumericUpDown Grid.Column="1" Value="{Binding VoiceSettings.CollisionSpeedChangeThresholdSevere, Mode=TwoWay}" /></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.useDefaultSoundPackageByDefault}" /><TextBlock Text="{DynamicResource settings.tooltip.useDefaultSoundPackageByDefault}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.UseDefaultSoundPackageByDefault, Mode=TwoWay}" OnContent="" OffContent="" /></Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.useDefaultSoundPackageByDefault}" /><TextBlock Text="{DynamicResource settings.tooltip.useDefaultSoundPackageByDefault}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.UseDefaultSoundPackageByDefault, Mode=TwoWay}" OnContent="" OffContent="" /></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.useDefaultSoundPackageForFallback}" /><TextBlock Text="{DynamicResource settings.tooltip.useDefaultSoundPackageForFallback}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.UseDefaultSoundPackageForFallback, Mode=TwoWay}" OnContent="" OffContent="" /></Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.useDefaultSoundPackageForFallback}" /><TextBlock Text="{DynamicResource settings.tooltip.useDefaultSoundPackageForFallback}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.UseDefaultSoundPackageForFallback, Mode=TwoWay}" OnContent="" OffContent="" /></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.preloadSounds}" /><TextBlock Text="{DynamicResource settings.tooltip.preloadSounds}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.PreloadSounds, Mode=TwoWay}" OnContent="" OffContent="" /></Grid>
+          <Grid ColumnDefinitions="*,160" ColumnSpacing="16"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.preloadSounds}" /><TextBlock Text="{DynamicResource settings.tooltip.preloadSounds}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><ToggleSwitch Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding VoiceSettings.PreloadSounds, Mode=TwoWay}" OnContent="" OffContent="" /></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,300,40" ColumnSpacing="10"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.additionalCoDriverPackagesSearchPath}" /><TextBlock Text="{DynamicResource settings.tooltip.additionalCoDriverPackagesSearchPath}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><TextBox Grid.Column="1" Text="{Binding VoiceSettings.AdditionalCoDriverPackagesSearchPath, Mode=TwoWay}" /><Button Grid.Column="2" Click="OnPickAdditionalCoDriverDirectoryClick"><materialIcons:MaterialIcon Kind="FolderOpen" Width="17" Height="17" /></Button></Grid>
+          <Grid ColumnDefinitions="*,300,40" ColumnSpacing="10"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.additionalCoDriverPackagesSearchPath}" /><TextBlock Text="{DynamicResource settings.tooltip.additionalCoDriverPackagesSearchPath}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><TextBox Grid.Column="1" Text="{Binding VoiceSettings.AdditionalCoDriverPackagesSearchPath, Mode=TwoWay}" /><Button Grid.Column="2" Click="OnPickAdditionalCoDriverDirectoryClick"><materialIcons:MaterialIcon Kind="FolderOpen" Width="17" Height="17" /></Button></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,300,40" ColumnSpacing="10"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.additionalPacenotesDefinitionSearchPath}" /><TextBlock Text="{DynamicResource settings.tooltip.additionalPacenotesDefinitionSearchPath}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><TextBox Grid.Column="1" Text="{Binding VoiceSettings.AdditionalPacenotesDefinitionSearchPath, Mode=TwoWay}" /><Button Grid.Column="2" Click="OnPickAdditionalPacenotesDirectoryClick"><materialIcons:MaterialIcon Kind="FolderOpen" Width="17" Height="17" /></Button></Grid>
+          <Grid ColumnDefinitions="*,300,40" ColumnSpacing="10"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.additionalPacenotesDefinitionSearchPath}" /><TextBlock Text="{DynamicResource settings.tooltip.additionalPacenotesDefinitionSearchPath}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><TextBox Grid.Column="1" Text="{Binding VoiceSettings.AdditionalPacenotesDefinitionSearchPath, Mode=TwoWay}" /><Button Grid.Column="2" Click="OnPickAdditionalPacenotesDirectoryClick"><materialIcons:MaterialIcon Kind="FolderOpen" Width="17" Height="17" /></Button></Grid>
         </Border>
         <Border Classes="search-setting" Padding="16" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="4">
-          <Grid ColumnDefinitions="*,300,40" ColumnSpacing="10"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.customPacenoteDatabasePath}" /><TextBlock Text="{DynamicResource settings.tooltip.customPacenoteDatabasePath}" FontSize="{DynamicResource AppSmallFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><TextBox Grid.Column="1" Text="{Binding VoiceSettings.CustomPacenoteDatabasePath, Mode=TwoWay}" /><Button Grid.Column="2" Click="OnPickCustomPacenoteDatabaseClick"><materialIcons:MaterialIcon Kind="File" Width="17" Height="17" /></Button></Grid>
+          <Grid ColumnDefinitions="*,300,40" ColumnSpacing="10"><StackPanel Spacing="3"><TextBlock Text="{DynamicResource settings.customPacenoteDatabasePath}" /><TextBlock Text="{DynamicResource settings.tooltip.customPacenoteDatabasePath}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></StackPanel><TextBox Grid.Column="1" Text="{Binding VoiceSettings.CustomPacenoteDatabasePath, Mode=TwoWay}" /><Button Grid.Column="2" Click="OnPickCustomPacenoteDatabaseClick"><materialIcons:MaterialIcon Kind="File" Width="17" Height="17" /></Button></Grid>
         </Border>
       </StackPanel>
 

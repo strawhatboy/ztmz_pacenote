@@ -5,7 +5,7 @@
       "title": "WRC 9 实时路书",
       "enable": "启用实验性实时路书桥接",
       "disabled": "实时路书桥接控制已关闭",
-      "privilegeWarning": "Windows 下请以相同权限运行梓墨和游戏；Linux 下请以同一普通用户运行梓墨和 Steam。",
+      "privilegeWarning": "Windows 下请以相同权限运行 ZTMZ 和游戏。Linux 下请使用同一普通用户账户运行 ZTMZ 和 Steam。",
       "limitations": "实验性支持已验证的 Steam 版本单人模式，保留游戏原声。支持基础车辆遥测和实时路书，部分方向提示及高级遥测尚未映射。",
       "inject": "连接实时路书",
       "warning": "此实验功能会向 WRC 9 注入 DLL，可能影响游戏稳定性。请在离线模式使用；退出游戏后才会卸载。是否继续？",

@@ -133,6 +133,7 @@ internal sealed class AvaloniaAppearanceService
         application.Resources["AppSmallFontSize"] = 11d * scale;
         application.Resources["AppSettingDescriptionFontSize"] = 12d * scale;
         application.Resources["AppBodyStrongFontSize"] = 15d * scale;
+        application.Resources["AppSectionFontSize"] = 18d * scale;
         application.Resources["AppTitleFontSize"] = 28d * scale;
     }
 
@@ -150,10 +151,12 @@ internal sealed class AvaloniaAppearanceService
             var key = new Uri($"fonts:ztmz-suggested-{Uri.EscapeDataString(font.Id)}", UriKind.Absolute);
             var collection = new RuntimeFontCollection(key);
             using var stream = File.OpenRead(fontPath);
-            if (!collection.TryAddGlyphTypeface(stream, out _))
+            if (!collection.TryAddGlyphTypeface(stream, out var face))
             {
                 return false;
             }
+
+            collection.RegisterVariableWeights(face, fontPath);
 
             if (!collection.TryGetGlyphTypeface(
                     font.FamilyName,
@@ -193,5 +196,32 @@ internal sealed class AvaloniaAppearanceService
     private sealed class RuntimeFontCollection(Uri key) : FontCollectionBase
     {
         public override Uri Key { get; } = key;
+
+        public void RegisterVariableWeights(GlyphTypeface face, string fontPath)
+        {
+            var weightTag = new OpenTypeTag('w', 'g', 'h', 't');
+            foreach (var axis in face.VariationAxes)
+            {
+                if (axis.Tag != weightTag)
+                    continue;
+
+                // Skia in Avalonia 12.2 still draws the default outlines of variation clones.
+                // Register actual font data for the weights used by the UI and its theme.
+                // Keep native-owned font data alive through all three weight conversions.
+                using var blob = HarfBuzzSharp.Blob.FromFile(fontPath);
+                if (blob.Length == 0)
+                    throw new IOException($"Could not read font file '{fontPath}'.");
+                using var source = new HarfBuzzSharp.Face(blob, 0);
+                foreach (var weight in new[] { 400, 600, 700 })
+                {
+                    if (weight < axis.MinimumValue || weight > axis.MaximumValue || weight == axis.DefaultValue)
+                        continue;
+
+                    using var instance = VariableFontWeight.Create(source, weight);
+                    if (!TryAddGlyphTypeface(instance, out _))
+                        throw new InvalidDataException($"Could not register font weight {weight} for {face.FamilyName}.");
+                }
+            }
+        }
     }
 }

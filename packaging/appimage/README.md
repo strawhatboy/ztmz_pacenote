@@ -7,6 +7,11 @@ Steam Proton games without a host lifecycle relay.
 
 ## Build
 
+For a NativeAOT release, run `bash build/package-avalonia-nativeaot.sh` with
+7-Zip, curl and appimagetool on PATH. The script verifies the bundled co-driver
+against the release manifest and writes
+`artifacts/ZTMZ-PacenoteTool-Avalonia-<version>-linux-x64.AppImage`.
+
 Run the build on an x86_64 Linux host with the .NET 10 SDK:
 
 ```bash

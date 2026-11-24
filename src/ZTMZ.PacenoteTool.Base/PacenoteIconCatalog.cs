@@ -4,11 +4,12 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace ZTMZ.PacenoteTool.Base;
 
-public sealed class PacenoteIconCatalog
+public sealed partial class PacenoteIconCatalog
 {
     public const int CurrentVersion = 1;
     public const int CurrentIconSize = 128;
@@ -62,8 +63,8 @@ public sealed class PacenoteIconCatalog
         ArgumentException.ThrowIfNullOrWhiteSpace(assetRoot);
         var normalizedRoot = Path.GetFullPath(assetRoot);
         var manifestPath = Path.Combine(normalizedRoot, "manifest.json");
-        var manifest = JsonConvert.DeserializeObject<PacenoteIconManifest>(
-            File.ReadAllText(manifestPath))
+        var manifest = JsonSerializer.Deserialize(
+            File.ReadAllText(manifestPath), IconJsonContext.Default.PacenoteIconManifest)
             ?? throw new InvalidDataException("Pacenote icon manifest is empty.");
 
         if (manifest.Version != CurrentVersion)
@@ -145,24 +146,28 @@ public sealed class PacenoteIconCatalog
         return normalized;
     }
 
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+    [JsonSerializable(typeof(PacenoteIconManifest))]
+    private partial class IconJsonContext : JsonSerializerContext { }
+
     private sealed class PacenoteIconManifest
     {
-        [JsonProperty("version")]
+        [JsonPropertyName("version")]
         public int Version { get; set; }
 
-        [JsonProperty("iconSize")]
+        [JsonPropertyName("iconSize")]
         public int IconSize { get; set; }
 
-        [JsonProperty("icons")]
+        [JsonPropertyName("icons")]
         public Dictionary<string, PacenoteIconManifestEntry> Icons { get; set; } = new();
 
-        [JsonProperty("aliases")]
+        [JsonPropertyName("aliases")]
         public Dictionary<string, string> Aliases { get; set; } = new();
     }
 
     private sealed class PacenoteIconManifestEntry
     {
-        [JsonProperty("file")]
+        [JsonPropertyName("file")]
         public string File { get; set; } = string.Empty;
     }
 }

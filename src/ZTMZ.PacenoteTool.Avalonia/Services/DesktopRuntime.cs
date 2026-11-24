@@ -127,6 +127,17 @@ internal sealed class DesktopRuntime : IDesktopRuntime
     private RuntimeDiagnosticsService? _diagnostics;
     private long _telemetryCount;
     private long _lastTelemetryUtcTicks;
+#if ZTMZ_NATIVE_AOT
+    private static IReadOnlyList<IGame> CreateBuiltInGames() =>
+    [
+        new Codemasters.DirtRally(), new Codemasters.DirtRally2(), new Codemasters.WRC(),
+        new AC.ACRally(), new KT.Wrc7(), new KT.Wrc9(), new KT.WrcGenerations(),
+#if WINDOWS
+        new RBR.RBR(), new BeamNG.BeamNGRally(),
+#endif
+    ];
+#endif
+
     private ZtmzRuntimeState? _state;
     private IDesktopNativeOverlayHost? _nativeOverlay;
     private IReadOnlyList<WebDashboardDefinition> _dashboards = [];
@@ -486,6 +497,9 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                                 resourceRoot,
                                 Constants.PATH_PROFILES,
                                 Constants.DEFAULT_PROFILE))),
+                        #if ZTMZ_NATIVE_AOT
+                        BuiltInGames: CreateBuiltInGames,
+#endif
                         CheckPrerequisites: true),
                     InitializeProcessWatcher: false,
                     EnableObsIntegration: false,

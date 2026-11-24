@@ -9,6 +9,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using ZTMZ.PacenoteTool.Base.Game;
 
@@ -17,7 +18,6 @@ namespace ZTMZ.PacenoteTool.RBR;
 internal static class RBRModPackageInstaller
 {
     private const string StateDirectoryName = ".ztmz-mods";
-    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     public static string ComputeSha256(string path, CancellationToken cancellationToken = default)
     {
@@ -487,13 +487,13 @@ internal static class RBRModPackageInstaller
         {
             return null;
         }
-        return JsonSerializer.Deserialize<RBRManagedModManifest>(File.ReadAllText(path));
+        return JsonSerializer.Deserialize(File.ReadAllText(path), RBRModJsonContext.Default.RBRManagedModManifest);
     }
 
     private static void WriteManifest(string path, RBRManagedModManifest manifest)
     {
         var temporaryPath = path + ".tmp";
-        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(manifest, JsonOptions));
+        File.WriteAllText(temporaryPath, JsonSerializer.Serialize(manifest, RBRModJsonContext.Default.RBRManagedModManifest));
         File.Move(temporaryPath, path, overwrite: true);
     }
 
@@ -576,6 +576,10 @@ internal sealed record RBRManagedModInspection(
     bool IsIntact,
     string? Version,
     string? PackageSha256);
+
+[JsonSourceGenerationOptions(WriteIndented = true)]
+[JsonSerializable(typeof(RBRManagedModManifest))]
+internal partial class RBRModJsonContext : JsonSerializerContext { }
 
 internal sealed class RBRManagedModManifest
 {

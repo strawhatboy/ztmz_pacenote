@@ -8,7 +8,7 @@
                  FontSize="{DynamicResource AppTitleFontSize}"
                  FontWeight="SemiBold"
                  VerticalAlignment="Center" />
-      <TextBlock x:Name="StatusText"
+      <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" x:Name="StatusText"
                  Grid.Column="1"
                  Text="{DynamicResource scriptEditor.newDocument}"
                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"

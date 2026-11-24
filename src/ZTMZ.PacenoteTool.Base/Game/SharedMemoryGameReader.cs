@@ -30,6 +30,8 @@ namespace ZTMZ.PacenoteTool.Base.Game
         /// </summary>
         public event EventHandler<ReaderConnectedEventArgs> OnReaderConnected;
 
+        protected SharedMemoryGameReader() { }
+
         /// <summary>
         /// Initializes a new instance of SharedMemoryGameReader with type-to-mapping-name pairs
         /// </summary>

@@ -27,15 +27,47 @@ public sealed class RepositoryHttpReaderTest
         Assert.Equal(2, fallback.Calls);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AvaloniaUpdateCheckAllowsFiveHandshakeAttempts(bool recovers)
+    {
+        var primary = new Handler(_ => throw Reset());
+        var fallback = new Handler(n => n == 4 && recovers
+            ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("update") }
+            : throw Reset());
+        using var first = new HttpClient(primary);
+        using var second = new HttpClient(fallback);
+        var read = RepositoryHttpReader.GetAsync(first, "https://gitee.com/ztmz/avalonia_release/raw/master/autoupdate_beta.json",
+            (content, token) => content.ReadAsStringAsync(token), default, second);
+        if (recovers)
+            Assert.Equal("update", await read);
+        else
+            await Assert.ThrowsAsync<HttpRequestException>(() => read);
+        Assert.Equal(1, primary.Calls);
+        Assert.Equal(4, fallback.Calls);
+    }
+
     [Fact]
-    public async Task CustomEndpointStopsAfterThreeResetsUsingConfiguredClient()
+    public async Task CustomEndpointStopsAfterFiveResetsUsingConfiguredClient()
     {
         var handler = new Handler(_ => throw Reset());
         using var client = new HttpClient(handler);
         using var other = new HttpClient(new Handler(_ => throw new InvalidOperationException()));
         await Assert.ThrowsAsync<HttpRequestException>(() => RepositoryHttpReader.GetAsync(client,
             "https://example.org/catalog", (c, t) => c.ReadAsStringAsync(t), default, other));
-        Assert.Equal(3, handler.Calls);
+        Assert.Equal(5, handler.Calls);
+    }
+
+    [Fact]
+    public async Task CustomEndpointRecoversFromServiceUnavailableOnFifthAttempt()
+    {
+        var handler = new Handler(n => new(n < 5 ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK)
+            { Content = new StringContent("catalog") });
+        using var client = new HttpClient(handler);
+        Assert.Equal("catalog", await RepositoryHttpReader.GetAsync(client, "https://example.org/catalog",
+            (content, token) => content.ReadAsStringAsync(token), default));
+        Assert.Equal(5, handler.Calls);
     }
 
     [Fact]

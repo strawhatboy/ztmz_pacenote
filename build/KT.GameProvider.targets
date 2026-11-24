@@ -1,6 +1,8 @@
 <Project>
   <ItemGroup>
-    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.KT\ZTMZ.PacenoteTool.KT.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.KT\ZTMZ.PacenoteTool.KT.csproj" ReferenceOutputAssembly="false">
+      <ReferenceOutputAssembly Condition="'$(PublishProfile)' == 'NativeAot'">true</ReferenceOutputAssembly>
+    </ProjectReference>
   </ItemGroup>
   <Target Name="StageKTGameProvider" AfterTargets="Build">
     <MSBuild Projects="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.KT\ZTMZ.PacenoteTool.KT.csproj" Targets="GetTargetPath" RemoveProperties="RuntimeIdentifier;SelfContained" Properties="Configuration=$(Configuration);TargetFramework=net10.0">

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -17,12 +18,15 @@ public sealed record GameModCatalogLoadResult(
     bool IsCached,
     string? Error = null);
 
-public sealed class GameModRepositoryClient
+public sealed partial class GameModRepositoryClient
 {
     private const int MaximumCatalogBytes = 1024 * 1024;
     public static Uri DefaultRepositoryUri { get; } = new("https://gitee.com/ztmz/game-mods/raw/master/repo.json");
     private static readonly HttpClient HttpClient = new() { Timeout = TimeSpan.FromSeconds(15) };
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+    [JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+    [JsonSerializable(typeof(GameModRepositoryDto))]
+    [JsonSerializable(typeof(List<GameResourceDto>))]
+    private partial class CatalogJsonContext : JsonSerializerContext { }
     private readonly string _cacheRoot;
 
     public GameModRepositoryClient(string? cacheRoot = null)
@@ -111,7 +115,7 @@ public sealed class GameModRepositoryClient
 
     private static GameDto? FindGame(byte[] json, string gameId)
     {
-        var repository = JsonSerializer.Deserialize<GameModRepositoryDto>(json, JsonOptions)
+        var repository = JsonSerializer.Deserialize(json, CatalogJsonContext.Default.GameModRepositoryDto)
                          ?? throw new InvalidDataException("The Mod repository is empty.");
         if (repository.SchemaVersion != 1)
             throw new InvalidDataException($"Unsupported Mod repository schema: {repository.SchemaVersion}.");
@@ -129,7 +133,7 @@ public sealed class GameModRepositoryClient
 
         var links = new List<GameResourceLink>();
         var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var resource in resources.Value.Deserialize<List<GameResourceDto>>(JsonOptions)!)
+        foreach (var resource in resources.Value.Deserialize(CatalogJsonContext.Default.ListGameResourceDto)!)
         {
             ValidateIdentifier(resource.Id, "Resource id");
             if (!ids.Add(resource.Id) || !Uri.TryCreate(resource.Url, UriKind.Absolute, out var uri) ||

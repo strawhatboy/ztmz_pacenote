@@ -403,6 +403,7 @@ public sealed partial class MainWindow : FAAppWindow
 
             // Keep the dispatcher alive while runtime shutdown closes the HUD
             // and WebView finishes its asynchronous native cleanup.
+            _updateLifetime.Cancel();
             IsEnabled = false;
             if (_viewModel != null)
                 await _viewModel.DisposeAsync();
@@ -486,6 +487,8 @@ public sealed partial class MainWindow : FAAppWindow
 
     private void OnClosed(object? sender, EventArgs eventArgs)
     {
+        _updateLifetime.Cancel();
+        _updateLifetime.Dispose();
         _championshipChecks.Cancel();
         _championshipChecks.Dispose();
         AvaloniaLocalization.CultureChanged -= OnCultureChanged;

@@ -8,7 +8,7 @@
   <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,*,Auto">
     <StackPanel Orientation="Horizontal" Spacing="12">
       <materialIcons:MaterialIcon Kind="FolderMoveOutline" Width="26" Height="26" />
-      <TextBlock x:Name="TitleText" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+      <TextBlock x:Name="TitleText" FontSize="{DynamicResource AppSectionFontSize}" FontWeight="SemiBold" VerticalAlignment="Center" />
     </StackPanel>
     <TextBlock x:Name="StatusText" Grid.Row="1" Margin="0,20,0,10" TextWrapping="Wrap" />
     <ProgressBar x:Name="MigrationProgress" Grid.Row="2" Height="8" Minimum="0" Maximum="100" />

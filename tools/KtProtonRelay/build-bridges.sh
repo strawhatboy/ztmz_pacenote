@@ -18,7 +18,7 @@ for source in buffer hook trampoline hde/hde64; do
     "$cc" -O2 -I "$minhook/include" -c "$minhook/src/$source.c" -o "$object"
     objects+=("$object")
 done
-flags=(-std=c++20 -O2 -static -static-libgcc -static-libstdc++)
+flags=(-std=c++20 -D_WIN32_WINNT=0x0A00 -O2 -static -static-libgcc -static-libstdc++)
 for game in Wrc7 Wrc9 WrcGenerations; do
     case "$game" in
         Wrc7) executable=WRC7; folder=WRC7Bridge; dll=Wrc7BridgeAbsolute ;;

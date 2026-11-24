@@ -49,6 +49,7 @@
     "referencesUnavailable": "离线缓存中没有这些参考资料。"
   },
   "aboutVersion": {
+    "installedImage": "版本 {0} 已就绪。下次启动时，请打开以下 AppImage。\n{1}",
     "check": "检查更新",
     "checking": "正在检查更新…",
     "current": "已是最新版本。",
@@ -69,6 +70,8 @@
     "noResults": "没有找到匹配的设置"
   },
   "replayTelemetry": {
+    "search": "搜索赛段、车辆或日期",
+    "noMatches": "没有匹配的回放。",
     "title": "回放遥测",
     "description": "记录比赛后，在此选择记录并导出 MoTeC i2 的 .ld / .ldx 文件，无需录制视频。",
     "record": "保存比赛遥测",

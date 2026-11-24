@@ -1,12 +1,21 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ZTMZ.PacenoteTool.Base;
 
 namespace ZTMZ.PacenoteTool.ScriptEditor;
 
+internal sealed record MonacoCatalogMessage(string Type, PacenoteLanguageCatalog Catalog);
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
+[JsonSerializable(typeof(MonacoCatalogMessage))]
+[JsonSerializable(typeof(PacenotePlaybackSnapshot))]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(double))]
+internal partial class MonacoJsonContext : JsonSerializerContext { }
+
 public sealed class MonacoEditorController : IDisposable
 {
-    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IMonacoWebViewBridge _bridge;
     private bool _disposed;
 
@@ -24,7 +33,7 @@ public sealed class MonacoEditorController : IDisposable
     public Task ConfigurePacenoteLanguageAsync(PacenoteLanguageCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        var message = JsonSerializer.Serialize(new { type = "catalog", catalog }, JsonOptions);
+        var message = JsonSerializer.Serialize(new MonacoCatalogMessage("catalog", catalog), MonacoJsonContext.Default.MonacoCatalogMessage);
         return ExecuteAsync($"window.ztmzHost.receive({message}); window.ztmzEditor.validate();");
     }
 
@@ -35,7 +44,7 @@ public sealed class MonacoEditorController : IDisposable
     }
 
     public Task SetContentAsync(string? contents) => ExecuteAsync(
-        $"window.ztmzEditor.setValue({JsonSerializer.Serialize(contents ?? string.Empty, JsonOptions)});");
+        $"window.ztmzEditor.setValue({JsonSerializer.Serialize(contents ?? string.Empty, MonacoJsonContext.Default.String)});");
 
     public async Task<string> GetContentAsync()
     {
@@ -52,7 +61,7 @@ public sealed class MonacoEditorController : IDisposable
         $"window.ztmzEditor.setReadOnly({readOnly.ToString().ToLowerInvariant()});");
 
     public Task SetRoadbookTitleAsync(string? title) => ExecuteAsync(
-        $"window.ztmzEditor.setRoadbookTitle({JsonSerializer.Serialize(title ?? string.Empty, JsonOptions)});");
+        $"window.ztmzEditor.setRoadbookTitle({JsonSerializer.Serialize(title ?? string.Empty, MonacoJsonContext.Default.String)});");
 
     public Task SetRoadbookScaleAsync(double percent) => ExecuteAsync(
         $"window.ztmzEditor.setRoadbookScale({percent.ToString(CultureInfo.InvariantCulture)});");
@@ -68,14 +77,14 @@ public sealed class MonacoEditorController : IDisposable
         ArgumentNullException.ThrowIfNull(options);
         var style = RoadbookPrintCssBuilder.BuildPageStyle(options);
         return ExecuteAsync(
-            $"window.ztmzEditor.setPrintPageStyle({JsonSerializer.Serialize(style, JsonOptions)});");
+            $"window.ztmzEditor.setPrintPageStyle({JsonSerializer.Serialize(style, MonacoJsonContext.Default.String)});");
     }
 
     public Task HighlightPlaybackAsync(PacenotePlaybackSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         return ExecuteAsync(
-            $"window.ztmzEditor.highlightPlayback({JsonSerializer.Serialize(snapshot, JsonOptions)});");
+            $"window.ztmzEditor.highlightPlayback({JsonSerializer.Serialize(snapshot, MonacoJsonContext.Default.PacenotePlaybackSnapshot)});");
     }
 
     public Task FocusAsync() => ExecuteAsync("window.ztmzEditor.focus();");
@@ -123,7 +132,7 @@ public sealed class MonacoEditorController : IDisposable
 
         try
         {
-            return JsonSerializer.Deserialize<string>(value) ?? value;
+            return JsonSerializer.Deserialize(value, MonacoJsonContext.Default.String) ?? value;
         }
         catch (JsonException)
         {
@@ -140,7 +149,7 @@ public sealed class MonacoEditorController : IDisposable
 
         try
         {
-            result = JsonSerializer.Deserialize<double>(value ?? string.Empty);
+            result = JsonSerializer.Deserialize(value ?? string.Empty, MonacoJsonContext.Default.Double);
             return true;
         }
         catch (JsonException)

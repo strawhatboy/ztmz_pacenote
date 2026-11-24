@@ -49,6 +49,7 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "installedImage": "La versione {0} è pronta. Al prossimo avvio apri questa AppImage.\n{1}",
     "check": "Controlla aggiornamenti",
     "checking": "Ricerca aggiornamenti…",
     "current": "La versione è aggiornata.",
@@ -69,6 +70,8 @@
     "noResults": "Nessuna impostazione trovata"
   },
   "replayTelemetry": {
+    "search": "Cerca per prova, auto o data",
+    "noMatches": "Nessun replay corrispondente.",
     "title": "Telemetria delle gare",
     "description": "Seleziona una gara registrata ed esporta .ld / .ldx per MoTeC i2. Non serve registrare video.",
     "record": "Salva telemetria",

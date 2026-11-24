@@ -23,7 +23,7 @@ public sealed class GameModCatalogPane : GameSettingsPane
 {
     private readonly IGameWithModCatalog _capability;
     private readonly StackPanel _items = new() { Spacing = 8 };
-    private readonly TextBlock _catalogStatus = new() { Opacity = 0.72, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _catalogStatus = new() { Classes = { "setting-description" }, TextWrapping = TextWrapping.Wrap };
     private readonly ProgressBar _catalogProgress = new()
     {
         Minimum = 0,
@@ -51,12 +51,11 @@ public sealed class GameModCatalogPane : GameSettingsPane
         header.Children.Add(new TextBlock
         {
             Text = Text("gameMods.title"),
-            FontSize = 18,
-            FontWeight = FontWeight.SemiBold
+            Classes = { "section-heading" }
         });
         header.Children.Add(_updateBadge);
         root.Children.Add(header);
-        root.Children.Add(new TextBlock { Text = Text("gameMods.subtitle"), Opacity = 0.72 });
+        root.Children.Add(new TextBlock { Text = Text("gameMods.subtitle"), Classes = { "setting-description" } });
         _refreshButton = new Button
         {
             Content = Text("gameMods.action.refresh"),
@@ -196,7 +195,7 @@ public sealed class GameModCatalogPane : GameSettingsPane
         content.Children.Add(new TextBlock
         {
             Text = $"{mod.GetDescription(I18NLoader.Instance.CurrentCultureName)}\n{Format("gameMods.author", mod.Author)}",
-            Opacity = 0.72,
+            Classes = { "setting-description" },
             TextWrapping = TextWrapping.Wrap
         });
         if (mod.Credits is { Count: > 0 })
@@ -208,7 +207,7 @@ public sealed class GameModCatalogPane : GameSettingsPane
                 {
                     Text = FormatCredits(mod),
                     Margin = new Thickness(12, 4, 0, 4),
-                    Opacity = 0.72,
+                    Classes = { "setting-description" },
                     TextWrapping = TextWrapping.Wrap
                 },
                 IsExpanded = false
@@ -413,7 +412,7 @@ public sealed class GameModCatalogPane : GameSettingsPane
             Margin = new Thickness(8, 0, 0, 0),
             VerticalAlignment = VerticalAlignment.Center,
             IsVisible = label is not null,
-            Child = new TextBlock { Text = label, Foreground = Brushes.White, FontSize = 12,
+            Child = new TextBlock { Text = label, Foreground = Brushes.White, Classes = { "badge-caption" },
                 HorizontalAlignment = HorizontalAlignment.Center }
         };
         ToolTip.SetTip(badge, Text("gameMods.status.updateAvailable"));

@@ -8,14 +8,32 @@ using ZTMZ.PacenoteTool.Core;
 
 namespace ZTMZ.PacenoteTool.Avalonia.ViewModels;
 
-internal sealed record ReplayExportChoice(int Id, string Label);
+internal sealed record ReplayExportChoice(int Id, DateTime Date, string Stage, string Car, float FinishTime);
 
 internal sealed partial class ReplayExportViewModel(IDesktopRuntime runtime) : ObservableObject
 {
     private readonly Lazy<ReplayCatalogService> catalog = new(() => new ReplayCatalogService());
     private int loadVersion;
     public ObservableCollection<IGame> Games { get; } = [];
-    public ObservableCollection<ReplayExportChoice> Replays { get; } = [];
+    private ReplayExportChoice[] allReplays = [];
+    [ObservableProperty] private IReadOnlyList<ReplayExportChoice> replays = [];
+    [ObservableProperty] private string search = string.Empty;
+    [ObservableProperty] private bool noMatches;
+
+    partial void OnSearchChanged(string value) => FilterReplays();
+
+    private void FilterReplays()
+    {
+        var id = SelectedReplay?.Id;
+        var term = Search.Trim();
+        Replays = allReplays.Where(row =>
+            row.Stage.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+            row.Car.Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+            row.Date.ToString("g").Contains(term, StringComparison.CurrentCultureIgnoreCase) ||
+            row.Date.ToString("yyyy-MM-dd").Contains(term, StringComparison.Ordinal)).ToArray();
+        SelectedReplay = Replays.FirstOrDefault(row => row.Id == id) ?? Replays.FirstOrDefault();
+        NoMatches = allReplays.Length > 0 && Replays.Count == 0;
+    }
     [ObservableProperty] private IGame? selectedGame;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private ReplayExportChoice? selectedReplay;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private bool isBusy;
@@ -44,17 +62,19 @@ internal sealed partial class ReplayExportViewModel(IDesktopRuntime runtime) : O
     {
         var version = ++loadVersion;
         var game = SelectedGame;
-        Replays.Clear();
-        SelectedReplay = null;
+        allReplays = [];
+        FilterReplays();
+        Message = string.Empty;
         if (game == null) return;
         try
         {
             var rows = await Task.Run(() => catalog.Value.GetReplaysAsync(game));
             if (version != loadVersion) return;
-            foreach (var replay in rows.OrderByDescending(r => r.date))
-                Replays.Add(new(replay.id, $"{replay.date:g} · {replay.track} · {replay.car} · {replay.finish_time:F1}s"));
-            SelectedReplay = Replays.FirstOrDefault();
-            Message = Replays.Count == 0 ? AvaloniaLocalization.Get("replayTelemetry.empty") : string.Empty;
+            allReplays = rows.OrderByDescending(row => row.date)
+                .Select(row => new ReplayExportChoice(row.id, row.date, row.track ?? "", row.car ?? "", row.finish_time))
+                .ToArray();
+            FilterReplays();
+            Message = allReplays.Length == 0 ? AvaloniaLocalization.Get("replayTelemetry.empty") : string.Empty;
         }
         catch (Exception ex) { if (version == loadVersion) Message = ex.Message; }
     }

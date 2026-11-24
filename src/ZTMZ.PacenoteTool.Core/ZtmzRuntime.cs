@@ -14,7 +14,8 @@ namespace ZTMZ.PacenoteTool.Core;
 public sealed record ZtmzRuntimeOptions(
     string GamesDirectory,
     ResourceBootstrapOptions Resources,
-    bool CheckPrerequisites = false);
+    bool CheckPrerequisites = false,
+    Func<IReadOnlyList<IGame>>? BuiltInGames = null);
 
 public sealed record ZtmzRuntimeState(
     ResourceBootstrapResult Resources,
@@ -75,7 +76,9 @@ public sealed class ZtmzRuntime
         // Plugin discovery may load managed assemblies and migrate per-game files.
         // Keep that synchronous work off a UI host's startup dispatcher so its splash can render.
         var games = await Task.Run(
-            () => _gameCatalog.Load(options.GamesDirectory),
+            () => options.BuiltInGames is null
+                ? _gameCatalog.Load(options.GamesDirectory)
+                : _gameCatalog.ConfigureGames(options.BuiltInGames()),
             cancellationToken).ConfigureAwait(false);
         reportStatus?.Invoke($"{games.Count} games loaded.");
 

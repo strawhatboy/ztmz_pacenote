@@ -36,7 +36,9 @@ public sealed partial class App : Application
             }
 
             _mainWindowViewModel = new MainWindowViewModel();
-            desktop.MainWindow = new MainWindow(_mainWindowViewModel);
+            var mainWindow = new MainWindow(_mainWindowViewModel);
+            mainWindow.Opened += mainWindow.CheckUpdateOnStartup;
+            desktop.MainWindow = mainWindow;
             desktop.Exit += OnExit;
         }
 

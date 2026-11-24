@@ -28,11 +28,14 @@ public sealed class GameCatalogService
             return [];
         }
 
-        var games = GamePluginLoader.Load(
+        return ConfigureGames(GamePluginLoader.Load(
                 Directory.EnumerateFiles(gamesDirectory, "*.dll"),
-                _logger)
-            .OrderBy(game => game.Order)
-            .ToList();
+                _logger));
+    }
+
+    public IReadOnlyList<IGame> ConfigureGames(IEnumerable<IGame> providers)
+    {
+        var games = providers.OrderBy(game => game.Order).ToList();
 
         foreach (var game in games)
         {

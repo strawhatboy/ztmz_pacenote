@@ -7,6 +7,12 @@ repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 source "$repo_root/build/dotnet-env.sh"
 dotnet="${DOTNET:-dotnet}"
 output="${1:?Usage: publish-linux-avalonia.sh OUTPUT}"
+publish_args=()
+verify_args=()
+if [[ "${ZTMZ_AVALONIA_NATIVEAOT:-0}" == 1 ]]; then
+    publish_args+=("-p:PublishProfile=NativeAot")
+    verify_args+=(--native-aot)
+fi
 bundle_root="${ZTMZ_LINUX_BUNDLE_ROOT:-$repo_root/artifacts}"
 configuration="${ZTMZ_BUILD_CONFIGURATION:-Release}"
 acr="${ZTMZ_ACR_BRIDGE_SOURCE:-$bundle_root/acr-proton}"
@@ -32,7 +38,7 @@ fi
 "$dotnet" publish "$repo_root/src/ZTMZ.PacenoteTool.Avalonia/ZTMZ.PacenoteTool.Avalonia.csproj" \
     -c "$configuration" -r linux-x64 --self-contained true -o "$output" \
     "-p:AcrBridgePrebuiltDirectory=$acr" "-p:AcrProtonBundleDirectory=$acr_relay" "-p:KtProtonBundleDirectory=$kt" "-p:Dr2ProtonBundleDirectory=$dr2" \
-    "-p:ProtonOverlayBundleDirectory=$overlay" --disable-build-servers -m:1
+    "-p:ProtonOverlayBundleDirectory=$overlay" --disable-build-servers -m:1 "${publish_args[@]}"
 python3 "$repo_root/build/stage-default-profiles.py" "$output/resources/profiles/default"
-python3 "$repo_root/build/verify-linux-payload.py" "$output"
+python3 "$repo_root/build/verify-linux-payload.py" "$output" "${verify_args[@]}"
 echo "Run: $output/com.ztmz.PacenoteTool"

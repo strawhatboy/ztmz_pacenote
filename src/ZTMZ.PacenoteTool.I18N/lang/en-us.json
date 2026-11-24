@@ -49,6 +49,7 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "installedImage": "Version {0} is ready. Open this AppImage next time you start the app.\n{1}",
     "check": "Check for updates",
     "checking": "Checking for updates…",
     "current": "You’re up to date.",
@@ -69,6 +70,8 @@
     "noResults": "No matching settings"
   },
   "replayTelemetry": {
+    "search": "Search stage, car or date",
+    "noMatches": "No matching replays.",
     "title": "Replay telemetry",
     "description": "Record a run, select it here and export .ld / .ldx files for MoTeC i2. Video recording is not required.",
     "record": "Save race telemetry",

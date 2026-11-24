@@ -40,11 +40,7 @@ public sealed class GameResourceLinksPane : GameSettingsPane
     {
         ArgumentNullException.ThrowIfNull(links);
 
-        var root = new WrapPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
+        var root = new StackPanel { Spacing = 4 };
         foreach (var link in links)
         {
             var text = new StackPanel { Spacing = 3 };
@@ -59,29 +55,29 @@ public sealed class GameResourceLinksPane : GameSettingsPane
                 var descriptionText = I18NLoader.Instance[link.DescriptionKey];
                 var description = new TextBlock
                 {
-                    FontSize = 12,
-                    Opacity = 0.72,
+                    Classes = { "setting-description" },
                     Text = descriptionText,
-                    TextWrapping = TextWrapping.NoWrap,
-                    TextTrimming = TextTrimming.CharacterEllipsis
+                    TextWrapping = TextWrapping.Wrap
                 };
                 ToolTip.SetTip(description, descriptionText);
                 ToolTip.SetShowDelay(description, 100);
                 text.Children.Add(description);
             }
 
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+            row.Children.Add(text);
+            var icon = new Material.Icons.Avalonia.MaterialIcon
+            {
+                Kind = Material.Icons.MaterialIconKind.OpenInNew, Width = 16, Height = 16
+            };
+            Grid.SetColumn(icon, 1);
+            row.Children.Add(icon);
             var button = new Button
             {
-                Margin = new Thickness(8, 4, 0, 0),
-                Padding = new Thickness(14, 8),
-                MinWidth = 280,
-                MaxWidth = 520,
-                BorderThickness = new Thickness(2),
-                BorderBrush = new SolidColorBrush(link.Kind == GameResourceKind.Pacenotes
-                    ? Color.Parse("#0078D4")
-                    : Color.Parse("#107C10")),
+                Padding = new Thickness(16, 10),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
                 Tag = link,
-                Content = text,
+                Content = row,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch
             };
             if (!string.IsNullOrWhiteSpace(link.ToolTipKey))

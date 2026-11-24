@@ -35,11 +35,14 @@
             <TextBlock VerticalAlignment="Center" Text="{Binding VersionText}" />
           </StackPanel>
         </Button>
+      </StackPanel>
+      <StackPanel HorizontalAlignment="Center" Orientation="Horizontal" Spacing="10">
         <ToggleSwitch IsChecked="{Binding IsAutoUpdate, Mode=TwoWay}"
                       OnContent="{DynamicResource settings.checkUpdateWhenStartup_On}"
                       OffContent="{DynamicResource settings.checkUpdateWhenStartup_Off}" />
+        <Button x:Name="CheckUpdateButton" Content="{DynamicResource aboutVersion.check}" Click="CheckUpdate_Click" />
       </StackPanel>
-      <TextBlock Text="{Binding VersionCopyStatus}" HorizontalAlignment="Center" TextWrapping="Wrap"
+      <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding VersionCopyStatus}" HorizontalAlignment="Center" TextWrapping="Wrap"
                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
       <StackPanel Margin="0,20,0,0"
@@ -70,7 +73,7 @@
         </Button>
       </StackPanel>
 
-      <TextBlock Margin="0,20,0,0"
+      <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Margin="0,20,0,0"
                  TextWrapping="Wrap"
                  Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                  Text="{DynamicResource ui.specialThanks}" />

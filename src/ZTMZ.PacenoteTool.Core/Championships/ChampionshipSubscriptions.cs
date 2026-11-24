@@ -4,14 +4,17 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace ZTMZ.PacenoteTool.Core.Championships;
 
-internal sealed class ChampionshipSubscriptions
+internal sealed partial class ChampionshipSubscriptions
 {
     private sealed record Subscription(string Seen, string Checked, bool Unread);
+    [JsonSerializable(typeof(Dictionary<string, Subscription>), TypeInfoPropertyName = "Subscriptions")]
+    private sealed partial class SubscriptionJson : JsonSerializerContext { }
     private readonly ChampionshipRepository _repository;
     private readonly string _file;
     private Dictionary<string, Subscription> _items;
@@ -26,7 +29,7 @@ internal sealed class ChampionshipSubscriptions
     }
 
     private Dictionary<string, Subscription> Read() => File.Exists(_file)
-        ? JsonSerializer.Deserialize<Dictionary<string, Subscription>>(File.ReadAllText(_file)) ?? new() : new();
+        ? JsonSerializer.Deserialize(File.ReadAllText(_file), SubscriptionJson.Default.Subscriptions) ?? new() : new();
 
     public bool HasUnread => _items.Values.Any(s => s.Unread);
     public bool Contains(string id) => id != null && _items.ContainsKey(id);
@@ -44,7 +47,7 @@ internal sealed class ChampionshipSubscriptions
             {
                 Directory.CreateDirectory(_repository.CacheDirectory);
                 var temp = _file + ".tmp";
-                File.WriteAllText(temp, JsonSerializer.Serialize(items));
+                File.WriteAllText(temp, JsonSerializer.Serialize(items, SubscriptionJson.Default.Subscriptions));
                 File.Move(temp, _file, true);
             }
             _items = items;

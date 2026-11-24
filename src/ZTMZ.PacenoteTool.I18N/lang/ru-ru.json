@@ -49,6 +49,7 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "installedImage": "Версия {0} готова. В следующий раз запустите этот AppImage.\n{1}",
     "check": "Проверить обновления",
     "checking": "Проверка обновлений…",
     "current": "Установлена последняя версия.",
@@ -69,6 +70,8 @@
     "noResults": "Настройки не найдены"
   },
   "replayTelemetry": {
+    "search": "Поиск по этапу, машине или дате",
+    "noMatches": "Подходящих повторов нет.",
     "title": "Телеметрия заездов",
     "description": "Выберите записанный заезд и экспортируйте .ld / .ldx для MoTeC i2. Запись видео не требуется.",
     "record": "Сохранять телеметрию",

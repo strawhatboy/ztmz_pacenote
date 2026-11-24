@@ -106,7 +106,15 @@ if [[ -z "$appimagetool" || ! -x "$appimagetool" ]]; then
 fi
 
 output_path="$output_dir/ZTMZClub_PacenoteTool_${version}-${appimage_arch}.AppImage"
-rm -f -- "$output_path"
-ARCH="$appimage_arch" VERSION="$version" "$appimagetool" "$appdir" "$output_path"
+
+image_options=()
+if [[ "${ZTMZ_AVALONIA_NATIVEAOT:-0}" == 1 ]]; then
+    output_path="$output_dir/ZTMZ-PacenoteTool-Avalonia-${version}-linux-x64.AppImage"
+    image_options+=(--comp zstd --mksquashfs-opt -Xcompression-level --mksquashfs-opt 19)
+fi
+if [[ -n "${ZTMZ_APPIMAGE_RUNTIME_FILE:-}" ]]; then
+    image_options+=(--runtime-file "$ZTMZ_APPIMAGE_RUNTIME_FILE")
+fi
+ARCH="$appimage_arch" VERSION="$version" "$appimagetool" "${image_options[@]}" "$appdir" "$output_path"
 
 echo "AppImage ready: $output_path"

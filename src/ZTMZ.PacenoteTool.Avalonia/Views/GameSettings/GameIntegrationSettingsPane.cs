@@ -100,7 +100,7 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
             root.Children.Add(actionPanel);
         }
 
-        Content = root;
+        Content = new Border { Classes = { "game-settings-card" }, Child = root };
 
         if (_integrationProvider?.StatusRefreshInterval > TimeSpan.Zero)
         {
@@ -163,8 +163,6 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
         {
             var checkBox = new CheckBox
             {
-                MinHeight = 40,
-                VerticalContentAlignment = VerticalAlignment.Center,
                 Tag = field,
                 Content = I18NLoader.Instance[field.LabelKey] ?? field.LabelKey
             };

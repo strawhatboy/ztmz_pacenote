@@ -25,6 +25,7 @@ internal sealed record PacenoteDatabaseMergeResult(
     int RemappedIds,
     int SkippedRelations);
 
+[DapperAot]
 internal static class PacenoteDatabaseLoader
 {
     private static readonly string[] RequiredTables =
@@ -43,17 +44,17 @@ internal static class PacenoteDatabaseLoader
         await ValidateSchemaAsync(connection);
 
         var data = new PacenoteDatabaseData();
-        data.Pacenotes.AddRange(await connection.QueryAsync<ScriptResourcePacenote>("SELECT * FROM pacenote"));
-        data.Complexities.AddRange(await connection.QueryAsync<ScriptResourceComplexity>("SELECT * FROM pacenote_complexity"));
-        data.Types.AddRange(await connection.QueryAsync<ScriptResourceType>("SELECT * FROM pacenote_type"));
-        data.Filenames.AddRange(await connection.QueryAsync<ScriptResourceFilenames>("SELECT * FROM pacenote_filenames"));
+        data.Pacenotes.AddRange(await connection.QueryAsync<ScriptResourcePacenote>("SELECT COALESCE(id, 0) AS id, description, COALESCE(type, 0) AS type, COALESCE(complexity, 0) AS complexity FROM pacenote"));
+        data.Complexities.AddRange(await connection.QueryAsync<ScriptResourceComplexity>("SELECT COALESCE(id, 0) AS id, name FROM pacenote_complexity"));
+        data.Types.AddRange(await connection.QueryAsync<ScriptResourceType>("SELECT COALESCE(id, 0) AS id, name FROM pacenote_type"));
+        data.Filenames.AddRange(await connection.QueryAsync<ScriptResourceFilenames>("SELECT COALESCE(id, 0) AS id, filename, COALESCE(is_primary, 0) AS is_primary FROM pacenote_filenames"));
         if (await HasTableAsync(connection, "pacenote_localizations"))
         {
             data.Localizations.AddRange(await connection.QueryAsync<ScriptResourcePacenoteLocalization>(
                 "SELECT pacenote_id, locale, display_name, description FROM pacenote_localizations"));
         }
-        data.Fallbacks.AddRange(await connection.QueryAsync<ScriptResourceFallbacks>("SELECT * FROM pacenote_fallbacks"));
-        data.ReverseCorners.AddRange(await connection.QueryAsync<ScriptResourceReverseCorners>("SELECT * FROM reverse_corners"));
+        data.Fallbacks.AddRange(await connection.QueryAsync<ScriptResourceFallbacks>("SELECT COALESCE(id, 0) AS id, COALESCE(fallback_id, 0) AS fallback_id, COALESCE(order_id, 0) AS order_id FROM pacenote_fallbacks"));
+        data.ReverseCorners.AddRange(await connection.QueryAsync<ScriptResourceReverseCorners>("SELECT COALESCE(id, 0) AS id, COALESCE(replacement_id, 0) AS replacement_id FROM reverse_corners"));
         return data;
     }
 

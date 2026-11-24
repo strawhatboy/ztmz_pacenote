@@ -49,6 +49,7 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "installedImage": "La version {0} est prête. Ouvrez cette AppImage au prochain démarrage.\n{1}",
     "check": "Vérifier les mises à jour",
     "checking": "Recherche en cours…",
     "current": "Votre version est à jour.",
@@ -69,6 +70,8 @@
     "noResults": "Aucun réglage correspondant"
   },
   "replayTelemetry": {
+    "search": "Rechercher une spéciale, une voiture ou une date",
+    "noMatches": "Aucun replay correspondant.",
     "title": "Télémétrie des courses",
     "description": "Sélectionnez une course enregistrée et exportez les fichiers .ld / .ldx pour MoTeC i2. Aucune vidéo nécessaire.",
     "record": "Enregistrer la télémétrie",

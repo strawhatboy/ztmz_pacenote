@@ -11,6 +11,12 @@ using System.Linq;
 
 namespace ZTMZ.PacenoteTool.Base
 {
+    [System.Text.Json.Serialization.JsonSerializable(typeof(Config))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, object>), TypeInfoPropertyName = "UserSettings")]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(System.Text.Json.JsonElement))]
+    [System.Text.Json.Serialization.JsonSerializable(typeof(List<string>))]
+    internal partial class ConfigJsonContext : System.Text.Json.Serialization.JsonSerializerContext { }
+
     public enum AudioProcessType
     {
         None = 0,
@@ -1199,7 +1205,7 @@ namespace ZTMZ.PacenoteTool.Base
         private string SerializeUserConfigSnapshot()
         {
             var snapshot = this._userconfig.ToDictionary(entry => entry.Key, entry => entry.Value);
-            return System.Text.Json.JsonSerializer.Serialize(snapshot);
+            return System.Text.Json.JsonSerializer.Serialize(snapshot, ConfigJsonContext.Default.UserSettings);
         }
 
         public void SaveGameConfig(IGame game)
@@ -1249,9 +1255,10 @@ namespace ZTMZ.PacenoteTool.Base
 
             // Get All GameConfig
             List<Type> gameConfigTypes = new();
-            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            if (System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
             {
-                gameConfigTypes.AddRange(asm.GetTypes().Where(t => typeof(IGameConfig).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract));
+                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                    gameConfigTypes.AddRange(asm.GetTypes().Where(t => typeof(IGameConfig).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract));
             }
 
             var content = File.ReadAllText(gameConfigPath);
@@ -1261,7 +1268,9 @@ namespace ZTMZ.PacenoteTool.Base
             var jObj = JObject.Parse(content);
             foreach (var kv in jObj) 
             {
-                var configType = gameConfigTypes.FirstOrDefault(t => kv.Key.Equals(t.GetCustomAttribute<GameConfigAttribute>().name));
+                var configType = game.GameConfigurations.TryGetValue(kv.Key, out var declaredConfig)
+                    ? declaredConfig.GetType()
+                    : gameConfigTypes.FirstOrDefault(t => kv.Key.Equals(t.GetCustomAttribute<GameConfigAttribute>()?.name));
                 if (configType != null) 
                 {
                     // has this config
@@ -1343,7 +1352,7 @@ namespace ZTMZ.PacenoteTool.Base
             }
             else
             {
-                var rawUserConfig = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, dynamic>>(File.ReadAllText(USER_CONFIG_FILE));
+                var rawUserConfig = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(USER_CONFIG_FILE), ConfigJsonContext.Default.UserSettings);
                 userconfig.MergeFromUserConfig(rawUserConfig);
             }
 
@@ -1373,10 +1382,9 @@ namespace ZTMZ.PacenoteTool.Base
             {
                 if (userConfig.ContainsKey(p.Name))
                 { //  && p.GetValue(this) != userConfig[p.Name]
-                    if (userConfig[p.Name].GetType() == typeof(System.Text.Json.JsonElement))
+                    if (userConfig[p.Name] is System.Text.Json.JsonElement element)
                     {
-                        var element = (System.Text.Json.JsonElement)userConfig[p.Name];
-                        p.SetValue(this, System.Text.Json.JsonSerializer.Deserialize(element.GetRawText(), p.PropertyType));
+                        p.SetValue(this, System.Text.Json.JsonSerializer.Deserialize(element, p.PropertyType, ConfigJsonContext.Default));
                     }
                 }
             }

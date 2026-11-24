@@ -42,6 +42,14 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
 
     public Bitmap? AppLogo { get; }
 
+    internal void SetUpdateCheckBusy(bool busy) => CheckUpdateButton.IsEnabled = !busy;
+
+    private async void CheckUpdate_Click(object? sender, RoutedEventArgs args)
+    {
+        if (TopLevel.GetTopLevel(this) is MainWindow window)
+            await window.CheckApplicationUpdateAsync(true);
+    }
+
     public string VersionText => $"{Assembly.GetEntryAssembly()?.GetName().Version} [{ToolUtils.GetToolVersion()}]";
 
     public string VersionCopyStatus { get; private set; } = string.Empty;
@@ -353,8 +361,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
     private static void AddHeading(Panel content, string key) => content.Children.Add(new TextBlock
     {
         Text = AvaloniaLocalization.Get(key),
-        FontWeight = FontWeight.SemiBold,
-        FontSize = 18,
+        Classes = { "section-heading" },
         HorizontalAlignment = HorizontalAlignment.Center,
         Margin = new Thickness(0, 12, 0, 0)
     });

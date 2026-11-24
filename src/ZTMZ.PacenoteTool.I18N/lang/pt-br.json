@@ -49,6 +49,7 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "installedImage": "A versão {0} está pronta. Abra este AppImage na próxima vez.\n{1}",
     "check": "Verificar atualizações",
     "checking": "Verificando atualizações…",
     "current": "A versão está atualizada.",
@@ -69,6 +70,8 @@
     "noResults": "Nenhuma configuração encontrada"
   },
   "replayTelemetry": {
+    "search": "Buscar por etapa, carro ou data",
+    "noMatches": "Nenhum replay encontrado.",
     "title": "Telemetria de corridas",
     "description": "Selecione uma corrida gravada e exporte .ld / .ldx para MoTeC i2. Não é necessário gravar vídeo.",
     "record": "Salvar telemetria",

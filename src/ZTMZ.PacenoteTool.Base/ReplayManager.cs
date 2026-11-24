@@ -611,6 +611,7 @@ public static class ReplayComparisonCalculator {
     }
 }
 
+[DapperAot]
 public class ReplayManager {
     private static readonly NLog.Logger _logger = NLog.LogManager.GetCurrentClassLogger();
     private const string ReplayMetadataVersionKey = "replay_metadata_version";

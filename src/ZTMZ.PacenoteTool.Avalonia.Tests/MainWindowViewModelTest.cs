@@ -13,6 +13,21 @@ namespace ZTMZ.PacenoteTool.Avalonia.Tests;
 public class MainWindowViewModelTest
 {
     [AvaloniaFact]
+    public void HomePlaybackDeviceTemplateDisplaysTheSpeakerName()
+    {
+        var picker = new Views.HomeView().FindControl<ComboBox>("PlaybackDevicePicker")!;
+        // FluentAvalonia uses ItemTemplate for the collapsed selection as well as each popup item.
+        Assert.NotNull(picker.ItemTemplate);
+        var first = new AudioOutputChoice("portaudio:1", "Speakers (default)");
+        var next = new AudioOutputChoice("portaudio:2", "USB Headset");
+        var label = Assert.IsType<TextBlock>(picker.ItemTemplate.Build(first));
+        label.DataContext = first;
+        Assert.Equal(first.DisplayName, label.Text);
+        label.DataContext = next;
+        Assert.Equal(next.DisplayName, label.Text);
+    }
+
+    [AvaloniaFact]
     public async Task SettingsSearchNavigatesToVoiceSettingsAndReplayExportPageLoads()
     {
         var root = RepositoryRoot();

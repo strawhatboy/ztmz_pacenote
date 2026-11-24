@@ -8,6 +8,7 @@ namespace ZTMZ.PacenoteTool.Base.Script;
 /// Upgrades legacy databases that predate the official mechanical-damage tokens.
 /// The packaged data.zdb remains the authoritative source for official tokens.
 /// </summary>
+[DapperAot]
 public static class SystemSoundTokenMigration
 {
     private const string FallbackToken = "caution";

@@ -30,11 +30,11 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
     private int _reading;
     private readonly ACRStageEntry _stageEntry = new();
 
-    public ACRGameDataReader() : base(
-        (typeof(ACRGraphicsData), "Local\\acpmf_graphics"),
-        (typeof(ACRPhysicsData), "Local\\acpmf_physics"),
-        (typeof(ACRStaticInfo), "Local\\acpmf_static"))
+    public ACRGameDataReader()
     {
+        AddReader<ACRGraphicsData>("Local\\acpmf_graphics");
+        AddReader<ACRPhysicsData>("Local\\acpmf_physics");
+        AddReader<ACRStaticInfo>("Local\\acpmf_static");
         _readTimer = new System.Timers.Timer(TIMER_INTERVAL_MS);
         _readTimer.Elapsed += OnTimerElapsed;
         _readTimer.AutoReset = true;

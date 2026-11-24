@@ -3,6 +3,22 @@
         <local:ChampionshipCardImageConverter x:Key="CardImage"/>
     </UserControl.Resources>
     <UserControl.Styles>
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="PART_ColumnHeaderRoot" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="6,7">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                          VerticalContentAlignment="Center" FontWeight="SemiBold"
+                                          Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="{DynamicResource AppFontSize}"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+        </Style>
         <Style Selector="ToggleButton.subscriptionStar">
             <Setter Property="Template">
                 <ControlTemplate>
@@ -52,14 +68,14 @@
                                         <StackPanel>
                                             <Grid Height="180">
                                                 <Border Background="#232323">
-                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
+                                                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" Margin="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="{DynamicResource AppSectionFontSize}"/>
                                                 </Border>
                                                 <Image RenderOptions.BitmapInterpolationMode="HighQuality" Source="{Binding Image, Converter={StaticResource CardImage}}" Stretch="Uniform"/>
                                                 <Ellipse Width="10" Height="10" Fill="#D13438" Stroke="White" StrokeThickness="1" Margin="8" HorizontalAlignment="Right" VerticalAlignment="Top" IsVisible="{Binding Unread}"/>
                                             </Grid>
                                             <StackPanel Margin="12,8,44,8">
-                                                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                <TextBlock Text="{Binding SeasonSummary}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip.Tip="{Binding SeasonSummary}"/>
+                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource AppBodyStrongFontSize}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding SeasonSummary}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorSecondaryBrush}" ToolTip.Tip="{Binding SeasonSummary}"/>
                                             </StackPanel>
                                         </StackPanel>
                                     </Button>
@@ -132,11 +148,11 @@
                         <TextBlock Text="{Binding StandingsMessage}" Margin="0,2"/>
                         <DataGrid x:Name="StandingsGrid" Grid.Row="1" ItemsSource="{Binding StandingsRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="{DynamicResource championship.mine}" Binding="{Binding Marker}" Width="32"/>
-                                <DataGridTextColumn Header="{DynamicResource championship.rank}" Binding="{Binding Rank}" Width="55"/>
-                                <DataGridTextColumn Header="{DynamicResource championship.driver}" Binding="{Binding Driver}" Width="170"/>
-                                <DataGridTextColumn Header="{DynamicResource championship.points}" Binding="{Binding Points}" Width="70"/>
-                                <DataGridTextColumn Header="{DynamicResource championship.warning}" Binding="{Binding Warning}" Width="170"/>
+                                <DataGridTextColumn Binding="{Binding Marker}" Width="32"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.mine}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Rank}" Width="55"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.rank}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Driver}" Width="170"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.driver}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Points}" Width="70"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.points}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                <DataGridTextColumn Binding="{Binding Warning}" Width="170"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.warning}"/></DataGridTextColumn.Header></DataGridTextColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Grid>
@@ -161,14 +177,14 @@
                         <Grid Grid.Row="1">
                             <DataGrid ItemsSource="{Binding ResultRows}" SelectedItem="{Binding SelectedResult}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="{DynamicResource championship.mine}" Binding="{Binding Marker}" Width="32"/>
-                                    <DataGridTextColumn Header="{DynamicResource championship.rank}" Binding="{Binding Rank}" Width="50"/>
-                                    <DataGridTextColumn Header="{DynamicResource championship.driver}" Binding="{Binding Driver}" Width="160"/>
-                                    <DataGridTextColumn Header="{DynamicResource championship.points}" Binding="{Binding Points}" Width="60"/>
-                                    <DataGridTextColumn Header="{DynamicResource championship.time}" Binding="{Binding Time}" Width="115"/>
-                                    <DataGridTextColumn Header="{DynamicResource championship.gap}" Binding="{Binding Gap}" Width="115"/>
-                                    <DataGridTextColumn Header="{DynamicResource championship.completed}" Binding="{Binding Completed}" Width="70"/>
-                                    <DataGridTextColumn Header="{DynamicResource championship.warning}" Binding="{Binding Warning}" Width="*"/>
+                                    <DataGridTextColumn Binding="{Binding Marker}" Width="32"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.mine}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Rank}" Width="50"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.rank}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Driver}" Width="160"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.driver}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Points}" Width="60"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.points}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Time}" Width="115"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.time}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Gap}" Width="115"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.gap}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Completed}" Width="70"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.completed}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                                    <DataGridTextColumn Binding="{Binding Warning}" Width="*"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.warning}"/></DataGridTextColumn.Header></DataGridTextColumn>
                                 </DataGrid.Columns>
                             </DataGrid>
                         </Grid>
@@ -182,11 +198,11 @@
                 <TabItem Header="{DynamicResource championship.calendar}">
                     <DataGrid ItemsSource="{Binding CalendarRows}" AutoGenerateColumns="False" IsReadOnly="True" CanUserSortColumns="False" GridLinesVisibility="None" RowHeight="36" HeadersVisibility="Column">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="{DynamicResource championship.round}" Binding="{Binding Round}" Width="60"/>
-                            <DataGridTextColumn Header="{DynamicResource championship.location}" Binding="{Binding Location}" Width="140"/>
-                            <DataGridTextColumn Header="{DynamicResource championship.dates}" Binding="{Binding Dates}" Width="240"/>
-                            <DataGridTextColumn Header="{DynamicResource championship.cars}" Binding="{Binding Cars}" Width="140"/>
-                            <DataGridTextColumn Header="{DynamicResource championship.availability}" Binding="{Binding Availability}" Width="*"/>
+                            <DataGridTextColumn Binding="{Binding Round}" Width="60"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.round}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding Location}" Width="140"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.location}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding Dates}" Width="240"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.dates}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding Cars}" Width="140"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.cars}"/></DataGridTextColumn.Header></DataGridTextColumn>
+                            <DataGridTextColumn Binding="{Binding Availability}" Width="*"><DataGridTextColumn.Header><TextBlock Text="{DynamicResource championship.availability}"/></DataGridTextColumn.Header></DataGridTextColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </TabItem>

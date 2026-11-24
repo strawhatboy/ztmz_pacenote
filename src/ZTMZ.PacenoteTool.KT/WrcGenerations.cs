@@ -34,7 +34,7 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public string InjectionTitleKey => "game.wrcg.title";
     public string InjectionWarningKey => "game.wrcg.warning";
     public string InjectionPrivilegeWarningKey => "game.wrcg.privilegeWarning";
-    internal static string BridgeDirectory => Path.Combine(Path.GetDirectoryName(typeof(WrcGenerations).Assembly.Location)!, "WRCGBridge");
+    internal static string BridgeDirectory => Path.Combine(KtProviderFiles.DirectoryPath, "WRCGBridge");
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics()
     {
         var enabled = ((WrcGenerationsConfig)GameConfigurations[WrcGenerationsConfig.Name]).ControlsEnabled;

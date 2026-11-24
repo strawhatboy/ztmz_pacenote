@@ -77,6 +77,14 @@ internal sealed partial class VoicePackageChoice : ObservableObject
     public float IntegritySimple { get; }
     public float IntegrityNormal { get; }
     public float IntegrityComplex { get; }
+    public IBrush SimpleCoverageBrush => CoverageBrush(IntegritySimple);
+    public IBrush NormalCoverageBrush => CoverageBrush(IntegrityNormal);
+    public IBrush ComplexCoverageBrush => CoverageBrush(IntegrityComplex);
+    private static readonly IBrush FullCoverage = Brush.Parse("#136543");
+    private static readonly IBrush PartialCoverage = Brush.Parse("#805200");
+    private static readonly IBrush LowCoverage = Brush.Parse("#9B3942");
+    private static IBrush CoverageBrush(float value) => value >= 1 ? FullCoverage : value >= .5f ? PartialCoverage : LowCoverage;
+
     public string GenderSymbol => Gender switch { "M" => "♂", "F" => "♀", _ => "?" };
     public string ActionLabel => AvaloniaLocalization.Get(NeedsDownload ? "misc.download" : "misc.update");
     public IBrush GenderBrush => Gender switch
@@ -593,6 +601,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     public ObservableCollection<AudioOutputChoice> OutputDevices { get; } = [];
 
     public ObservableCollection<DashboardChoice> Dashboards { get; } = [];
+
+    [ObservableProperty] private GameSettingsGroup? selectedGameSettings;
+    private void SelectCurrentGameSettings() => SelectedGameSettings =
+        GameSettings.FirstOrDefault(group => group.Game == _runtime.CurrentGame) ?? SelectedGameSettings ?? GameSettings.FirstOrDefault();
 
     public ObservableCollection<GameSettingsGroup> GameSettings { get; } = [];
 
@@ -1173,6 +1185,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             GameSettings.Add(new GameSettingsGroup(game, panes, LoadGameImage(game)));
         }
 
+        SelectCurrentGameSettings();
         RefreshGameSettingsRuntimeState();
     }
 
@@ -1189,6 +1202,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             group.Dispose();
         }
 
+        SelectedGameSettings = null;
         GameSettings.Clear();
     }
 
@@ -1438,7 +1452,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         }
         catch (Exception exception)
         {
-            VoiceCatalogError = exception.Message;
+            Logger.Warn(exception, "Could not refresh the co-driver catalog.");
+            VoiceCatalogError = AvaloniaLocalization.Format("voiceCatalog.failed", string.Empty).Trim();
         }
         finally
         {
@@ -1623,7 +1638,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private void RequestNavigation(string pageKey) =>
         NavigationRequested?.Invoke(this, pageKey);
 
-    internal void SetActiveNavigationPage(string pageKey) => ActiveNavigationPage = pageKey;
+    internal void SetActiveNavigationPage(string pageKey)
+    {
+        if (pageKey == "games" && ActiveNavigationPage != pageKey)
+            SelectCurrentGameSettings();
+        ActiveNavigationPage = pageKey;
+    }
 
     private void OpenExternal(string? target)
     {

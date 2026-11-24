@@ -23,16 +23,16 @@ public sealed record SuggestedFont(
     string Sha256,
     long Size);
 
+[System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[System.Text.Json.Serialization.JsonSerializable(typeof(List<SuggestedFont>))]
+internal partial class FontCatalogJsonContext : System.Text.Json.Serialization.JsonSerializerContext { }
+
 public sealed class SuggestedFontCatalogService
 {
     public const string SuggestedFontPrefix = "suggested:";
     private const string FontCatalogUrl = "https://gitee.com/ztmz/fonts/raw/master/repo.json";
     private static readonly HttpClient CatalogClient = new();
     private const string FontCatalogCacheFileName = "repo.json";
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> DownloadLocks = new(
         StringComparer.OrdinalIgnoreCase);
 
@@ -188,7 +188,7 @@ public sealed class SuggestedFontCatalogService
 
     private static IReadOnlyList<SuggestedFont> ParseFonts(string json)
     {
-        var fonts = JsonSerializer.Deserialize<List<SuggestedFont>>(json, SerializerOptions)
+        var fonts = JsonSerializer.Deserialize(json, FontCatalogJsonContext.Default.ListSuggestedFont)
                     ?? throw new InvalidDataException("The font catalog is empty or invalid.");
         var validFonts = fonts
             .Where(IsValid)

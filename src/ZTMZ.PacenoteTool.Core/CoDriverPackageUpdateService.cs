@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
@@ -46,13 +46,12 @@ public sealed record CoDriverPackageUpdateProgress(
     CoDriverPackageUpdatePhase Phase,
     FileDownloadProgress? Download = null);
 
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(List<CoDriverPackageUpdateDefinition>))]
+internal partial class CoDriverCatalogJsonContext : JsonSerializerContext { }
+
 public sealed class CoDriverPackageUpdateService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
     private readonly HttpClient _httpClient;
     private readonly TemporaryFileDownloadService _downloads;
     private readonly CoDriverPackageCatalogService _packages;
@@ -78,7 +77,7 @@ public sealed class CoDriverPackageUpdateService
         var revision = Notifications.Revision;
 
         var definitions = await RepositoryHttpReader.GetJsonAsync<List<CoDriverPackageUpdateDefinition>>(
-            _httpClient, catalogUrl, JsonOptions, cancellationToken) ?? [];
+            _httpClient, catalogUrl, CoDriverCatalogJsonContext.Default.Options, cancellationToken) ?? [];
 
         var statuses = definitions.Select(definition =>
         {

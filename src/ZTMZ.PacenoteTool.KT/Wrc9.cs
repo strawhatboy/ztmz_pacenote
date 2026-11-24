@@ -36,7 +36,7 @@ public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     public string InjectionTitleKey => "game.wrc9.title";
     public string InjectionWarningKey => "game.wrc9.warning";
     public string InjectionPrivilegeWarningKey => "game.wrc9.privilegeWarning";
-    internal static string BridgeDirectory => Path.Combine(Path.GetDirectoryName(typeof(Wrc9).Assembly.Location)!, "WRC9Bridge");
+    internal static string BridgeDirectory => Path.Combine(KtProviderFiles.DirectoryPath, "WRC9Bridge");
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics() => new("WRC9 live bridge",
         ((Wrc9Config)GameConfigurations[Wrc9Config.Name]).ControlsEnabled,
         (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc9Bridge.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc9BridgeInject.exe"))) || (OperatingSystem.IsLinux() && KtProtonGame.Wrc9.IsAvailable),

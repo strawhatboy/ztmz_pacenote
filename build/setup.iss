@@ -66,13 +66,9 @@ Name: "webview2"; Description: "Microsoft Edge WebView2 Runtime"; Types: full cu
 [Code]
 var
   DownloadPage: TDownloadWizardPage;
-  NeedDesktopRuntime: Boolean;
-  NeedAspNetCoreRuntime: Boolean;
   DirPage: TInputDirWizardPage;
   HiddenPage: TInputDirWizardPage;
   HiddenPage2: TInputDirWizardPage;
-  InstallWebView2: Boolean;
-  WebView2InstallerDownloaded: Boolean;
 
 #include "installer_paths.iss"
 
@@ -321,89 +317,85 @@ begin
   HiddenPage2.OnShouldSkipPage := @SkipPage;
 end;
 
-function NextButtonClick(CurPageID: Integer): Boolean;
+function AcquirePrerequisite(const FileName, Url: String): Boolean;
 var
-  fullFileName: String;
-  ResultCode: Integer;
-  WebView2Installer: String;
+  Attempt: Integer;
+  ErrorMessage, LocalFile: String;
+begin
+  Result := True;
+  LocalFile := ExpandConstant('{tmp}\') + FileName;
+  if FileExists(LocalFile) then Exit;
+  repeat
+    for Attempt := 1 to 3 do
+    begin
+      DownloadPage.Clear;
+      DownloadPage.Add(Url, FileName, '');
+      try
+        Log(Format('Downloading %s (attempt %d/3): %s', [FileName, Attempt, Url]));
+        DownloadPage.Download;
+        Exit;
+      except
+        ErrorMessage := GetExceptionMessage;
+        DeleteFile(LocalFile);
+        if DownloadPage.AbortedByUser then
+        begin
+          Result := False;
+          Exit;
+        end;
+        Log(ErrorMessage);
+      end;
+      if Attempt < 3 then Sleep(Attempt * 1000);
+    end;
+    if WizardSilent then RaiseException(ErrorMessage);
+  until SuppressibleMsgBox(FmtMessage(CustomMessage('RetryRuntimeDownload'), [FileName, ErrorMessage]),
+    mbError, MB_RETRYCANCEL, IDCANCEL) <> IDRETRY;
+  Result := False;
+end;
+
+function InstallPrerequisite(const FileName, Parameters, Url: String): Boolean;
+var
+  ExitCode: Integer;
+  LocalFile: String;
+begin
+  Result := AcquirePrerequisite(FileName, Url);
+  if not Result then Exit;
+  LocalFile := ExpandConstant('{tmp}\') + FileName;
+  if not Exec(LocalFile, Parameters, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
+  begin
+    DeleteFile(LocalFile);
+    RaiseException(FileName + ': ' + SysErrorMessage(ExitCode));
+  end;
+  if (ExitCode <> 0) and (ExitCode <> 3010) then
+    RaiseException(Format('%s (%d): %s', [FileName, ExitCode, SysErrorMessage(ExitCode)]));
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   WizardForm.DirEdit.Text := DirPage.Values[0];
-  if (CurPageID = wpReady) then
-  begin
-    DownloadPage.Clear;
-
-    // The application requires both the Windows Desktop and ASP.NET Core shared frameworks.
-    NeedDesktopRuntime := not CheckDotNetRuntimeInstalled('Microsoft.WindowsDesktop.App');
-    NeedAspNetCoreRuntime := not CheckDotNetRuntimeInstalled('Microsoft.AspNetCore.App');
-    if NeedDesktopRuntime then
-    begin
-      DownloadPage.Add(GetDotNetDesktopRuntimeDownloadUrl(), 'dotnet-desktop-10.exe', '');
+  Result := True;
+  if CurPageID <> wpReady then Exit;
+  DownloadPage.Show;
+  try
+    try
+      if not CheckDotNetRuntimeInstalled('Microsoft.WindowsDesktop.App') then
+        Result := InstallPrerequisite('dotnet-desktop-10.exe', '/install /passive /norestart',
+          GetDotNetDesktopRuntimeDownloadUrl);
+      if not Result then Exit;
+      if not CheckDotNetRuntimeInstalled('Microsoft.AspNetCore.App') then
+        Result := InstallPrerequisite('dotnet-aspnetcore-10.exe', '/install /passive /norestart',
+          GetAspNetCoreRuntimeDownloadUrl);
+      if not Result then Exit;
+      if WizardIsComponentSelected('webview2') and not IsWebView2Installed() then
+        Result := InstallPrerequisite('MicrosoftEdgeWebview2Setup.exe', '/silent /install',
+          'https://go.microsoft.com/fwlink/p/?LinkId=2124703');
+    except
+      Result := False;
+      if not DownloadPage.AbortedByUser and (GetExceptionMessage <> '') then
+        SuppressibleMsgBox(GetExceptionMessage, mbCriticalError, MB_OK, IDOK);
     end;
-    if NeedAspNetCoreRuntime then
-    begin
-      DownloadPage.Add(GetAspNetCoreRuntimeDownloadUrl(), 'dotnet-aspnetcore-10.exe', '');
-    end;
-
-    // Check for WebView2
-    InstallWebView2 := WizardIsComponentSelected('webview2') and not IsWebView2Installed();
-    if InstallWebView2 then
-    begin
-      WebView2Installer := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
-      DownloadPage.Add('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'MicrosoftEdgeWebview2Setup.exe', '');
-    end;
-
-    if NeedDesktopRuntime or NeedAspNetCoreRuntime or InstallWebView2 then
-    begin
-      DownloadPage.Show;
-      try
-        try
-          DownloadPage.Download;
-          WebView2InstallerDownloaded := True; // Add this line
-
-          // Install the Desktop Runtime before the ASP.NET Core Runtime.
-          if NeedDesktopRuntime then
-          begin
-            fullFileName := ExpandConstant('{tmp}\dotnet-desktop-10.exe');
-            Result := Exec(fullFileName, '/install /passive', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-            if not Result then
-            begin
-              RaiseException('Failed to install the .NET Desktop Runtime.');
-            end;
-          end;
-
-          if NeedAspNetCoreRuntime then
-          begin
-            fullFileName := ExpandConstant('{tmp}\dotnet-aspnetcore-10.exe');
-            Result := Exec(fullFileName, '/install /passive', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-            if not Result then
-            begin
-              RaiseException('Failed to install the ASP.NET Core Runtime.');
-            end;
-          end;
-
-          // Install WebView2
-          if InstallWebView2 then
-          begin
-            fullFileName := ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe');
-            Result := Exec(fullFileName, '/install /silent', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
-            if not Result then
-            begin
-              RaiseException('Failed to install WebView2.');
-            end;
-          end;
-        except
-          SuppressibleMsgBox(AddPeriod(GetExceptionMessage), mbCriticalError, MB_OK, IDOK);
-          Result := False;
-        end;
-      finally
-        DownloadPage.Hide;
-      end;
-    end
-    else
-      Result := True;
-  end
-  else
-    Result := True;
+  finally
+    DownloadPage.Hide;
+  end;
 end;
 
 [Setup]

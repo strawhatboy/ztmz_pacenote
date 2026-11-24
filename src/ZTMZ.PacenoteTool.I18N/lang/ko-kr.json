@@ -49,6 +49,7 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "installedImage": "버전 {0} 준비가 완료되었습니다. 다음 실행 시 이 AppImage를 여세요.\n{1}",
     "check": "업데이트 확인",
     "checking": "업데이트 확인 중…",
     "current": "최신 버전입니다.",
@@ -69,6 +70,8 @@
     "noResults": "일치하는 설정이 없습니다"
   },
   "replayTelemetry": {
+    "search": "스테이지, 차량 또는 날짜 검색",
+    "noMatches": "일치하는 리플레이가 없습니다.",
     "title": "리플레이 텔레메트리",
     "description": "저장된 주행을 선택하고 MoTeC i2용 .ld / .ldx 파일을 내보냅니다. 동영상 녹화는 필요 없습니다.",
     "record": "주행 텔레메트리 저장",

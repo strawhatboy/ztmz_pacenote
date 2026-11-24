@@ -8,9 +8,9 @@
           RowDefinitions="Auto,Auto,Auto,Auto">
       <StackPanel Spacing="4">
         <TextBlock Text="{DynamicResource tabs.dashboard}"
-                   FontSize="28"
+                   FontSize="{DynamicResource AppTitleFontSize}"
                    FontWeight="SemiBold" />
-        <TextBlock Text="{Binding DashboardStatus}"
+        <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding DashboardStatus}"
                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
       </StackPanel>
 
@@ -25,16 +25,26 @@
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="14">
           <StackPanel Spacing="4">
             <TextBlock Text="{DynamicResource settings.overlayHudTitle}"
-                       FontSize="18"
+                       FontSize="{DynamicResource AppSectionFontSize}"
                        FontWeight="SemiBold" />
-            <TextBlock Text="{DynamicResource settings.tooltip.overlayHudHomeStatus}"
+            <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{DynamicResource settings.tooltip.overlayHudHomeStatus}"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
           </StackPanel>
-          <ToggleSwitch Grid.Column="1"
-                        IsChecked="{Binding IsNativeOverlayEnabled, Mode=TwoWay}"
-                        OnContent=""
-                        OffContent=""
-                        ToolTip.Tip="{DynamicResource settings.tooltip.overlayHudEnabled}" />
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+            <ProgressBar Width="38"
+                         IsIndeterminate="True"
+                         IsVisible="{Binding IsNativeOverlayInitializing}"
+                         VerticalAlignment="Center" />
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Ellipse Width="8" Height="8" Fill="{Binding NativeOverlayStatusBrush}" />
+              <TextBlock Text="{Binding NativeOverlayStatus}" />
+            </StackPanel>
+            <ToggleSwitch
+                          IsChecked="{Binding IsNativeOverlayEnabled, Mode=TwoWay}"
+                          OnContent=""
+                          OffContent=""
+                          ToolTip.Tip="{DynamicResource settings.tooltip.overlayHudEnabled}" />
+          </StackPanel>
           <Grid Grid.Row="1" Grid.ColumnSpan="2"
                 ColumnDefinitions="Auto,Auto,60,*" ColumnSpacing="10">
             <TextBlock Text="{DynamicResource settings.hudFPS}"
@@ -54,7 +64,7 @@
                     IsEnabled="{Binding IsNativeOverlayFrameRateLocked}"
                     Value="{Binding NativeOverlayFrameRate, Mode=TwoWay}" />
           </Grid>
-          <Grid Grid.Row="2" Grid.ColumnSpan="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10">
+          <Grid Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding ShowOverlayTopMost}" ColumnDefinitions="Auto,Auto" ColumnSpacing="10">
             <TextBlock Text="{DynamicResource settings.hudTopMost}"
                        IsVisible="{Binding ShowOverlayTopMost}"
                        VerticalAlignment="Center" />
@@ -64,14 +74,6 @@
                           OnContent=""
                           OffContent=""
                           ToolTip.Tip="{DynamicResource settings.tooltip.hudTopMost}" />
-            <ProgressBar Grid.Column="2"
-                         IsIndeterminate="True"
-                         IsVisible="{Binding IsNativeOverlayInitializing}"
-                         VerticalAlignment="Center" />
-            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-              <Ellipse Width="8" Height="8" Fill="{Binding NativeOverlayStatusBrush}" />
-              <TextBlock Text="{Binding NativeOverlayStatus}" />
-            </StackPanel>
           </Grid>
           <Grid Grid.Row="3" Grid.ColumnSpan="2" ColumnDefinitions="*,240" RowDefinitions="Auto,Auto,Auto"
                 RowSpacing="8" ColumnSpacing="12">
@@ -94,7 +96,7 @@
                         HorizontalAlignment="Left" Click="CopyOverlayDiagnostics_Click" />
               </StackPanel>
             </StackPanel>
-            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{DynamicResource overlayBackend.injectionNote}"
+            <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Grid.Row="2" Grid.ColumnSpan="2" Text="{DynamicResource overlayBackend.injectionNote}"
                        TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
           </Grid>
         </Grid>
@@ -110,9 +112,9 @@
         <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" RowSpacing="14">
           <StackPanel Spacing="4">
             <TextBlock Text="{DynamicResource settings.tooltip.webDashboardTitle}"
-                       FontSize="18"
+                       FontSize="{DynamicResource AppSectionFontSize}"
                        FontWeight="SemiBold" />
-            <TextBlock Text="{DynamicResource settings.tooltip.webDashboardSubtitle}"
+            <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{DynamicResource settings.tooltip.webDashboardSubtitle}"
                        Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
           </StackPanel>
           <ToggleSwitch Grid.Column="1"
@@ -204,12 +206,12 @@
                   <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                      <TextBlock Text="{Binding Version}"
+                      <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Version}"
                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                      <TextBlock Text="{Binding Author}"
+                      <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Author}"
                                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     </StackPanel>
-                    <TextBlock Text="{Binding Description}"
+                    <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Description}"
                                TextWrapping="Wrap"
                                MaxLines="2"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
@@ -252,7 +254,7 @@
                       <StackPanel Spacing="2">
                         <TextBlock Text="{Binding Name}" />
                         <TextBlock Text="{Binding Tooltip}"
-                                   FontSize="{DynamicResource AppSmallFontSize}"
+                                   FontSize="{DynamicResource AppSettingDescriptionFontSize}"
                                    TextWrapping="Wrap"
                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                       </StackPanel>

@@ -36,7 +36,7 @@ public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     public string InjectionTitleKey => "game.wrc7.title";
     public string InjectionWarningKey => "game.wrc7.warning";
     public string InjectionPrivilegeWarningKey => "game.wrc7.privilegeWarning";
-    internal static string BridgeDirectory => Path.Combine(Path.GetDirectoryName(typeof(Wrc7).Assembly.Location)!, "WRC7Bridge");
+    internal static string BridgeDirectory => Path.Combine(KtProviderFiles.DirectoryPath, "WRC7Bridge");
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics() => new("WRC7 live bridge",
         ((Wrc7Config)GameConfigurations[Wrc7Config.Name]).ControlsEnabled,
         (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe"))) || (OperatingSystem.IsLinux() && KtProtonGame.Wrc7.IsAvailable),

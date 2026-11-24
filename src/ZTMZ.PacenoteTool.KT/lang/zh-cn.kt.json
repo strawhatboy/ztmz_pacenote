@@ -5,7 +5,7 @@
       "title": "WRC Generations 实时路书",
       "enable": "启用实验性实时路书桥接",
       "disabled": "实时路书桥接控件未启用",
-      "privilegeWarning": "Windows 下请以相同权限运行梓墨和游戏；Linux 下请以同一普通用户运行梓墨和 Steam。",
+      "privilegeWarning": "Windows 下请以相同权限运行 ZTMZ 和游戏。Linux 下请使用同一普通用户账户运行 ZTMZ 和 Steam。",
       "forwarded": "跳过游戏遥测配置",
       "forwardedHint": "如果用 SimHub 等软件向 ZTMZ 转发遥测，请勾选此项。ZTMZ 将跳过对游戏遥测设置的检查和修改。两种情况下，ZTMZ 都会监听设定的 UDP 端口。",
       "limitations": "实验性单人支持，可用于 Windows 和 Linux/Proton。UDP 提供车辆遥测，已验证游戏版本还提供赛段信息和实时路书。保留游戏原声，未映射的提示由原领航员播报。",

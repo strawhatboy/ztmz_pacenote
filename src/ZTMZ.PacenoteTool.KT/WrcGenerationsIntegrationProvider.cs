@@ -72,7 +72,7 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
             if (!IsVerifiedFmodVersion(fmod.FileMajorPart, fmod.FileMinorPart, fmod.FileBuildPart, fmod.FilePrivatePart))
                 return new(false, "game.wrcg.unsupportedFmod", MessageIsResourceKey: true);
             var ready = ((WrcGenerationsGameDataReader)game.GameDataReader).EnsureBridgeSession(process.Id, directory);
-            var injector = Path.Combine(Path.GetDirectoryName(typeof(WrcGenerations).Assembly.Location)!, "WRCGBridge", "WrcGenerationsBridgeInject.exe");
+            var injector = Path.Combine(WrcGenerations.BridgeDirectory, "WrcGenerationsBridgeInject.exe");
             using var child = new Process { StartInfo = new(injector) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } };
             child.StartInfo.ArgumentList.Add(process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
             child.Start();

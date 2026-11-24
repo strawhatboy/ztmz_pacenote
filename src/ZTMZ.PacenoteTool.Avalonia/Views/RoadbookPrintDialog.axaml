@@ -27,7 +27,7 @@
             Padding="20,0,0,0">
       <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Spacing="8">
-          <TextBlock x:Name="LayoutHeading" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2" />
+          <TextBlock x:Name="LayoutHeading" FontSize="{DynamicResource AppBodyStrongFontSize}" FontWeight="SemiBold" Margin="0,0,0,2" />
 
           <TextBlock x:Name="PaperLabel" />
           <ComboBox x:Name="PaperBox" SelectionChanged="PreviewSetting_Changed" />
@@ -38,7 +38,7 @@
           <TextBlock x:Name="MarginsLabel" Margin="0,6,0,0" />
           <Grid ColumnDefinitions="*,12,*">
             <StackPanel Spacing="4">
-              <TextBlock x:Name="HorizontalMarginLabel"
+              <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" x:Name="HorizontalMarginLabel"
                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
               <NumericUpDown x:Name="HorizontalMarginBox"
                              Height="32"
@@ -50,7 +50,7 @@
                              ValueChanged="PreviewNumberSetting_Changed" />
             </StackPanel>
             <StackPanel Grid.Column="2" Spacing="4">
-              <TextBlock x:Name="VerticalMarginLabel"
+              <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" x:Name="VerticalMarginLabel"
                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
               <NumericUpDown x:Name="VerticalMarginBox"
                              Height="32"

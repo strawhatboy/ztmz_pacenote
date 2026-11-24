@@ -22,7 +22,7 @@ internal sealed record KtProtonGame : ProtonGameIdentity
     public static IReadOnlyList<KtProtonGame> All { get; } = [Wrc7, Wrc9, Generations];
     public static KtProtonGame FromId(string id) => All.SingleOrDefault(game => game.Id == id)
         ?? throw new ArgumentException("Unsupported KT Proton game.", nameof(id));
-    public static string BundleDirectory => Path.Combine(Path.GetDirectoryName(typeof(KtProtonGame).Assembly.Location)!, "KTProton");
+    public static string BundleDirectory => Path.Combine(KtProviderFiles.DirectoryPath, "KTProton");
     public static string RelayPath => Path.Combine(BundleDirectory, "relay", "ZTMZ.Kt.ProtonRelay.exe");
     public bool IsAvailable => File.Exists(RelayPath) && File.Exists(Path.Combine(BundleDirectory, BridgeFolder, Dll))
         && File.Exists(Path.Combine(BundleDirectory, BridgeFolder, Injector));

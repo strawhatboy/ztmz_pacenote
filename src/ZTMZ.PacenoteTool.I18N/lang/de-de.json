@@ -49,6 +49,7 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "installedImage": "Version {0} ist bereit. Öffne dieses AppImage beim nächsten Start.\n{1}",
     "check": "Nach Updates suchen",
     "checking": "Suche nach Updates…",
     "current": "Die Version ist aktuell.",
@@ -69,6 +70,8 @@
     "noResults": "Keine passenden Einstellungen"
   },
   "replayTelemetry": {
+    "search": "Nach Strecke, Fahrzeug oder Datum suchen",
+    "noMatches": "Keine passenden Wiederholungen.",
     "title": "Replay-Telemetrie",
     "description": "Aufzeichnung auswählen und .ld / .ldx für MoTeC i2 exportieren. Keine Videoaufnahme erforderlich.",
     "record": "Renntelemetrie speichern",

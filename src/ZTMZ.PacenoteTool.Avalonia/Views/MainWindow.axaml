@@ -81,7 +81,7 @@
                  Text="ZTMZ Next Generation Pacenote Tool"
                  ToolTip.Tip="{Binding WindowTitle}" ToolTip.ShowDelay="500"
                  WindowDecorationProperties.ElementRole="User"
-                 FontSize="12"
+                 FontSize="{DynamicResource AppSettingDescriptionFontSize}"
                  VerticalAlignment="Center" />
       </Grid>
       <Grid Grid.Column="1" Margin="8,0" VerticalAlignment="Center"
@@ -202,7 +202,7 @@
                 <Border x:Name="VoiceUpdateBadge" Background="#D13438" CornerRadius="9" Padding="4,0" MinWidth="18"
                         HorizontalAlignment="Right" VerticalAlignment="Top" Margin="20,-5,-12,0"
                         IsVisible="{Binding HasVoiceUpdates}" ToolTip.Tip="{DynamicResource voiceStartup.review}">
-                  <TextBlock Text="{Binding VoiceUpdateCount}" Foreground="White" FontSize="11" TextAlignment="Center" />
+                  <TextBlock Text="{Binding VoiceUpdateCount}" Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" TextAlignment="Center" />
                 </Border>
               </Grid>
               <TextBlock Text="{DynamicResource tabs.voices}" />

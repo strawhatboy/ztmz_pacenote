@@ -19,7 +19,7 @@
              HorizontalAlignment="Center" />
       <TextBlock Grid.Row="1"
                  Text="{Binding WindowTitle}"
-                 FontSize="18"
+                 FontSize="{DynamicResource AppSectionFontSize}"
                  FontWeight="SemiBold"
                  Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                  TextAlignment="Center"

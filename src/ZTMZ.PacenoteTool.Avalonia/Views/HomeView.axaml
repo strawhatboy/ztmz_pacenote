@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:audio="clr-namespace:ZTMZ.PacenoteTool.Base;assembly=ZTMZ.PacenoteTool.Base"
              xmlns:fa="using:FluentAvalonia.UI.Controls"
+             xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.HomeView">
   <Grid RowDefinitions="Auto,*,Auto">
@@ -76,7 +77,7 @@
                         Spacing="8">
               <Ellipse Width="8" Height="8" Fill="{Binding GameStatusBrush}" />
               <TextBlock Text="{Binding ActiveGameName}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding GameConnectionStatus}"
+              <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding GameConnectionStatus}"
                          Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
             </StackPanel>
           </Grid>
@@ -88,36 +89,27 @@
                     CornerRadius="4"
                     Padding="16">
             <Expander.Header>
-              <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <materialIcons:MaterialIcon Kind="ViewDashboard" Width="26" Height="26" />
-                  <TextBlock Text="{DynamicResource settings.overlayHudTitle}"
-                             FontSize="15"
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" MinHeight="48">
+                <materialIcons:MaterialIcon Kind="ViewDashboard" Width="26" Height="26" />
+                <TextBlock Grid.Column="1" Text="{DynamicResource settings.overlayHudTitle}"
+                             FontSize="{DynamicResource AppBodyStrongFontSize}"
                              FontWeight="SemiBold"
+                             TextWrapping="Wrap"
                              VerticalAlignment="Center" />
-                </StackPanel>
-                <StackPanel Grid.Column="1"
-                            Margin="12,0"
-                            Orientation="Horizontal"
-                            Spacing="6"
-                            VerticalAlignment="Center">
-                  <Ellipse Width="8" Height="8" Fill="{Binding DashboardStatusBrush}" />
-                  <TextBlock Text="{Binding DashboardStatus}"
-                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                </StackPanel>
-                <StackPanel x:Name="NativeOverlayHomeStatus" Grid.Row="1" Grid.ColumnSpan="2"
-                            IsVisible="{Binding IsNativeOverlaySupported}" Margin="0,6,0,0"
-                            Orientation="Horizontal" Spacing="6">
+                <StackPanel x:Name="NativeOverlayHomeStatus" Grid.Column="2"
+                            IsVisible="{Binding IsNativeOverlaySupported}" Margin="0,0,8,0"
+                            Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                   <ToolTip.Tip>
                     <TextBlock x:Name="NativeOverlayHomeStatusTooltip" Text="{Binding NativeOverlayStatusTooltip}"
                                TextWrapping="Wrap" MaxWidth="520" />
                   </ToolTip.Tip>
                   <Ellipse Width="8" Height="8" Fill="{Binding NativeOverlayStatusBrush}" />
-                  <TextBlock Text="{Binding NativeOverlayStatus}" />
+                  <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding NativeOverlayStatus}" MaxWidth="160" TextTrimming="CharacterEllipsis"
+                             Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 </StackPanel>
               </Grid>
             </Expander.Header>
-            <Grid Margin="0,14,0,0"
+            <Grid
                   Height="82"
                   HorizontalAlignment="Stretch"
                   ColumnDefinitions="*,*,*,*,*,*">
@@ -164,7 +156,7 @@
                             VerticalAlignment="Center">
                   <materialIcons:MaterialIcon Kind="AccountVoice" Width="28" Height="28" />
                   <TextBlock Text="{DynamicResource ui.tab_s_audioPackage}"
-                             FontSize="15"
+                             FontSize="{DynamicResource AppBodyStrongFontSize}"
                              FontWeight="SemiBold"
                              TextAlignment="Center" />
                 </StackPanel>
@@ -188,10 +180,10 @@
                         <TextBlock Grid.Column="1" Text="{Binding Name}" />
                         <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="10">
                           <TextBlock Text="{Binding Language}"
-                                     FontSize="{DynamicResource AppSmallFontSize}"
+                                     FontSize="{DynamicResource AppSettingDescriptionFontSize}"
                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                           <TextBlock Text="{Binding Version}"
-                                     FontSize="{DynamicResource AppSmallFontSize}"
+                                     FontSize="{DynamicResource AppSettingDescriptionFontSize}"
                                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
                       </Grid>
@@ -235,7 +227,7 @@
                       RowDefinitions="44,44,44,44,44,44,44"
                       ColumnDefinitions="150,80,*">
                   <TextBlock Text="{DynamicResource ui.tb_currentTrack}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1"
+                  <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Grid.Column="1"
                              Grid.ColumnSpan="2"
                              Text="{Binding CurrentTrack}"
                              Foreground="{DynamicResource TextFillColorSecondaryBrush}"
@@ -246,12 +238,19 @@
                              ToolTip.Tip="{DynamicResource ui.tooltip.tb_replayDevice}"
                              ToolTip.ShowDelay="100"
                              VerticalAlignment="Center" />
-                  <ComboBox Grid.Row="1"
+                  <ComboBox x:Name="PlaybackDevicePicker" Grid.Row="1"
                             Grid.Column="1"
                             Grid.ColumnSpan="2"
                             ItemsSource="{Binding OutputDevices}"
                             SelectedItem="{Binding SelectedOutputDevice, Mode=TwoWay}"
-                            DisplayMemberBinding="{Binding DisplayName}" />
+                            AutomationProperties.Name="{DynamicResource ui.tb_replayDevice}">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:AudioOutputChoice">
+                        <TextBlock Text="{CompiledBinding DisplayName}" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{CompiledBinding DisplayName}" />
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
 
                   <TextBlock Grid.Row="2"
                              Text="{DynamicResource ui.tb_playVolume}"
@@ -351,46 +350,46 @@
       </Grid>
     </ScrollViewer>
 
-    <Border Grid.Row="2" Padding="42,10"
+    <Border Grid.Row="2" Padding="32,6"
             BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
-      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="22">
-        <StackPanel Spacing="4" ToolTip.Tip="{Binding GameDetectionSummary}">
-          <StackPanel Orientation="Horizontal" Spacing="7">
+      <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="16">
+        <StackPanel Spacing="2" ToolTip.Tip="{Binding GameDetectionSummary}">
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="5">
             <Ellipse Width="8" Height="8" Fill="{Binding GameStatusBrush}" />
-            <TextBlock Text="{DynamicResource diagnostics.game}" FontWeight="SemiBold" />
-          </StackPanel>
-          <TextBlock Text="{Binding Diagnostics.GameStatus}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Diagnostics.GameActivity}" TextTrimming="CharacterEllipsis"
+            <TextBlock Grid.Column="1" Text="{DynamicResource diagnostics.game}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="2" Text="{Binding Diagnostics.GameStatus}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Diagnostics.GameStatus}" />
+          </Grid>
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Diagnostics.GameActivity}" TextTrimming="CharacterEllipsis"
                      ToolTip.Tip="{Binding Diagnostics.GameActivity}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="4">
+        <StackPanel Grid.Column="1" Spacing="2">
           <ToolTip.Tip><TextBlock Text="{Binding Diagnostics.TransportTooltip}" TextWrapping="Wrap" MaxWidth="500" /></ToolTip.Tip>
-          <StackPanel Orientation="Horizontal" Spacing="7">
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="5">
             <Ellipse Width="8" Height="8" Fill="{Binding Diagnostics.TransportBrush}" />
-            <TextBlock Text="{Binding Diagnostics.TransportLabel}" FontWeight="SemiBold" />
-          </StackPanel>
-          <TextBlock Text="{Binding Diagnostics.TransportStatus}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Diagnostics.TransportActivity}" TextWrapping="Wrap" MaxLines="2"
+            <TextBlock Grid.Column="1" Text="{Binding Diagnostics.TransportLabel}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="2" Text="{Binding Diagnostics.TransportStatus}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Diagnostics.TransportStatus}" />
+          </Grid>
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Diagnostics.TransportActivity}" TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
-        <StackPanel Grid.Column="2" Spacing="4">
+        <StackPanel Grid.Column="2" Spacing="2">
           <ToolTip.Tip><TextBlock Text="{Binding Diagnostics.AudioTooltip}" TextWrapping="Wrap" MaxWidth="500" /></ToolTip.Tip>
-          <StackPanel Orientation="Horizontal" Spacing="7">
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="5">
             <Ellipse Width="8" Height="8" Fill="{Binding Diagnostics.AudioBrush}" />
-            <TextBlock Text="{DynamicResource diagnostics.audio}" FontWeight="SemiBold" />
-          </StackPanel>
-          <TextBlock Text="{Binding Diagnostics.AudioStatus}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Diagnostics.AudioActivity}" TextWrapping="Wrap" MaxLines="2"
+            <TextBlock Grid.Column="1" Text="{DynamicResource diagnostics.audio}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="2" Text="{Binding Diagnostics.AudioStatus}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Diagnostics.AudioStatus}" />
+          </Grid>
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Diagnostics.AudioActivity}" TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
-        <StackPanel Grid.Column="3" Spacing="4">
+        <StackPanel Grid.Column="3" Spacing="2">
           <ToolTip.Tip><TextBlock Text="{Binding Diagnostics.DashboardTooltip}" TextWrapping="Wrap" MaxWidth="500" /></ToolTip.Tip>
-          <StackPanel Orientation="Horizontal" Spacing="7">
+          <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="5">
             <Ellipse Width="8" Height="8" Fill="{Binding Diagnostics.DashboardBrush}" />
-            <TextBlock Text="{DynamicResource settings.tooltip.webDashboardTitle}" FontWeight="SemiBold" />
-          </StackPanel>
-          <TextBlock Text="{Binding Diagnostics.DashboardStatus}" TextTrimming="CharacterEllipsis" />
-          <TextBlock Text="{Binding Diagnostics.DashboardActivity}" TextWrapping="Wrap" MaxLines="2"
+            <TextBlock Grid.Column="1" Text="{DynamicResource settings.tooltip.webDashboardTitle}" FontWeight="SemiBold" />
+            <TextBlock Grid.Column="2" Text="{Binding Diagnostics.DashboardStatus}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Diagnostics.DashboardStatus}" />
+          </Grid>
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Diagnostics.DashboardActivity}" TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         </StackPanel>
       </Grid>
