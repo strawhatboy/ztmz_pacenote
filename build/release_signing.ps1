@@ -1,9 +1,12 @@
 param(
     [Parameter(Mandatory = $true)][ValidateSet('Check', 'Sign', 'Package', 'Inventory')][string]$Action,
     [string]$Path,
-    [string]$DestinationRoot = (Join-Path $PSScriptRoot 'target/publish/ZTMZ.PacenoteTool.WpfGUI/release_win-x64')
+    [string]$DestinationRoot
 )
 $ErrorActionPreference = 'Stop'
+if (-not $PSBoundParameters.ContainsKey('DestinationRoot')) {
+    $DestinationRoot = Join-Path $PSScriptRoot 'target/publish/ZTMZ.PacenoteTool.WpfGUI/release_win-x64'
+}
 . (Join-Path $PSScriptRoot 'release_signing_helpers.ps1')
 try {
     switch ($Action) {
