@@ -86,6 +86,7 @@ public partial class VoicePageVM : ObservableObject {
                     });
             }
 
+            CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var installedPackagesRevision = _installedPackagesRevision;
             var statuses = await packageUpdates.CheckForUpdatesAsync(
@@ -115,6 +116,7 @@ public partial class VoicePageVM : ObservableObject {
                 VoicePackages.Add(active.FirstOrDefault(item => item.Id == package.Id) ?? package);
             foreach (var package in active.Where(item => !packages.Any(candidate => candidate.Id == item.Id)))
                 VoicePackages.Add(package);
+            CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
         }
         catch (Exception exception)
         {
@@ -276,7 +278,10 @@ public partial class VoicePageVM : ObservableObject {
                 _updateQueue.Enqueue(pkg);
             }
             pkg.IsAvailable = true;
+            var previous = VoicePackages.FirstOrDefault(item => item.Id == pkg.Id);
+            if (previous != null) VoicePackages.Remove(previous);
             VoicePackages.Add(pkg);
+            CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
 
             await RefreshCodriversWhenUpdatesCompleteAsync();
         }

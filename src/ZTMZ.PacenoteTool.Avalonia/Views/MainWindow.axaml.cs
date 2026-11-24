@@ -200,6 +200,7 @@ public sealed partial class MainWindow : FAAppWindow
         if (pageKey != "championship" && _pages["championship"] is ChampionshipView { Model.IsDetail: true } previous)
             previous.Model.BackCommand.Execute(null);
         page.IsVisible = true;
+        if (page is CoDriverView) _viewModel?.ApplyVoiceCatalogOrder();
         if (page is ChampionshipView championship) _ = championship.EnsureLoadedAsync();
         if (page.DataContext is ReplayExportViewModel replay) _ = replay.RefreshAsync();
         _viewModel?.SetActiveNavigationPage(pageKey);

@@ -1429,6 +1429,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private Task RefreshVoicePackagesAsync() => LoadVoicePackagesAsync(true);
 
     private int _voiceCatalogRevision;
+    internal void ApplyVoiceCatalogOrder() => CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
     [ObservableProperty]
     private string _voiceCatalogError = string.Empty;
 
@@ -1445,10 +1446,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             if (revision != _voiceCatalogRevision || Volatile.Read(ref _isDisposing) != 0) return;
             VoiceCatalogError = string.Empty;
             VoicePackages.Clear();
-            foreach (var package in packages.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase))
+            foreach (var package in packages)
             {
                 VoicePackages.Add(new VoicePackageChoice(package));
             }
+            ApplyVoiceCatalogOrder();
         }
         catch (Exception exception)
         {

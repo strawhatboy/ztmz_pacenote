@@ -107,7 +107,7 @@ public sealed class SharedRuntimeControlsService
         }
 
         return new SharedRuntimeControlsSnapshot(
-            codrivers,
+            codrivers.OrderBy(package => package.name, StringComparer.CurrentCultureIgnoreCase).ToArray(),
             selectedIndex >= 0 ? codrivers[selectedIndex] : null,
             outputDevices,
             selectedOutputIndex >= 0 ? outputDevices[selectedOutputIndex] : null,
