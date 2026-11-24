@@ -876,6 +876,7 @@
     },
     "club": "クラブ",
     "club_staff": {
+      "resultsCoordinator": "リーグ成績統括",
       "clubLeader": "クラブ代表",
       "eventOrganizer": "イベント主催者",
       "toolOrganizer": "ツール制作責任者",

@@ -940,6 +940,7 @@
     },
     "club": "Club",
     "club_staff": {
+      "resultsCoordinator": "League Results Coordinator",
       "clubLeader": "Club Leader",
       "eventOrganizer": "Event Organizer",
       "toolOrganizer": "Tool making Organizer",

@@ -210,6 +210,10 @@
                     <ScrollViewer>
                         <StackPanel Margin="12">
                             <Image RenderOptions.BitmapInterpolationMode="HighQuality" x:Name="CoverImage" Stretch="Uniform" MaxWidth="720" HorizontalAlignment="Left"/>
+                            <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,12,0,0" IsVisible="{Binding HasResultsCoordinator}">
+                                <TextBlock Text="{DynamicResource staff.club_staff.resultsCoordinator}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding ResultsCoordinator}"/>
+                            </StackPanel>
                             <TextBlock Text="{Binding ReferenceMessage}" TextWrapping="Wrap"/>
                             <TextBlock Text="{DynamicResource championship.references}" FontWeight="SemiBold" Margin="0,16,0,8"/>
                             <ItemsControl ItemsSource="{Binding References}">

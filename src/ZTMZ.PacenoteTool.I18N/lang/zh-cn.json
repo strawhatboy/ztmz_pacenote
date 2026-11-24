@@ -938,6 +938,7 @@
     },
     "club": "车队",
     "club_staff": {
+      "resultsCoordinator": "联赛成绩统筹",
       "clubLeader": "车队队长",
       "eventOrganizer": "车队赛事组织",
       "toolOrganizer": "工具制作组织",

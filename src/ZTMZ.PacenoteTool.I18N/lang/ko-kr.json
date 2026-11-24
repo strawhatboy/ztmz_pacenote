@@ -876,6 +876,7 @@
     },
     "club": "클럽",
     "club_staff": {
+      "resultsCoordinator": "리그 성적 총괄",
       "clubLeader": "클럽 대표",
       "eventOrganizer": "이벤트 주최자",
       "toolOrganizer": "도구 제작 총괄",

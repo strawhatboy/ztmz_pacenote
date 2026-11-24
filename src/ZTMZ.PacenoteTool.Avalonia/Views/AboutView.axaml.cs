@@ -340,6 +340,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         [
             ("staff.club_staff.clubLeader", "李总(KyoLee)"),
             ("staff.club_staff.eventOrganizer", "小贤少少(xxss)"),
+            ("staff.club_staff.resultsCoordinator", "三两切粉"),
             ("staff.club_staff.toolOrganizer", "无状态选手  ·  DR2车手老王"),
             ("staff.club_staff.specialGuest", "钣金霍  ·  无状态选手")
         ]);

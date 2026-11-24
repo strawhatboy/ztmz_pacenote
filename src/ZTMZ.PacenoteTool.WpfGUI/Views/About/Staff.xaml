@@ -205,6 +205,7 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="380" />
@@ -219,16 +220,19 @@
             <ui:TextBlock Text="小贤少少(xxss)" Margin="10 0 0 0"
                 Grid.Row="1" Grid.Column="1" />
             <ui:TextBlock TextAlignment="Right" FontTypography="BodyStrong" Margin="0 0 10 0"
-                Text="{DynamicResource staff.club_staff.toolOrganizer}" Grid.Row="2" />
-            <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
+                Text="{DynamicResource staff.club_staff.resultsCoordinator}" Grid.Row="2" />
+            <ui:TextBlock Text="三两切粉" Margin="10 0 0 0" Grid.Row="2" Grid.Column="1"/>
+            <ui:TextBlock TextAlignment="Right" FontTypography="BodyStrong" Margin="0 0 10 0"
+                Text="{DynamicResource staff.club_staff.toolOrganizer}" Grid.Row="3" />
+            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal">
                 <ui:TextBlock Text="无状态选手"
                     Margin="10 0 0 0" />
                 <ui:TextBlock Text="DR2车手老王"
                     Margin="10 0 0 0" />
             </StackPanel>
             <ui:TextBlock TextAlignment="Right" FontTypography="BodyStrong" Margin="0 0 10 0"
-                Text="{DynamicResource staff.club_staff.specialGuest}" Grid.Row="3" />
-            <StackPanel Grid.Row="3" Grid.Column="1" Orientation="Horizontal">
+                Text="{DynamicResource staff.club_staff.specialGuest}" Grid.Row="4" />
+            <StackPanel Grid.Row="4" Grid.Column="1" Orientation="Horizontal">
                 <ui:TextBlock Text="钣金霍"
                     Margin="10 0 0 0" />
                 <ui:TextBlock Text="无状态选手"

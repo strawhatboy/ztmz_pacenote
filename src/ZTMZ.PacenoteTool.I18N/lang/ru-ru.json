@@ -876,6 +876,7 @@
     },
     "club": "Клуб",
     "club_staff": {
+      "resultsCoordinator": "Координатор результатов лиги",
       "clubLeader": "Руководитель клуба",
       "eventOrganizer": "Организатор мероприятий",
       "toolOrganizer": "Организатор разработки инструмента",

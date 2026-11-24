@@ -149,6 +149,8 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
     public string Status { get => _status; private set => Set(ref _status, value); }
     public string UpdatedAt { get => _updatedAt; private set => Set(ref _updatedAt, value); }
     public string ReferenceMessage { get => _referenceMessage; private set => Set(ref _referenceMessage, value); }
+    public string ResultsCoordinator => S(_edition, "resultsCoordinator");
+    public bool HasResultsCoordinator => !string.IsNullOrWhiteSpace(ResultsCoordinator);
     public string EmptyMessage { get => _emptyMessage; private set => Set(ref _emptyMessage, value); }
     public bool IsBusy { get => _isBusy; private set { Set(ref _isBusy, value); ((ActionCommand)RefreshCommand).Changed(); } }
     public byte[] CoverBytes { get => _coverBytes; private set => Set(ref _coverBytes, value); }
@@ -262,6 +264,8 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
     private void ClearEdition()
     {
         _edition = null; _standings = null; _results = null;
+        Notify(nameof(ResultsCoordinator));
+        Notify(nameof(HasResultsCoordinator));
         Assign(() => { Phases = []; Divisions = []; Rounds = []; SelectedPhase = null; SelectedDivision = null; SelectedRound = null; });
         References = []; ReferenceMessage = ""; CalendarRows = []; StandingsRows = []; ResultRows = []; SelectedResult = null; EmptyMessage = ""; CoverBytes = null;
     }
@@ -271,6 +275,8 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
         var edition = await _repository.ReadAsync(S(SelectedYear.Data, "path"), "edition", ct); ct.ThrowIfCancellationRequested();
         if (S(edition,"id") != SelectedYear.Id || S(edition,"championshipId") != SelectedChampionship.Id) throw new InvalidDataException("Edition ownership mismatch.");
         _edition = edition;
+        Notify(nameof(ResultsCoordinator));
+        Notify(nameof(HasResultsCoordinator));
         Assign(() => { Phases = Choices(A(edition, "phases")); SelectedPhase = Pick(Phases, "phase"); });
         await LoadPhaseAsync(ct);
         if (!string.IsNullOrEmpty(S(edition, "referencesPath")))

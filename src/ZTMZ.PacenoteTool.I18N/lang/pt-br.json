@@ -876,6 +876,7 @@
     },
     "club": "Clube",
     "club_staff": {
+      "resultsCoordinator": "Coordenação de resultados da liga",
       "clubLeader": "Líder do clube",
       "eventOrganizer": "Organizador de eventos",
       "toolOrganizer": "Organizador de ferramentas",

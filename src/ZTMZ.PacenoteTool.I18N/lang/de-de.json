@@ -876,6 +876,7 @@
     },
     "club": "Club",
     "club_staff": {
+      "resultsCoordinator": "Ergebniskoordination der Liga",
       "clubLeader": "Clubleitung",
       "eventOrganizer": "Veranstaltungsorganisation",
       "toolOrganizer": "Organisation der Tool-Entwicklung",
