@@ -204,11 +204,8 @@ public partial class DiagnosticsViewVM : ObservableObject
             UdpStatus = GetLocalBridgeLabel(snapshot.LocalBridge.Name);
             UdpActivity = GetLocalBridgeActivity(snapshot.LocalBridge);
             UdpTooltip = snapshot.LocalBridge.Detail;
-            UdpStatusBrush = snapshot.LocalBridge.IsInjected
-                ? Brushes.ForestGreen
-                : !snapshot.LocalBridge.IsAvailable && snapshot.LocalBridge.IsEnabled
-                    ? Brushes.IndianRed
-                    : Brushes.Gray;
+            UdpStatusBrush = snapshot.Game.IsRunning && snapshot.LocalBridge.IsEnabled && snapshot.LocalBridge.IsInjected
+                ? Brushes.ForestGreen : Brushes.Gray;
         }
         else if (snapshot.Udp == null)
         {
@@ -323,8 +320,21 @@ public partial class DiagnosticsViewVM : ObservableObject
             UdpTooltip = string.Join(Environment.NewLine, UdpTooltip, UdpActivity,
                 GetLocalBridgeLabel(localBridge.Name), localBridge.Detail);
             UdpActivity = $"{GetLocalBridgeActivity(localBridge)} | {GetLocalBridgeLabel(localBridge.Name)}";
-            if (localBridge.IsEnabled && !localBridge.IsInjected && UdpStatusBrush != Brushes.IndianRed)
-                UdpStatusBrush = localBridge.IsAvailable ? Brushes.DarkOrange : Brushes.IndianRed;
+            if (snapshot.Game.IsRunning && localBridge.IsEnabled && !localBridge.IsInjected && UdpStatusBrush != Brushes.IndianRed)
+                UdpStatusBrush = Brushes.Gray;
+        }
+
+        if (snapshot.BridgeActionKey() is { } action)
+        {
+            UdpStatus = I18NLoader.Instance[action];
+            UdpTooltip = UdpStatus + Environment.NewLine + UdpTooltip;
+            UdpStatusBrush = Brushes.IndianRed;
+        }
+        if (snapshot.FailedRequiredListener() is { } stopped)
+        {
+            UdpActivity = $"{stopped.Name} · {I18NLoader.Instance["diagnostics.stopped"]} · {stopped.Endpoint}";
+            UdpTooltip = UdpActivity + Environment.NewLine + UdpTooltip;
+            UdpStatusBrush = Brushes.IndianRed;
         }
 
         AudioStatus = string.Join(

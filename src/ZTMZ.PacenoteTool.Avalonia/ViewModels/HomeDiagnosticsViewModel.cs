@@ -7,7 +7,7 @@ namespace ZTMZ.PacenoteTool.Avalonia.ViewModels;
 
 internal partial class HomeDiagnosticsViewModel : ObservableObject
 {
-    private static readonly IBrush Waiting = new SolidColorBrush(Color.Parse("#D18B24"));
+    private static readonly IBrush Waiting = new SolidColorBrush(Color.Parse("#66727D"));
     private static readonly IBrush Healthy = new SolidColorBrush(Color.Parse("#198754"));
     private static readonly IBrush Failed = new SolidColorBrush(Color.Parse("#C13D3D"));
     [ObservableProperty] private string _gameStatus = string.Empty;
@@ -62,7 +62,21 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
             TransportTooltip = $"{bridge.Name}\n{bridgeStatus}\n{bridge.Detail}\n" +
                 Format("homeStatus.messages", snapshot.TelemetryCount, Time(snapshot.LastTelemetryUtc)) +
                 (diagnostics.Udp == null ? "" : $"\nUDP: {diagnostics.Udp.Endpoint} · {diagnostics.Udp.PacketCount}");
-            TransportBrush = bridge.IsInjected ? Healthy : !bridge.IsAvailable && bridge.IsEnabled ? Failed : Waiting;
+            if (TransportBrush != Failed)
+                TransportBrush = diagnostics.Game.IsRunning && bridge.IsEnabled && bridge.IsInjected ? Healthy : Waiting;
+        }
+
+        if (diagnostics?.BridgeActionKey() is { } action)
+        {
+            TransportStatus = Text(action);
+            TransportTooltip = TransportStatus + "\n" + TransportTooltip;
+            TransportBrush = Failed;
+        }
+        if (diagnostics?.FailedRequiredListener() is { } stopped)
+        {
+            TransportActivity = $"{stopped.Name} · {Text("diagnostics.stopped")} · {stopped.Endpoint}";
+            TransportTooltip = TransportActivity + "\n" + TransportTooltip;
+            TransportBrush = Failed;
         }
 
         var audio = diagnostics?.Audio;
@@ -84,7 +98,7 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         });
         DashboardActivity = Format("homeStatus.dashboardClients", dashboard?.ConnectedClientCount ?? 0, dashboard?.TargetFrameRate ?? 0);
         DashboardTooltip = $"{dashboard?.Url}\n{DashboardActivity}\n" + Format("homeStatus.lastActivity", Time(dashboard?.LastRenderedFrameUtc)) + $"\n{dashboard?.ErrorMessage}";
-        DashboardBrush = !string.IsNullOrWhiteSpace(dashboard?.ErrorMessage) ? Failed : dashboard?.State == "Running" ? Healthy : Waiting;
+        DashboardBrush = dashboard?.State is "PortUnavailable" or "Error" ? Failed : dashboard?.State == "Running" ? Healthy : Waiting;
         if (!string.IsNullOrWhiteSpace(dashboard?.ErrorMessage)) DashboardActivity = dashboard.ErrorMessage;
     }
 

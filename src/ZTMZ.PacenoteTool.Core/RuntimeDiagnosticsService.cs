@@ -16,7 +16,24 @@ public sealed record SupportDiagnosticsSnapshot(
     UdpDiagnosticsInfo? Udp,
     LocalBridgeDiagnosticsInfo? LocalBridge,
     AudioDiagnosticsInfo Audio,
-    WebDashboardDiagnosticsInfo WebDashboard);
+    WebDashboardDiagnosticsInfo WebDashboard)
+{
+    public string? BridgeActionKey()
+    {
+        if (!Game.IsRunning || LocalBridge is null) return null;
+        if (!LocalBridge.IsEnabled) return "homeStatus.enableBridge";
+        return !LocalBridge.IsInjected && !LocalBridge.IsAvailable ? "homeStatus.bridgeMissing" : null;
+    }
+
+    public UdpListenerDiagnosticsInfo? FailedRequiredListener()
+    {
+        if (!Game.IsRunning || !Game.IsInitialized || Udp is null) return null;
+        if (!Udp.IsOptional && !Udp.IsListening)
+            return new(Udp.Name, Udp.IsListening, Udp.IsOptional, Udp.Endpoint, Udp.SecondsWithoutMessage,
+                Udp.PacketCount, Udp.LastPacketUtc, Udp.LastPacketSize, Udp.LastErrorUtc, Udp.LastError);
+        return Udp.AdditionalListeners.FirstOrDefault(listener => !listener.IsOptional && !listener.IsListening);
+    }
+}
 
 public sealed record ApplicationDiagnosticsInfo(
     string Version,

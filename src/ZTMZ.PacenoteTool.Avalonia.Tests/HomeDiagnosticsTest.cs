@@ -11,6 +11,38 @@ namespace ZTMZ.PacenoteTool.Avalonia.Tests;
 public sealed class HomeDiagnosticsTest
 {
     [AvaloniaFact]
+    public void DisabledBridgeRequiresActionOnlyWhileGameIsRunning()
+    {
+        InitializeLanguage();
+        var vm = new HomeDiagnosticsViewModel();
+        var snapshot = Snapshot(new("WRC7", false, true, false, ""));
+        vm.Apply(snapshot);
+        Assert.Contains("Enable", vm.TransportStatus);
+        var red = vm.TransportBrush;
+        Assert.Equal("#ffc13d3d", red.ToString()!.ToLowerInvariant());
+        var diagnostics = snapshot.Diagnostics!;
+        vm.Apply(snapshot with { Diagnostics = diagnostics with { Game = diagnostics.Game with { IsRunning = false } } });
+        Assert.NotEqual(red, vm.TransportBrush);
+        vm.Apply(snapshot with { Diagnostics = diagnostics with { LocalBridge = diagnostics.LocalBridge! with { IsEnabled = true } } });
+        Assert.NotEqual(red, vm.TransportBrush);
+    }
+
+    [AvaloniaFact]
+    public void RequiredStoppedUdpListenerStaysRedWithConnectedBridge()
+    {
+        InitializeLanguage();
+        var vm = new HomeDiagnosticsViewModel();
+        var snapshot = Snapshot(new("Bridge", true, true, true, ""));
+        var udp = new UdpDiagnosticsInfo("UDP", false, false, "localhost:20777", 0, 0, null, 0, null, "", []);
+        var diagnostics = snapshot.Diagnostics! with { Udp = udp };
+        vm.Apply(snapshot with { Diagnostics = diagnostics });
+        Assert.Contains(udp.Endpoint, vm.TransportActivity);
+        var red = vm.TransportBrush;
+        vm.Apply(snapshot with { Diagnostics = diagnostics with { Udp = udp with { IsOptional = true } } });
+        Assert.NotEqual(red, vm.TransportBrush);
+    }
+
+    [AvaloniaFact]
     public void DetectedGameDoesNotClaimItsBridgeIsConnectedAndShowsRelayError()
     {
         InitializeLanguage();
