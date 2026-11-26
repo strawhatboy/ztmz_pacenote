@@ -77,7 +77,7 @@ public sealed class CoDriverPackageUpdateService
         var revision = Notifications.Revision;
 
         var definitions = await RepositoryHttpReader.GetJsonAsync<List<CoDriverPackageUpdateDefinition>>(
-            _httpClient, catalogUrl, CoDriverCatalogJsonContext.Default.Options, cancellationToken) ?? [];
+            _httpClient, catalogUrl, CoDriverCatalogJsonContext.Default.ListCoDriverPackageUpdateDefinition, cancellationToken) ?? [];
 
         var statuses = definitions.Select(definition =>
         {

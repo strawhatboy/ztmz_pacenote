@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.KT;
@@ -25,15 +26,18 @@ internal sealed record KtProtonMessage(string Kind)
 internal static class KtProtonProtocol
 {
     internal const int MaximumPayload = 1024 * 1024;
-    private static readonly JsonSerializerOptions Options = new() { IncludeFields = true, MaxDepth = 32 };
 
     public static Task WriteAsync(Stream stream, KtProtonMessage message, CancellationToken token) =>
-        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayload, Options, token);
+        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayload, KtProtonJson.Default.KtProtonMessage, token);
 
     public static async Task<KtProtonMessage> ReadAsync(Stream stream, CancellationToken token)
     {
-        var message = await ProtonJsonFraming.ReadAsync<KtProtonMessage>(stream, MaximumPayload, Options, token).ConfigureAwait(false);
+        var message = await ProtonJsonFraming.ReadAsync<KtProtonMessage>(stream, MaximumPayload, KtProtonJson.Default.KtProtonMessage, token).ConfigureAwait(false);
         if (message.Version != 1) throw new InvalidDataException("Unsupported KT relay protocol.");
         return message;
     }
 }
+
+[JsonSourceGenerationOptions(IncludeFields = true, MaxDepth = 32)]
+[JsonSerializable(typeof(KtProtonMessage))]
+internal partial class KtProtonJson : JsonSerializerContext { }

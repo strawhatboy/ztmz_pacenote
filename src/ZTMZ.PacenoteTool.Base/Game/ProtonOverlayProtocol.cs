@@ -2,6 +2,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -28,12 +29,15 @@ public static class ProtonOverlayProtocol
         ProtonGameCatalog.Find(id) is { SupportsInGameOverlay: true } game ? game : null;
 
     public static Task WriteAsync(Stream stream, ProtonOverlayMessage message, CancellationToken token) =>
-        ProtonJsonFraming.WriteAsync(stream, message, 8192, null, token);
+        ProtonJsonFraming.WriteAsync(stream, message, 8192, ProtonOverlayJson.Default.ProtonOverlayMessage, token);
 
     public static async Task<ProtonOverlayMessage> ReadAsync(Stream stream, CancellationToken token)
     {
-        var message = await ProtonJsonFraming.ReadAsync<ProtonOverlayMessage>(stream, 8192, null, token).ConfigureAwait(false);
+        var message = await ProtonJsonFraming.ReadAsync<ProtonOverlayMessage>(stream, 8192, ProtonOverlayJson.Default.ProtonOverlayMessage, token).ConfigureAwait(false);
         if (message.Version != 1) throw new InvalidDataException("Unsupported overlay protocol.");
         return message;
     }
 }
+
+[JsonSerializable(typeof(ProtonOverlayMessage))]
+internal partial class ProtonOverlayJson : JsonSerializerContext { }

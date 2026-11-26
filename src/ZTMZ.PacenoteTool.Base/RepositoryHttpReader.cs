@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -20,11 +21,11 @@ public static class RepositoryHttpReader
         SslProtocols = SslProtocols.Tls12
     });
 
-    public static Task<T?> GetJsonAsync<T>(HttpClient client, string url, JsonSerializerOptions options, CancellationToken token) =>
+    public static Task<T?> GetJsonAsync<T>(HttpClient client, string url, JsonTypeInfo<T> typeInfo, CancellationToken token) =>
         GetAsync(client, url, async (content, ct) =>
         {
             await using var stream = await content.ReadAsStreamAsync(ct).ConfigureAwait(false);
-            return await JsonSerializer.DeserializeAsync<T>(stream, options, ct).ConfigureAwait(false);
+            return await JsonSerializer.DeserializeAsync(stream, typeInfo, ct).ConfigureAwait(false);
         }, token);
 
     public static Task<T> GetAsync<T>(HttpClient client, string url,

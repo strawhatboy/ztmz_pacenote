@@ -3,6 +3,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,9 +13,9 @@ namespace ZTMZ.PacenoteTool.Base.Game;
 public static class ProtonJsonFraming
 {
     public static async Task WriteAsync<T>(Stream stream, T message, int maximumPayload,
-        JsonSerializerOptions? options, CancellationToken token)
+        JsonTypeInfo<T> typeInfo, CancellationToken token)
     {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(message, options);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(message, typeInfo);
         if (payload.Length > maximumPayload) throw new InvalidDataException("Proton relay frame is too large.");
         var header = new byte[4];
         BinaryPrimitives.WriteInt32BigEndian(header, payload.Length);
@@ -23,7 +24,7 @@ public static class ProtonJsonFraming
     }
 
     public static async Task<T> ReadAsync<T>(Stream stream, int maximumPayload,
-        JsonSerializerOptions? options, CancellationToken token) where T : class
+        JsonTypeInfo<T> typeInfo, CancellationToken token) where T : class
     {
         var header = new byte[4];
         await stream.ReadExactlyAsync(header, token).ConfigureAwait(false);
@@ -31,6 +32,6 @@ public static class ProtonJsonFraming
         if (length <= 0 || length > maximumPayload) throw new InvalidDataException("Invalid Proton relay frame length.");
         var payload = new byte[length];
         await stream.ReadExactlyAsync(payload, token).ConfigureAwait(false);
-        return JsonSerializer.Deserialize<T>(payload, options) ?? throw new InvalidDataException("Empty Proton relay frame.");
+        return JsonSerializer.Deserialize(payload, typeInfo) ?? throw new InvalidDataException("Empty Proton relay frame.");
     }
 }

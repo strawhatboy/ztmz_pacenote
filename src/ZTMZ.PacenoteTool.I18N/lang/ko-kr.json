@@ -502,6 +502,7 @@
     "memoryRefreshRate": "메모리 새로 고침 빈도(Hz)",
     "staff": "기여자",
     "gameSettings": "게임 설정",
+    "gameSettingsSaveFailed": "{0} 설정을 저장할 수 없습니다. 변경 사항은 이번 실행에만 적용됩니다. {1}",
     "gameSettingsLockedTitle": "게임 설정이 보호되어 있습니다",
     "gameSettingsLockedMessage": "이 값은 선택한 게임에 맞게 구성되어 있습니다. 이유를 아는 경우에만 변경하세요. 잘못된 값으로 인해 텔레메트리와 페이스노트가 작동하지 않을 수 있습니다.",
     "unlockGameSettings": "게임 설정 잠금 해제",

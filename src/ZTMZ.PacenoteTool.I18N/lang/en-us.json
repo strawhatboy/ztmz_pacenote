@@ -526,6 +526,7 @@
 
     "staff": "Staff",
     "gameSettings": "Game Settings",
+    "gameSettingsSaveFailed": "Could not save settings for {0}. Changes apply to this session only. {1}",
     "gameSettingsLockedTitle": "Game settings are protected",
     "gameSettingsLockedMessage": "These values are configured for the selected game. Change them only when you know why; an incorrect value can stop telemetry and pacenotes from working.",
     "unlockGameSettings": "Unlock game settings",

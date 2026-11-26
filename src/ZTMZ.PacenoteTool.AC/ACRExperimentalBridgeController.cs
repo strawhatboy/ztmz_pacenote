@@ -34,7 +34,6 @@ internal static class ACRExperimentalBridgeController
     private const string BridgeFileName = "ACRFmodLivePacenoteBridge.dll";
     private const string ManifestFileName = "acr-live-bridge.manifest.json";
     private const string FmodStudioRelativePath = "Engine\\Plugins\\fmod\\FMODStudio\\Binaries\\Win64\\fmodstudio.dll";
-    private static readonly JsonSerializerOptions ManifestJsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     public static ACRExperimentalBridgeStatus Inspect()
     {
@@ -158,7 +157,7 @@ internal static class ACRExperimentalBridgeController
         try
         {
             await using var manifestStream = File.OpenRead(manifestPath);
-            manifest = await JsonSerializer.DeserializeAsync<ACRBridgeManifest>(manifestStream, ManifestJsonOptions);
+            manifest = await JsonSerializer.DeserializeAsync(manifestStream, AcrMessageJson.Default.ACRBridgeManifest);
         }
         catch (Exception exception)
         {

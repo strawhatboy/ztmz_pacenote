@@ -281,7 +281,12 @@ public class DrawingCommandCapture
         if (brush is SolidBrush solidBrush)
             return GetBrushColor(solidBrush);
         
-        // Handle ProxyBrush via dynamic (duck typing)
+        if (brush is GraphicsCommandProxy.ProxyBrush solid)
+            return (uint)(solid.A << 24 | solid.R << 16 | solid.G << 8 | solid.B);
+        if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
+            return 0;
+
+        // Managed hosts also accept paint objects supplied by scripts.
         try
         {
             dynamic proxy = brush;
@@ -338,6 +343,15 @@ public class DrawingCommandCapture
             return info.Colors.Count > 0 ? info : null;
         }
         
+        if (brush is GraphicsCommandProxy.ProxyLinearGradientBrush linear)
+            return ProxyGradient(new GradientInfo { Type = "linear", X0 = linear.StartX, Y0 = linear.StartY,
+                X1 = linear.EndX, Y1 = linear.EndY }, linear.Colors);
+
+        if (brush is GraphicsCommandProxy.ProxyRadialGradientBrush radial)
+            return ProxyGradient(new GradientInfo { Type = "radial", X0 = radial.CenterX, Y0 = radial.CenterY,
+                X1 = radial.CenterX, Y1 = radial.CenterY, R1 = Math.Max(radial.RadiusX, radial.RadiusY) }, radial.Colors);
+
+        if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported) return null;
         var typeName = brush.GetType().Name;
 
         if (typeName == "ProxyLinearGradientBrush")
@@ -410,6 +424,14 @@ public class DrawingCommandCapture
         return null;
     }
 
+    private static GradientInfo ProxyGradient(GradientInfo gradient, List<GraphicsCommandProxy.ProxyColor> colors)
+    {
+        if (colors is not { Count: > 0 }) return null;
+        foreach (var color in colors)
+            gradient.Colors.Add((uint)(color.A << 24 | color.R << 16 | color.G << 8 | color.B));
+        return gradient;
+    }
+
     private static void AddGradientColors(GradientInfo gradient, Color[] colors)
     {
         if (colors == null)
@@ -462,6 +484,8 @@ public class DrawingCommandCapture
                 text);
         }
 
+        if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
+            return CreateFallbackFontInfo("Arial", fontSize, false, false, text);
         try
         {
             dynamic proxy = font;
@@ -521,6 +545,7 @@ public class DrawingCommandCapture
             return realFont.FontSize;
         }
 
+        if (!System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported) return 14;
         try
         {
             dynamic proxy = font;

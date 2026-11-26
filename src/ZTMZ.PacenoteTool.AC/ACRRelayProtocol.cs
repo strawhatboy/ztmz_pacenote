@@ -26,25 +26,20 @@ internal static class ACRRelayProtocol
     // v2 transports the shared reader's output, not v1's partial raw-memory ABI.
     public const int Version = 2;
     public const int MaximumPayloadSize = 1024 * 1024;
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        IncludeFields = true, MaxDepth = 32,
-        Converters = { new EventParametersConverter() }
-    };
 
     public static Task WriteAsync(Stream stream, ACRRelayMessage message, CancellationToken token) =>
-        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayloadSize, Options, token);
+        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayloadSize, AcrRelayJson.Default.ACRRelayMessage, token);
 
     public static async Task<ACRRelayMessage> ReadAsync(Stream stream, CancellationToken token)
     {
-        var message = await ProtonJsonFraming.ReadAsync<ACRRelayMessage>(stream, MaximumPayloadSize, Options, token).ConfigureAwait(false);
+        var message = await ProtonJsonFraming.ReadAsync<ACRRelayMessage>(stream, MaximumPayloadSize, AcrRelayJson.Default.ACRRelayMessage, token).ConfigureAwait(false);
         if (message.Version != Version) throw new InvalidDataException("Unsupported ACR relay protocol. Rebuild the app and relay together.");
         return message;
     }
 
     // Core consumers expect bool/int/finish-state values, not JsonElement. Do
     // not accept arbitrary CLR type names from a relay for event parameters.
-    private sealed class EventParametersConverter : JsonConverter<Dictionary<string, object>>
+    internal sealed class EventParametersConverter : JsonConverter<Dictionary<string, object>>
     {
         public override Dictionary<string, object> Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
         {
@@ -74,9 +69,20 @@ internal static class ACRRelayProtocol
             foreach (var pair in value)
             {
                 writer.WritePropertyName(pair.Key);
-                JsonSerializer.Serialize(writer, pair.Value, pair.Value?.GetType() ?? typeof(object), options);
+                JsonSerializer.Serialize(writer, pair.Value, options.GetTypeInfo(pair.Value?.GetType() ?? typeof(object)));
             }
             writer.WriteEndObject();
         }
     }
 }
+
+[JsonSourceGenerationOptions(IncludeFields = true, MaxDepth = 32, Converters = [typeof(ACRRelayProtocol.EventParametersConverter)])]
+[JsonSerializable(typeof(ACRRelayMessage))]
+[JsonSerializable(typeof(GameStateRaceEnd))]
+[JsonSerializable(typeof(bool))]
+[JsonSerializable(typeof(int))]
+[JsonSerializable(typeof(float))]
+[JsonSerializable(typeof(double))]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(JsonElement))]
+internal partial class AcrRelayJson : JsonSerializerContext { }

@@ -49,7 +49,14 @@ public class WRCHelper
         }
         var vehicles = jsonObj["vehicles"];
         foreach (var item in vehicles) {
-            var vehicle = item.ToObject<WRCVehicle>();
+            var vehicle = new WRCVehicle
+            {
+                id = item.Value<int>("id"),
+                Class = item.Value<int>("class"),
+                manufacturer = item.Value<int>("manufacturer"),
+                name = item.Value<string>("name"),
+                builder = item.Value<bool>("builder")
+            };
             Vehicles.Add(vehicle.id, vehicle);
         }
     }

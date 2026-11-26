@@ -84,7 +84,11 @@ public sealed class ChampionshipRepository
 
     // Promote a revision only after the selected edition/results have loaded successfully.
     public Task ConfirmSnapshotAsync(CancellationToken token) => IsOffline ? Task.CompletedTask :
-        SaveAsync(Path.Combine(CacheDirectory, "latest.json"), JsonSerializer.SerializeToUtf8Bytes(new { revision = Revision, checkedAt = LastChecked }), token);
+        SaveAsync(Path.Combine(CacheDirectory, "latest.json"), Encoding.UTF8.GetBytes(new JsonObject
+        {
+            ["revision"] = Revision,
+            ["checkedAt"] = LastChecked
+        }.ToJsonString()), token);
 
     public async Task<JsonObject> OpenCachedAsync(CancellationToken token)
     {

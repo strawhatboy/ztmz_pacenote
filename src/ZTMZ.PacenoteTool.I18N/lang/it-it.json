@@ -502,6 +502,7 @@
     "memoryRefreshRate": "Frequenza aggiornamento memoria (Hz)",
     "staff": "Collaboratori",
     "gameSettings": "Impostazioni del gioco",
+    "gameSettingsSaveFailed": "Impossibile salvare le impostazioni di {0}. Le modifiche valgono solo per questa sessione. {1}",
     "gameSettingsLockedTitle": "Le impostazioni del gioco sono protette",
     "gameSettingsLockedMessage": "Questi valori sono configurati per il gioco selezionato. Modificali solo se sai perché; un valore errato può impedire il funzionamento di telemetria e pacenote.",
     "unlockGameSettings": "Sblocca impostazioni del gioco",

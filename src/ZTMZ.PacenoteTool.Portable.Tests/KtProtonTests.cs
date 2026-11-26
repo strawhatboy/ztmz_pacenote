@@ -40,9 +40,10 @@ public sealed class KtProtonTests
                 Assert.Equal(Path.Combine(root, game.Id, "proton"), context.Proton);
             }
             var updated = Directory.CreateDirectory(Path.Combine(root, "new-version")).FullName;
-            File.WriteAllText(Path.Combine(updated, "proton"), "");
-            File.WriteAllText(Path.Combine(root, "201", "cmdline"), $"python3\0{updated}/proton\0run\0WRC9.exe\0");
-            Assert.Equal(Path.Combine(updated, "proton"), ProtonGameProcess.Find(root, KtProtonGame.Wrc9)!.Proton);
+            var updatedProton = Path.Combine(updated, "proton");
+            File.WriteAllText(updatedProton, "");
+            File.WriteAllText(Path.Combine(root, "201", "cmdline"), $"python3\0{updatedProton}\0run\0WRC9.exe\0");
+            Assert.Equal(updatedProton, ProtonGameProcess.Find(root, KtProtonGame.Wrc9)!.Proton);
             Assert.Equal(Path.Combine(root, "wrc7", "proton"), ProtonGameProcess.Find(root, KtProtonGame.Wrc7)!.Proton);
             File.WriteAllText(Path.Combine(root, "101", "environ"), $"STEAM_COMPAT_DATA_PATH={root}\0SteamAppId=621830\0");
             Assert.Null(ProtonGameProcess.Find(root, KtProtonGame.Wrc9));

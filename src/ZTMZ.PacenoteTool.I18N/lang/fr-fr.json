@@ -502,6 +502,7 @@
     "memoryRefreshRate": "Taux de rafraîchissement mémoire (Hz)",
     "staff": "Équipe",
     "gameSettings": "Paramètres du jeu",
+    "gameSettingsSaveFailed": "Impossible d’enregistrer les paramètres de {0}. Les modifications s’appliquent uniquement à cette session. {1}",
     "gameSettingsLockedTitle": "Les paramètres du jeu sont protégés",
     "gameSettingsLockedMessage": "Ces valeurs sont configurées pour le jeu sélectionné. Ne les modifiez que si vous en connaissez la raison ; une valeur incorrecte peut empêcher la télémétrie et les pacenotes de fonctionner.",
     "unlockGameSettings": "Déverrouiller les paramètres du jeu",

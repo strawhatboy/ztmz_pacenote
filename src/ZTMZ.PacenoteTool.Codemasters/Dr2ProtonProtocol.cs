@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base.Game;
@@ -24,16 +25,16 @@ internal sealed record Dr2ProtonFrame(string Kind)
 internal static class Dr2ProtonProtocol
 {
     public static readonly ProtonGameIdentity Game = ProtonGameCatalog.DirtRally2;
-    public static string RelayPath => Path.Combine(Path.GetDirectoryName(typeof(DirtRally2).Assembly.Location)!,
+    public static string RelayPath => Path.Combine(
+        Path.GetDirectoryName(typeof(DirtRally2).Assembly.Location) ?? Path.Combine(AppContext.BaseDirectory, "games"),
         "DR2Proton", "ZTMZ.Dr2.ProtonRelay.exe");
     private const int MaximumPayload = 65536;
-    private static readonly JsonSerializerOptions Options = new() { IncludeFields = true, MaxDepth = 24 };
     public static Task WriteAsync(Stream stream, Dr2ProtonFrame message, CancellationToken token) =>
-        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayload, Options, token);
+        ProtonJsonFraming.WriteAsync(stream, message, MaximumPayload, Dr2ProtonJson.Default.Dr2ProtonFrame, token);
 
     public static async Task<Dr2ProtonFrame> ReadAsync(Stream stream, CancellationToken token)
     {
-        var result = await ProtonJsonFraming.ReadAsync<Dr2ProtonFrame>(stream, MaximumPayload, Options, token).ConfigureAwait(false);
+        var result = await ProtonJsonFraming.ReadAsync<Dr2ProtonFrame>(stream, MaximumPayload, Dr2ProtonJson.Default.Dr2ProtonFrame, token).ConfigureAwait(false);
         if (result.Version != 1 || result.GameId != "dr2") throw new InvalidDataException("Unexpected DR2 relay identity or version.");
         return result;
     }
@@ -55,3 +56,7 @@ internal sealed class Dr2ProtonSnapshotCache(Func<long>? clock = null)
     public Dr2VehicleTelemetry? Vehicle(float idle, float maximum) => Current is { } frame &&
         frame.Idle == idle && frame.Maximum == maximum ? frame.Vehicle : null;
 }
+
+[JsonSourceGenerationOptions(IncludeFields = true, MaxDepth = 24)]
+[JsonSerializable(typeof(Dr2ProtonFrame))]
+internal partial class Dr2ProtonJson : JsonSerializerContext { }

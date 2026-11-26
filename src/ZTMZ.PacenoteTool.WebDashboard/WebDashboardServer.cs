@@ -494,7 +494,7 @@ public class WebDashboardServer : IDisposable
             _app.MapGet("/api/dashboards", (HttpResponse response) =>
             {
                 DisableWebDashboardClientCaching(response);
-                return _dashboards!.Select((d, index) =>
+                var catalog = _dashboards!.Select((d, index) =>
                 {
                     var outputTarget = ResolveOutputTarget(d);
                     return new
@@ -514,6 +514,7 @@ public class WebDashboardServer : IDisposable
                             : null
                     };
                 }).ToList();
+                return Results.Text(JsonConvert.SerializeObject(catalog), "application/json");
             });
             
             // API: Get specific dashboard package
@@ -608,7 +609,7 @@ public class WebDashboardServer : IDisposable
                     settings = dashboard.GetSettings()
                 };
                 
-                return Results.Json(package);
+                return Results.Text(JsonConvert.SerializeObject(package), "application/json");
             });
             
             // StartAsync completes only after Kestrel has bound the configured port.

@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Principal;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Channels;
 using System.Threading.Tasks;
@@ -22,10 +23,6 @@ internal sealed class ACRLivePacenoteBridge : IDisposable
 {
     internal const string PipeName = "ZTMZPacenote.ACR.Live.v1";
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
-    private static readonly JsonSerializerOptions MessageJsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
     private readonly Action<LivePacenoteEvent> _publish;
     private readonly ACRPacenoteDisplayAssembler _displayAssembler = new();
     private readonly Action<GameState, Dictionary<string, object>?> _publishGameState;
@@ -166,7 +163,7 @@ internal sealed class ACRLivePacenoteBridge : IDisposable
         ACRLivePacenoteMessage? message;
         try
         {
-            message = JsonSerializer.Deserialize<ACRLivePacenoteMessage>(line, MessageJsonOptions);
+            message = JsonSerializer.Deserialize(line, AcrMessageJson.Default.ACRLivePacenoteMessage);
         }
         catch (JsonException exception)
         {
@@ -474,7 +471,7 @@ internal sealed class ACRLivePacenoteBridge : IDisposable
         _cancellation.Dispose();
     }
 
-    private sealed class ACRLivePacenoteMessage
+    internal sealed class ACRLivePacenoteMessage
     {
         public int Version { get; init; }
         public string Id { get; init; } = string.Empty;
@@ -582,3 +579,8 @@ internal static class ACRPacenoteTokenTranslator
         return true;
     }
 }
+
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(ACRLivePacenoteBridge.ACRLivePacenoteMessage))]
+[JsonSerializable(typeof(ACRBridgeManifest))]
+internal partial class AcrMessageJson : JsonSerializerContext { }

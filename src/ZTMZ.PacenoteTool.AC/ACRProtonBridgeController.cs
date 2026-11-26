@@ -168,8 +168,7 @@ internal static class ACRProtonBridgeController
         try
         {
             await using var stream = File.OpenRead(manifestPath);
-            manifest = await JsonSerializer.DeserializeAsync<ACRBridgeManifest>(stream,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }).ConfigureAwait(false);
+            manifest = await JsonSerializer.DeserializeAsync(stream, AcrMessageJson.Default.ACRBridgeManifest).ConfigureAwait(false);
         }
         catch (Exception exception)
         {

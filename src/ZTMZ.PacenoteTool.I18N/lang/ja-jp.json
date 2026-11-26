@@ -502,6 +502,7 @@
     "memoryRefreshRate": "メモリ更新レート (Hz)",
     "staff": "スタッフ",
     "gameSettings": "ゲーム設定",
+    "gameSettingsSaveFailed": "{0} の設定を保存できませんでした。変更は今回の起動中のみ有効です。{1}",
     "gameSettingsLockedTitle": "ゲーム設定は保護されています",
     "gameSettingsLockedMessage": "これらの値は選択したゲーム用に構成されています。理由を理解している場合にのみ変更してください。誤った値によりテレメトリーとペースノートが動作しなくなることがあります。",
     "unlockGameSettings": "ゲーム設定のロックを解除",

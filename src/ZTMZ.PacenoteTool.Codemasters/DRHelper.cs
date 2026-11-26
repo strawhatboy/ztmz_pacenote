@@ -1,8 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Reflection;
-using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
 
@@ -21,6 +22,12 @@ namespace ZTMZ.PacenoteTool.Codemasters
         public string car_class { set; get; } = "";
     }
 
+    [JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+    [JsonSerializable(typeof(Dictionary<string, List<ItineraryProperty>>), TypeInfoPropertyName = "Tracks")]
+    [JsonSerializable(typeof(Dictionary<string, CarNameAndShiftRPMPercentage>), TypeInfoPropertyName = "Cars")]
+    [JsonSerializable(typeof(Dictionary<string, string[]>), TypeInfoPropertyName = "CarCodes")]
+    internal partial class DirtLookupJsonContext : JsonSerializerContext { }
+
     public class DRHelper
     {
         // not lazy, initialized when loading the assembly
@@ -35,21 +42,17 @@ namespace ZTMZ.PacenoteTool.Codemasters
         public Dictionary<string, string[]> CarCodes_DR2 { get; }
         private DRHelper()
         {
-            // load dict from json
-            // File.ReadAllText(new Uri("pack://application:,,,/ZTMZ.PacenoteTool.Codemasters;component/track_dict_dr1.json").LocalPath);
-            var jsonContent = StringHelper.ReadContentFromResource(Assembly.GetExecutingAssembly(), "track_dict_dr1.json");
-            this.ItineraryMap_DR1 = JsonConvert.DeserializeObject<Dictionary<string, List<ItineraryProperty>>>(jsonContent);
-            // File.ReadAllText(new Uri("pack://application:,,,/ZTMZ.PacenoteTool.Codemasters;component/track_dict_dr2.json").LocalPath);
-            var jsonContent2 = StringHelper.ReadContentFromResource(Assembly.GetExecutingAssembly(), "track_dict_dr2.json");
-            this.ItineraryMap_DR2 = JsonConvert.DeserializeObject<Dictionary<string, List<ItineraryProperty>>>(jsonContent2);
-
-            var jsonContent3 = StringHelper.ReadContentFromResource(Assembly.GetExecutingAssembly(), "car_dict_dr1.json");
-            this.CarMap_DR1 = JsonConvert.DeserializeObject<Dictionary<string, CarNameAndShiftRPMPercentage>>(jsonContent3);
-            var jsonContent4 = StringHelper.ReadContentFromResource(Assembly.GetExecutingAssembly(), "car_dict_dr2.json");
-            this.CarMap_DR2 = JsonConvert.DeserializeObject<Dictionary<string, CarNameAndShiftRPMPercentage>>(jsonContent4);
-            CarCodes_DR2 = JsonConvert.DeserializeObject<Dictionary<string, string[]>>(
-                StringHelper.ReadContentFromResource(Assembly.GetExecutingAssembly(), "car_codes_dr2.json"))!;
+            var json = DirtLookupJsonContext.Default;
+            ItineraryMap_DR1 = ReadLookup("track_dict_dr1.json", json.Tracks);
+            ItineraryMap_DR2 = ReadLookup("track_dict_dr2.json", json.Tracks);
+            CarMap_DR1 = ReadLookup("car_dict_dr1.json", json.Cars);
+            CarMap_DR2 = ReadLookup("car_dict_dr2.json", json.Cars);
+            CarCodes_DR2 = ReadLookup("car_codes_dr2.json", json.CarCodes);
         }
+
+        private static T ReadLookup<T>(string name, JsonTypeInfo<T> typeInfo) where T : class =>
+            JsonSerializer.Deserialize(StringHelper.ReadContentFromResource(typeof(DRHelper).Assembly, name), typeInfo)
+            ?? throw new JsonException($"Empty DiRT lookup table: {name}");
 
         public string GetCarName(IGame game, float idleRPM, float maxRPM, float maxGears) {
             Dictionary<string, CarNameAndShiftRPMPercentage> carMap;

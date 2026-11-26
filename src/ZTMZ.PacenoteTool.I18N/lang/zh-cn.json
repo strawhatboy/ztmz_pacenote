@@ -525,6 +525,7 @@
 
     "staff": "制作组（出来挨打？",
     "gameSettings": "游戏设置",
+    "gameSettingsSaveFailed": "{0} 的设置未能保存，更改仅在本次运行中有效。{1}",
     "gameSettingsLockedTitle": "游戏设置已保护",
     "gameSettingsLockedMessage": "这些设置已针对当前游戏进行配置。仅在明确知道用途时修改；错误的设置可能导致遥测或路书无法工作。",
     "unlockGameSettings": "解锁游戏设置",

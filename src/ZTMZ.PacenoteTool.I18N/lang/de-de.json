@@ -502,6 +502,7 @@
     "memoryRefreshRate": "Speicheraktualisierungsrate (Hz)",
     "staff": "Mitwirkende",
     "gameSettings": "Spieleinstellungen",
+    "gameSettingsSaveFailed": "Die Einstellungen für {0} konnten nicht gespeichert werden. Änderungen gelten nur für diese Sitzung. {1}",
     "gameSettingsLockedTitle": "Spieleinstellungen sind geschützt",
     "gameSettingsLockedMessage": "Diese Werte sind für das ausgewählte Spiel konfiguriert. Ändere sie nur mit gutem Grund; ein falscher Wert kann Telemetrie und Pacenotes außer Betrieb setzen.",
     "unlockGameSettings": "Spieleinstellungen entsperren",

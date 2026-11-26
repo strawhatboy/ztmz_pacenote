@@ -502,6 +502,7 @@
     "memoryRefreshRate": "Frecuencia de actualización de memoria (Hz)",
     "staff": "Colaboradores",
     "gameSettings": "Ajustes del juego",
+    "gameSettingsSaveFailed": "No se pudieron guardar los ajustes de {0}. Los cambios solo se aplican a esta sesión. {1}",
     "gameSettingsLockedTitle": "Los ajustes del juego están protegidos",
     "gameSettingsLockedMessage": "Estos valores se configuran para el juego seleccionado. Cámbialos solo si sabes por qué; un valor incorrecto puede impedir que funcionen la telemetría y las notas de ruta.",
     "unlockGameSettings": "Desbloquear ajustes del juego",

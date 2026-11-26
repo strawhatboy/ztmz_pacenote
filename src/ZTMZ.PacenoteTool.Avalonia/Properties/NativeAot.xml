@@ -2,6 +2,15 @@
   <assembly fullname="ZTMZ.PacenoteTool.Base">
     <!-- Configuration is constructed and populated by Newtonsoft.Json on startup. -->
     <type fullname="ZTMZ.PacenoteTool.Base.Config" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.Base.DynamicPacenoteRecord" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.GamePacenoteAudioCue" preserve="all" />
+    <!-- Nested telemetry sent to browser dashboards by Newtonsoft.Json. -->
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.HybridTelemetrySnapshot" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.EngineTelemetrySnapshot" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.TurboTelemetrySnapshot" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.CarDamageDashboardState" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.CarDamageGroupSnapshot" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.CarDamageComponentSnapshot" preserve="all" />
     <type fullname="ZTMZ.PacenoteTool.Base.CoDriverPackageInfo" preserve="all" />
     <type fullname="ZTMZ.PacenoteTool.Base.Game.UdpGameConfig" preserve="all" />
     <type fullname="ZTMZ.PacenoteTool.Base.Game.MemoryGameConfig" preserve="all" />
@@ -25,6 +34,12 @@
     <type fullname="ZTMZ.PacenoteTool.UI.Windows.DashboardConfigs" preserve="all" />
   </assembly>
   <assembly fullname="ZTMZ.PacenoteTool.WebDashboard">
+    <!-- Newtonsoft serializes the websocket payloads and drawing command subclasses by runtime type. -->
+    <type fullname="&lt;&gt;f__AnonymousType*" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.WebDashboard.*Command" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.WebDashboard.GradientInfo" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardBrowserLuaConfig" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardServer/BrowserLuaClientControlMessage" preserve="all" />
     <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardCatalog/DashboardDescriptorData" preserve="all" />
     <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardCatalog/DashboardResourceData" preserve="all" />
   </assembly>

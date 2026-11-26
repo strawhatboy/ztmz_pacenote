@@ -10,11 +10,6 @@ public sealed class BeamNGRallyBridgePacket
     public const string MagicValue = "ZTMZ_BNG_RALLY";
     public const int SupportedProtocolVersion = 1;
 
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
-
     public string Magic { get; init; } = string.Empty;
     public int ProtocolVersion { get; init; }
     public string Type { get; init; } = string.Empty;
@@ -38,7 +33,7 @@ public sealed class BeamNGRallyBridgePacket
 
         try
         {
-            var parsedPacket = JsonSerializer.Deserialize<BeamNGRallyBridgePacket>(message, SerializerOptions);
+            var parsedPacket = JsonSerializer.Deserialize(message, BeamNGRallyJson.Default.BeamNGRallyBridgePacket);
             if (parsedPacket is null || !string.Equals(parsedPacket.Magic, MagicValue, StringComparison.Ordinal))
             {
                 return false;
@@ -146,7 +141,7 @@ public sealed class BeamNGRallyPacenoteStructured
     public Dictionary<string, BeamNGRallyPacenoteStructuredItem> Items { get; init; } = new(StringComparer.Ordinal);
 
     [JsonExtensionData]
-    public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }
+    public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
 
 /// <summary>
@@ -168,5 +163,10 @@ public sealed class BeamNGRallyPacenoteStructuredItem
     public string LengthMode { get; init; } = string.Empty;
 
     [JsonExtensionData]
-    public Dictionary<string, JsonElement>? AdditionalProperties { get; init; }
+    public Dictionary<string, JsonElement>? AdditionalProperties { get; set; }
 }
+
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true, WriteIndented = true)]
+[JsonSerializable(typeof(BeamNGRallyBridgePacket))]
+[JsonSerializable(typeof(BeamNGRallyStageExport))]
+internal partial class BeamNGRallyJson : JsonSerializerContext { }

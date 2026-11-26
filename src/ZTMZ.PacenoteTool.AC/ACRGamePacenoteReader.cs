@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
@@ -160,12 +161,12 @@ public sealed class ACRGamePacenoteReader : BasePacenoteReader
         {
             return Array.Empty<StageAlias>();
         }
-        return JsonSerializer.Deserialize<List<StageAlias>>(stream) is { } aliases
+        return JsonSerializer.Deserialize(stream, AcrAliasJson.Default.ListStageAlias) is { } aliases
             ? aliases
             : Array.Empty<StageAlias>();
     }
 
-    private sealed class StageAlias
+    internal sealed class StageAlias
     {
         public string Key { get; init; } = string.Empty;
         public string Table { get; init; } = string.Empty;
@@ -174,3 +175,6 @@ public sealed class ACRGamePacenoteReader : BasePacenoteReader
 
     private sealed record ResolvedCandidate(string Path, int TitleScore, double LengthDelta);
 }
+
+[JsonSerializable(typeof(List<ACRGamePacenoteReader.StageAlias>))]
+internal partial class AcrAliasJson : JsonSerializerContext { }

@@ -3,9 +3,12 @@ using System.Globalization;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Win32.SafeHandles;
 
 namespace ZTMZ.PacenoteTool.Platform.Windows.NativeOverlay;
+
+internal sealed record OverlayControlRequest(int Version, string Command, string Instance, int Port, string Api, ulong TargetWindow);
 
 public interface IInGameOverlayControl
 {
@@ -18,7 +21,6 @@ public interface IInGameOverlayControl
 public sealed class InGameOverlayControlClient : IInGameOverlayControl
 {
     private const int MessageLimit = 4096;
-    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     private readonly int processId;
     private readonly string instance;
     private readonly TimeSpan timeout;
@@ -70,7 +72,7 @@ public sealed class InGameOverlayControlClient : IInGameOverlayControl
                 if (actual != instance) throw new InvalidDataException("Overlay process was replaced.");
             }
             pipe.ReadMode = PipeTransmissionMode.Message;
-            byte[] request = JsonSerializer.SerializeToUtf8Bytes(new { version = 1, command, instance, port, api, targetWindow }, JsonOptions);
+            byte[] request = JsonSerializer.SerializeToUtf8Bytes(new OverlayControlRequest(1, command, instance, port, api, targetWindow), OverlayControlJson.Default.OverlayControlRequest);
             await pipe.WriteAsync(request, deadline.Token).ConfigureAwait(false);
             byte[] buffer = new byte[MessageLimit];
             int length = 0;
@@ -82,7 +84,7 @@ public sealed class InGameOverlayControlClient : IInGameOverlayControl
                 length += read;
             } while (!pipe.IsMessageComplete);
             await pipe.WriteAsync(new byte[] { 1 }, deadline.Token).ConfigureAwait(false);
-            var status = JsonSerializer.Deserialize<InGameOverlayStatus>(buffer.AsSpan(0, length), JsonOptions)
+            var status = JsonSerializer.Deserialize(buffer.AsSpan(0, length), OverlayControlJson.Default.InGameOverlayStatus)
                 ?? throw new InvalidDataException("Missing overlay status.");
             if (status.Version != 1 || status.ModuleVersion != 1 || status.Pid != processId || status.Instance != instance)
                 throw new InvalidDataException("Unexpected overlay protocol or process instance.");
@@ -131,3 +133,8 @@ public sealed record InGameOverlayStatus
         && RenderError.Length == 0 && LastFrameAgeMs >= 0
         && LastFrameAgeMs + Stopwatch.GetElapsedTime(receivedAt).TotalMilliseconds < 1000;
 }
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(InGameOverlayStatus))]
+[JsonSerializable(typeof(OverlayControlRequest))]
+internal partial class OverlayControlJson : JsonSerializerContext { }

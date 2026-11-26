@@ -9,11 +9,6 @@ namespace ZTMZ.PacenoteTool.BeamNG;
 
 public static class BeamNGRallyStageStore
 {
-    private static readonly JsonSerializerOptions SerializerOptions = new()
-    {
-        WriteIndented = true
-    };
-
     public static string SaveStagePacenotes(BeamNGRallyStage? stage, IReadOnlyList<BeamNGRallyPacenote> pacenotes)
     {
         ArgumentNullException.ThrowIfNull(pacenotes);
@@ -36,7 +31,7 @@ public static class BeamNGRallyStageStore
             Pacenotes = pacenotes.ToList()
         };
 
-        File.WriteAllText(path, JsonSerializer.Serialize(payload, SerializerOptions));
+        File.WriteAllText(path, JsonSerializer.Serialize(payload, BeamNGRallyJson.Default.BeamNGRallyStageExport));
         return path;
     }
 

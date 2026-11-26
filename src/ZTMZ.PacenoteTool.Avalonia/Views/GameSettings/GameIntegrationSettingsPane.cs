@@ -31,6 +31,7 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
     private readonly Dictionary<string, Button> _actionButtons = new(StringComparer.Ordinal);
     private readonly HashSet<string> _executingActionIds = new(StringComparer.Ordinal);
     private readonly TextBlock _statusTextBlock;
+    private readonly TextBlock _saveError = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
     private readonly DispatcherTimer? _statusRefreshTimer;
     private IGame? _game;
     private bool _isRefreshing;
@@ -100,6 +101,7 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
             root.Children.Add(actionPanel);
         }
 
+        root.Children.Add(_saveError);
         Content = new Border { Classes = { "game-settings-card" }, Child = root };
 
         if (_integrationProvider?.StatusRefreshInterval > TimeSpan.Zero)
@@ -266,7 +268,8 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
         var requestedValue = checkBox.IsChecked == true;
         var requestedGame = _game;
         using var promptLease = await InjectionConfirmationQueue.EnterAsync();
-        if (!ReferenceEquals(requestedGame, _game) || (checkBox.IsChecked == true) != requestedValue) return;
+        if (requestedGame is null || !ReferenceEquals(requestedGame, _game) || (checkBox.IsChecked == true) != requestedValue ||
+            Equals(_provider.GetFieldValue(_configuration, field.Id), requestedValue)) return;
         var confirmation = field.Confirmation;
         if (confirmation is not null && (!confirmation.WhenEnablingOnly || requestedValue))
         {
@@ -338,8 +341,28 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
         if (_game is null)
             return;
 
+        var current = _provider.GetFieldValue(_configuration, field.Id);
+        // TextChanged can arrive after RefreshFromConfiguration has returned.
+        var unchanged = field.Kind switch
+        {
+            GameSettingFieldKind.Number => current != null && Convert.ToDecimal(current) == Convert.ToDecimal(value),
+            GameSettingFieldKind.Boolean => Equals(current, value),
+            _ => string.Equals(Convert.ToString(current), Convert.ToString(value), StringComparison.Ordinal)
+        };
+        if (unchanged) return;
+
         _provider.SetFieldValue(_configuration, field.Id, value, _game);
-        Config.Instance.SaveGameConfig(_game);
+        try
+        {
+            Config.Instance.SaveGameConfig(_game);
+            _saveError.IsVisible = false;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.IO.IOException)
+        {
+            NLog.LogManager.GetCurrentClassLogger().Warn(ex, "Could not save settings for {0}.", _game.Name);
+            _saveError.Text = Localize("settings.gameSettingsSaveFailed", [_game.Name, ex.Message]);
+            _saveError.IsVisible = true;
+        }
         if (field.RequiresRestart)
             RaiseRestartNeeded();
         RefreshStatus();

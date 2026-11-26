@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
-using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
@@ -75,10 +75,6 @@ public sealed record ApplicationUpdateQueryOptions(
 
 public sealed class ApplicationUpdateQueryService
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNameCaseInsensitive = true
-    };
 
     private readonly HttpClient _httpClient;
 
@@ -128,7 +124,7 @@ public sealed class ApplicationUpdateQueryService
         }
 
         var definition = await RepositoryHttpReader.GetJsonAsync<ApplicationUpdateDefinition>(
-            _httpClient, url, JsonOptions, cancellationToken);
+            _httpClient, url, ApplicationUpdateJson.Default.ApplicationUpdateDefinition, cancellationToken);
         if (definition == null ||
             !Version.TryParse(definition.version, out var availableVersion) ||
             !Version.TryParse(definition.minVersionSupported, out var minimumVersion))
@@ -147,3 +143,7 @@ public sealed class ApplicationUpdateQueryService
             : null;
     }
 }
+
+[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
+[JsonSerializable(typeof(ApplicationUpdateDefinition))]
+internal partial class ApplicationUpdateJson : JsonSerializerContext { }
