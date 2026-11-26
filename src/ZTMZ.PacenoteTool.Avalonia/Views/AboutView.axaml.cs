@@ -298,6 +298,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
     {
         var dialog = FaContentDialogFactory.Create();
         dialog.Title = title;
+        dialog.Classes.Add("about-details");
         dialog.Content = content;
         dialog.CloseButtonText = AvaloniaLocalization.Get("dialog.common.btn_ok");
         await dialog.ShowAsync(TopLevel.GetTopLevel(this));
@@ -327,13 +328,13 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         AddCreditGrid(content,
         [
             ("staff.rnd_staff.mainProgrammer", "草帽不是猫"),
-            ("staff.rnd_staff.uiDesigner", "无状态选手  ·  SamLIU"),
+            ("staff.rnd_staff.uiDesigner", "无状态选手、SamLIU"),
             ("staff.rnd_staff.vrSupport", "子夜(Lw_Ziye)"),
             ("staff.rnd_staff.pluginDeveloper", "北欧之尘(AaronFangArt)"),
-            ("staff.rnd_staff.gameLocalization", "沧竹烽  ·  DR2车手老王  ·  RRLBTXHHH  ·  花腩居士(年轮)"),
-            ("staff.rnd_staff.initialIdea", "7颗豆子(Meeke777)  ·  幻想最初(Greened U)"),
+            ("staff.rnd_staff.gameLocalization", "沧竹烽、DR2车手老王、RRLBTXHHH、花腩居士(年轮)"),
+            ("staff.rnd_staff.initialIdea", "7颗豆子(Meeke777)、幻想最初(Greened U)"),
             ("staff.rnd_staff.ideaProvider", "Bigboxx"),
-            ("staff.rnd_staff.tester", "Bigboxx  ·  DR2车手老王  ·  含蓄\n沧竹烽  ·  花腩居士(年轮)")
+            ("staff.rnd_staff.tester", "Bigboxx、DR2车手老王、含蓄\n沧竹烽、花腩居士(年轮)")
         ]);
         AddHeading(content, "staff.club");
         AddCreditGrid(content,
@@ -341,8 +342,8 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
             ("staff.club_staff.clubLeader", "李总(KyoLee)"),
             ("staff.club_staff.eventOrganizer", "小贤少少(xxss)"),
             ("staff.club_staff.resultsCoordinator", "三两切粉"),
-            ("staff.club_staff.toolOrganizer", "无状态选手  ·  DR2车手老王"),
-            ("staff.club_staff.specialGuest", "钣金霍  ·  无状态选手")
+            ("staff.club_staff.toolOrganizer", "无状态选手、DR2车手老王"),
+            ("staff.club_staff.specialGuest", "钣金霍、无状态选手")
         ]);
         AddHeading(content, "staff.all");
         content.Children.Add(new SelectableTextBlock { Text = AvaloniaLocalization.Get("staff.missing"), HorizontalAlignment = HorizontalAlignment.Center });
@@ -369,13 +370,10 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
 
     private static void AddNames(Panel content, IReadOnlyList<string> names)
     {
-        content.Children.Add(new SelectableTextBlock
-        {
-            MaxWidth = 500,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            TextWrapping = TextWrapping.Wrap,
-            Text = string.Join("　", names)
-        });
+        var panel = new WrapPanel { MaxWidth = 500, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var name in names)
+            panel.Children.Add(new SelectableTextBlock { Text = name, Margin = new Thickness(5, 0, 5, 0) });
+        content.Children.Add(panel);
     }
 
     private static void AddCreditGrid(Panel content, IReadOnlyList<(string TitleKey, string Names)> credits)

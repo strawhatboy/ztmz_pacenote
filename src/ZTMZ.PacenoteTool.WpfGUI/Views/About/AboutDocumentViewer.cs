@@ -24,7 +24,7 @@ public sealed class AboutDocumentViewer : FlowDocumentScrollViewer
         var heading = new Style(typeof(Paragraph), paragraph);
         heading.Setters.Add(new Setter(Block.TextAlignmentProperty, TextAlignment.Center));
         heading.Setters.Add(new Setter(TextElement.FontWeightProperty, FontWeights.SemiBold));
-        heading.Setters.Add(new Setter(TextElement.FontSizeProperty, 20d));
+        heading.Setters.Add(new Setter(TextElement.FontSizeProperty, new DynamicResourceExtension("AppSubtitleFontSize")));
         heading.Setters.Add(new Setter(Block.MarginProperty, new Thickness(0, 12, 0, 4)));
         Resources.Add("AboutHeading", heading);
         AddHandler(Hyperlink.RequestNavigateEvent, new RequestNavigateEventHandler(OpenLink));
@@ -33,6 +33,17 @@ public sealed class AboutDocumentViewer : FlowDocumentScrollViewer
     public AboutDocumentViewer(string text) : this()
     {
         Document = new FlowDocument(new Paragraph(new Run(text))) { PagePadding = new Thickness(4) };
+    }
+
+    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
+    {
+        base.OnPropertyChanged(e);
+        if (e.Property == DocumentProperty && e.NewValue is FlowDocument document)
+        {
+            document.SetResourceReference(TextElement.FontFamilyProperty, "AppFontFamily");
+            document.SetResourceReference(TextElement.FontSizeProperty, "AppBodyStrongFontSize");
+            document.SetResourceReference(TextElement.ForegroundProperty, "TextFillColorPrimaryBrush");
+        }
     }
 
     private static void OpenLink(object sender, RequestNavigateEventArgs args)

@@ -19,6 +19,12 @@
     <Style Selector="ComboBox">
       <Setter Property="VerticalAlignment" Value="Center" />
     </Style>
+    <Style Selector=".about-details SelectableTextBlock">
+      <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+    </Style>
+    <Style Selector=".about-details SelectableTextBlock:not(.section-heading)">
+      <Setter Property="FontSize" Value="{DynamicResource AppFontSize}" />
+    </Style>
     <Style Selector=":is(TextBlock).section-heading">
       <Setter Property="FontSize" Value="{DynamicResource AppSectionFontSize}" />
       <Setter Property="FontWeight" Value="SemiBold" />

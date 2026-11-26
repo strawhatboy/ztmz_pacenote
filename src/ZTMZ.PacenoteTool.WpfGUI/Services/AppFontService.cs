@@ -109,6 +109,7 @@ public sealed class AppFontService
         var resources = Application.Current.Resources;
 
         resources["AppFontSize"] = DefaultFontSize * scale;
+        resources["AppSubtitleFontSize"] = TypographyStyleFontSizes["SubtitleTextBlockStyle"] * scale;
         resources[BodyStrongFontSizeResourceKey] = TypographyStyleFontSizes["BodyStrongTextBlockStyle"] * scale;
         resources["ContentControlFontSize"] = DefaultControlContentFontSize * scale;
         resources["ControlContentThemeFontSize"] = DefaultControlContentFontSize * scale;

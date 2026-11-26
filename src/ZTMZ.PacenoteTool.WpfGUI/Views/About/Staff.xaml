@@ -2,29 +2,136 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:about="clr-namespace:ZTMZ.PacenoteTool.WpfGUI.Views.About">
-    <about:AboutDocumentViewer>
+    <about:AboutDocumentViewer MaxWidth="800">
         <FlowDocument PagePadding="4">
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.specialThanks}" /></Paragraph>
             <Paragraph TextAlignment="Center">李总(KyoLee)　7颗豆子(Meeke777)　小贤少少(xxss)</Paragraph>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.audioPkg}" /></Paragraph>
-            <Paragraph TextAlignment="Center">Bigboxx　圣沙蒙VK　紫藤林沫　DR2车手老王　权威Authority　wha1ing　Hippopo　大李子小妖　mesa　沧竹烽-南沢いずみ(天津话)　左衛門　Chester117　Kiko(萝莉音)　Nooblesone泡面君　古轩言　图图　简哲　Jeffery　吉米(山东寿光话)</Paragraph>
+            <Paragraph TextAlignment="Left" Margin="48,2">Bigboxx　圣沙蒙VK　紫藤林沫　DR2车手老王　权威Authority　wha1ing　Hippopo　大李子小妖　mesa　沧竹烽-南沢いずみ(天津话)　左衛門　Chester117　Kiko(萝莉音)　Nooblesone泡面君　古轩言　图图　简哲　Jeffery　吉米(山东寿光话)</Paragraph>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.script}" /></Paragraph>
-            <Paragraph TextAlignment="Center">含蓄　Hippopo　回家的誘いをかける　栗悟饭とカメハメ波　Meeke777　O.Z.(Gliese-436b)　Silenig　smoke(DR2略略略)　Zexx　花腩居士(年轮)　DR2车手老王　沧竹烽　Panda2Bad　李昕珂　Xhown　Yang　凌绝　冰彻天空　Nekuz　Sebastian　Erwachsene　米酷二二三　牛爷爷　毅杨千秋（千年老妖）</Paragraph>
+            <Paragraph TextAlignment="Left" Margin="48,2">含蓄　Hippopo　回家的誘いをかける　栗悟饭とカメハメ波　Meeke777　O.Z.(Gliese-436b)　Silenig　smoke(DR2略略略)　Zexx　花腩居士(年轮)　DR2车手老王　沧竹烽　Panda2Bad　李昕珂　Xhown　Yang　凌绝　冰彻天空　Nekuz　Sebastian　Erwachsene　米酷二二三　牛爷爷　毅杨千秋（千年老妖）</Paragraph>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.rnd}" /></Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.mainProgrammer}" /></Bold>　草帽不是猫</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.uiDesigner}" /></Bold>　无状态选手　SamLIU</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.vrSupport}" /></Bold>　子夜(Lw_Ziye)</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.pluginDeveloper}" /></Bold>　北欧之尘(AaronFangArt)</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.gameLocalization}" /></Bold>　沧竹烽　DR2车手老王　RRLBTXHHH　花腩居士(年轮)</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.initialIdea}" /></Bold>　7颗豆子(Meeke777)　幻想最初(Greened U)</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.ideaProvider}" /></Bold>　Bigboxx</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.rnd_staff.tester}" /></Bold>　Bigboxx　DR2车手老王　含蓄　沧竹烽　花腩居士(年轮)</Paragraph>
+            <Table CellSpacing="0">
+                <Table.Columns>
+                    <TableColumn Width="*" />
+                    <TableColumn Width="*" />
+                </Table.Columns>
+                <TableRowGroup>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.mainProgrammer}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>草帽不是猫</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.uiDesigner}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>无状态选手　SamLIU</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.vrSupport}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>子夜(Lw_Ziye)</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.pluginDeveloper}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>北欧之尘(AaronFangArt)</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.gameLocalization}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>沧竹烽　DR2车手老王　RRLBTXHHH　花腩居士(年轮)</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.initialIdea}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>7颗豆子(Meeke777)　幻想最初(Greened U)</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.ideaProvider}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>Bigboxx</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.tester}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>Bigboxx　DR2车手老王　含蓄　沧竹烽　花腩居士(年轮)</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                </TableRowGroup>
+            </Table>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.club}" /></Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.club_staff.clubLeader}" /></Bold>　李总(KyoLee)</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.club_staff.eventOrganizer}" /></Bold>　小贤少少(xxss)</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.club_staff.resultsCoordinator}" /></Bold>　三两切粉</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.club_staff.toolOrganizer}" /></Bold>　无状态选手　DR2车手老王</Paragraph>
-            <Paragraph><Bold><Run Text="{DynamicResource staff.club_staff.specialGuest}" /></Bold>　钣金霍　无状态选手</Paragraph>
+            <Table CellSpacing="0">
+                <Table.Columns>
+                    <TableColumn Width="*" />
+                    <TableColumn Width="*" />
+                </Table.Columns>
+                <TableRowGroup>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.club_staff.clubLeader}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>李总(KyoLee)</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.club_staff.eventOrganizer}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>小贤少少(xxss)</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.club_staff.resultsCoordinator}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>三两切粉</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.club_staff.toolOrganizer}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>无状态选手　DR2车手老王</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.club_staff.specialGuest}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>钣金霍　无状态选手</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                </TableRowGroup>
+            </Table>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.all}" /></Paragraph>
             <Paragraph TextAlignment="Center"><Run Text="{DynamicResource staff.missing}" /></Paragraph>
         </FlowDocument>
