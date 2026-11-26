@@ -35,7 +35,7 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         var state = diagnostics?.Game.State ?? "Unknown";
         GameActivity = snapshot.ActiveGame == null ? Text("gameSession.noSupportedGameDetected") :
             Text("diagnostics.gameState" + state) +
-            (string.IsNullOrWhiteSpace(snapshot.CurrentTrack) ? "" : " · " + snapshot.CurrentTrack);
+            (string.IsNullOrWhiteSpace(snapshot.CurrentTrack) ? "" : " | " + snapshot.CurrentTrack);
         TransportLabel = Text("homeStatus.telemetry");
         TransportStatus = Text("homeStatus.waitingData");
         TransportActivity = Format("homeStatus.messages", snapshot.TelemetryCount, Time(snapshot.LastTelemetryUtc));
@@ -44,9 +44,9 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         if (diagnostics?.Udp is { } udp)
         {
             TransportLabel = Text("diagnostics.udp");
-            TransportStatus = (udp.IsListening ? Text("diagnostics.listening") : Text("diagnostics.stopped")) + " · " + udp.Endpoint;
+            TransportStatus = (udp.IsListening ? Text("diagnostics.listening") : Text("diagnostics.stopped")) + " | " + udp.Endpoint;
             TransportActivity = Format("homeStatus.messages", udp.PacketCount, Time(udp.LastPacketUtc));
-            TransportTooltip = $"{TransportStatus}\n{TransportActivity}\n{udp.LastPacketSize} B · {udp.SecondsWithoutMessage}s\n{udp.LastError}";
+            TransportTooltip = $"{TransportStatus}\n{TransportActivity}\n{udp.LastPacketSize} B | {udp.SecondsWithoutMessage}s\n{udp.LastError}";
             if (!string.IsNullOrWhiteSpace(udp.LastError)) TransportBrush = Failed;
         }
         else if (freshTelemetry) TransportStatus = Text("gameSession.connected");
@@ -61,7 +61,7 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
             TransportActivity = bridge.Detail;
             TransportTooltip = $"{bridge.Name}\n{bridgeStatus}\n{bridge.Detail}\n" +
                 Format("homeStatus.messages", snapshot.TelemetryCount, Time(snapshot.LastTelemetryUtc)) +
-                (diagnostics.Udp == null ? "" : $"\nUDP: {diagnostics.Udp.Endpoint} · {diagnostics.Udp.PacketCount}");
+                (diagnostics.Udp == null ? "" : $"\nUDP: {diagnostics.Udp.Endpoint} | {diagnostics.Udp.PacketCount}");
             if (TransportBrush != Failed)
                 TransportBrush = diagnostics.Game.IsRunning && bridge.IsEnabled && bridge.IsInjected ? Healthy : Waiting;
         }
@@ -74,7 +74,7 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         }
         if (diagnostics?.FailedRequiredListener() is { } stopped)
         {
-            TransportActivity = $"{stopped.Name} · {Text("diagnostics.stopped")} · {stopped.Endpoint}";
+            TransportActivity = $"{stopped.Name} | {Text("diagnostics.stopped")} | {stopped.Endpoint}";
             TransportTooltip = TransportActivity + "\n" + TransportTooltip;
             TransportBrush = Failed;
         }
@@ -82,7 +82,7 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         var audio = diagnostics?.Audio;
         var muted = snapshot.Controls?.IsMuted == true;
         var device = snapshot.Controls?.SelectedOutputDevice?.Name ?? Text("diagnostics.inactive");
-        AudioStatus = (muted ? Text("audioStatus.muted") + " · " : "") +
+        AudioStatus = (muted ? Text("audioStatus.muted") + " | " : "") +
             Format("homeStatus.audioDevice", device, audio?.DesiredLatencyMilliseconds ?? 0);
         AudioActivity = Format("homeStatus.queuedSounds", audio?.QueuedSoundCount ?? 0, Time(audio?.LastSoundQueuedUtc));
         AudioTooltip = $"{AudioStatus}\n{snapshot.Controls?.SelectedCodriver?.DisplayText}\n{AudioActivity}\n{audio?.LastError}";

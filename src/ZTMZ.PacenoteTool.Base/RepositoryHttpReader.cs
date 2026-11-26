@@ -102,6 +102,8 @@ public static class RepositoryHttpReader
         (uri.AbsolutePath is "/ztmz/ztmz_audio_pkgs/raw/master/repo.json" or
             "/ztmz/game-mods/raw/master/repo.json" or "/ztmz/fonts/raw/master/repo.json" or
             "/ztmz/ztmz_pacenote/raw/master/autoupdate.json" or "/ztmz/ztmz_pacenote/raw/master/autoupdate_beta.json" ||
+         uri.AbsolutePath.StartsWith("/ztmz/eawrc-cn-pak/releases/download/", StringComparison.Ordinal) ||
+         uri.AbsolutePath.StartsWith("/ztmz/ea_wrc_chinese_codrivers/releases/download/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/ztmz/avalonia_release/raw/master/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/ztmz/avalonia_release/releases/download/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/ztmz/ztmz_championship/raw/", StringComparison.Ordinal) ||

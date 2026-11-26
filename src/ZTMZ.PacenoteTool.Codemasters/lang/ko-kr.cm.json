@@ -7,6 +7,16 @@
             "description": "Codemasters의 Dirt Rally 2.0"
         },
         "wrc": {
+            "mods": {
+                "pathMissing": "Steam 라이브러리에서 EA SPORTS WRC를 찾을 수 없습니다.",
+                "closeGame": "모드를 변경하기 전에 EA SPORTS WRC를 종료하세요.",
+                "installed": "설치됨",
+                "removed": "모드를 제거했습니다.",
+                "manualOption": "Steam → EA SPORTS WRC → 속성 → 시작 옵션에 -fileopenlog를 추가하세요.",
+                "ready": "Steam 시작 옵션이 설정되었습니다.",
+                "missingOption": "EA SPORTS WRC에 Steam 시작 옵션 -fileopenlog가 필요합니다.",
+                "addOption": "시작 옵션에 -fileopenlog 추가"
+            },
             "description": "EA Sports의 EA Sports WRC."
         },
         "resources": {

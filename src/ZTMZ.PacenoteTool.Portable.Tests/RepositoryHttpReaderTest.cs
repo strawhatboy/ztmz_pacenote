@@ -14,6 +14,8 @@ public sealed class RepositoryHttpReaderTest
     [InlineData(Catalog)]
     [InlineData("https://gitee.com/ztmz/game-mods/raw/master/repo.json")]
     [InlineData("https://gitee.com/ztmz/fonts/raw/master/repo.json")]
+    [InlineData("https://gitee.com/ztmz/eawrc-cn-pak/releases/download/v1.0.4/localization.br.001")]
+    [InlineData("https://gitee.com/ztmz/ea_wrc_chinese_codrivers/releases/download/v1/voice.br.002")]
     public async Task ResetThenServiceUnavailableRecoversOnThirdAttempt(string url)
     {
         var primary = new Handler(_ => throw Reset());

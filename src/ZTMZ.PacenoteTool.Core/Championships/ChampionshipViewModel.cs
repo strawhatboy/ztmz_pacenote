@@ -19,7 +19,7 @@ public sealed record ChampionshipChoice(string Id, string Name, JsonNode Data)
 }
 public sealed record ChampionshipCard(ChampionshipChoice Choice, string Name, string Description, string Years, byte[] Image) : INotifyPropertyChanged
 {
-    public string SeasonSummary => string.Join(" · ", new[] { Years, Description }.Where(s => !string.IsNullOrWhiteSpace(s)));
+    public string SeasonSummary => string.Join(" | ", new[] { Years, Description }.Where(s => !string.IsNullOrWhiteSpace(s)));
     internal Action<bool> SaveSubscription { get; init; }
     private bool _subscribed;
     public bool IsSubscribed
@@ -164,11 +164,10 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
     public IReadOnlyList<ChampionshipChoice> Years { get => _years; private set => Set(ref _years, value); }
     public IReadOnlyList<ChampionshipChoice> Phases { get => _phases; private set => Set(ref _phases, value); }
     public IReadOnlyList<ChampionshipChoice> Divisions { get => _divisions; private set => Set(ref _divisions, value); }
-    public IReadOnlyList<string> RoundHeaders => Rounds.Select((r, i) =>
-        string.Format(CultureInfo.CurrentCulture, T("roundHeader"), RoundNumber(r, i), S(r.Data, "location"))).ToArray();
+    public IReadOnlyList<string> RoundHeaders => Rounds.Select(r => r.Name).ToArray();
 
-    private static int RoundNumber(ChampionshipChoice round, int index) =>
-        round.Data["number"]?.GetValue<int>() is > 0 and var number ? number : index + 1;
+    private static int RoundNumber(JsonNode round, int index) =>
+        round["number"]?.GetValue<int>() is > 0 and var number ? number : index + 1;
     public IReadOnlyList<ChampionshipChoice> Rounds { get => _rounds; private set { Set(ref _rounds, value); Notify(nameof(RoundHeaders)); } }
     public IReadOnlyList<ChampionshipChoice> References { get => _references; private set => Set(ref _references, value); }
     public IReadOnlyList<ChampionshipTableRow> StandingsRows { get => _standingsRows; private set => Set(ref _standingsRows, value); }
@@ -205,7 +204,7 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
                     try { image = await _repository.ReadAssetAsync(S(cover, "path"), S(cover, "sha256"), ct); }
                     catch (Exception ex) when (ex is IOException or InvalidDataException or System.Net.Http.HttpRequestException or ArgumentException or OperationCanceledException) { ct.ThrowIfCancellationRequested(); }
                 }
-                cards.Add(new ChampionshipCard(choice, choice.Name, S(choice.Data, "description"), string.Join(" · ", A(choice.Data, "years").Select(x => x?.GetValue<string>())), image)
+                cards.Add(new ChampionshipCard(choice, choice.Name, S(choice.Data, "description"), string.Join(", ", A(choice.Data, "years").Select(x => x?.GetValue<string>())), image)
                 {
                     SaveSubscription = value => SetSubscription(choice.Id, revision, value)
                 });
@@ -304,7 +303,9 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
             var ids = A(SelectedPhase?.Data, "divisions").Select(x => x.GetValue<string>()).ToHashSet();
             Divisions = Choices(new JsonArray(A(_edition, "divisions").Where(x => ids.Contains(S(x,"id"))).Select(x => x.DeepClone()).ToArray()));
             SelectedDivision = Pick(Divisions, "division");
-            Rounds = A(SelectedPhase?.Data, "rounds").Select(x => new ChampionshipChoice(S(x,"id"), Number(x?["number"]) + " · " + S(x,"location"), x)).ToArray();
+            Rounds = A(SelectedPhase?.Data, "rounds").Select((round, index) => new ChampionshipChoice(
+                S(round, "id"), string.Format(CultureInfo.CurrentCulture, T("roundHeader"),
+                    RoundNumber(round, index), S(round, "location")), round)).ToArray();
             SelectedRound = Pick(Rounds, "round");
         });
         RebuildCalendar();
@@ -357,7 +358,7 @@ public sealed class ChampionshipViewModel : INotifyPropertyChanged, IDisposable
             if (x["rank"] == null) warnings.Add(T("unclassified"));
             var details = results ? string.Join("\n", A(x,"stageTimesMs").Select((time,i) => $"{A(group,"stageIds")[i]?.GetValue<string>()}:  {Time(time)}")) : "";
             var points = A(x, "roundPoints");
-            var roundPoints = results ? Array.Empty<string>() : Rounds.Select((r, i) => RoundNumber(r, i) - 1)
+            var roundPoints = results ? Array.Empty<string>() : Rounds.Select((r, i) => RoundNumber(r.Data, i) - 1)
                 .Select(i => i < points.Count ? Number(points[i]) : "—").ToArray();
             return new ChampionshipTableRow(Number(x["rank"]),driver,Number(x[results ? "points" : "totalPoints"]),roundPoints,Time(x["totalTimeMs"]),Time(x["gapMs"]),Number(x["completedStages"]),details,string.Join("; ",warnings),driver.Equals(MyDriver,StringComparison.OrdinalIgnoreCase) ? "★" : "");
         }).ToArray();

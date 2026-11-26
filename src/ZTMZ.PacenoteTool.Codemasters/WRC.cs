@@ -5,7 +5,7 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Codemasters
 {
-    public class WRC : IGame, ISteamGameIdentity, IGameWithResourceLinks
+    public class WRC : IGame, ISteamGameIdentity, IGameWithResourceLinks, IGameWithModCatalog
     {
 
         public string WindowTitle => "EA SPORTS™ WRC";
@@ -28,6 +28,10 @@ namespace ZTMZ.PacenoteTool.Codemasters
                 GameResourceKind.Localization,
                 DescriptionKey: "game.resources.wrcChineseLocalizationDescription")
         ];
+
+        public string ModCatalogGameId => ResourceCatalogGameId;
+        public Uri ModRepositoryUri => GameModRepositoryClient.DefaultRepositoryUri;
+        public IGameModManager ModManager { get; } = new WrcPakManager();
 
         public event Action<int, string> onCustomMessage;
 

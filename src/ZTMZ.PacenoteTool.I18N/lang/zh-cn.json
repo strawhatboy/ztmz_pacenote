@@ -37,7 +37,7 @@
     "lastChecked": "上次检查：",
     "selectDriver": "选择车手查看各赛段用时。",
     "loading": "正在加载…",
-    "offline": "离线 · 显示缓存数据",
+    "offline": "当前离线，正在显示缓存数据",
     "loadFailed": "加载失败，请重新打开赛事。",
     "unavailable": "暂无已发布成绩",
     "imported": "已公布",
@@ -991,17 +991,17 @@
   },
 
   "homeStatus": {
-    "connectionPending": "已检测到游戏 · 等待连接",
+    "connectionPending": "已检测到游戏，正在等待连接",
     "telemetry": "遥测",
     "lastActivity": "最近：{0}",
-    "messages": "{0} 条数据 · 最近：{1}",
-    "queuedSounds": "已排队 {0} 段音频 · 最近：{1}",
+    "messages": "{0} 条数据 | 最近：{1}",
+    "queuedSounds": "已排队 {0} 段音频 | 最近：{1}",
     "bridgeDisabled": "实时路书未启用",
     "enableBridge": "请在游戏设置中启用实时路书桥接",
     "bridgeMissing": "桥接文件缺失",
     "bridgeWaiting": "等待连接实时路书",
-    "audioDevice": "{0} · {1} 毫秒",
-    "dashboardClients": "{0} 个客户端 · {1} 帧/秒",
+    "audioDevice": "{0} | {1} 毫秒",
+    "dashboardClients": "{0} 个客户端 | {1} 帧/秒",
     "waitingData": "等待遥测数据"
   },
   "diagnostics": {
@@ -1081,6 +1081,8 @@
     "packagesAvailable": "\u5171 {0} \u4E2A\u8BED\u97F3\u5305"
   },
   "gameMods": {
+    "downloadSize": "下载 {0}",
+    "downloadAndInstalledSize": "下载 {0} | 安装后 {1}",
     "title": "游戏 Mod",
     "subtitle": "可由 ZTMZ 备份后直接安装，也可加入游戏已有的 Mod 管理器。",
     "loading": "正在加载 Mod 目录...",

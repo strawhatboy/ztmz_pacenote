@@ -148,7 +148,7 @@ public sealed class ProtonGameDocumentsLocator : IGameDocumentsLocator, ISteamGa
         }
     }
 
-    private IReadOnlyList<string> FindSteamLibraries()
+    public IReadOnlyList<string> FindSteamLibraries()
     {
         var comparer = OperatingSystem.IsWindows()
             ? StringComparer.OrdinalIgnoreCase
@@ -170,7 +170,7 @@ public sealed class ProtonGameDocumentsLocator : IGameDocumentsLocator, ISteamGa
         return libraries;
     }
 
-    private IEnumerable<string> GetSteamRoots()
+    public IEnumerable<string> GetSteamRoots()
     {
         if (_steamRoots != null)
         {

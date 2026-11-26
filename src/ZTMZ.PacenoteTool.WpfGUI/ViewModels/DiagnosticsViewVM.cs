@@ -332,7 +332,7 @@ public partial class DiagnosticsViewVM : ObservableObject
         }
         if (snapshot.FailedRequiredListener() is { } stopped)
         {
-            UdpActivity = $"{stopped.Name} · {I18NLoader.Instance["diagnostics.stopped"]} · {stopped.Endpoint}";
+            UdpActivity = $"{stopped.Name} | {I18NLoader.Instance["diagnostics.stopped"]} | {stopped.Endpoint}";
             UdpTooltip = UdpActivity + Environment.NewLine + UdpTooltip;
             UdpStatusBrush = Brushes.IndianRed;
         }

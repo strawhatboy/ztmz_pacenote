@@ -43,8 +43,28 @@ public sealed record GameModDefinition(
     string? ConflictGroup = null,
     int? ArchiveEntryCodePage = null,
     IReadOnlyList<string>? PreserveExistingPaths = null,
-    IReadOnlyList<GameModCredit>? Credits = null)
+    IReadOnlyList<GameModCredit>? Credits = null,
+    BrotliPakPackage? Pak = null)
 {
+    public long? DownloadSizeBytes { get; init; }
+
+    public string GetSizeSummary()
+    {
+        if (DownloadSizeBytes is not long bytes) return string.Empty;
+        var strings = I18NLoader.Instance;
+        return Pak is null
+            ? string.Format(strings["gameMods.downloadSize"], FormatSize(bytes))
+            : string.Format(strings["gameMods.downloadAndInstalledSize"], FormatSize(bytes), FormatSize(Pak.SizeBytes));
+    }
+
+    private static string FormatSize(long bytes) => bytes switch
+    {
+        < 1024 => $"{bytes} B",
+        < 1048576 => $"{bytes / 1024d:0.#} KiB",
+        < 1073741824 => $"{bytes / 1048576d:0.#} MiB",
+        _ => $"{bytes / 1073741824d:0.##} GiB"
+    };
+
     public string GetName(string cultureName) => GetLocalizedText(Names, cultureName, Id);
 
     public string GetDescription(string cultureName) =>
@@ -68,6 +88,19 @@ public sealed record GameModDefinition(
             ? english
             : values.Values.FirstOrDefault() ?? fallback;
     }
+}
+
+public sealed record PakVolume(Uri Url, long SizeBytes, string Sha256);
+public sealed record PreviousPak(string FileName, string Sha256);
+public sealed record BrotliPakPackage(string FileName, long SizeBytes, IReadOnlyList<PakVolume> Volumes,
+    IReadOnlyList<PreviousPak> PreviousFiles, IReadOnlyList<string> LegacyNames);
+
+public interface IGameModSetup
+{
+    string CheckSetup();
+    string SetupActionKey { get; }
+    bool CanConfigure(string statusKey);
+    void Configure();
 }
 
 public sealed record GameModStatus(

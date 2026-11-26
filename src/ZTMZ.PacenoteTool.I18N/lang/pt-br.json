@@ -37,7 +37,7 @@
     "lastChecked": "Last checked:",
     "selectDriver": "Select a driver to inspect stage times.",
     "loading": "Loading…",
-    "offline": "Offline · showing cached data",
+    "offline": "Offline. Showing cached data.",
     "loadFailed": "Could not load. Reopen Championships to try again.",
     "unavailable": "No published results",
     "imported": "Published",
@@ -1002,6 +1002,8 @@
     "packagesAvailable": "{0} pacotes dispon\u00EDveis"
   },
   "gameMods": {
+    "downloadSize": "Download {0}",
+    "downloadAndInstalledSize": "Download {0} | Instalado {1}",
     "title": "Game Mods",
     "subtitle": "Install directly with automatic backup, or add to the game's external Mod manager.",
     "loading": "Loading Mod catalog...",

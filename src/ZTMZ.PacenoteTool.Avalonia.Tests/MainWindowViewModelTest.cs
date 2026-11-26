@@ -190,7 +190,7 @@ public class MainWindowViewModelTest
         });
         await using var vm = new MainWindowViewModel(runtime);
         await vm.InitializeAsync();
-        Assert.Equal("Game detected · waiting for connection", vm.GameConnectionStatus);
+        Assert.Equal("Game detected, waiting for connection", vm.GameConnectionStatus);
         runtime.SetSnapshot(snapshot);
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.Equal("Connected", vm.GameConnectionStatus);

@@ -7,6 +7,16 @@
             "description": "Dirt Rally 2.0 von Codemasters"
         },
         "wrc": {
+            "mods": {
+                "pathMissing": "EA SPORTS WRC wurde in den Steam-Bibliotheken nicht gefunden.",
+                "closeGame": "Beende EA SPORTS WRC, bevor du Mods änderst.",
+                "installed": "Installiert",
+                "removed": "Mod deinstalliert.",
+                "manualOption": "Füge in Steam unter EA SPORTS WRC → Eigenschaften → Startoptionen -fileopenlog hinzu.",
+                "ready": "Steam-Startoption ist gesetzt.",
+                "missingOption": "EA SPORTS WRC benötigt die Steam-Startoption -fileopenlog.",
+                "addOption": "Startoption -fileopenlog hinzufügen"
+            },
             "description": "EA Sports WRC von EA Sports."
         },
         "resources": {

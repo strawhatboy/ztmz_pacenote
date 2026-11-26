@@ -804,7 +804,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         {
             gameResources.Children.Add(new GameModCatalogPane(game.Game, modGame));
         }
-        if (game.Game is IGameWithResourceLinks resourceGame &&
+        if (game.Game is IGameWithResourceLinks resourceGame && game.Game is not IGameWithModCatalog { ModManager: IGameModSetup } &&
             (resourceGame.ResourceCatalogGameId is not null || resourceGame.ResourceLinks.Count > 0))
         {
             var links = new GameResourceLinksPane(resourceGame);

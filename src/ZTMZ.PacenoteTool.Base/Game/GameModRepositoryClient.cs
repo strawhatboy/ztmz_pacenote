@@ -193,6 +193,12 @@ public sealed partial class GameModRepositoryClient
                 throw new InvalidDataException($"Mod '{dto.Id}' has invalid credit metadata.");
         }
 
+        var pak = ValidatePak(dto.Pak);
+        long? volumeBytes = pak?.Volumes.Sum(volume => volume.SizeBytes);
+        if (dto.DownloadSizeBytes is <= 0 ||
+            (dto.DownloadSizeBytes.HasValue && volumeBytes.HasValue && dto.DownloadSizeBytes != volumeBytes))
+            throw new InvalidDataException($"Invalid download size for Mod '{dto.Id}'.");
+
         return new GameModDefinition(
             dto.Id,
             new Dictionary<string, string>(dto.Names, StringComparer.OrdinalIgnoreCase),
@@ -210,7 +216,24 @@ public sealed partial class GameModRepositoryClient
             dto.PreserveExistingPaths,
             dto.Credits.Select(credit => new GameModCredit(
                 new Dictionary<string, string>(credit.Roles, StringComparer.OrdinalIgnoreCase),
-                credit.Names.ToList())).ToList());
+                credit.Names.ToList())).ToList(),
+            pak) { DownloadSizeBytes = dto.DownloadSizeBytes ?? volumeBytes };
+    }
+
+    private static BrotliPakPackage? ValidatePak(BrotliPakPackage? pak)
+    {
+        if (pak is null) return null;
+        static bool SafeName(string name) => Regex.IsMatch(name, @"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,100}_p\.pak\z", RegexOptions.IgnoreCase)
+            && !name.StartsWith("pakchunk", StringComparison.OrdinalIgnoreCase);
+        static bool Hash(string hash) => Regex.IsMatch(hash, @"^[A-Fa-f0-9]{64}\z");
+        if (!SafeName(pak.FileName) || pak.SizeBytes is <= 0 or > 2147483648L ||
+            pak.Volumes is not { Count: > 0 and <= 32 } || pak.PreviousFiles is null || pak.LegacyNames is null ||
+            pak.Volumes.Any(v => v.SizeBytes is <= 0 or > 83886080 || !Hash(v.Sha256) ||
+                !v.Url.IsAbsoluteUri || v.Url.Scheme != Uri.UriSchemeHttps) ||
+            pak.PreviousFiles.Any(p => !SafeName(p.FileName) || !Hash(p.Sha256)) ||
+            pak.LegacyNames.Any(name => !SafeName(name)))
+            throw new InvalidDataException("Invalid Brotli PAK metadata.");
+        return pak;
     }
 
     private static void ValidateIdentifier(string value, string parameterName)
@@ -256,6 +279,7 @@ public sealed partial class GameModRepositoryClient
         public Dictionary<string, string> Descriptions { get; set; } = [];
         public string Author { get; set; } = string.Empty;
         public string Version { get; set; } = string.Empty;
+        public long? DownloadSizeBytes { get; set; }
         public string DownloadUrl { get; set; } = string.Empty;
         public string ReleasePageUrl { get; set; } = string.Empty;
         public string Sha256 { get; set; } = string.Empty;
@@ -266,6 +290,7 @@ public sealed partial class GameModRepositoryClient
         public int? ArchiveEntryCodePage { get; set; }
         public List<string> PreserveExistingPaths { get; set; } = [];
         public List<GameModCreditDto> Credits { get; set; } = [];
+        public BrotliPakPackage? Pak { get; set; }
     }
 
     private sealed class GameModCreditDto

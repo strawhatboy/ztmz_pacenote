@@ -50,7 +50,7 @@ public static class GameSettingsPaneFactory
             modPane.InitializeWithGame(game);
             panes.Add(modPane);
         }
-        if (game is IGameWithResourceLinks resourceGame &&
+        if (game is IGameWithResourceLinks resourceGame && game is not IGameWithModCatalog { ModManager: IGameModSetup } &&
             (resourceGame.ResourceCatalogGameId is not null || resourceGame.ResourceLinks.Count > 0))
         {
             var resourcePane = new GameResourceLinksPane(resourceGame);

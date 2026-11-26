@@ -31,6 +31,8 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         Margin = new Thickness(0, 5, 0, 7)
     };
     private readonly GameModRepositoryClient _repositoryClient = new();
+    private readonly TextBlock? _setupText;
+    private readonly Button? _setupButton;
     private readonly Button _refreshButton;
     private readonly Border _updateBadge = CreateUpdateBadge();
     private CancellationTokenSource? _operationCancellation;
@@ -47,12 +49,38 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         _capability = capability;
 
         var root = new StackPanel();
-        root.Children.Add(new TextBlock
+        if (capability.ModManager is IGameModSetup setup)
         {
-            Text = Text("gameMods.subtitle"),
-            Margin = new Thickness(0, 0, 0, 10),
-            Opacity = 0.72
-        });
+            _setupText = new TextBlock { TextWrapping = TextWrapping.Wrap };
+            _setupButton = new Button
+            {
+                Content = Text(setup.SetupActionKey),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Visibility = Visibility.Collapsed
+            };
+            _setupButton.Click += async (_, _) =>
+            {
+                _setupButton.IsEnabled = false;
+                try
+                {
+                    await Task.Run(setup.Configure);
+                    await RefreshSetupAsync();
+                }
+                catch (Exception error) { _setupText.Text = error.Message; }
+                finally { _setupButton.IsEnabled = true; }
+            };
+            root.Children.Add(_setupText);
+            root.Children.Add(_setupButton);
+        }
+        else
+        {
+            root.Children.Add(new TextBlock
+            {
+                Text = Text("gameMods.subtitle"),
+                Margin = new Thickness(0, 0, 0, 10),
+                Opacity = 0.72
+            });
+        }
         _refreshButton = new Button
         {
             Content = Text("gameMods.action.refresh"),
@@ -106,6 +134,22 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         await RefreshRowsAsync(reloadCatalog: true);
     }
 
+    private async Task RefreshSetupAsync()
+    {
+        if (_capability.ModManager is not IGameModSetup setup || _setupText == null || _setupButton == null) return;
+        try
+        {
+            var status = await Task.Run(setup.CheckSetup);
+            _setupText.Text = Text(status);
+            _setupButton.Visibility = setup.CanConfigure(status) ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (Exception error)
+        {
+            _setupText.Text = error.Message;
+            _setupButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
     private async Task RefreshRowsAsync(bool reloadCatalog = false)
     {
         if (_disposed || _isRefreshing || _operationCancellation is not null)
@@ -120,6 +164,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         _catalogProgress.Visibility = Visibility.Visible;
         try
         {
+            await RefreshSetupAsync();
             var mods = _mods;
             if (reloadCatalog)
             {
@@ -128,6 +173,14 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
                 completionMessage = result.Mods.Count == 0
                     ? Format("gameMods.catalogUnavailable", result.Error ?? string.Empty)
                     : result.IsCached ? Text("gameMods.cachedCatalog") : string.Empty;
+                if (result.Mods.Count == 0 && _mods.Count == 0 &&
+                    _capability is IGameWithResourceLinks fallback && _capability.ModManager is IGameModSetup)
+                {
+                    _items.Children.Clear();
+                    _items.Children.Add(new GameResourceLinksPane(fallback.ResourceLinks));
+                    _catalogStatus.Text = result.Error == null ? string.Empty : completionMessage;
+                    return;
+                }
                 if (result.Mods.Count == 0 && result.Error is not null)
                 {
                     _catalogStatus.Text = completionMessage;
@@ -222,9 +275,12 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         headingRow.Children.Add(heading);
         body.Children.Add(headingRow);
 
+        var details = Format("gameMods.author", mod.Author);
+        var sizes = mod.GetSizeSummary();
+        if (sizes.Length > 0) details += " | " + sizes;
         var description = new TextBlock
         {
-            Text = $"{mod.GetDescription(I18NLoader.Instance.CurrentCultureName)}\n{Format("gameMods.author", mod.Author)}",
+            Text = $"{mod.GetDescription(I18NLoader.Instance.CurrentCultureName)}\n{details}",
             Margin = new Thickness(0, 5, 0, 7),
             Opacity = 0.75,
             TextWrapping = TextWrapping.Wrap

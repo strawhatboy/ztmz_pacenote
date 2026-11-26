@@ -7,6 +7,16 @@
             "description": "Dirt Rally 2.0, 由Codemasters开发"
         },
         "wrc": {
+            "mods": {
+                "pathMissing": "未找到 EA SPORTS WRC 的 Steam 安装目录。",
+                "closeGame": "请退出 EA SPORTS WRC 后再更改 Mod。",
+                "installed": "已安装",
+                "removed": "Mod 已卸载。",
+                "manualOption": "请在 Steam → EA SPORTS WRC → 属性 → 启动选项中添加 -fileopenlog。",
+                "ready": "Steam 启动选项已设置。",
+                "missingOption": "EA SPORTS WRC 缺少 Steam 启动选项 -fileopenlog。",
+                "addOption": "添加启动选项 -fileopenlog"
+            },
             "description": "EA Sports WRC, 由原Codemasters团队开发，Dirt Rally 精神续作\nCodemasters解散啦，EA卷款跑路啦，现在已经是完全版本啦，可以放心食用"
         },
         "resources": {

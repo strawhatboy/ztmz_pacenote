@@ -37,7 +37,7 @@
     "lastChecked": "Last checked:",
     "selectDriver": "Select a driver to inspect stage times.",
     "loading": "Loading…",
-    "offline": "Offline · showing cached data",
+    "offline": "Offline. Showing cached data.",
     "loadFailed": "Could not load. Reopen Championships to try again.",
     "unavailable": "No published results",
     "imported": "Published",
@@ -993,17 +993,17 @@
   },
 
   "homeStatus": {
-    "connectionPending": "Game detected · waiting for connection",
+    "connectionPending": "Game detected, waiting for connection",
     "telemetry": "Telemetry",
     "lastActivity": "Last: {0}",
-    "messages": "{0} messages · last: {1}",
-    "queuedSounds": "{0} sounds queued · last: {1}",
+    "messages": "{0} messages | last: {1}",
+    "queuedSounds": "{0} sounds queued | last: {1}",
     "bridgeDisabled": "Live pacenotes disabled",
     "enableBridge": "Enable the live pacenote bridge in game settings",
     "bridgeMissing": "Bridge files missing",
     "bridgeWaiting": "Waiting for live pacenotes",
-    "audioDevice": "{0} · {1} ms",
-    "dashboardClients": "{0} clients · {1} fps",
+    "audioDevice": "{0} | {1} ms",
+    "dashboardClients": "{0} clients | {1} fps",
     "waitingData": "Waiting for telemetry"
   },
   "diagnostics": {
@@ -1083,6 +1083,8 @@
     "packagesAvailable": "{0} packages available"
   },
   "gameMods": {
+    "downloadSize": "Download {0}",
+    "downloadAndInstalledSize": "Download {0} | Installed {1}",
     "title": "Game Mods",
     "subtitle": "Install directly with automatic backup, or add to the game's external Mod manager.",
     "loading": "Loading Mod catalog...",

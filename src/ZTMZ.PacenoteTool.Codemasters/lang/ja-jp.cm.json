@@ -7,6 +7,16 @@
             "description": "Codemasters による Dirt Rally 2.0"
         },
         "wrc": {
+            "mods": {
+                "pathMissing": "Steam ライブラリに EA SPORTS WRC が見つかりません。",
+                "closeGame": "Mod を変更する前に EA SPORTS WRC を終了してください。",
+                "installed": "インストール済み",
+                "removed": "Mod をアンインストールしました。",
+                "manualOption": "Steam → EA SPORTS WRC → プロパティ → 起動オプション に -fileopenlog を追加してください。",
+                "ready": "Steam の起動オプションは設定済みです。",
+                "missingOption": "EA SPORTS WRC の起動オプションに -fileopenlog が必要です。",
+                "addOption": "起動オプションに -fileopenlog を追加"
+            },
             "description": "EA Sports による EA Sports WRC。"
         },
         "resources": {
