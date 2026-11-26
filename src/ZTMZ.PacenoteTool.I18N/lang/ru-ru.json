@@ -631,7 +631,7 @@
     }
   },
   "ui": {
-    "specialThanks": "Особая благодарность KyoLee (李总) за постоянную поддержку, а также Meeke777 и 年轮 за предоставленные EA Sports WRC и Assetto Corsa Rally соответственно; благодарим клуб ZTMZ, SimRallyCN и всех участников проекта!",
+    "specialThanks": "Особая благодарность KyoLee (李总) за постоянную поддержку, а также Meeke777 и 花腩居士(年轮) за предоставленные EA Sports WRC и Assetto Corsa Rally соответственно; благодарим клуб ZTMZ, SimRallyCN и всех участников проекта!",
     "eula": "Лицензионное соглашение",
     "license": "Лицензии открытого ПО",
     "opensoftware": "Открытое ПО",
@@ -869,6 +869,7 @@
       "mainProgrammer": "Ведущий программист",
       "uiDesigner": "Дизайнер интерфейса",
       "pluginDeveloper": "Разработчик плагинов",
+      "gameLocalization": "Техническая локализация игр",
       "vrSupport": "Поддержка VR",
       "initialIdea": "Автор исходной идеи",
       "ideaProvider": "Автор идей",

@@ -1,84 +1,42 @@
-<UserControl
-    x:Class="ZTMZ.PacenoteTool.WpfGUI.Views.About.OpenSoftware"
+<UserControl x:Class="ZTMZ.PacenoteTool.WpfGUI.Views.About.OpenSoftware"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:controls="clr-namespace:Wpf.Ui.Controls"
-    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-    xmlns:local="clr-namespace:ZTMZ.PacenoteTool.UI.Windows"
-    FontFamily="{DynamicResource AppFontFamily}"
-    xmlns:system="clr-namespace:System;assembly=System.Runtime">
-    <UserControl.Resources>
-        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-        <Style TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center"></Setter>
-        </Style>
-        <Style TargetType="ui:TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center"></Setter>
-        </Style>
-    </UserControl.Resources>
-    <!-- like staff in the end of the movie -->
-    <StackPanel>
-        
-        <ui:TextBlock Margin="0 16 0 0" HorizontalAlignment="Center" FontTypography="Subtitle"
-            Text="{DynamicResource ui.opensoftware_dependency}" />
-        <!-- opensoftware_dependency -->
-        <ui:HyperlinkButton Content="[MIT] Newtonsoft.Json" NavigateUri="https://www.newtonsoft.com/json" />
-        <ui:HyperlinkButton Content="[MIT] NAudio" NavigateUri="https://github.com/naudio/NAudio" />
-        <StackPanel Orientation="Horizontal">
-            <ui:HyperlinkButton Content="[MIT] PromptDialog" NavigateUri="https://github.com/manuelcanepa/wpf-prompt-dialog" />
-            <ui:TextBlock Text="{DynamicResource ui.opensoftware_notdependent_anymore}" />
-        </StackPanel>
-        <ui:HyperlinkButton Content="[MIT] AvalonEdit" NavigateUri="http://avalonedit.net/" />
-        <StackPanel Orientation="Horizontal">
-            <ui:HyperlinkButton Content="[MSLT] WindowsAPICodePack-Shell" NavigateUri="https://github.com/aybe/Windows-API-Code-Pack-1.1" />
-            <ui:TextBlock Text="{DynamicResource ui.opensoftware_notdependent_anymore}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal">
-            <ui:HyperlinkButton Content="[Apache-2.0] Vosk" NavigateUri="https://alphacephei.com/vosk/" />
-            <ui:TextBlock Text="{DynamicResource ui.opensoftware_notdependent_anymore}" />
-        </StackPanel>
-        <ui:HyperlinkButton Content="[MIT] GameOverlay.Net" NavigateUri="https://github.com/michel-pi/GameOverlay.Net" />
-        <StackPanel Orientation="Horizontal">
-            <ui:HyperlinkButton Content="[MIT] CoDriver-Splitter" NavigateUri="https://github.com/CookiePLMonster/CoDriver-Splitter" />
-            <ui:TextBlock Text="{DynamicResource ui.opensoftware_notdependent_anymore}" />
-        </StackPanel>
-        <StackPanel Orientation="Horizontal">
-            <ui:HyperlinkButton Content="[MIT] Material Design Xaml Toolkit" NavigateUri="https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit" />
-            <ui:TextBlock Text="{DynamicResource ui.opensoftware_notdependent_anymore}" />
-        </StackPanel>
-        <ui:HyperlinkButton Content="[Inno Setup License] Inno Setup" NavigateUri="https://jrsoftware.org/isinfo.php" />
-        <ui:HyperlinkButton Content="[MIT] Inno Setup Chinese Simplified Translation" NavigateUri="https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation" />
-        <ui:HyperlinkButton Content="[BSD-3-Clause] NLog" NavigateUri="https://github.com/NLog/NLog" />
-        <ui:HyperlinkButton Content="[MIT] CommunityToolkit.Mvvm" NavigateUri="https://github.com/CommunityToolkit/dotnet" />
-        <ui:HyperlinkButton Content="[MIT] Microsoft.Xaml.Behaviors.Wpf " NavigateUri="https://github.com/microsoft/XamlBehaviorsWpf" />
-        <ui:HyperlinkButton Content="[MIT] WPF-UI" NavigateUri="https://github.com/lepoco/wpfui" />
-        <ui:HyperlinkButton Content="[MIT] Monaco Editor" NavigateUri="https://github.com/microsoft/monaco-editor" />
-        <ui:HyperlinkButton Content="[MIT] Fengari Web" NavigateUri="https://github.com/fengari-lua/fengari-web" />
-        <ui:HyperlinkButton Content="[MS-PL, Apache-2.0] CsvHelper" NavigateUri="https://github.com/JoshClose/CsvHelper" />
-        <ui:HyperlinkButton Content="[LGPL-2.1] SoundTouch.Net" NavigateUri="https://github.com/owoudenberg/soundtouch.net" />
-        <ui:HyperlinkButton Content="[Apache-2.0] NeoLua" NavigateUri="https://github.com/neolithos/neolua" />
-        <ui:HyperlinkButton Content="[MIT] SevenZipExtractor" NavigateUri="https://github.com/adoconnection/SevenZipExtractor" />
-        <ui:HyperlinkButton Content="[MIT] Lib.Harmony" NavigateUri="https://github.com/pardeike/Harmony" />
-        <ui:HyperlinkButton Content="[Apache-2.0] Dapper" NavigateUri="https://github.com/DapperLib/Dapper" />
-        <ui:HyperlinkButton Content="[MIT] FFMpegCore" NavigateUri="https://github.com/rosenbjerg/FFMpegCore?tab=MIT-1-ov-file#readme" />
-        <ui:HyperlinkButton Content="[MIT] obs-websocket-dotnet" NavigateUri="https://github.com/BarRaider/obs-websocket-dotnet" />
-        <ui:HyperlinkButton Content="[LPGL-3.0] SharpSevenZip" NavigateUri="https://github.com/JeremyAnsel/SharpSevenZip" />
-        
-        <ui:TextBlock Margin="0 16 0 0" HorizontalAlignment="Center" FontTypography="Subtitle"
-            Text="{DynamicResource ui.opensoftware_reference}" />
-        <!-- opensoftware_reference -->
-        <ui:HyperlinkButton Content="[BSD-3-Clause] CrewChiefV4" NavigateUri="https://gitlab.com/mr_belowski/CrewChiefV4" />
-        <ui:HyperlinkButton Content="[MIT] dr2_logger" NavigateUri="https://github.com/ErlerPhilipp/dr2_logger" />
-        
-        <StackPanel Orientation="Horizontal">
-            <ui:HyperlinkButton Content="Dirt Telemetry Tool" NavigateUri="https://forums.codemasters.com/topic/9721-dirt-telemetry-tool-cortextuals-version/" />
-            <ui:TextBlock Text="{DynamicResource ui.opensoftware_notopen}" />
-        </StackPanel>
-        <ui:HyperlinkButton Content="[Custom] NGPCarMenu" NavigateUri="https://github.com/mika-n/NGPCarMenu" />
-        <StackPanel Orientation="Horizontal">
-            <ui:HyperlinkButton Content="SimHub" NavigateUri="https://www.simhubdash.com/" />
-            <ui:TextBlock Text="{DynamicResource ui.opensoftware_notopen}" />
-        </StackPanel>
-    </StackPanel>
-
+    xmlns:about="clr-namespace:ZTMZ.PacenoteTool.WpfGUI.Views.About">
+    <about:AboutDocumentViewer>
+        <FlowDocument PagePadding="4">
+            <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource ui.opensoftware_dependency}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://www.newtonsoft.com/json">[MIT] Newtonsoft.Json</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/naudio/NAudio">[MIT] NAudio</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/manuelcanepa/wpf-prompt-dialog">[MIT] PromptDialog</Hyperlink>　<Run Text="{DynamicResource ui.opensoftware_notdependent_anymore}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="http://avalonedit.net/">[MIT] AvalonEdit</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/aybe/Windows-API-Code-Pack-1.1">[MSLT] WindowsAPICodePack-Shell</Hyperlink>　<Run Text="{DynamicResource ui.opensoftware_notdependent_anymore}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://alphacephei.com/vosk/">[Apache-2.0] Vosk</Hyperlink>　<Run Text="{DynamicResource ui.opensoftware_notdependent_anymore}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/michel-pi/GameOverlay.Net">[MIT] GameOverlay.Net</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/CookiePLMonster/CoDriver-Splitter">[MIT] CoDriver-Splitter</Hyperlink>　<Run Text="{DynamicResource ui.opensoftware_notdependent_anymore}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/MaterialDesignInXAML/MaterialDesignInXamlToolkit">[MIT] Material Design Xaml Toolkit</Hyperlink>　<Run Text="{DynamicResource ui.opensoftware_notdependent_anymore}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://jrsoftware.org/isinfo.php">[Inno Setup License] Inno Setup</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/kira-96/Inno-Setup-Chinese-Simplified-Translation">[MIT] Inno Setup Chinese Simplified Translation</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/NLog/NLog">[BSD-3-Clause] NLog</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/CommunityToolkit/dotnet">[MIT] CommunityToolkit.Mvvm</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/microsoft/XamlBehaviorsWpf">[MIT] Microsoft.Xaml.Behaviors.Wpf</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/lepoco/wpfui">[MIT] WPF-UI</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/microsoft/monaco-editor">[MIT] Monaco Editor</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/fengari-lua/fengari-web">[MIT] Fengari Web</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/JoshClose/CsvHelper">[MS-PL, Apache-2.0] CsvHelper</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/owoudenberg/soundtouch.net">[LGPL-2.1] SoundTouch.Net</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/neolithos/neolua">[Apache-2.0] NeoLua</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/adoconnection/SevenZipExtractor">[MIT] SevenZipExtractor</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/pardeike/Harmony">[MIT] Lib.Harmony</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/DapperLib/Dapper">[Apache-2.0] Dapper</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/rosenbjerg/FFMpegCore?tab=MIT-1-ov-file#readme">[MIT] FFMpegCore</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/BarRaider/obs-websocket-dotnet">[MIT] obs-websocket-dotnet</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/JeremyAnsel/SharpSevenZip">[LPGL-3.0] SharpSevenZip</Hyperlink></Paragraph>
+            <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource ui.opensoftware_reference}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://gitlab.com/mr_belowski/CrewChiefV4">[BSD-3-Clause] CrewChiefV4</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/ErlerPhilipp/dr2_logger">[MIT] dr2_logger</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://forums.codemasters.com/topic/9721-dirt-telemetry-tool-cortextuals-version/">Dirt Telemetry Tool</Hyperlink>　<Run Text="{DynamicResource ui.opensoftware_notopen}" /></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://github.com/mika-n/NGPCarMenu">[Custom] NGPCarMenu</Hyperlink></Paragraph>
+            <Paragraph><Hyperlink NavigateUri="https://www.simhubdash.com/">SimHub</Hyperlink>　<Run Text="{DynamicResource ui.opensoftware_notopen}" /></Paragraph>
+        </FlowDocument>
+    </about:AboutDocumentViewer>
 </UserControl>

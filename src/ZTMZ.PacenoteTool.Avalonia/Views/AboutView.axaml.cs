@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -320,7 +319,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         AddNames(content,
         [
             "含蓄", "Hippopo", "回家的誘いをかける", "栗悟饭とカメハメ波", "Meeke777", "O.Z.(Gliese-436b)",
-            "Silenig", "smoke(DR2略略略)", "Zexx", "年轮", "DR2车手老王", "沧竹烽", "花腩居士", "Panda2Bad",
+            "Silenig", "smoke(DR2略略略)", "Zexx", "花腩居士(年轮)", "DR2车手老王", "沧竹烽", "Panda2Bad",
             "李昕珂", "Xhown", "Yang", "凌绝", "冰彻天空", "Nekuz", "Sebastian", "Erwachsene", "米酷二二三",
             "牛爷爷", "毅杨千秋（千年老妖）"
         ]);
@@ -331,9 +330,10 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
             ("staff.rnd_staff.uiDesigner", "无状态选手  ·  SamLIU"),
             ("staff.rnd_staff.vrSupport", "子夜(Lw_Ziye)"),
             ("staff.rnd_staff.pluginDeveloper", "北欧之尘(AaronFangArt)"),
+            ("staff.rnd_staff.gameLocalization", "沧竹烽  ·  DR2车手老王  ·  RRLBTXHHH  ·  花腩居士(年轮)"),
             ("staff.rnd_staff.initialIdea", "7颗豆子(Meeke777)  ·  幻想最初(Greened U)"),
             ("staff.rnd_staff.ideaProvider", "Bigboxx"),
-            ("staff.rnd_staff.tester", "Bigboxx  ·  DR2车手老王  ·  含蓄\n沧竹烽  ·  年轮")
+            ("staff.rnd_staff.tester", "Bigboxx  ·  DR2车手老王  ·  含蓄\n沧竹烽  ·  花腩居士(年轮)")
         ]);
         AddHeading(content, "staff.club");
         AddCreditGrid(content,
@@ -345,7 +345,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
             ("staff.club_staff.specialGuest", "钣金霍  ·  无状态选手")
         ]);
         AddHeading(content, "staff.all");
-        content.Children.Add(new TextBlock { Text = AvaloniaLocalization.Get("staff.missing"), HorizontalAlignment = HorizontalAlignment.Center });
+        content.Children.Add(new SelectableTextBlock { Text = AvaloniaLocalization.Get("staff.missing"), HorizontalAlignment = HorizontalAlignment.Center });
         return content;
     }
 
@@ -359,7 +359,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         return content;
     }
 
-    private static void AddHeading(Panel content, string key) => content.Children.Add(new TextBlock
+    private static void AddHeading(Panel content, string key) => content.Children.Add(new SelectableTextBlock
     {
         Text = AvaloniaLocalization.Get(key),
         Classes = { "section-heading" },
@@ -369,10 +369,13 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
 
     private static void AddNames(Panel content, IReadOnlyList<string> names)
     {
-        var panel = new WrapPanel { MaxWidth = 500, HorizontalAlignment = HorizontalAlignment.Center };
-        foreach (var name in names)
-            panel.Children.Add(new TextBlock { Text = name, Margin = new Thickness(5, 0, 5, 0) });
-        content.Children.Add(panel);
+        content.Children.Add(new SelectableTextBlock
+        {
+            MaxWidth = 500,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextWrapping = TextWrapping.Wrap,
+            Text = string.Join("　", names)
+        });
     }
 
     private static void AddCreditGrid(Panel content, IReadOnlyList<(string TitleKey, string Names)> credits)
@@ -387,7 +390,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         {
             grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
             var (titleKey, names) = credits[index];
-            grid.Children.Add(new TextBlock
+            grid.Children.Add(new SelectableTextBlock
             {
                 Text = AvaloniaLocalization.Get(titleKey),
                 FontWeight = FontWeight.SemiBold,
@@ -395,7 +398,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
                 Margin = new Thickness(0, 0, 10, 0),
                 [Grid.RowProperty] = index
             });
-            grid.Children.Add(new TextBlock
+            grid.Children.Add(new SelectableTextBlock
             {
                 Text = names,
                 TextWrapping = TextWrapping.Wrap,
@@ -427,23 +430,17 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
 
     private void AddContactRow(Grid grid, int row, string titleKey, string caption, string target)
     {
-        grid.Children.Add(new TextBlock { Text = AvaloniaLocalization.Get(titleKey), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, [Grid.RowProperty] = row });
-        var button = new Button
-        {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap },
-            [Grid.RowProperty] = row,
-            [Grid.ColumnProperty] = 1
-        };
-        button.Click += (_, _) => OpenExternal(target);
-        grid.Children.Add(button);
+        grid.Children.Add(new SelectableTextBlock { Text = AvaloniaLocalization.Get(titleKey), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center, [Grid.RowProperty] = row });
+        var link = CreateExternalLink(caption, target);
+        Grid.SetRow(link, row);
+        Grid.SetColumn(link, 1);
+        grid.Children.Add(link);
     }
 
     private static void AddStaticContactRow(Grid grid, int row, string titleKey, string text)
     {
-        grid.Children.Add(new TextBlock { Text = AvaloniaLocalization.Get(titleKey), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Top, [Grid.RowProperty] = row });
-        grid.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, [Grid.RowProperty] = row, [Grid.ColumnProperty] = 1 });
+        grid.Children.Add(new SelectableTextBlock { Text = AvaloniaLocalization.Get(titleKey), FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Top, [Grid.RowProperty] = row });
+        grid.Children.Add(new SelectableTextBlock { Text = text, TextWrapping = TextWrapping.Wrap, [Grid.RowProperty] = row, [Grid.ColumnProperty] = 1 });
     }
 
     private Control BuildOpenSourceContent()
@@ -451,35 +448,26 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         var content = new StackPanel { MaxWidth = 560, Spacing = 3 };
         AddHeading(content, "ui.opensoftware_dependency");
         foreach (var (caption, url) in Dependencies)
-            AddExternalLink(content, caption, url);
+            content.Children.Add(CreateExternalLink(caption, url));
         AddHeading(content, "ui.opensoftware_reference");
         foreach (var (caption, url) in References)
-            AddExternalLink(content, caption, url);
+            content.Children.Add(CreateExternalLink(caption, url));
         return content;
     }
 
-    private void AddExternalLink(Panel content, string caption, string url)
+    private static Grid CreateExternalLink(string caption, string url)
     {
-        var button = new Button
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
+        row.Children.Add(new SelectableTextBlock
         {
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Left,
-            Content = new TextBlock { Text = caption, TextWrapping = TextWrapping.Wrap }
-        };
-        button.Click += (_, _) => OpenExternal(url);
-        content.Children.Add(button);
-    }
-
-    private void OpenExternal(string target)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo(target) { UseShellExecute = true });
-        }
-        catch
-        {
-            // A dialog is intentionally not shown here: it would be behind the active content dialog.
-        }
+            Text = caption, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
+        });
+        var open = new HyperlinkButton { Content = "↗", NavigateUri = new Uri(url) };
+        global::Avalonia.Automation.AutomationProperties.SetName(open, caption + " ↗ " + url);
+        ToolTip.SetTip(open, url);
+        Grid.SetColumn(open, 1);
+        row.Children.Add(open);
+        return row;
     }
 
     private static readonly (string Caption, string Url)[] Dependencies =

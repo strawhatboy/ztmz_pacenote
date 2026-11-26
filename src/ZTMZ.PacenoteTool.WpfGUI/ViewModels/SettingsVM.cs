@@ -205,7 +205,7 @@ public partial class SettingsVM : ObservableObject, INavigationAware
         await _contentDialogService.ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions()
         {
             Title = I18NLoader.Instance["ui.tb_updates"],
-            Content = updateHistoryText,
+            Content = new Views.About.AboutDocumentViewer(updateHistoryText),
             CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
         });
     }
@@ -225,7 +225,7 @@ public partial class SettingsVM : ObservableObject, INavigationAware
         await _contentDialogService.ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions()
         {
             Title = I18NLoader.Instance["ui.eula"],
-            Content = eula,
+            Content = new Views.About.AboutDocumentViewer(eula),
             CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
         });
     }
@@ -245,7 +245,7 @@ public partial class SettingsVM : ObservableObject, INavigationAware
         await _contentDialogService.ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions()
         {
             Title = I18NLoader.Instance["ui.license"],
-            Content = privacyPolicy,
+            Content = new Views.About.AboutDocumentViewer(privacyPolicy),
             CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
         });
     }

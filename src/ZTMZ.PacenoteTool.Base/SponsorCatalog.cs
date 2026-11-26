@@ -8,7 +8,7 @@ public static class SponsorCatalog
 
     public static IReadOnlyList<string> SponsorNames { get; } =
     [
-        "年轮",
+        "花腩居士(年轮)",
         "k*e",
         "**新",
         "*师",
@@ -42,6 +42,10 @@ public static class SponsorCatalog
         "*鹏",
         "๑",
         "哥斯拉稀",
-        "㵉晞"
+        "㵉晞",
+        "那谁",
+        "今晚打老虎",
+        "VICTORY",
+        "及时行乐"
     ];
 }

@@ -677,7 +677,7 @@
   },
 
   "ui": {
-    "specialThanks": "特别感谢 KyoLee（李总）的长期赞助，以及 Meeke777 和年轮分别赞助的 EA Sports WRC 与 ACR 游戏；也感谢 ZTMZ Club、SimRallyCN 和所有贡献者！",
+    "specialThanks": "特别感谢 KyoLee（李总）的长期赞助，以及 Meeke777 和花腩居士(年轮)分别赞助的 EA Sports WRC 与 ACR 游戏；也感谢 ZTMZ Club、SimRallyCN 和所有贡献者！",
     "eula": "用户协议",
     "license": "开源协议",
     "opensoftware": "引用开源软件",
@@ -931,6 +931,7 @@
       "mainProgrammer": "主程序",
       "uiDesigner": "界面设计",
       "pluginDeveloper": "插件开发",
+      "gameLocalization": "游戏汉化技术",
       "vrSupport": "VR程序设计",
       "initialIdea": "初始创意",
       "ideaProvider": "创意指导",
