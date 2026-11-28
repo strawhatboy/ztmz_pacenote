@@ -95,6 +95,58 @@ and read where each float comes from. `sub_1403CECA0` is only the config parser
 (it reads the `extradata` string and `127.0.0.1`), not the sender. Tracing the
 sender gives ground truth for every field at once instead of guessing offsets.
 
+#### The packet builder was found, and it does not help
+
+`sub_140CA1E60` is the telemetry sender, reached through the socket wrapper
+`sub_140CA20D0` (which calls `sendto`):
+
+```c
+v5 = *(_WORD *)(a2 + 1278);
+v7 = v5 + *(_WORD *)(a2 + 2540);
+if (v7) {
+    memmove(a1 + 58, (void *)(a2 + 18),   *(WORD *)(a2 + 1278));
+    memmove(a1 + 58 + v5, (void *)(a2 + 1280), *(WORD *)(a2 + 2540));
+    sub_140CA20D0(..., v7 + 2);
+}
+```
+
+It is a **generic descriptor-driven serializer**, not a per-field writer. The
+extra-data block is copied wholesale from `a2 + 1280`; the 66 floats are pushed
+by *channel name* through the `da_telemetry_*` registry elsewhere. There is no
+function containing 66 `buf[i] = ...` assignments to read, so this route does not
+yield field offsets. `sub_140DAD7A0` is only the socket teardown/send wrapper.
+
+#### The vehicle object was also scanned
+
+The vehicle wrapper (`*(vehicle + 8)` → physics) was scanned directly over its
+first 8 KB, plus 24 pointer targets found inside it. Suspension gave apparent
+correlations of 0.996 / 0.978, but **brake temperatures gave −0.999 for all four
+wheels against a single float**, which is impossible: the four UDP temperatures
+are genuinely independent (FL 20.3–56.7 °C with 2698 distinct values, FR
+20.3–58.2 °C with 2699). The cause was only 32 samples; during that window every
+temperature was cooling monotonically, so any decreasing float matched them all.
+
+### A trap worth avoiding
+
+**A genuine per-wheel field must discriminate.** If a candidate float correlates
+equally with front-left, front-right, rear-left and rear-right, it is a shared
+monotonic quantity (session clock, ambient temperature, air density), not a
+per-wheel value. `tools/Dr2OffsetScan/verify-discriminating.ps1` encodes this
+test: it reports `spread = best correlation − worst correlation`, and only
+candidates with spread > 0.3 are credible.
+
+Sample count matters more than it appears. Two captures were invalidated by
+having 32 and 72 samples; correlation over a few dozen monotonic samples will
+manufacture convincing nonsense. Require at least a few hundred.
+
+### Rate limit to fix first
+
+Reading 8 KB per UDP packet caps the capture at ~1 Hz, which is far too slow.
+Brake temperatures change over minutes, so sampling them at 1 Hz is fine —
+capture the vehicle buffer once per second and correlate across seconds, instead
+of tying the read to packet arrival. Suspension needs a high rate; temperatures
+do not, and mixing the two requirements is what starved both captures.
+
 ## Confirmed against decompilation
 
 These were checked against Hex-Rays output and match the documented values:
