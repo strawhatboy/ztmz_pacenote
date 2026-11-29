@@ -22,7 +22,7 @@
         <Button Grid.Column="1" Content="{DynamicResource replayTelemetry.refresh}" Command="{Binding RefreshCommand}" />
       </Grid>
       <TextBox Text="{Binding Search, Mode=TwoWay}" Watermark="{DynamicResource replayTelemetry.search}" AutomationProperties.Name="{DynamicResource replayTelemetry.search}" />
-      <DataGrid x:DataType="vm:ReplayExportViewModel" IsVisible="{CompiledBinding !!Replays.Count}"
+      <DataGrid x:Name="ReplayGrid" x:DataType="vm:ReplayExportViewModel" IsVisible="{CompiledBinding !!Replays.Count}"
                 ItemsSource="{Binding Replays}" SelectedItem="{Binding SelectedReplay, Mode=TwoWay}" MaxHeight="360"
                 AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None">
         <DataGrid.Columns>

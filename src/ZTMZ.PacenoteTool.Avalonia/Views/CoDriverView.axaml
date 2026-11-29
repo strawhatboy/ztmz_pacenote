@@ -230,12 +230,12 @@
             </Style>
           </dataGrid:DataGrid.Styles>
           <dataGrid:DataGrid.Columns>
-            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="ID" Binding="{Binding Id}" SortMemberPath="Id" Width="56" MinWidth="48" />
-            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Token" Binding="{Binding Token}" SortMemberPath="Token" Width="160" MinWidth="120" />
-            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Description" Binding="{Binding Description}" SortMemberPath="Description" Width="*" MinWidth="220" />
-            <dataGrid:DataGridCheckBoxColumn Header="Available" Binding="{Binding IsAvailable}" SortMemberPath="IsAvailable" Width="110" MinWidth="110" />
-            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Type" Binding="{Binding Type}" SortMemberPath="Type" Width="100" MinWidth="80" />
-            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Files" Binding="{Binding FilesCount}" SortMemberPath="FilesCount" Width="88" MinWidth="88" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="ID" Binding="{Binding Id}" Width="56" MinWidth="48" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Token" Binding="{Binding Token}" Width="160" MinWidth="120" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Description" Binding="{Binding Description}" Width="*" MinWidth="220" />
+            <dataGrid:DataGridCheckBoxColumn Header="Available" Binding="{Binding IsAvailable}" Width="110" MinWidth="110" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Type" Binding="{Binding Type}" Width="100" MinWidth="80" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Files" Binding="{Binding FilesCount}" Width="88" MinWidth="88" />
             <dataGrid:DataGridTemplateColumn Header="Preview" CanUserSort="False" Width="200" MinWidth="150">
               <dataGrid:DataGridTemplateColumn.CellTemplate>
                 <DataTemplate x:DataType="vm:VoicePackageTokenChoice">

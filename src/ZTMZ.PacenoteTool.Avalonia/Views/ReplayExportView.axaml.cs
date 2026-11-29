@@ -9,7 +9,16 @@ namespace ZTMZ.PacenoteTool.Avalonia.Views;
 
 public partial class ReplayExportView : UserControl
 {
-    public ReplayExportView() => AvaloniaXamlLoader.Load(this);
+    public ReplayExportView()
+    {
+        AvaloniaXamlLoader.Load(this);
+        var columns = this.FindControl<DataGrid>("ReplayGrid")!.Columns;
+        columns[0].SetSortKey((ReplayExportChoice replay) => replay.Stage);
+        columns[1].SetSortKey((ReplayExportChoice replay) => replay.Car);
+        columns[2].SetSortKey((ReplayExportChoice replay) => replay.FinishTime);
+        columns[3].SetSortKey((ReplayExportChoice replay) => replay.Date);
+    }
+
     private async void OnExportClick(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not ReplayExportViewModel vm || vm.SelectedReplay == null || vm.IsBusy) return;

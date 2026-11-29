@@ -17,6 +17,13 @@ public sealed partial class CoDriverView : UserControl
     public CoDriverView()
     {
         AvaloniaXamlLoader.Load(this);
+        var columns = this.FindControl<DataGrid>("VoicePackageDetailsGrid")!.Columns;
+        columns[0].SetSortKey((VoicePackageTokenChoice token) => token.Id);
+        columns[1].SetSortKey((VoicePackageTokenChoice token) => token.Token);
+        columns[2].SetSortKey((VoicePackageTokenChoice token) => token.Description);
+        columns[3].SetSortKey((VoicePackageTokenChoice token) => token.IsAvailable);
+        columns[4].SetSortKey((VoicePackageTokenChoice token) => token.Type);
+        columns[5].SetSortKey((VoicePackageTokenChoice token) => token.FilesCount);
         AvaloniaLocalization.CultureChanged += OnCultureChanged;
         DetachedFromVisualTree += OnDetachedFromVisualTree;
         UpdateVoicePackageDetailsHeaders();
