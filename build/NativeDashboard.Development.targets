@@ -15,6 +15,9 @@
       <_NativeDashboardFiles Include="$(NativeDashboardBuildDirectory)\Release\ztmz_dashboard_overlay.dll">
         <BundlePath>win-x64\ztmz_dashboard_overlay.dll</BundlePath>
       </_NativeDashboardFiles>
+      <_NativeDashboardFiles Include="$(NativeDashboardBuildDirectory)\Release\ztmz_dashboard_viewer.exe" Condition="'$(PublishProfile)' == 'NativeAot'">
+        <BundlePath>win-x64\ztmz_dashboard_viewer.exe</BundlePath>
+      </_NativeDashboardFiles>
       <_NativeDashboardFiles Include="$(NativeDashboardBuildDirectory)\Release\licenses\volk.txt">
         <BundlePath>win-x64\licenses\volk.txt</BundlePath>
       </_NativeDashboardFiles>
@@ -46,6 +49,7 @@
   <Target Name="ValidatePublishedNativeDashboard" AfterTargets="Publish" Condition="'$(_NativeDashboardEnabled)' == 'true'">
     <Error Condition="!Exists('$(PublishDir)native-dashboard\win-x86\ztmz_dashboard_overlay.dll') or !Exists('$(PublishDir)native-dashboard\win-x86\ztmz_dashboard_injector.exe')" Text="Published x86 native dashboard DLL/injector is missing. Do not package this output." />
     <Error Condition="!Exists('$(PublishDir)native-dashboard\win-x64\ztmz_dashboard_overlay.dll')" Text="Published native dashboard DLL is missing. Do not package this output." />
+    <Error Condition="'$(PublishProfile)' == 'NativeAot' and !Exists('$(PublishDir)native-dashboard\win-x64\ztmz_dashboard_viewer.exe')" Text="Published standalone dashboard renderer is missing. Do not package this output." />
     <Error Condition="!Exists('$(PublishDir)fonts\WRCCleanRoman.ttf') or !Exists('$(PublishDir)fonts\WRCCleanBold.ttf')" Text="Published shared WRC fonts are missing. Do not package this output." />
   </Target>
 </Project>

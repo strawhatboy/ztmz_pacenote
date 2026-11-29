@@ -33,7 +33,7 @@ public static class DashboardPackageSettings
         return names.Properties().Select((property, index) => new DashboardPackageSetting(
             property.Name,
             property.Value.Value<string>() ?? string.Empty,
-            index < values.Count ? values[index].ToObject<object>() : null,
+            index < values.Count ? ReadValue(values[index]) : null,
             index < (ranges?.Count ?? 0) && ranges![index] is JArray range
                 ? range.Select(token => token.Value<double?>())
                     .Where(value => value.HasValue)
@@ -63,11 +63,15 @@ public static class DashboardPackageSettings
         {
             values.Add(JValue.CreateNull());
         }
-        values[index.Value] = value == null ? JValue.CreateNull() : JToken.FromObject(value);
+        values[index.Value] = value == null
+            ? JValue.CreateNull()
+            : JToken.Parse(System.Text.Json.JsonSerializer.Serialize(value, DashboardJsonContext.Default.Object));
         File.WriteAllText(
             GetUserSettingsPath(packagePath),
             root.ToString(Formatting.Indented));
     }
+
+    private static object? ReadValue(JToken token) => token is JValue scalar ? scalar.Value : token;
 
     public static string GetUserSettingsPath(string packagePath)
     {

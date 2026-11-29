@@ -6,12 +6,20 @@ using System.Threading;
 using ZTMZ.PacenoteTool.Base;
 using GameOverlay.Drawing;
 using Neo.IronLua;
-using Newtonsoft.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.WebDashboard;
 
 namespace ZTMZ.PacenoteTool.UI.Windows;
 
+[JsonSourceGenerationOptions(WriteIndented = true, PropertyNameCaseInsensitive = true, AllowTrailingCommas = true,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    NumberHandling = JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    Converters = new[] { typeof(CommonGameConfigValueConverter) })]
+[JsonSerializable(typeof(DashboardDescriptor))]
+[JsonSerializable(typeof(DashboardConfigs))]
+internal partial class WindowsDashboardJsonContext : JsonSerializerContext;
 
 public class DashboardScriptArguments {
     // Changed from Graphics to object to support both real Graphics and GraphicsCommandProxy
@@ -97,23 +105,25 @@ public class Dashboard {
     }
 
     public Dashboard(string jsonDescriptorPath) {
-        Descriptor = JsonConvert.DeserializeObject<DashboardDescriptor>(File.ReadAllText(jsonDescriptorPath));
+        Descriptor = JsonSerializer.Deserialize(File.ReadAllText(jsonDescriptorPath), WindowsDashboardJsonContext.Default.DashboardDescriptor);
         Descriptor.Path = Path.GetDirectoryName(jsonDescriptorPath);
         loadConfig();
     }
 
     private void loadConfig() { 
-        var dashBoardConfig = JsonConvert.DeserializeObject<DashboardConfigs>(File.ReadAllText(Path.Combine(Descriptor.Path, Constants.FILE_SETTINGS)));
+        var dashBoardConfig = JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(Descriptor.Path, Constants.FILE_SETTINGS)),
+            WindowsDashboardJsonContext.Default.DashboardConfigs);
         var legacyUserSettingsPath = Path.Combine(Descriptor.Path, Constants.FILE_USER_SETTINGS);
         var userSettingsPath = File.Exists(DashboardPackageSettings.GetUserSettingsPath(Descriptor.Path))
             ? DashboardPackageSettings.GetUserSettingsPath(Descriptor.Path)
             : legacyUserSettingsPath;
         if (File.Exists(userSettingsPath)) {
-            var userConfig = JsonConvert.DeserializeObject<DashboardConfigs>(File.ReadAllText(userSettingsPath));
+            var userConfig = JsonSerializer.Deserialize(File.ReadAllText(userSettingsPath), WindowsDashboardJsonContext.Default.DashboardConfigs);
             dashBoardConfig.Merge(userConfig);
         } else {
             // create user settings file
-            File.WriteAllText(DashboardPackageSettings.GetUserSettingsPath(Descriptor.Path), JsonConvert.SerializeObject(dashBoardConfig, Formatting.Indented));
+            File.WriteAllText(DashboardPackageSettings.GetUserSettingsPath(Descriptor.Path),
+                JsonSerializer.Serialize(dashBoardConfig, WindowsDashboardJsonContext.Default.DashboardConfigs));
         }
         DashboardConfigurations = dashBoardConfig;
         Descriptor.IsEnabled = (bool)dashBoardConfig["dashboards.settings.enabled"];
@@ -316,7 +326,8 @@ public class Dashboard {
     }
 
     public void SaveConfig() {
-        File.WriteAllText(DashboardPackageSettings.GetUserSettingsPath(Descriptor.Path), JsonConvert.SerializeObject(DashboardConfigurations, Formatting.Indented));
+        File.WriteAllText(DashboardPackageSettings.GetUserSettingsPath(Descriptor.Path),
+            JsonSerializer.Serialize(DashboardConfigurations, WindowsDashboardJsonContext.Default.DashboardConfigs));
         Interlocked.Increment(ref _configurationRevision);
     }
 }

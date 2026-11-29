@@ -5,12 +5,17 @@ using Newtonsoft.Json;
 using System.Reflection;
 using System.Globalization;
 using ZTMZ.PacenoteTool.Base.Game;
-using Newtonsoft.Json.Linq;
 using System;
 using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
 
 namespace ZTMZ.PacenoteTool.Base
 {
+    [System.Text.Json.Serialization.JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true,
+        AllowTrailingCommas = true, ReadCommentHandling = JsonCommentHandling.Skip,
+        NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString |
+                         System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals)]
     [System.Text.Json.Serialization.JsonSerializable(typeof(Config))]
     [System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, object>), TypeInfoPropertyName = "UserSettings")]
     [System.Text.Json.Serialization.JsonSerializable(typeof(System.Text.Json.JsonElement))]
@@ -32,7 +37,8 @@ namespace ZTMZ.PacenoteTool.Base
         public static string CONFIG_FILE = AppLevelVariables.Instance.GetPath("config.json");
         public static string USER_CONFIG_FILE = AppLevelVariables.Instance.GetPath("userconfig.json");
 
-        private Config()
+        [System.Text.Json.Serialization.JsonConstructor]
+        internal Config()
         {
 
         }
@@ -1191,7 +1197,7 @@ namespace ZTMZ.PacenoteTool.Base
         public void Save(string path)
         {
             lock(_lock) {
-                File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
+                File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(this, IndentedConfigJson.Config));
             }
         }
 
@@ -1208,10 +1214,36 @@ namespace ZTMZ.PacenoteTool.Base
             return System.Text.Json.JsonSerializer.Serialize(snapshot, ConfigJsonContext.Default.UserSettings);
         }
 
+        private static ConfigJsonContext IndentedConfigJson { get; } = new(
+            new JsonSerializerOptions(ConfigJsonContext.Default.Options) { WriteIndented = true });
+
+        private static string SerializeGameConfig(Dictionary<string, IGameConfig> configs)
+        {
+            using var buffer = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+            {
+                writer.WriteStartObject();
+                foreach (var (key, value) in configs)
+                {
+                    writer.WritePropertyName(key);
+                    if (value == null)
+                        writer.WriteNullValue();
+                    else if (value.GetJsonTypeInfo() is { } contract)
+                        System.Text.Json.JsonSerializer.Serialize(writer, value, contract);
+                    else if (RuntimeFeature.IsDynamicCodeSupported)
+                        writer.WriteRawValue(JsonConvert.SerializeObject(value, Formatting.Indented));
+                    else
+                        throw new NotSupportedException($"Game setting '{key}' has no generated JSON contract.");
+                }
+                writer.WriteEndObject();
+            }
+            return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+        }
+
         public void SaveGameConfig(IGame game)
         {
             var gameConfigPath = AppLevelVariables.Instance.GetPath(Path.Join(Constants.PATH_GAMES, string.Format("{0}.json", game.Name)));
-            var configContent = JsonConvert.SerializeObject(game.GameConfigurations, Formatting.Indented);
+            var configContent = SerializeGameConfig(game.GameConfigurations);
             lock(_lock) {
                 File.WriteAllText(gameConfigPath, configContent);
             }
@@ -1245,7 +1277,7 @@ namespace ZTMZ.PacenoteTool.Base
         {
             if (!File.Exists(gameConfigPath)) 
             {
-                var defaultContent = JsonConvert.SerializeObject(game.GameConfigurations, Formatting.Indented);
+                var defaultContent = SerializeGameConfig(game.GameConfigurations);
                 lock (fileLock)
                 {
                     writeAllText(gameConfigPath, defaultContent);
@@ -1253,33 +1285,29 @@ namespace ZTMZ.PacenoteTool.Base
                 return game.GameConfigurations;
             }
 
-            // Get All GameConfig
-            List<Type> gameConfigTypes = new();
-            if (System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
-            {
-                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
-                    gameConfigTypes.AddRange(asm.GetTypes().Where(t => typeof(IGameConfig).IsAssignableFrom(t) && !t.IsInterface && !t.IsAbstract));
-            }
-
             var content = File.ReadAllText(gameConfigPath);
             
             var gameConfig = new Dictionary<string, IGameConfig>();
             var repairedGameConfig = false;
-            var jObj = JObject.Parse(content);
-            foreach (var kv in jObj) 
+            using var json = JsonDocument.Parse(content,
+                new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            foreach (var property in json.RootElement.EnumerateObject())
             {
-                var configType = game.GameConfigurations.TryGetValue(kv.Key, out var declaredConfig)
-                    ? declaredConfig.GetType()
-                    : gameConfigTypes.FirstOrDefault(t => kv.Key.Equals(t.GetCustomAttribute<GameConfigAttribute>()?.name));
-                if (configType != null) 
+                game.GameConfigurations.TryGetValue(property.Name, out var declaredConfig);
+                if (declaredConfig == null)
+                    game.DefaultGameConfigurations.TryGetValue(property.Name, out declaredConfig);
+                IGameConfig parsed = null;
+                if (declaredConfig?.GetJsonTypeInfo() is { } contract)
                 {
-                    // has this config
-                    var config = JsonConvert.DeserializeObject(kv.Value.ToString(), configType);
-                    if (config != null)
-                    {
-                        gameConfig.Add(kv.Key, (IGameConfig)config);
-                    }
+                    parsed = (IGameConfig)System.Text.Json.JsonSerializer.Deserialize(property.Value, contract);
                 }
+                else if (RuntimeFeature.IsDynamicCodeSupported)
+                {
+                    parsed = ReadLegacyGameConfig(property, declaredConfig?.GetType());
+                }
+
+                if (parsed != null)
+                    gameConfig[property.Name] = parsed;
             }
 
             // in case of missing configs, use default values.
@@ -1305,7 +1333,7 @@ namespace ZTMZ.PacenoteTool.Base
             {
                 try
                 {
-                    var repairedContent = JsonConvert.SerializeObject(gameConfig, Formatting.Indented);
+                    var repairedContent = SerializeGameConfig(gameConfig);
                     lock (fileLock)
                     {
                         writeAllText(gameConfigPath, repairedContent);
@@ -1325,6 +1353,17 @@ namespace ZTMZ.PacenoteTool.Base
             return gameConfig;
         }
 
+        // Managed desktop builds can still load settings from existing external game plugins.
+        private static IGameConfig ReadLegacyGameConfig(JsonProperty property, Type declaredType)
+        {
+            var type = declaredType ?? AppDomain.CurrentDomain.GetAssemblies()
+                .SelectMany(assembly => assembly.GetTypes())
+                .FirstOrDefault(candidate => typeof(IGameConfig).IsAssignableFrom(candidate)
+                    && !candidate.IsAbstract && !candidate.IsInterface
+                    && property.Name.Equals(candidate.GetCustomAttribute<GameConfigAttribute>()?.name));
+            return type == null ? null : (IGameConfig)JsonConvert.DeserializeObject(property.Value.GetRawText(), type);
+        }
+
         public static Config Load(bool returnDefault = false)
         {
             Config config = null;
@@ -1341,10 +1380,10 @@ namespace ZTMZ.PacenoteTool.Base
             }
             else
             {
-                config = JsonConvert.DeserializeObject<Config>(File.ReadAllText(CONFIG_FILE));
+                config = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(CONFIG_FILE), ConfigJsonContext.Default.Config);
             }
 
-            userconfig = JsonConvert.DeserializeObject<Config>(File.ReadAllText(CONFIG_FILE));
+            userconfig = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(CONFIG_FILE), ConfigJsonContext.Default.Config);
             if (!File.Exists(USER_CONFIG_FILE))
             {
                 //File.Copy(CONFIG_FILE, USER_CONFIG_FILE);
@@ -1377,14 +1416,14 @@ namespace ZTMZ.PacenoteTool.Base
         public void MergeFromUserConfig(Dictionary<string, dynamic> userConfig)
         {
             this._userconfig = new ConcurrentDictionary<string, dynamic>(userConfig);
-            var properties = typeof(Config).GetProperties();
+            var properties = ConfigJsonContext.Default.Config.Properties;
             foreach (var p in properties)
             {
                 if (userConfig.ContainsKey(p.Name))
                 { //  && p.GetValue(this) != userConfig[p.Name]
                     if (userConfig[p.Name] is System.Text.Json.JsonElement element)
                     {
-                        p.SetValue(this, System.Text.Json.JsonSerializer.Deserialize(element, p.PropertyType, ConfigJsonContext.Default));
+                        p.Set?.Invoke(this, System.Text.Json.JsonSerializer.Deserialize(element, p.PropertyType, ConfigJsonContext.Default));
                     }
                 }
             }
@@ -1400,13 +1439,11 @@ namespace ZTMZ.PacenoteTool.Base
         public void ResetToDefault()
         {
             var defaultConfig = Load(true);
-            var properties = typeof(Config).GetProperties();
+            var properties = ConfigJsonContext.Default.Config.Properties;
             foreach (var p in properties)
             {
-                if (p.CanWrite) 
-                { 
-                    p.SetValue(this, p.GetValue(defaultConfig));
-                }
+                if (p.Set != null && p.Get != null)
+                    p.Set(this, p.Get(defaultConfig));
             }
         }
     }

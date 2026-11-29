@@ -32,7 +32,7 @@ internal sealed class AvaloniaTrayService : IDisposable
     /// <summary>
     /// Gives a platform notification backend access to the native icon already registered by Avalonia.
     /// </summary>
-    public object? GetPlatformImplementation() => _trayIcon.GetType()
+    public object? GetPlatformImplementation() => typeof(TrayIcon)
         .GetField("_impl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
         ?.GetValue(_trayIcon);
 

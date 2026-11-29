@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.DashboardView">
   <ScrollViewer>
     <Grid Margin="42,28,42,40"
@@ -179,7 +181,7 @@
           </Style>
         </ItemsControl.Styles>
         <ItemsControl.ItemTemplate>
-          <DataTemplate>
+          <DataTemplate x:DataType="vm:DashboardChoice">
             <Border Margin="0,0,0,8"
                     HorizontalAlignment="Stretch"
                     Padding="10"
@@ -246,10 +248,10 @@
                 </ToggleButton>
                 <ItemsControl Grid.Row="1"
                               Margin="0,14,0,2"
-                              IsVisible="{Binding IsChecked, ElementName=SettingsExpander}"
+                              IsVisible="{Binding #SettingsExpander.IsChecked}"
                               ItemsSource="{Binding Settings}">
                 <ItemsControl.ItemTemplate>
-                  <DataTemplate>
+                  <DataTemplate x:DataType="vm:DashboardSettingChoice">
                     <Grid Margin="0,0,0,10" ColumnDefinitions="*,260" ColumnSpacing="14">
                       <StackPanel Spacing="2">
                         <TextBlock Text="{Binding Name}" />

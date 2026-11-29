@@ -1,6 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:models="using:ZTMZ.PacenoteTool.Avalonia.Models"
+             xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.GamesView">
   <UserControl.Styles>
     <Style Selector="Border.game-settings-card">

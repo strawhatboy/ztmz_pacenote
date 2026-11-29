@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.Core;
@@ -25,6 +26,7 @@ public sealed class NativeOverlaySessionController : IDisposable
     private bool _disposed;
     private readonly SemaphoreSlim _backendGate = new(1, 1);
     private InGameOverlaySession? _inGame;
+    private StandaloneDashboardSession? _standalone;
     private OverlayFailureInfo? _backendFailure;
     private readonly Func<Func<bool>, Task<bool>>? _confirmSelection;
 
@@ -65,6 +67,7 @@ public sealed class NativeOverlaySessionController : IDisposable
         get
         {
             if (Volatile.Read(ref _backendFailure) is { } failure) return failure;
+            if (_standalone?.Failure is { } standaloneFailure) return OverlayFailureInfo.FromException(standaloneFailure);
             var session = _inGame;
             return session?.Error is { Length: > 0 } error
                 ? new OverlayFailureInfo(session.FailureStatusKey, null, error) : null;
@@ -89,7 +92,7 @@ public sealed class NativeOverlaySessionController : IDisposable
             : session.IsActive ? NativeOverlayState.Active
             : string.IsNullOrEmpty(session.Error) ? NativeOverlayState.Ready : NativeOverlayState.Unavailable,
             session.IsActive)
-        : _overlay.CurrentNativeOverlayStatus;
+        : _standalone?.Status ?? _overlay.CurrentNativeOverlayStatus;
 
     private void OnBackendChanged()
     {
@@ -170,6 +173,7 @@ public sealed class NativeOverlaySessionController : IDisposable
         {
             // A newer attachment owns cleanup if a game has already replaced this one.
             lock (_initializationLock) { if (_attachedGame != null) return; }
+            await StopStandaloneAsync().ConfigureAwait(false);
             if (_inGame != null) {await _inGame.StopAsync().ConfigureAwait(false);_inGame = null;}
         }
         catch (Exception error) {Logger.Error(error, "Could not confirm in-game overlay shutdown.");}
@@ -198,6 +202,7 @@ public sealed class NativeOverlaySessionController : IDisposable
             {
                 if (_disposed || !IsCurrentInitialization(game, processId, generation)) return;
             }
+            await StopStandaloneAsync().ConfigureAwait(false);
             if (_inGame != null) {await _inGame.StopAsync().ConfigureAwait(false);_inGame = null;}
             var decision = OverlayBackendPolicy.Evaluate(OverlayBackendSettings.Requested, game, true, true);
             // The persisted mode is the user's selection, including configurations
@@ -251,7 +256,25 @@ public sealed class NativeOverlaySessionController : IDisposable
                 }
 
                 _overlay.UninitializeOverlay();
-                _overlay.InitializeOverlay(process);
+                if (RuntimeFeature.IsDynamicCodeSupported)
+                {
+                    _overlay.InitializeOverlay(process);
+                }
+                else
+                {
+                    var standalone = new StandaloneDashboardSession(process, _overlay, () => IsStageActive, RaiseChanged);
+                    try
+                    {
+                        standalone.Start();
+                        _standalone = standalone;
+                    }
+                    catch
+                    {
+                        // Start only runs the asynchronous pump after the runtime has bound the local port.
+                        _ = standalone.StopAsync();
+                        throw;
+                    }
+                }
                 SynchronizeStageState(game, "initialization");
             }
 
@@ -269,6 +292,14 @@ public sealed class NativeOverlaySessionController : IDisposable
             Logger.Error(exception, "Failed to initialize native overlay for process {0}.", processId);
         }
         finally {_backendGate.Release();RaiseChanged();}
+    }
+
+    private async Task StopStandaloneAsync()
+    {
+        var standalone = _standalone;
+        _standalone = null;
+        if (standalone != null)
+            await standalone.StopAsync().ConfigureAwait(false);
     }
 
     private async Task ReconcileStageStateAsync(IGame game, int processId, long generation)

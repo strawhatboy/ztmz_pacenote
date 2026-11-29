@@ -3,6 +3,8 @@
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:dataGrid="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.DataGrid"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.CoDriverView">
   <ScrollViewer>
     <Grid Margin="42,28,42,40" HorizontalAlignment="Stretch">
@@ -52,7 +54,7 @@
         </StackPanel>
         <ItemsControl ItemsSource="{Binding VoicePackages}">
           <ItemsControl.ItemTemplate>
-            <DataTemplate>
+            <DataTemplate x:DataType="vm:VoicePackageChoice">
               <Border Margin="0,0,0,3" Padding="0" Cursor="Hand"
                       Tag="{Binding}" PointerPressed="OnVoicePackageCardPressed"
                       Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
@@ -105,7 +107,7 @@
                     <ProgressBar Width="72" Height="4" Maximum="1"
                                  IsVisible="{Binding IsDownloading}" Value="{Binding DownloadProgress}" />
                     <Button Width="116" Classes="accent" IsVisible="{Binding NeedsDownload}"
-                            Command="{Binding $parent[UserControl].DataContext.UpdateVoicePackageCommand}"
+                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UpdateVoicePackageCommand}"
                             CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <materialIcons:MaterialIcon Kind="Download" Width="16" Height="16" />
@@ -113,7 +115,7 @@
                       </StackPanel>
                     </Button>
                     <Button Width="116" IsVisible="{Binding NeedsUpdate}"
-                            Command="{Binding $parent[UserControl].DataContext.UpdateVoicePackageCommand}"
+                            Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).UpdateVoicePackageCommand}"
                             CommandParameter="{Binding}">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                           <materialIcons:MaterialIcon Kind="Refresh" Width="16" Height="16" Foreground="{DynamicResource SystemFillColorSuccessBrush}" />
@@ -228,23 +230,23 @@
             </Style>
           </dataGrid:DataGrid.Styles>
           <dataGrid:DataGrid.Columns>
-            <dataGrid:DataGridTextColumn Header="ID" Binding="{Binding Id}" SortMemberPath="Id" Width="56" MinWidth="48" />
-            <dataGrid:DataGridTextColumn Header="Token" Binding="{Binding Token}" SortMemberPath="Token" Width="160" MinWidth="120" />
-            <dataGrid:DataGridTextColumn Header="Description" Binding="{Binding Description}" SortMemberPath="Description" Width="*" MinWidth="220" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="ID" Binding="{Binding Id}" SortMemberPath="Id" Width="56" MinWidth="48" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Token" Binding="{Binding Token}" SortMemberPath="Token" Width="160" MinWidth="120" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Description" Binding="{Binding Description}" SortMemberPath="Description" Width="*" MinWidth="220" />
             <dataGrid:DataGridCheckBoxColumn Header="Available" Binding="{Binding IsAvailable}" SortMemberPath="IsAvailable" Width="110" MinWidth="110" />
-            <dataGrid:DataGridTextColumn Header="Type" Binding="{Binding Type}" SortMemberPath="Type" Width="100" MinWidth="80" />
-            <dataGrid:DataGridTextColumn Header="Files" Binding="{Binding FilesCount}" SortMemberPath="FilesCount" Width="88" MinWidth="88" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Type" Binding="{Binding Type}" SortMemberPath="Type" Width="100" MinWidth="80" />
+            <dataGrid:DataGridTextColumn x:DataType="vm:VoicePackageTokenChoice" Header="Files" Binding="{Binding FilesCount}" SortMemberPath="FilesCount" Width="88" MinWidth="88" />
             <dataGrid:DataGridTemplateColumn Header="Preview" CanUserSort="False" Width="200" MinWidth="150">
               <dataGrid:DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
+                <DataTemplate x:DataType="vm:VoicePackageTokenChoice">
                   <ItemsControl ItemsSource="{Binding Files}" VerticalAlignment="Center">
                     <ItemsControl.ItemsPanel>
                       <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
-                      <DataTemplate>
+                      <DataTemplate x:DataType="vm:VoicePackageAudioFileChoice">
                         <Button Width="25" Height="25"
-                                Command="{Binding $parent[UserControl].DataContext.PlayVoicePackageFileCommand}"
+                                Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).PlayVoicePackageFileCommand}"
                                 CommandParameter="{Binding}" ToolTip.Tip="{Binding Path}">
                           <TextBlock Text="{Binding Index}" />
                         </Button>

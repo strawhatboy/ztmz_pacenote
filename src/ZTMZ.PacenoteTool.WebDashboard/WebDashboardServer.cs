@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
+using System.Text.Json;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
 
@@ -52,10 +52,6 @@ public class WebDashboardServer : IDisposable
     };
 
     private static readonly NLog.Logger _logger = NLog.LogManager.GetCurrentClassLogger();
-    private static readonly JsonSerializerSettings _webDashboardJsonSettings = new()
-    {
-        NullValueHandling = NullValueHandling.Ignore
-    };
     
     private WebApplication? _app;
     private List<WebSocket> _connectedClients = new();
@@ -143,7 +139,7 @@ public class WebDashboardServer : IDisposable
         public WebSocket FailedClient { get; }
     }
 
-    private sealed class BrowserLuaClientControlMessage
+    internal sealed class BrowserLuaClientControlMessage
     {
         public string Type { get; set; } = string.Empty;
 
@@ -491,39 +487,42 @@ public class WebDashboardServer : IDisposable
             });
             
             // API: List available dashboards
-            _app.MapGet("/api/dashboards", (HttpResponse response) =>
+            _app.MapGet("/api/dashboards", (HttpContext context) =>
             {
-                DisableWebDashboardClientCaching(response);
+                DisableWebDashboardClientCaching(context.Response);
                 var catalog = _dashboards!.Select((d, index) =>
                 {
                     var outputTarget = ResolveOutputTarget(d);
-                    return new
+                    return new Dictionary<string, object>
                     {
-                        id = index,
-                        name = d.Name,
-                        description = d.Description,
-                        author = d.Author,
-                        version = d.Version,
-                        enabled = outputTarget != DashboardOutputTarget.None,
-                        overlayEnabled = outputTarget.Includes(DashboardOutputTarget.Overlay),
-                        webEnabled = outputTarget.Includes(DashboardOutputTarget.Web),
-                        outputTarget = GetOutputTargetName(outputTarget),
-                        supportsWebDashboardClientLua = d.SupportsWebDashboardClientLua,
-                        previewImage = d.PreviewImagePath != null
+                        ["id"] = index,
+                        ["name"] = d.Name,
+                        ["description"] = d.Description,
+                        ["author"] = d.Author,
+                        ["version"] = d.Version,
+                        ["enabled"] = outputTarget != DashboardOutputTarget.None,
+                        ["overlayEnabled"] = outputTarget.Includes(DashboardOutputTarget.Overlay),
+                        ["webEnabled"] = outputTarget.Includes(DashboardOutputTarget.Web),
+                        ["outputTarget"] = GetOutputTargetName(outputTarget),
+                        ["supportsWebDashboardClientLua"] = d.SupportsWebDashboardClientLua,
+                        ["previewImage"] = d.PreviewImagePath != null
                             ? $"/dashboards/{Uri.EscapeDataString(d.Id)}/{d.PreviewImagePath}"
                             : null
                     };
                 }).ToList();
-                return Results.Text(JsonConvert.SerializeObject(catalog), "application/json");
+                return Results.Text(JsonSerializer.Serialize(catalog, DashboardJsonContext.Default.ListDictionaryStringObject), "application/json")
+                    .ExecuteAsync(context);
             });
             
             // API: Get specific dashboard package
-            _app.MapGet("/api/dashboard/{id}", (HttpResponse response, int id) =>
+            _app.MapGet("/api/dashboard/{id}", (HttpContext context) =>
             {
-                DisableWebDashboardClientCaching(response);
+                DisableWebDashboardClientCaching(context.Response);
+                if (!int.TryParse(context.Request.RouteValues["id"]?.ToString(), out var id))
+                    return Results.BadRequest().ExecuteAsync(context);
                 if (id < 0 || id >= _dashboards!.Count)
                 {
-                    return Results.NotFound();
+                    return Results.NotFound().ExecuteAsync(context);
                 }
                 
                 var dashboard = _dashboards[id];
@@ -593,23 +592,24 @@ public class WebDashboardServer : IDisposable
                     pacenoteDisplayNameMap = CreatePacenoteDisplayNameMap(iconCatalog);
                 }
                 
-                var package = new
+                var package = new Dictionary<string, object>
                 {
-                    id = id,
-                    name = dashboard.Name,
-                    description = dashboard.Description,
-                    author = dashboard.Author,
-                    version = dashboard.Version,
-                    supportsWebDashboardClientLua = dashboard.SupportsWebDashboardClientLua,
-                    luaScript = luaScript,
-                    commonScripts = commonScripts,
-                    imageResources = imageResources,
-                    pacenoteIconTokenMap = pacenoteIconTokenMap,
-                    pacenoteDisplayNameMap = pacenoteDisplayNameMap,
-                    settings = dashboard.GetSettings()
+                    ["id"] = id,
+                    ["name"] = dashboard.Name,
+                    ["description"] = dashboard.Description,
+                    ["author"] = dashboard.Author,
+                    ["version"] = dashboard.Version,
+                    ["supportsWebDashboardClientLua"] = dashboard.SupportsWebDashboardClientLua,
+                    ["luaScript"] = luaScript,
+                    ["commonScripts"] = commonScripts,
+                    ["imageResources"] = imageResources,
+                    ["pacenoteIconTokenMap"] = pacenoteIconTokenMap,
+                    ["pacenoteDisplayNameMap"] = pacenoteDisplayNameMap,
+                    ["settings"] = dashboard.GetSettings()
                 };
                 
-                return Results.Text(JsonConvert.SerializeObject(package), "application/json");
+                return Results.Text(JsonSerializer.Serialize(package, DashboardJsonContext.Default.DictionaryStringObject), "application/json")
+                    .ExecuteAsync(context);
             });
             
             // StartAsync completes only after Kestrel has bound the configured port.
@@ -746,7 +746,7 @@ public class WebDashboardServer : IDisposable
         BrowserLuaClientControlMessage controlMessage;
         try
         {
-            controlMessage = JsonConvert.DeserializeObject<BrowserLuaClientControlMessage>(message);
+            controlMessage = JsonSerializer.Deserialize(message, DashboardJsonContext.Default.BrowserLuaClientControlMessage);
         }
         catch (JsonException)
         {
@@ -829,99 +829,95 @@ public class WebDashboardServer : IDisposable
         }
         
         // Fallback: send game data only (legacy support)
-        var json = JsonConvert.SerializeObject(
-            new
+        var segment = SerializeMessage(
+            new DashboardMessage
             {
-                type = "gameData",
-                data = new
+                ["type"] = "gameData",
+                ["data"] = new DashboardMessage
                 {
                     // Telemetry data
-                    Time = data.Time,
-                    LapTime = data.LapTime,
-                    LapDistance = data.LapDistance,
-                    CompletionRate = data.CompletionRate,
-                    Speed = data.Speed,
-                    TrackLength = data.TrackLength,
+                    ["Time"] = data.Time,
+                    ["LapTime"] = data.LapTime,
+                    ["LapDistance"] = data.LapDistance,
+                    ["CompletionRate"] = data.CompletionRate,
+                    ["Speed"] = data.Speed,
+                    ["TrackLength"] = data.TrackLength,
 
                     // Wheel speeds
-                    SpeedRearLeft = data.SpeedRearLeft,
-                    SpeedRearRight = data.SpeedRearRight,
-                    SpeedFrontLeft = data.SpeedFrontLeft,
-                    SpeedFrontRight = data.SpeedFrontRight,
+                    ["SpeedRearLeft"] = data.SpeedRearLeft,
+                    ["SpeedRearRight"] = data.SpeedRearRight,
+                    ["SpeedFrontLeft"] = data.SpeedFrontLeft,
+                    ["SpeedFrontRight"] = data.SpeedFrontRight,
 
                     // Controls
-                    Clutch = data.Clutch,
-                    Brake = data.Brake,
-                    Throttle = data.Throttle,
-                    HandBrake = data.HandBrake,
-                    HandBrakeValid = data.HandBrakeValid,
-                    Steering = data.Steering,
-                    ForceFeedback = ValidForceFeedback(data.ForceFeedback),
+                    ["Clutch"] = data.Clutch,
+                    ["Brake"] = data.Brake,
+                    ["Throttle"] = data.Throttle,
+                    ["HandBrake"] = data.HandBrake,
+                    ["HandBrakeValid"] = data.HandBrakeValid,
+                    ["Steering"] = data.Steering,
+                    ["ForceFeedback"] = CreateForceFeedbackPayload(data.ForceFeedback),
 
                     // Engine
-                    Gear = DiscreteTelemetryValue(data.Gear),
-                    MaxGears = DiscreteTelemetryValue(data.MaxGears),
-                    RPM = data.RPM,
-                    MaxRPM = data.MaxRPM,
-                    IdleRPM = data.IdleRPM,
-                    ShiftLightsFraction = data.ShiftLightsFraction,
-                    ShiftLightsRPMStart = data.ShiftLightsRPMStart,
-                    ShiftLightsRPMEnd = data.ShiftLightsRPMEnd,
-                    ShiftLightsRPMValid = data.ShiftLightsRPMValid,
+                    ["Gear"] = DiscreteTelemetryValue(data.Gear),
+                    ["MaxGears"] = DiscreteTelemetryValue(data.MaxGears),
+                    ["RPM"] = data.RPM,
+                    ["MaxRPM"] = data.MaxRPM,
+                    ["IdleRPM"] = data.IdleRPM,
+                    ["ShiftLightsFraction"] = data.ShiftLightsFraction,
+                    ["ShiftLightsRPMStart"] = data.ShiftLightsRPMStart,
+                    ["ShiftLightsRPMEnd"] = data.ShiftLightsRPMEnd,
+                    ["ShiftLightsRPMValid"] = data.ShiftLightsRPMValid,
 
                     // Forces
-                    G_long = data.G_long,
-                    G_lat = data.G_lat,
+                    ["G_long"] = data.G_long,
+                    ["G_lat"] = data.G_lat,
 
                     // Temperatures
-                    BrakeTempRearLeft = data.BrakeTempRearLeft,
-                    BrakeTempRearRight = data.BrakeTempRearRight,
-                    BrakeTempFrontLeft = data.BrakeTempFrontLeft,
-                    BrakeTempFrontRight = data.BrakeTempFrontRight,
+                    ["BrakeTempRearLeft"] = data.BrakeTempRearLeft,
+                    ["BrakeTempRearRight"] = data.BrakeTempRearRight,
+                    ["BrakeTempFrontLeft"] = data.BrakeTempFrontLeft,
+                    ["BrakeTempFrontRight"] = data.BrakeTempFrontRight,
 
                     // Suspension
-                    SuspensionRearLeft = data.SuspensionRearLeft,
-                    SuspensionRearRight = data.SuspensionRearRight,
-                    SuspensionFrontLeft = data.SuspensionFrontLeft,
-                    SuspensionFrontRight = data.SuspensionFrontRight,
-                    SuspensionSpeedRearLeft = data.SuspensionSpeedRearLeft,
-                    SuspensionSpeedRearRight = data.SuspensionSpeedRearRight,
-                    SuspensionSpeedFrontLeft = data.SuspensionSpeedFrontLeft,
-                    SuspensionSpeedFrontRight = data.SuspensionSpeedFrontRight,
+                    ["SuspensionRearLeft"] = data.SuspensionRearLeft,
+                    ["SuspensionRearRight"] = data.SuspensionRearRight,
+                    ["SuspensionFrontLeft"] = data.SuspensionFrontLeft,
+                    ["SuspensionFrontRight"] = data.SuspensionFrontRight,
+                    ["SuspensionSpeedRearLeft"] = data.SuspensionSpeedRearLeft,
+                    ["SuspensionSpeedRearRight"] = data.SuspensionSpeedRearRight,
+                    ["SuspensionSpeedFrontLeft"] = data.SuspensionSpeedFrontLeft,
+                    ["SuspensionSpeedFrontRight"] = data.SuspensionSpeedFrontRight,
 
                     // Position
-                    CarPos = data.CarPos,
-                    PosX = data.PosX,
-                    PosY = data.PosY,
-                    PosZ = data.PosZ,
+                    ["CarPos"] = data.CarPos,
+                    ["PosX"] = data.PosX,
+                    ["PosY"] = data.PosY,
+                    ["PosZ"] = data.PosZ,
 
                     // Shared damage projection. Raw source arrays stay local to
                     // the desktop process; browser dashboards receive the stable
                     // groups and visual components only.
-                    CarDamage = CreateBrowserLuaCarDamage(data.CarDamage),
-                    data.Hybrid,
-                    data.Engine,
-                    data.Turbo
+                    ["CarDamage"] = CreateBrowserLuaCarDamage(data.CarDamage),
+                    ["Hybrid"] = data.Hybrid,
+                    ["Engine"] = data.Engine,
+                    ["Turbo"] = data.Turbo
                 },
-                context = new
+                ["context"] = new DashboardMessage
                 {
                     // Only serialize data properties, not delegates/functions
-                    TrackName = context.TrackName,
-                    AudioPackage = context.AudioPackage,
-                    ScriptAuthor = context.ScriptAuthor,
-                    PacenoteType = context.PacenoteType,
-                    CarName = context.CarName,
-                    CarClass = context.CarClass,
-                    LocalReplayValid = context.LocalReplayValid,
-                    LastGameState = context.LastGameState,
-                    GameState = context.GameState,
-                    GameStateChangedParameters = context.GameStateChangedParameters
+                    ["TrackName"] = context.TrackName,
+                    ["AudioPackage"] = context.AudioPackage,
+                    ["ScriptAuthor"] = context.ScriptAuthor,
+                    ["PacenoteType"] = context.PacenoteType,
+                    ["CarName"] = context.CarName,
+                    ["CarClass"] = context.CarClass,
+                    ["LocalReplayValid"] = context.LocalReplayValid,
+                    ["LastGameState"] = context.LastGameState,
+                    ["GameState"] = context.GameState,
+                    ["GameStateChangedParameters"] = context.GameStateChangedParameters
                 }
-            },
-            _webDashboardJsonSettings);
-        
-        var bytes = Encoding.UTF8.GetBytes(json);
-        var segment = new ArraySegment<byte>(bytes);
+            });
 
         InvalidateBrowserLuaClientRevisions();
         await SendToAllClients(segment);
@@ -968,23 +964,23 @@ public class WebDashboardServer : IDisposable
         }
 
         var scene = BuildLayeredScene(frame);
-        var snapshotSegment = SerializeMessage(new
+        var snapshotSegment = SerializeMessage(new DashboardMessage
         {
-            type = "layeredDrawCommands",
-            sceneRevision = scene.Revision,
-            canvasWidth = Volatile.Read(ref _canvasWidth),
-            canvasHeight = Volatile.Read(ref _canvasHeight),
-            browserLuaDashboardIds = normalizedBrowserLuaDashboardIds,
-            layers = scene.Layers.Select(CreateLayerPayload).ToList()
+            ["type"] = "layeredDrawCommands",
+            ["sceneRevision"] = scene.Revision,
+            ["canvasWidth"] = Volatile.Read(ref _canvasWidth),
+            ["canvasHeight"] = Volatile.Read(ref _canvasHeight),
+            ["browserLuaDashboardIds"] = normalizedBrowserLuaDashboardIds,
+            ["layers"] = scene.Layers.Select(CreateLayerPayload).ToList()
         });
-        var deltaSegment = SerializeMessage(new
+        var deltaSegment = SerializeMessage(new DashboardMessage
         {
-            type = "layeredDrawCommands",
-            sceneRevision = scene.Revision,
-            canvasWidth = Volatile.Read(ref _canvasWidth),
-            canvasHeight = Volatile.Read(ref _canvasHeight),
-            browserLuaDashboardIds = normalizedBrowserLuaDashboardIds,
-            dynamicLayers = scene.Layers
+            ["type"] = "layeredDrawCommands",
+            ["sceneRevision"] = scene.Revision,
+            ["canvasWidth"] = Volatile.Read(ref _canvasWidth),
+            ["canvasHeight"] = Volatile.Read(ref _canvasHeight),
+            ["browserLuaDashboardIds"] = normalizedBrowserLuaDashboardIds,
+            ["dynamicLayers"] = scene.Layers
                 .Where(layer => layer.Kind == WebDashboardDrawLayerKind.Dynamic)
                 .Select(CreateLayerPayload)
                 .ToList()
@@ -1016,23 +1012,23 @@ public class WebDashboardServer : IDisposable
             data,
             context,
             includeReplayTimeline: true);
-        var snapshotSegment = SerializeMessage(new
+        var snapshotSegment = SerializeMessage(new DashboardMessage
         {
-            type = "browserLuaTelemetry",
-            sceneRevision = scene.Revision,
-            hybrid = isHybrid,
-            dashboards = scene.Scene.Dashboards.Select(CreateBrowserLuaDashboardPayload).ToList(),
-            config = scene.Scene.Config,
-            data = telemetry,
-            context = snapshotTelemetryContext
+            ["type"] = "browserLuaTelemetry",
+            ["sceneRevision"] = scene.Revision,
+            ["hybrid"] = isHybrid,
+            ["dashboards"] = scene.Scene.Dashboards.Select(CreateBrowserLuaDashboardPayload).ToList(),
+            ["config"] = scene.Scene.Config,
+            ["data"] = telemetry,
+            ["context"] = snapshotTelemetryContext
         });
-        var deltaSegment = SerializeMessage(new
+        var deltaSegment = SerializeMessage(new DashboardMessage
         {
-            type = "browserLuaTelemetry",
-            sceneRevision = scene.Revision,
-            hybrid = isHybrid,
-            data = telemetry,
-            context = telemetryContext
+            ["type"] = "browserLuaTelemetry",
+            ["sceneRevision"] = scene.Revision,
+            ["hybrid"] = isHybrid,
+            ["data"] = telemetry,
+            ["context"] = telemetryContext
         });
 
         await SendBrowserLuaTelemetryToAllClients(scene.Revision, snapshotSegment, deltaSegment);
@@ -1040,17 +1036,17 @@ public class WebDashboardServer : IDisposable
 
     private BrowserLuaScene BuildBrowserLuaScene(WebDashboardBrowserLuaScene requestedScene)
     {
-        var signature = JsonConvert.SerializeObject(
-            new
+        var signature = JsonSerializer.Serialize(
+            new DashboardMessage
             {
-                requestedScene.Config,
-                dashboards = requestedScene.Dashboards
+                ["Config"] = requestedScene.Config,
+                ["dashboards"] = requestedScene.Dashboards
                     .OrderBy(dashboard => dashboard.Order)
                     .ThenBy(dashboard => dashboard.Id)
                     .Select(CreateBrowserLuaDashboardPayload)
                     .ToList()
             },
-            _webDashboardJsonSettings);
+            DashboardJsonContext.Default.DashboardMessage);
         lock (_browserLuaSceneLock)
         {
             if (_browserLuaScene == null
@@ -1066,54 +1062,56 @@ public class WebDashboardServer : IDisposable
         }
     }
 
-    private static ForceFeedbackTelemetrySnapshot? ValidForceFeedback(ForceFeedbackTelemetrySnapshot? value)
-        => value is { OutputFraction: >= -1 and <= 1 } ? value : null;
+    private static ForceFeedbackTelemetrySnapshot? CreateForceFeedbackPayload(ForceFeedbackTelemetrySnapshot? value)
+        => value is { OutputFraction: >= -1 and <= 1 }
+            ? value
+            : null;
 
     private static object CreateBrowserLuaTelemetry(GameData data)
     {
-        return new
+        return new DashboardMessage
         {
-            Brake = FiniteTelemetryValue(data.Brake),
-            Clutch = FiniteTelemetryValue(data.Clutch),
-            CompletionRate = FiniteTelemetryValue(data.CompletionRate),
-            Gear = DiscreteTelemetryValue(data.Gear),
-            G_lat = FiniteTelemetryValue(data.G_lat),
-            G_long = FiniteTelemetryValue(data.G_long),
-            HandBrake = FiniteTelemetryValue(data.HandBrake),
-            data.HandBrakeValid,
-            LapDistance = FiniteTelemetryValue(data.LapDistance),
-            LapTime = FiniteTelemetryValue(data.LapTime),
-            MaxGears = DiscreteTelemetryValue(data.MaxGears),
-            MaxRPM = FiniteTelemetryValue(data.MaxRPM),
-            RPM = FiniteTelemetryValue(data.RPM),
-            ShiftLightsRPMEnd = FiniteTelemetryValue(data.ShiftLightsRPMEnd),
-            ShiftLightsRPMStart = FiniteTelemetryValue(data.ShiftLightsRPMStart),
-            data.ShiftLightsRPMValid,
-            Speed = FiniteTelemetryValue(data.Speed),
-            Steering = FiniteTelemetryValue(data.Steering),
-            ForceFeedback = ValidForceFeedback(data.ForceFeedback),
-            Throttle = FiniteTelemetryValue(data.Throttle),
-            TrackLength = FiniteTelemetryValue(data.TrackLength),
-            Time = FiniteTelemetryValue(data.Time),
-            CarDamage = CreateBrowserLuaCarDamage(data.CarDamage),
-            data.Hybrid,
-            data.Engine,
-            data.Turbo,
-            GameDataText = data.ToString(),
-            GameSpecificDataText = data.GameSpecificDataToString()
+            ["Brake"] = FiniteTelemetryValue(data.Brake),
+            ["Clutch"] = FiniteTelemetryValue(data.Clutch),
+            ["CompletionRate"] = FiniteTelemetryValue(data.CompletionRate),
+            ["Gear"] = DiscreteTelemetryValue(data.Gear),
+            ["G_lat"] = FiniteTelemetryValue(data.G_lat),
+            ["G_long"] = FiniteTelemetryValue(data.G_long),
+            ["HandBrake"] = FiniteTelemetryValue(data.HandBrake),
+            ["HandBrakeValid"] = data.HandBrakeValid,
+            ["LapDistance"] = FiniteTelemetryValue(data.LapDistance),
+            ["LapTime"] = FiniteTelemetryValue(data.LapTime),
+            ["MaxGears"] = DiscreteTelemetryValue(data.MaxGears),
+            ["MaxRPM"] = FiniteTelemetryValue(data.MaxRPM),
+            ["RPM"] = FiniteTelemetryValue(data.RPM),
+            ["ShiftLightsRPMEnd"] = FiniteTelemetryValue(data.ShiftLightsRPMEnd),
+            ["ShiftLightsRPMStart"] = FiniteTelemetryValue(data.ShiftLightsRPMStart),
+            ["ShiftLightsRPMValid"] = data.ShiftLightsRPMValid,
+            ["Speed"] = FiniteTelemetryValue(data.Speed),
+            ["Steering"] = FiniteTelemetryValue(data.Steering),
+            ["ForceFeedback"] = CreateForceFeedbackPayload(data.ForceFeedback),
+            ["Throttle"] = FiniteTelemetryValue(data.Throttle),
+            ["TrackLength"] = FiniteTelemetryValue(data.TrackLength),
+            ["Time"] = FiniteTelemetryValue(data.Time),
+            ["CarDamage"] = CreateBrowserLuaCarDamage(data.CarDamage),
+            ["Hybrid"] = data.Hybrid,
+            ["Engine"] = data.Engine,
+            ["Turbo"] = data.Turbo,
+            ["GameDataText"] = data.ToString(),
+            ["GameSpecificDataText"] = data.GameSpecificDataToString()
         };
     }
 
     private static object CreateBrowserLuaCarDamage(CarDamageSnapshot damage)
     {
         var dashboard = damage?.Dashboard ?? CarDamageDashboardState.Unavailable;
-        return new
+        return new DashboardMessage
         {
-            Source = damage?.Source ?? string.Empty,
-            CapturedAtUtc = damage?.CapturedAtUtc,
-            Dashboard = dashboard,
-            Groups = damage?.Groups ?? Array.Empty<CarDamageGroupSnapshot>(),
-            Components = damage?.Components ?? Array.Empty<CarDamageComponentSnapshot>()
+            ["Source"] = damage?.Source ?? string.Empty,
+            ["CapturedAtUtc"] = damage?.CapturedAtUtc,
+            ["Dashboard"] = dashboard,
+            ["Groups"] = damage?.Groups ?? Array.Empty<CarDamageGroupSnapshot>(),
+            ["Components"] = damage?.Components ?? Array.Empty<CarDamageComponentSnapshot>()
         };
     }
 
@@ -1145,17 +1143,17 @@ public class WebDashboardServer : IDisposable
             StringComparer.OrdinalIgnoreCase);
     }
 
-    private static object CreateBrowserLuaDashboardPayload(WebDashboardBrowserLuaDashboard dashboard)
+    private static DashboardMessage CreateBrowserLuaDashboardPayload(WebDashboardBrowserLuaDashboard dashboard)
     {
         var orderedSettings = dashboard.Settings
             .OrderBy(setting => setting.Key, StringComparer.Ordinal)
             .ToDictionary(setting => setting.Key, setting => setting.Value, StringComparer.Ordinal);
-        return new
+        return new DashboardMessage
         {
-            id = dashboard.Id,
-            order = dashboard.Order,
-            configurationRevision = dashboard.ConfigurationRevision,
-            settings = orderedSettings
+            ["id"] = dashboard.Id,
+            ["order"] = dashboard.Order,
+            ["configurationRevision"] = dashboard.ConfigurationRevision,
+            ["settings"] = orderedSettings
         };
     }
 
@@ -1189,76 +1187,76 @@ public class WebDashboardServer : IDisposable
             localReplayDelta = 0.0f;
         }
 
-        var comparisonPayload = new
+        var comparisonPayload = new DashboardMessage
         {
-            Valid = comparisonValid,
-            CurrentCompletionRate = FiniteTelemetryValue(comparison.CurrentCompletionRate),
-            BestTimeAtCurrentProgress = FiniteTelemetryValue(comparison.BestTimeAtCurrentProgress),
-            DeltaAtCurrentProgress = comparisonValid
+            ["Valid"] = comparisonValid,
+            ["CurrentCompletionRate"] = FiniteTelemetryValue(comparison.CurrentCompletionRate),
+            ["BestTimeAtCurrentProgress"] = FiniteTelemetryValue(comparison.BestTimeAtCurrentProgress),
+            ["DeltaAtCurrentProgress"] = comparisonValid
                 ? FiniteTelemetryValue(comparison.DeltaAtCurrentProgress)
                 : 0.0f,
-            BestCompletionRateAtCurrentTime = FiniteTelemetryValue(comparison.BestCompletionRateAtCurrentTime),
-            BestDistanceAtCurrentTime = FiniteTelemetryValue(comparison.BestDistanceAtCurrentTime)
+            ["BestCompletionRateAtCurrentTime"] = FiniteTelemetryValue(comparison.BestCompletionRateAtCurrentTime),
+            ["BestDistanceAtCurrentTime"] = FiniteTelemetryValue(comparison.BestDistanceAtCurrentTime)
         };
 
         var recentPacenotes = context?.RecentPacenotes ?? Array.Empty<PacenotePlaybackSnapshot>();
         var currentPacenote = recentPacenotes.Count == 0 ? PacenotePlaybackSnapshot.Empty : recentPacenotes[^1];
         if (!includeReplayTimeline)
         {
-            return new
+            return new DashboardMessage
             {
-                TrackName = context?.TrackName,
-                AudioPackage = context?.AudioPackage,
-                ScriptAuthor = context?.ScriptAuthor,
-                PacenoteType = context?.PacenoteType,
-                CurrentPacenote = currentPacenote,
-                RecentPacenotes = recentPacenotes,
-                CarName = context?.CarName,
-                CarClass = context?.CarClass,
-                LocalReplayValid = localReplayValid,
-                LocalReplayFinishTime = FiniteTelemetryValue(context?.LocalReplayFinishTime ?? 0.0f),
-                LocalReplay = new
+                ["TrackName"] = context?.TrackName,
+                ["AudioPackage"] = context?.AudioPackage,
+                ["ScriptAuthor"] = context?.ScriptAuthor,
+                ["PacenoteType"] = context?.PacenoteType,
+                ["CurrentPacenote"] = currentPacenote,
+                ["RecentPacenotes"] = recentPacenotes,
+                ["CarName"] = context?.CarName,
+                ["CarClass"] = context?.CarClass,
+                ["LocalReplayValid"] = localReplayValid,
+                ["LocalReplayFinishTime"] = FiniteTelemetryValue(context?.LocalReplayFinishTime ?? 0.0f),
+                ["LocalReplay"] = new DashboardMessage
                 {
-                    checkpoints = context?.LocalReplay?.checkpoints ?? 0,
-                    trackLength = FiniteTelemetryValue(context?.LocalReplay?.track_length ?? 0.0f)
+                    ["checkpoints"] = context?.LocalReplay?.checkpoints ?? 0,
+                    ["trackLength"] = FiniteTelemetryValue(context?.LocalReplay?.track_length ?? 0.0f)
                 },
-                LocalReplayComparison = comparisonPayload,
-                GameState = context?.GameState ?? 0,
-                LocalReplayDelta = localReplayDelta
+                ["LocalReplayComparison"] = comparisonPayload,
+                ["GameState"] = context?.GameState ?? 0,
+                ["LocalReplayDelta"] = localReplayDelta
             };
         }
 
-        return new
+        return new DashboardMessage
         {
-            TrackName = context?.TrackName,
-            AudioPackage = context?.AudioPackage,
-            ScriptAuthor = context?.ScriptAuthor,
-            PacenoteType = context?.PacenoteType,
-            CurrentPacenote = currentPacenote,
-            RecentPacenotes = recentPacenotes,
-            CarName = context?.CarName,
-            CarClass = context?.CarClass,
-            LocalReplayValid = localReplayValid,
-            LocalReplayFinishTime = FiniteTelemetryValue(context?.LocalReplayFinishTime ?? 0.0f),
-            LocalReplay = new
+            ["TrackName"] = context?.TrackName,
+            ["AudioPackage"] = context?.AudioPackage,
+            ["ScriptAuthor"] = context?.ScriptAuthor,
+            ["PacenoteType"] = context?.PacenoteType,
+            ["CurrentPacenote"] = currentPacenote,
+            ["RecentPacenotes"] = recentPacenotes,
+            ["CarName"] = context?.CarName,
+            ["CarClass"] = context?.CarClass,
+            ["LocalReplayValid"] = localReplayValid,
+            ["LocalReplayFinishTime"] = FiniteTelemetryValue(context?.LocalReplayFinishTime ?? 0.0f),
+            ["LocalReplay"] = new DashboardMessage
             {
-                checkpoints = context?.LocalReplay?.checkpoints ?? 0,
-                trackLength = FiniteTelemetryValue(context?.LocalReplay?.track_length ?? 0.0f)
+                ["checkpoints"] = context?.LocalReplay?.checkpoints ?? 0,
+                ["trackLength"] = FiniteTelemetryValue(context?.LocalReplay?.track_length ?? 0.0f)
             },
-            LocalReplayComparison = comparisonPayload,
-            GameState = context?.GameState ?? 0,
-            LocalReplayDelta = localReplayDelta,
-            BestReplayTimeline = CreateBrowserLuaReplayTimeline(context, localReplayValid)
+            ["LocalReplayComparison"] = comparisonPayload,
+            ["GameState"] = context?.GameState ?? 0,
+            ["LocalReplayDelta"] = localReplayDelta,
+            ["BestReplayTimeline"] = CreateBrowserLuaReplayTimeline(context, localReplayValid)
         };
     }
 
-    private static IReadOnlyList<object> CreateBrowserLuaReplayTimeline(
+    private static IReadOnlyList<DashboardReplaySample> CreateBrowserLuaReplayTimeline(
         GameContext context,
         bool localReplayValid)
     {
         if (!localReplayValid || context?.LocalReplayDetailsPerTimes == null)
         {
-            return Array.Empty<object>();
+            return Array.Empty<DashboardReplaySample>();
         }
 
         const int maximumSampleCount = 512;
@@ -1270,23 +1268,23 @@ public class WebDashboardServer : IDisposable
             .ToList();
         if (orderedSamples.Count == 0)
         {
-            return Array.Empty<object>();
+            return Array.Empty<DashboardReplaySample>();
         }
 
         if (orderedSamples.Count <= maximumSampleCount)
         {
             return orderedSamples
-                .Select(sample => (object)new { Time = sample.time, Distance = sample.distance })
+                .Select(sample => new DashboardReplaySample(sample.time, sample.distance))
                 .ToList();
         }
 
-        var sampledTimeline = new List<object>(maximumSampleCount);
+        var sampledTimeline = new List<DashboardReplaySample>(maximumSampleCount);
         for (var index = 0; index < maximumSampleCount; index++)
         {
             var sourceIndex = (int)Math.Round(
                 index * (orderedSamples.Count - 1) / (double)(maximumSampleCount - 1));
             var sample = orderedSamples[sourceIndex];
-            sampledTimeline.Add(new { Time = sample.time, Distance = sample.distance });
+            sampledTimeline.Add(new DashboardReplaySample(sample.time, sample.distance));
         }
 
         return sampledTimeline;
@@ -1347,31 +1345,28 @@ public class WebDashboardServer : IDisposable
             return;
         }
 
-        var commandsSegment = SerializeMessage(new
+        var commandsSegment = SerializeMessage(new DashboardMessage
         {
-            type = "drawCommands",
-            canvasWidth = Volatile.Read(ref _canvasWidth),
-            canvasHeight = Volatile.Read(ref _canvasHeight),
-            commands = commands
+            ["type"] = "drawCommands",
+            ["canvasWidth"] = Volatile.Read(ref _canvasWidth),
+            ["canvasHeight"] = Volatile.Read(ref _canvasHeight),
+            ["commands"] = commands
         });
         await SendToAllClients(commandsSegment);
     }
 
-    private static object CreateLayerPayload(WebDashboardDrawLayer layer)
+    private static DashboardMessage CreateLayerPayload(WebDashboardDrawLayer layer)
     {
-        return new
+        return new DashboardMessage
         {
-            id = layer.Id,
-            kind = layer.Kind == WebDashboardDrawLayerKind.Static ? "static" : "dynamic",
-            commands = layer.Commands
+            ["id"] = layer.Id,
+            ["kind"] = layer.Kind == WebDashboardDrawLayerKind.Static ? "static" : "dynamic",
+            ["commands"] = layer.Commands
         };
     }
 
-    private static ArraySegment<byte> SerializeMessage(object message)
-    {
-        var json = JsonConvert.SerializeObject(message, _webDashboardJsonSettings);
-        return new ArraySegment<byte>(Encoding.UTF8.GetBytes(json));
-    }
+    private static ArraySegment<byte> SerializeMessage(DashboardMessage message)
+        => new(JsonSerializer.SerializeToUtf8Bytes(message, DashboardJsonContext.Default.DashboardMessage));
 
     public static bool CanUseLayeredRendering(WebDashboardDrawFrame frame)
     {
@@ -1455,7 +1450,7 @@ public class WebDashboardServer : IDisposable
                     continue;
                 }
 
-                var signature = JsonConvert.SerializeObject(layer.Commands, _webDashboardJsonSettings);
+                var signature = JsonSerializer.Serialize(layer.Commands, DashboardJsonContext.Default.IReadOnlyListDrawingCommand);
                 if (!_staticLayerSignatures.TryGetValue(layer.Id, out var currentSignature)
                     || !string.Equals(currentSignature, signature, StringComparison.Ordinal))
                 {

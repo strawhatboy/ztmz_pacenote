@@ -46,6 +46,7 @@ public sealed partial class MainWindow : FAAppWindow
     internal MainWindow(MainWindowViewModel viewModel)
     {
         AvaloniaXamlLoader.Load(this);
+        ((Window)this).Title = viewModel.WindowTitle;
         var windowIconPath = Path.Combine(AppContext.BaseDirectory, "Assets", "app.ico");
         if (File.Exists(windowIconPath))
         {

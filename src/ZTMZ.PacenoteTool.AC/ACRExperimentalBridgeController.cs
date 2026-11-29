@@ -7,6 +7,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.AC;
 
@@ -242,8 +243,7 @@ internal static class ACRExperimentalBridgeController
 
     private static (string DirectoryPath, string InjectorPath, string BridgePath, string ManifestPath) GetBundlePaths()
     {
-        var assemblyDirectory = Path.GetDirectoryName(typeof(ACRExperimentalBridgeController).Assembly.Location)
-            ?? throw new InvalidOperationException("Cannot locate the ACR game provider directory.");
+        var assemblyDirectory = GameProviderFiles.GetDirectory(typeof(ACRExperimentalBridgeController).Assembly);
         var directoryPath = Path.Combine(assemblyDirectory, BridgeDirectoryName);
         return (directoryPath,
             Path.Combine(directoryPath, InjectorFileName),

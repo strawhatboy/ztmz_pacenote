@@ -45,9 +45,10 @@ namespace ZTMZ.PacenoteTool.Base
         // integrity_complex = (n_simple_available + n_normal_available + n_complex_available) / n_total
         public float integrity_complex { set; get; }
 
-        [JsonIgnore] public string Path { set; get; }
+        [JsonIgnore, System.Text.Json.Serialization.JsonIgnore] public string Path { set; get; }
 
         [JsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
         public string DisplayText =>
             string.Format("[{0}][{1}] {2}", language, GenderStr, name);
 
@@ -57,6 +58,7 @@ namespace ZTMZ.PacenoteTool.Base
         }
 
         [JsonIgnore]
+        [System.Text.Json.Serialization.JsonIgnore]
         public string GenderStr
         {
             get
@@ -100,7 +102,8 @@ namespace ZTMZ.PacenoteTool.Base
                 try
                 {
                     package.Info =
-                        JsonConvert.DeserializeObject<CoDriverPackageInfo>(await File.ReadAllTextAsync(infoFilePath));
+                        System.Text.Json.JsonSerializer.Deserialize(
+                            await File.ReadAllTextAsync(infoFilePath), PackageJsonContext.Default.CoDriverPackageInfo);
                     package.Info.Path = codriverPath;
                 }
                 catch

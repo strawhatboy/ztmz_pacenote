@@ -11,19 +11,19 @@ namespace ZTMZ.PacenoteTool.Base.Game
     public class SharedMemoryGameReader : IDisposable
     {
         private readonly ILogger _logger = LogManager.GetCurrentClassLogger();
-        private readonly Dictionary<Type, object> _readers = new Dictionary<Type, object>();
+        private readonly Dictionary<Type, ISharedMemoryReader> _readers = new();
         private readonly Dictionary<Type, string> _mappingNames = new Dictionary<Type, string>();
         private bool _disposed;
 
         /// <summary>
         /// Gets whether any of the readers are currently connected
         /// </summary>
-        public bool IsAnyConnected => _readers.Values.OfType<IConnectable>().Any(r => r.IsConnected);
+        public bool IsAnyConnected => _readers.Values.Any(r => r.IsConnected);
 
         /// <summary>
         /// Gets whether all readers are currently connected
         /// </summary>
-        public bool IsAllConnected => _readers.Values.OfType<IConnectable>().All(r => r.IsConnected);
+        public bool IsAllConnected => _readers.Values.All(r => r.IsConnected);
 
         /// <summary>
         /// Event raised when any reader initially connects to its memory-mapped file
@@ -98,13 +98,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
             {
                 try
                 {
-                    var reader = kvp.Value;
-                    var tryOpenMethod = reader.GetType().GetMethod("TryOpen");
-                    if (tryOpenMethod != null)
-                    {
-                        bool opened = (bool)tryOpenMethod.Invoke(reader, null);
-                        anyOpened |= opened;
-                    }
+                    anyOpened |= kvp.Value.TryOpen();
                 }
                 catch (Exception ex)
                 {
@@ -127,13 +121,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
             {
                 try
                 {
-                    var reader = kvp.Value;
-                    var tryOpenDebouncedMethod = reader.GetType().GetMethod("TryOpenDebounced");
-                    if (tryOpenDebouncedMethod != null)
-                    {
-                        bool connected = (bool)tryOpenDebouncedMethod.Invoke(reader, null);
-                        anyConnected |= connected;
-                    }
+                    anyConnected |= kvp.Value.TryOpenDebounced();
                 }
                 catch (Exception ex)
                 {
@@ -272,9 +260,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
             {
                 try
                 {
-                    var reader = kvp.Value;
-                    var closeMethod = reader.GetType().GetMethod("Close");
-                    closeMethod?.Invoke(reader, null);
+                    kvp.Value.Close();
                 }
                 catch (Exception ex)
                 {
@@ -295,7 +281,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
 
             CloseAll();
 
-            foreach (var reader in _readers.Values.OfType<IDisposable>())
+            foreach (var reader in _readers.Values)
             {
                 try
                 {
@@ -321,19 +307,8 @@ namespace ZTMZ.PacenoteTool.Base.Game
             {
                 // Use reflection to create SharedMemoryReader<T>
                 Type readerType = typeof(SharedMemoryReader<>).MakeGenericType(type);
-                object reader = Activator.CreateInstance(readerType, mappingName, enableWrite);
-
-                // Subscribe to OnInitialConnect event
-                var eventInfo = readerType.GetEvent("OnInitialConnect");
-                if (eventInfo != null)
-                {
-                    var handlerType = eventInfo.EventHandlerType;
-                    var methodInfo = typeof(SharedMemoryGameReader).GetMethod(nameof(OnReaderInitialConnect), 
-                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-                    
-                    var handler = Delegate.CreateDelegate(handlerType, this, methodInfo);
-                    eventInfo.AddEventHandler(reader, handler);
-                }
+                var reader = (ISharedMemoryReader)Activator.CreateInstance(readerType, mappingName, enableWrite);
+                reader.OnInitialConnect += OnReaderInitialConnect;
 
                 _readers[type] = reader;
                 _mappingNames[type] = mappingName;
@@ -420,11 +395,12 @@ namespace ZTMZ.PacenoteTool.Base.Game
         }
     }
 
-    /// <summary>
-    /// Interface for checking connection status
-    /// </summary>
-    internal interface IConnectable
+    internal interface ISharedMemoryReader : IDisposable
     {
         bool IsConnected { get; }
+        event EventHandler OnInitialConnect;
+        bool TryOpen();
+        bool TryOpenDebounced();
+        void Close();
     }
 }

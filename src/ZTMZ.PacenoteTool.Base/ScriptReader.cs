@@ -5,7 +5,6 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Json.Serialization;
-using Newtonsoft.Json;
 using ZTMZ.PacenoteTool.Base.Script;
 
 namespace ZTMZ.PacenoteTool.Base
@@ -129,7 +128,8 @@ namespace ZTMZ.PacenoteTool.Base
         public static ScriptReader ReadFromJson(string jsonFile)
         {
             var content = File.ReadAllText(jsonFile);
-            var records = JsonConvert.DeserializeObject<List<DynamicPacenoteRecord>>(content);
+            var records = System.Text.Json.JsonSerializer.Deserialize(
+                content, PackageJsonContext.Default.ListDynamicPacenoteRecord);
             
             // records.Sort((a, b) => a.Distance.CompareTo(b.Distance));
             return ReadFromDynamicPacenoteRecords(records);

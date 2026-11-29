@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using Newtonsoft.Json;
+using System.Text.Json;
 using Newtonsoft.Json.Linq;
 using ZTMZ.PacenoteTool.Base;
 
@@ -42,8 +42,8 @@ public sealed class WebDashboardCatalog
 
             try
             {
-                var descriptor = JsonConvert.DeserializeObject<DashboardDescriptorData>(
-                    File.ReadAllText(descriptorPath)) ?? new DashboardDescriptorData();
+                var descriptor = JsonSerializer.Deserialize(File.ReadAllText(descriptorPath),
+                    DashboardJsonContext.Default.DashboardDescriptorData) ?? new DashboardDescriptorData();
                 var dashboardId = Path.GetFileName(Path.TrimEndingDirectorySeparator(packagePath));
                 var configuration = LoadConfiguration(packagePath, dashboardId, descriptor.IsEnabled, supportsNativeOverlay);
 
@@ -123,7 +123,7 @@ public sealed class WebDashboardCatalog
         };
     }
 
-    private sealed class DashboardDescriptorData
+    internal sealed class DashboardDescriptorData
     {
         public string Name { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
@@ -137,7 +137,7 @@ public sealed class WebDashboardCatalog
         public bool IsEnabled { get; set; } = true;
     }
 
-    private sealed class DashboardResourceData
+    internal sealed class DashboardResourceData
     {
         public string Path { get; set; } = string.Empty;
         public string? FormatGUID { get; set; }

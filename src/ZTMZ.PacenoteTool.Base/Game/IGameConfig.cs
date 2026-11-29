@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ZTMZ.PacenoteTool.Base.Game;
 
 public interface IGameConfig
 {
+    JsonTypeInfo GetJsonTypeInfo() => null;
 }
 
 
@@ -22,6 +24,8 @@ public class GameConfigAttribute : Attribute
 [GameConfigAttribute("udp")]
 public class UdpGameConfig : IGameConfig
 {
+    JsonTypeInfo IGameConfig.GetJsonTypeInfo() => GetType() == typeof(UdpGameConfig)
+        ? GameConfigJsonContext.Default.UdpGameConfig : null;
     public string IPAddress { set; get; }
     public int Port { set; get; }
 
@@ -35,6 +39,8 @@ public class UdpGameConfig : IGameConfig
 [GameConfig("memory")]
 public class MemoryGameConfig : IGameConfig
 {
+    JsonTypeInfo IGameConfig.GetJsonTypeInfo() => GetType() == typeof(MemoryGameConfig)
+        ? GameConfigJsonContext.Default.MemoryGameConfig : null;
     public float RefreshRate { set; get; }
 
     public static string Name => "memory";
@@ -47,6 +53,8 @@ public class MemoryGameConfig : IGameConfig
 [GameConfig("common_config")]
 public class CommonGameConfigs: IGameConfig
 {
+    JsonTypeInfo IGameConfig.GetJsonTypeInfo() => GetType() == typeof(CommonGameConfigs)
+        ? GameConfigJsonContext.Default.CommonGameConfigs : null;
     public static string Name => "common_config";
 
     public Dictionary<string, string> PropertyName { set; get; } = new();

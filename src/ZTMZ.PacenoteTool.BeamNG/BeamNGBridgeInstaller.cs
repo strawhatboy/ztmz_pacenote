@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
+using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.BeamNG;
 
@@ -118,12 +119,7 @@ public static class BeamNGBridgeInstaller
 
     private static string GetBundledModDirectory()
     {
-        var assemblyDirectory = Path.GetDirectoryName(typeof(BeamNGBridgeInstaller).Assembly.Location);
-        if (string.IsNullOrWhiteSpace(assemblyDirectory))
-        {
-            throw new InvalidOperationException("Cannot locate the BeamNG game provider directory.");
-        }
-
+        var assemblyDirectory = GameProviderFiles.GetDirectory(typeof(BeamNGBridgeInstaller).Assembly);
         return Path.Combine(assemblyDirectory, BundledModDirectoryName);
     }
 

@@ -3,6 +3,7 @@
              xmlns:game="clr-namespace:ZTMZ.PacenoteTool.Base.Game;assembly=ZTMZ.PacenoteTool.Base"
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:DataType="vm:ReplayExportViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.ReplayExportView">
   <ScrollViewer>
     <StackPanel Margin="42,30,42,42" Spacing="16">
@@ -25,10 +26,10 @@
                 ItemsSource="{Binding Replays}" SelectedItem="{Binding SelectedReplay, Mode=TwoWay}" MaxHeight="360"
                 AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None">
         <DataGrid.Columns>
-          <DataGridTextColumn Header="{DynamicResource replay.stage}" Binding="{Binding Stage}" Width="2*" />
-          <DataGridTextColumn Header="{DynamicResource replay.car}" Binding="{Binding Car}" Width="2*" />
-          <DataGridTextColumn Header="{DynamicResource replay.finishTime}" Binding="{Binding FinishTime, StringFormat={}{0:F1}s}" Width="*" />
-          <DataGridTextColumn Header="{DynamicResource replay.recorded}" Binding="{Binding Date, StringFormat={}{0:g}}" Width="1.5*" />
+          <DataGridTextColumn x:DataType="vm:ReplayExportChoice" Header="{DynamicResource replay.stage}" Binding="{Binding Stage}" Width="2*" />
+          <DataGridTextColumn x:DataType="vm:ReplayExportChoice" Header="{DynamicResource replay.car}" Binding="{Binding Car}" Width="2*" />
+          <DataGridTextColumn x:DataType="vm:ReplayExportChoice" Header="{DynamicResource replay.finishTime}" Binding="{Binding FinishTime, StringFormat={}{0:F1}s}" Width="*" />
+          <DataGridTextColumn x:DataType="vm:ReplayExportChoice" Header="{DynamicResource replay.recorded}" Binding="{Binding Date, StringFormat={}{0:g}}" Width="1.5*" />
         </DataGrid.Columns>
       </DataGrid>
       <TextBlock IsVisible="{Binding NoMatches}" Text="{DynamicResource replayTelemetry.noMatches}" />

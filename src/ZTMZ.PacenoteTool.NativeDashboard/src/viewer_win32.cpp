@@ -11,6 +11,7 @@
 #include <stdexcept>
 using Microsoft::WRL::ComPtr;
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND,UINT,WPARAM,LPARAM);
+void runOverlayWindow(unsigned short port, HWND game, DWORD parentId, bool topMost, unsigned fps);
 namespace {
 unsigned pendingWidth{},pendingHeight{};
 ztmz::RenderSession* inputSession=nullptr;
@@ -100,6 +101,22 @@ void run(HWND hwnd,unsigned short port,bool smokeTest) {
 }
 }
 int main(int argc,char** argv) {
+    if (argc == 7 && std::string_view(argv[1]) == "--overlay-window") {
+        try {
+            const auto port = std::stoi(argv[2]);
+            const auto game = reinterpret_cast<HWND>(static_cast<uintptr_t>(std::stoull(argv[3])));
+            const auto parentId = std::stoul(argv[4]);
+            const auto fps = std::stoul(argv[6]);
+            if (port < 1 || port > 65535 || !game || !parentId || fps < 10 || fps > 240)
+                throw std::invalid_argument("Invalid dashboard window arguments");
+            SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+            runOverlayWindow(static_cast<unsigned short>(port), game, parentId, std::string_view(argv[5]) == "1", fps);
+            return 0;
+        } catch (const std::exception& error) {
+            std::cerr << error.what() << std::endl;
+            return 1;
+        }
+    }
     unsigned short port=8080;
     const bool smokeTest=argc>1 && std::string_view(argv[1])=="--smoke-test";
     try {if(argc>1 && !smokeTest){auto value=std::stoi(argv[1]);if(value<1 || value>65535) throw std::runtime_error("Invalid port");port=static_cast<unsigned short>(value);}}

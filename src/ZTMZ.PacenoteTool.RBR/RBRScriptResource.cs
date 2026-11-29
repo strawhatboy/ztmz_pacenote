@@ -6,7 +6,6 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Dapper;
 using Microsoft.Data.Sqlite;
 
 namespace ZTMZ.PacenoteTool.RBR;
@@ -77,26 +76,42 @@ public class RBRScriptResource
                 Pooling = false
             }.ToString());
             await connection.OpenAsync().ConfigureAwait(false);
-            var pacenotes = (await connection.QueryAsync<RBRPacenote>(
+            var pacenotes = await ReadRowsAsync(connection,
                 """
                 SELECT id,
                        COALESCE(name, '') AS name,
                        COALESCE(description, '') AS description,
                        COALESCE(category, '') AS category
                 FROM pacenote
-                """).ConfigureAwait(false)).ToList();
-            var pacenoteMappings = (await connection.QueryAsync<RBRPacenote2ZTMZ>(
+                """, row => new RBRPacenote
+                {
+                    id = row.GetInt32(0),
+                    name = row.GetString(1),
+                    description = row.GetString(2),
+                    category = row.GetString(3)
+                }).ConfigureAwait(false);
+            var pacenoteMappings = await ReadRowsAsync(connection,
                 """
                 SELECT id, ztmz_id, COALESCE(order_id, 0) AS order_id
                 FROM pacenote_ztmz
                 WHERE id IS NOT NULL AND ztmz_id IS NOT NULL
-                """).ConfigureAwait(false)).ToList();
-            var modifierMappings = (await connection.QueryAsync<RBRModifier2ZTMZ>(
+                """, row => new RBRPacenote2ZTMZ
+                {
+                    id = row.GetInt32(0),
+                    ztmz_id = row.GetInt32(1),
+                    order_id = row.GetInt32(2)
+                }).ConfigureAwait(false);
+            var modifierMappings = await ReadRowsAsync(connection,
                 """
                 SELECT id, ztmz_id, COALESCE(order_id, 0) AS order_id
                 FROM modifier_ztmz
                 WHERE id IS NOT NULL AND ztmz_id IS NOT NULL
-                """).ConfigureAwait(false)).ToList();
+                """, row => new RBRModifier2ZTMZ
+                {
+                    id = row.GetInt32(0),
+                    ztmz_id = row.GetInt32(1),
+                    order_id = row.GetInt32(2)
+                }).ConfigureAwait(false);
             if (pacenoteMappings.Count == 0)
                 throw new InvalidDataException("RBR pacenote definition contains no pacenote mappings.");
 
@@ -129,5 +144,18 @@ public class RBRScriptResource
                 "Unable to load RBR pacenote definition '{0}'. Calls requiring this definition are unavailable; check the RBR pacenote definition setting. ZTMZ can continue running.", dbPath);
             return false;
         }
+    }
+
+    private static async Task<List<T>> ReadRowsAsync<T>(
+        SqliteConnection connection, string query, Func<SqliteDataReader, T> readRow)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = query;
+        using var reader = await command.ExecuteReaderAsync().ConfigureAwait(false);
+        var rows = new List<T>();
+        while (await reader.ReadAsync().ConfigureAwait(false))
+            rows.Add(readRow(reader));
+
+        return rows;
     }
 }

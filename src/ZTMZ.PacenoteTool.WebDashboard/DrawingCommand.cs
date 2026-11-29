@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Newtonsoft.Json;
+using System.Text.Json.Serialization;
 
 namespace ZTMZ.PacenoteTool.WebDashboard;
 
@@ -8,36 +8,61 @@ namespace ZTMZ.PacenoteTool.WebDashboard;
 /// </summary>
 public class GradientInfo
 {
-    [JsonProperty("type")]
+    [JsonPropertyName("type")]
     public string Type { get; set; } // "linear" or "radial"
     
-    [JsonProperty("colors")]
+    [JsonPropertyName("colors")]
     public List<uint> Colors { get; set; } = new List<uint>();
     
-    [JsonProperty("x0")]
+    [JsonPropertyName("x0")]
     public float X0 { get; set; }
     
-    [JsonProperty("y0")]
+    [JsonPropertyName("y0")]
     public float Y0 { get; set; }
     
-    [JsonProperty("x1")]
+    [JsonPropertyName("x1")]
     public float X1 { get; set; }
     
-    [JsonProperty("y1")]
+    [JsonPropertyName("y1")]
     public float Y1 { get; set; }
     
-    [JsonProperty("r0")]
+    [JsonPropertyName("r0")]
     public float R0 { get; set; }
     
-    [JsonProperty("r1")]
+    [JsonPropertyName("r1")]
     public float R1 { get; set; }
 }
 
 /// <summary>
 /// Base class for all drawing commands</summary>
+[JsonDerivedType(typeof(DrawGlassPanelCommand))]
+[JsonDerivedType(typeof(ClearCommand))]
+[JsonDerivedType(typeof(DrawLineCommand))]
+[JsonDerivedType(typeof(DrawRectangleCommand))]
+[JsonDerivedType(typeof(DrawRoundedRectangleCommand))]
+[JsonDerivedType(typeof(FillRectangleCommand))]
+[JsonDerivedType(typeof(FillRoundedRectangleCommand))]
+[JsonDerivedType(typeof(DrawCircleCommand))]
+[JsonDerivedType(typeof(FillCircleCommand))]
+[JsonDerivedType(typeof(FillEllipseCommand))]
+[JsonDerivedType(typeof(DrawTextCommand))]
+[JsonDerivedType(typeof(DrawTextWithBackgroundCommand))]
+[JsonDerivedType(typeof(DrawImageCommand))]
+[JsonDerivedType(typeof(DrawImageRegionCommand))]
+[JsonDerivedType(typeof(RotateCommand))]
+[JsonDerivedType(typeof(RotateAtCommand))]
+[JsonDerivedType(typeof(TranslateCommand))]
+[JsonDerivedType(typeof(ScaleCommand))]
+[JsonDerivedType(typeof(ResetTransformCommand))]
+[JsonDerivedType(typeof(SaveCommand))]
+[JsonDerivedType(typeof(RestoreCommand))]
+[JsonDerivedType(typeof(SetClipCommand))]
+[JsonDerivedType(typeof(ReleaseClipCommand))]
+[JsonDerivedType(typeof(FillGeometryCommand))]
+[JsonDerivedType(typeof(DrawGeometryCommand))]
 public abstract class DrawingCommand
 {
-    [JsonProperty("type")]
+    [JsonPropertyName("type")]
     public abstract string Type { get; }
 }
 
@@ -47,18 +72,19 @@ public abstract class DrawingCommand
 /// </summary>
 public sealed class DrawGlassPanelCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawGlassPanel";
-    [JsonProperty("x")] public float X { get; private set; }
-    [JsonProperty("y")] public float Y { get; private set; }
-    [JsonProperty("width")] public float Width { get; private set; }
-    [JsonProperty("height")] public float Height { get; private set; }
-    [JsonProperty("radius")] public float Radius { get; private set; }
-    [JsonProperty("refraction")] public float Refraction { get; private set; }
-    [JsonProperty("blur")] public float Blur { get; private set; }
-    [JsonProperty("color")] public uint Color { get; private set; }
-    [JsonProperty("slant", DefaultValueHandling = DefaultValueHandling.Ignore)]
+    [JsonPropertyName("x")] public float X { get; private set; }
+    [JsonPropertyName("y")] public float Y { get; private set; }
+    [JsonPropertyName("width")] public float Width { get; private set; }
+    [JsonPropertyName("height")] public float Height { get; private set; }
+    [JsonPropertyName("radius")] public float Radius { get; private set; }
+    [JsonPropertyName("refraction")] public float Refraction { get; private set; }
+    [JsonPropertyName("blur")] public float Blur { get; private set; }
+    [JsonPropertyName("color")] public uint Color { get; private set; }
+    [JsonPropertyName("slant"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public float Slant { get; private set; }
-    [JsonProperty("points", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonPropertyName("points"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public float[]? Points { get; private set; }
 
     // Glass is bounded to a small convex polygon; capture uses its bounding box.
@@ -137,9 +163,10 @@ public sealed class DrawGlassPanelCommand : DrawingCommand
 /// </summary>
 public class ClearCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "clear";
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint? Color { get; set; }
 }
 
@@ -148,24 +175,25 @@ public class ClearCommand : DrawingCommand
 /// </summary>
 public class DrawLineCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawLine";
     
-    [JsonProperty("x1")]
+    [JsonPropertyName("x1")]
     public float X1 { get; set; }
     
-    [JsonProperty("y1")]
+    [JsonPropertyName("y1")]
     public float Y1 { get; set; }
     
-    [JsonProperty("x2")]
+    [JsonPropertyName("x2")]
     public float X2 { get; set; }
     
-    [JsonProperty("y2")]
+    [JsonPropertyName("y2")]
     public float Y2 { get; set; }
     
-    [JsonProperty("thickness")]
+    [JsonPropertyName("thickness")]
     public float Thickness { get; set; }
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 
 }
@@ -175,24 +203,25 @@ public class DrawLineCommand : DrawingCommand
 /// </summary>
 public class DrawRectangleCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawRectangle";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("width")]
+    [JsonPropertyName("width")]
     public float Width { get; set; }
     
-    [JsonProperty("height")]
+    [JsonPropertyName("height")]
     public float Height { get; set; }
     
-    [JsonProperty("thickness")]
+    [JsonPropertyName("thickness")]
     public float Thickness { get; set; }
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 }
 
@@ -201,27 +230,28 @@ public class DrawRectangleCommand : DrawingCommand
 /// </summary>
 public class DrawRoundedRectangleCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawRoundedRectangle";
 
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
 
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
 
-    [JsonProperty("width")]
+    [JsonPropertyName("width")]
     public float Width { get; set; }
 
-    [JsonProperty("height")]
+    [JsonPropertyName("height")]
     public float Height { get; set; }
 
-    [JsonProperty("radius")]
+    [JsonPropertyName("radius")]
     public float Radius { get; set; }
 
-    [JsonProperty("thickness")]
+    [JsonPropertyName("thickness")]
     public float Thickness { get; set; }
 
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 }
 
@@ -230,24 +260,25 @@ public class DrawRoundedRectangleCommand : DrawingCommand
 /// </summary>
 public class FillRectangleCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "fillRectangle";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("width")]
+    [JsonPropertyName("width")]
     public float Width { get; set; }
     
-    [JsonProperty("height")]
+    [JsonPropertyName("height")]
     public float Height { get; set; }
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
     
-    [JsonProperty("gradient")]
+    [JsonPropertyName("gradient")]
     public GradientInfo Gradient { get; set; }
 }
 
@@ -256,27 +287,28 @@ public class FillRectangleCommand : DrawingCommand
 /// </summary>
 public class FillRoundedRectangleCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "fillRoundedRectangle";
 
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
 
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
 
-    [JsonProperty("width")]
+    [JsonPropertyName("width")]
     public float Width { get; set; }
 
-    [JsonProperty("height")]
+    [JsonPropertyName("height")]
     public float Height { get; set; }
 
-    [JsonProperty("radius")]
+    [JsonPropertyName("radius")]
     public float Radius { get; set; }
 
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 
-    [JsonProperty("gradient")]
+    [JsonPropertyName("gradient")]
     public GradientInfo Gradient { get; set; }
 }
 
@@ -285,21 +317,22 @@ public class FillRoundedRectangleCommand : DrawingCommand
 /// </summary>
 public class DrawCircleCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawCircle";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("radius")]
+    [JsonPropertyName("radius")]
     public float Radius { get; set; }
     
-    [JsonProperty("thickness")]
+    [JsonPropertyName("thickness")]
     public float Thickness { get; set; }
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 }
 
@@ -308,21 +341,22 @@ public class DrawCircleCommand : DrawingCommand
 /// </summary>
 public class FillCircleCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "fillCircle";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("radius")]
+    [JsonPropertyName("radius")]
     public float Radius { get; set; }
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 
-    [JsonProperty("gradient")]
+    [JsonPropertyName("gradient")]
     public GradientInfo Gradient { get; set; }
 }
 
@@ -331,24 +365,25 @@ public class FillCircleCommand : DrawingCommand
 /// </summary>
 public class FillEllipseCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "fillEllipse";
 
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
 
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
 
-    [JsonProperty("radiusX")]
+    [JsonPropertyName("radiusX")]
     public float RadiusX { get; set; }
 
-    [JsonProperty("radiusY")]
+    [JsonPropertyName("radiusY")]
     public float RadiusY { get; set; }
 
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 
-    [JsonProperty("gradient")]
+    [JsonPropertyName("gradient")]
     public GradientInfo Gradient { get; set; }
 }
 
@@ -357,42 +392,43 @@ public class FillEllipseCommand : DrawingCommand
 /// </summary>
 public class DrawTextCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawText";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("text")]
+    [JsonPropertyName("text")]
     public string Text { get; set; } = "";
     
-    [JsonProperty("fontName")]
+    [JsonPropertyName("fontName")]
     public string FontName { get; set; } = "Arial";
     
-    [JsonProperty("fontSize")]
+    [JsonPropertyName("fontSize")]
     public float FontSize { get; set; } = 14;
 
-    [JsonProperty("fontWeight")]
+    [JsonPropertyName("fontWeight")]
     public int FontWeight { get; set; } = 400;
 
-    [JsonProperty("fontStyle")]
+    [JsonPropertyName("fontStyle")]
     public string FontStyle { get; set; } = "normal";
 
-    [JsonProperty("textWidth")]
+    [JsonPropertyName("textWidth")]
     public float TextWidth { get; set; }
 
-    [JsonProperty("textHeight")]
+    [JsonPropertyName("textHeight")]
     public float TextHeight { get; set; }
 
-    [JsonProperty("baseline")]
+    [JsonPropertyName("baseline")]
     public float Baseline { get; set; }
 
-    [JsonProperty("lineHeight")]
+    [JsonPropertyName("lineHeight")]
     public float LineHeight { get; set; }
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 }
 
@@ -401,45 +437,46 @@ public class DrawTextCommand : DrawingCommand
 /// </summary>
 public class DrawTextWithBackgroundCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawTextWithBackground";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("text")]
+    [JsonPropertyName("text")]
     public string Text { get; set; } = "";
     
-    [JsonProperty("fontName")]
+    [JsonPropertyName("fontName")]
     public string FontName { get; set; } = "Arial";
     
-    [JsonProperty("fontSize")]
+    [JsonPropertyName("fontSize")]
     public float FontSize { get; set; } = 14;
 
-    [JsonProperty("fontWeight")]
+    [JsonPropertyName("fontWeight")]
     public int FontWeight { get; set; } = 400;
 
-    [JsonProperty("fontStyle")]
+    [JsonPropertyName("fontStyle")]
     public string FontStyle { get; set; } = "normal";
 
-    [JsonProperty("textWidth")]
+    [JsonPropertyName("textWidth")]
     public float TextWidth { get; set; }
 
-    [JsonProperty("textHeight")]
+    [JsonPropertyName("textHeight")]
     public float TextHeight { get; set; }
 
-    [JsonProperty("baseline")]
+    [JsonPropertyName("baseline")]
     public float Baseline { get; set; }
 
-    [JsonProperty("lineHeight")]
+    [JsonPropertyName("lineHeight")]
     public float LineHeight { get; set; }
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
     
-    [JsonProperty("bgColor")]
+    [JsonPropertyName("bgColor")]
     public uint BgColor { get; set; }
 }
 
@@ -448,29 +485,30 @@ public class DrawTextWithBackgroundCommand : DrawingCommand
 /// </summary>
 public class DrawImageCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawImage";
     
-    [JsonProperty("imageKey")]
+    [JsonPropertyName("imageKey")]
     public string ImageKey { get; set; } = "";
 
     // Lets a client recover an image that was not preloaded, such as after a
     // dashboard is enabled while the web page is already connected.
-    [JsonProperty("imageUrl", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonPropertyName("imageUrl"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string ImageUrl { get; set; }
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("width")]
+    [JsonPropertyName("width")]
     public float? Width { get; set; }
     
-    [JsonProperty("height")]
+    [JsonPropertyName("height")]
     public float? Height { get; set; }
 
-    [JsonProperty("opacity", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonPropertyName("opacity"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public float? Opacity { get; set; }
 }
 
@@ -479,36 +517,37 @@ public class DrawImageCommand : DrawingCommand
 /// </summary>
 public class DrawImageRegionCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawImageRegion";
     
-    [JsonProperty("imageKey")]
+    [JsonPropertyName("imageKey")]
     public string ImageKey { get; set; } = "";
 
-    [JsonProperty("imageUrl", NullValueHandling = NullValueHandling.Ignore)]
+    [JsonPropertyName("imageUrl"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string ImageUrl { get; set; }
     
-    [JsonProperty("srcX")]
+    [JsonPropertyName("srcX")]
     public float SrcX { get; set; }
     
-    [JsonProperty("srcY")]
+    [JsonPropertyName("srcY")]
     public float SrcY { get; set; }
     
-    [JsonProperty("srcWidth")]
+    [JsonPropertyName("srcWidth")]
     public float SrcWidth { get; set; }
     
-    [JsonProperty("srcHeight")]
+    [JsonPropertyName("srcHeight")]
     public float SrcHeight { get; set; }
     
-    [JsonProperty("destX")]
+    [JsonPropertyName("destX")]
     public float DestX { get; set; }
     
-    [JsonProperty("destY")]
+    [JsonPropertyName("destY")]
     public float DestY { get; set; }
     
-    [JsonProperty("destWidth")]
+    [JsonPropertyName("destWidth")]
     public float DestWidth { get; set; }
     
-    [JsonProperty("destHeight")]
+    [JsonPropertyName("destHeight")]
     public float DestHeight { get; set; }
 }
 
@@ -517,9 +556,10 @@ public class DrawImageRegionCommand : DrawingCommand
 /// </summary>
 public class RotateCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "rotate";
     
-    [JsonProperty("angle")]
+    [JsonPropertyName("angle")]
     public float Angle { get; set; }
 }
 
@@ -528,15 +568,16 @@ public class RotateCommand : DrawingCommand
 /// </summary>
 public class RotateAtCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "rotateAt";
     
-    [JsonProperty("angle")]
+    [JsonPropertyName("angle")]
     public float Angle { get; set; }
     
-    [JsonProperty("centerX")]
+    [JsonPropertyName("centerX")]
     public float CenterX { get; set; }
     
-    [JsonProperty("centerY")]
+    [JsonPropertyName("centerY")]
     public float CenterY { get; set; }
 }
 
@@ -545,12 +586,13 @@ public class RotateAtCommand : DrawingCommand
 /// </summary>
 public class TranslateCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "translate";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
 }
 
@@ -559,12 +601,13 @@ public class TranslateCommand : DrawingCommand
 /// </summary>
 public class ScaleCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "scale";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
 }
 
@@ -573,6 +616,7 @@ public class ScaleCommand : DrawingCommand
 /// </summary>
 public class ResetTransformCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "resetTransform";
 }
 
@@ -581,6 +625,7 @@ public class ResetTransformCommand : DrawingCommand
 /// </summary>
 public class SaveCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "save";
 }
 
@@ -589,6 +634,7 @@ public class SaveCommand : DrawingCommand
 /// </summary>
 public class RestoreCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "restore";
 }
 
@@ -597,18 +643,19 @@ public class RestoreCommand : DrawingCommand
 /// </summary>
 public class SetClipCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "setClip";
     
-    [JsonProperty("x")]
+    [JsonPropertyName("x")]
     public float X { get; set; }
     
-    [JsonProperty("y")]
+    [JsonPropertyName("y")]
     public float Y { get; set; }
     
-    [JsonProperty("width")]
+    [JsonPropertyName("width")]
     public float Width { get; set; }
     
-    [JsonProperty("height")]
+    [JsonPropertyName("height")]
     public float Height { get; set; }
 }
 
@@ -617,6 +664,7 @@ public class SetClipCommand : DrawingCommand
 /// </summary>
 public class ReleaseClipCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "releaseClip";
 }
 
@@ -625,15 +673,16 @@ public class ReleaseClipCommand : DrawingCommand
 /// </summary>
 public class FillGeometryCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "fillGeometry";
     
-    [JsonProperty("points")]
+    [JsonPropertyName("points")]
     public float[] Points { get; set; } = new float[0]; // [x1, y1, x2, y2, ...]
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
 
-    [JsonProperty("gradient")]
+    [JsonPropertyName("gradient")]
     public GradientInfo Gradient { get; set; }
 }
 
@@ -642,14 +691,15 @@ public class FillGeometryCommand : DrawingCommand
 /// </summary>
 public class DrawGeometryCommand : DrawingCommand
 {
+    [JsonPropertyName("type")]
     public override string Type => "drawGeometry";
     
-    [JsonProperty("points")]
+    [JsonPropertyName("points")]
     public float[] Points { get; set; } = new float[0]; // [x1, y1, x2, y2, ...]
     
-    [JsonProperty("color")]
+    [JsonPropertyName("color")]
     public uint Color { get; set; }
     
-    [JsonProperty("thickness")]
+    [JsonPropertyName("thickness")]
     public float Thickness { get; set; }
 }

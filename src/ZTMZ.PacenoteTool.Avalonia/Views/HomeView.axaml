@@ -4,6 +4,7 @@
              xmlns:fa="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.HomeView">
   <Grid RowDefinitions="Auto,*,Auto">
     <StackPanel>
@@ -169,7 +170,7 @@
                           HorizontalAlignment="Stretch"
                           IsEnabled="{Binding IsReady}">
                   <ComboBox.ItemTemplate>
-                    <DataTemplate>
+                    <DataTemplate x:DataType="vm:CoDriverChoice">
                        <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto">
                         <TextBlock Grid.RowSpan="2"
                                    Text="{Binding GenderSymbol}"

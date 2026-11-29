@@ -12,11 +12,6 @@ namespace ZTMZ.PacenoteTool.Avalonia.Tests;
 
 public sealed class ChampionshipViewTest
 {
-    public sealed class CardFixture
-    {
-        public bool IsSubscribed { get; set; }
-    }
-
     [AvaloniaFact]
     public void GalleryStarUpdatesSubscriptionAndActionTooltip()
     {
@@ -26,7 +21,12 @@ public sealed class ChampionshipViewTest
         view.Resources["championship.unsubscribe"] = "取消订阅";
         var gallery = view.GetLogicalDescendants().OfType<ItemsControl>()
             .First(items => items.ItemsPanel != null && items.ItemTemplate != null);
-        var fixture = new CardFixture();
+        var fixture = new ChampionshipCard(new ChampionshipChoice("test", "League", new System.Text.Json.Nodes.JsonObject()),
+            "League", "", "2026", null);
+        const System.Reflection.BindingFlags access = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var updateSubscription = typeof(ChampionshipCard).GetMethod("UpdateSubscription", access)!;
+        typeof(ChampionshipCard).GetProperty("SaveSubscription", access)!.SetValue(fixture,
+            (Action<bool>)(value => updateSubscription.Invoke(fixture, [value, false])));
         var card = gallery.ItemTemplate!.Build(fixture)!;
         card.DataContext = fixture;
         ((Grid)view.Content!).Children.Add(card);

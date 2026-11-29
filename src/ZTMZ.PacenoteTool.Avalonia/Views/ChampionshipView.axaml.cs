@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using ZTMZ.PacenoteTool.Avalonia.Services;
@@ -44,10 +45,16 @@ public sealed partial class ChampionshipView : UserControl
         }
         foreach (var header in model.RoundHeaders)
         {
-            columns.Insert(columns.Count - 1, new DataGridTextColumn
+            var roundIndex = _roundColumnCount;
+            columns.Insert(columns.Count - 1, new DataGridTemplateColumn
             {
                 Header = header,
-                Binding = new global::Avalonia.Data.Binding($"RoundPoints[{_roundColumnCount}]"),
+                CellTemplate = new FuncDataTemplate<ChampionshipTableRow>((row, _) => new TextBlock
+                {
+                    Text = row?.RoundPoints.ElementAtOrDefault(roundIndex),
+                    Margin = new Thickness(8, 0),
+                    VerticalAlignment = global::Avalonia.Layout.VerticalAlignment.Center
+                }),
                 Width = DataGridLength.Auto
             });
             _roundColumnCount++;

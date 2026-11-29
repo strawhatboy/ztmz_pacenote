@@ -42,12 +42,14 @@ try {
     catch [Threading.AbandonedMutexException] { $held = $true }
     if (!$held) { throw 'Timed out waiting for the other native dashboard build.' }
     # Release /MT also for Debug hosts: no debug CRT or separately installed VC runtime.
-    # Tests/viewer are not shipping artifacts.
+    # The x64 viewer also supplies the NativeAOT standalone overlay window.
     Write-Host "Building native dashboard $Architecture (auto: DX9, DX10, DX11, DX12, Vulkan; incremental Release)..."
     $cmakeArchitecture = if ($Architecture -eq 'x86') { 'Win32' } else { 'x64' }
     & $cmake -S $source -B $BuildDirectory -C (Join-Path $source 'cmake/DesktopBackends.cmake') -G 'Visual Studio 17 2022' -A $cmakeArchitecture "-DCMAKE_GENERATOR_INSTANCE=$installation" '-DBUILD_TESTING=OFF' '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded'
     if ($LASTEXITCODE -ne 0) { throw 'Native dashboard CMake configuration failed.' }
-    & $cmake --build $BuildDirectory --config Release --target ztmz_dashboard_overlay --parallel 4
+    $targets = @('ztmz_dashboard_overlay')
+    if ($Architecture -eq 'x64') { $targets += 'ztmz_dashboard_viewer' }
+    & $cmake --build $BuildDirectory --config Release --target $targets --parallel 4
     if ($LASTEXITCODE -ne 0) { throw 'Native dashboard compilation failed.' }
     $dll = Join-Path $BuildDirectory 'Release/ztmz_dashboard_overlay.dll'
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($dll)

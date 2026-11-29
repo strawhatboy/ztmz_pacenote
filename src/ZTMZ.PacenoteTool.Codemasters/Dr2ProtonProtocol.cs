@@ -26,7 +26,7 @@ internal static class Dr2ProtonProtocol
 {
     public static readonly ProtonGameIdentity Game = ProtonGameCatalog.DirtRally2;
     public static string RelayPath => Path.Combine(
-        Path.GetDirectoryName(typeof(DirtRally2).Assembly.Location) ?? Path.Combine(AppContext.BaseDirectory, "games"),
+        GameProviderFiles.GetDirectory(typeof(DirtRally2).Assembly),
         "DR2Proton", "ZTMZ.Dr2.ProtonRelay.exe");
     private const int MaximumPayload = 65536;
     public static Task WriteAsync(Stream stream, Dr2ProtonFrame message, CancellationToken token) =>

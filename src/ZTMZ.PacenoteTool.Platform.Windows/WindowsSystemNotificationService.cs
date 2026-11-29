@@ -40,14 +40,18 @@ public sealed class WindowsSystemNotificationService : ISystemNotificationServic
                 return Task.FromResult(false);
             }
 
-            if (!TryGetTrayHostWindow(trayIconImplementation, out var trayHostWindow))
+            if (!TryGetTrayHostWindow(out var trayHostWindow))
             {
                 Logger.Debug("Avalonia's Windows tray host is not ready for a system notification.");
                 return Task.FromResult(false);
             }
 
             var iconData = CreateNotificationData(trayHostWindow, trayIconId, notification);
-            return Task.FromResult(ShellNotifyIconW(NimModify, ref iconData));
+            var shown = ShellNotifyIconW(NimModify, ref iconData);
+            if (!shown)
+                Logger.Debug("Shell_NotifyIconW declined the notification for tray icon {0}. Win32 error: {1}.",
+                    trayIconId, Marshal.GetLastPInvokeError());
+            return Task.FromResult(shown);
         }
         catch (Exception exception)
         {
@@ -58,7 +62,8 @@ public sealed class WindowsSystemNotificationService : ISystemNotificationServic
 
     private static bool TryGetTrayIconId(object trayIconImplementation, out uint trayIconId)
     {
-        var uniqueIdField = trayIconImplementation.GetType().GetField(
+        var trayType = Type.GetType("Avalonia.Win32.TrayIconImpl, Avalonia.Win32");
+        var uniqueIdField = trayType?.GetField(
             "_uniqueId",
             BindingFlags.Instance | BindingFlags.NonPublic);
         if (uniqueIdField?.GetValue(trayIconImplementation) is int uniqueId && uniqueId > 0)
@@ -71,10 +76,10 @@ public sealed class WindowsSystemNotificationService : ISystemNotificationServic
         return false;
     }
 
-    private static bool TryGetTrayHostWindow(object trayIconImplementation, out IntPtr windowHandle)
+    private static bool TryGetTrayHostWindow(out IntPtr windowHandle)
     {
         // Avalonia.Win32 registers every TrayIcon against Win32Platform.Instance.Handle.
-        var platformType = trayIconImplementation.GetType().Assembly.GetType("Avalonia.Win32.Win32Platform");
+        var platformType = Type.GetType("Avalonia.Win32.Win32Platform, Avalonia.Win32");
         var platformInstance = platformType?.GetProperty(
                 "Instance",
                 BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)

@@ -1,55 +1,19 @@
 <linker>
   <assembly fullname="ZTMZ.PacenoteTool.Base">
-    <!-- Configuration is constructed and populated by Newtonsoft.Json on startup. -->
+    <!-- Neutral dashboard scripts can read Config properties by name. -->
     <type fullname="ZTMZ.PacenoteTool.Base.Config" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.DynamicPacenoteRecord" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.GamePacenoteAudioCue" preserve="all" />
-    <!-- Nested telemetry sent to browser dashboards by Newtonsoft.Json. -->
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.HybridTelemetrySnapshot" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.EngineTelemetrySnapshot" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.TurboTelemetrySnapshot" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.CarDamageDashboardState" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.CarDamageGroupSnapshot" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.CarDamageComponentSnapshot" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.CoDriverPackageInfo" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.UdpGameConfig" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.MemoryGameConfig" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Base.Game.CommonGameConfigs" preserve="all" />
+    <!-- The debug dashboard enumerates raw telemetry fields by name. -->
+    <type fullname="ZTMZ.PacenoteTool.Base.Game.GameData" preserve="fields" />
   </assembly>
-  <assembly fullname="ZTMZ.PacenoteTool.KT">
-    <type fullname="ZTMZ.PacenoteTool.KT.Wrc*Config" preserve="all" />
-  </assembly>
-  <assembly fullname="ZTMZ.PacenoteTool.AC">
-    <type fullname="ZTMZ.PacenoteTool.AC.ACRExperimentalBridgeConfig" preserve="all" />
+  <assembly fullname="ZTMZ.PacenoteTool.Codemasters">
+    <type fullname="ZTMZ.PacenoteTool.Codemasters.DirtRawData" preserve="fields" />
+    <type fullname="ZTMZ.PacenoteTool.WRCDataStructure" preserve="fields" />
   </assembly>
   <assembly fullname="ZTMZ.PacenoteTool.BeamNG" ignoreIfMissing="true">
-    <type fullname="ZTMZ.PacenoteTool.BeamNG.BeamNGRallyBridgeConfig" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.BeamNG.BeamNGRallySnapshot" preserve="fields" />
   </assembly>
   <assembly fullname="ZTMZ.PacenoteTool.RBR" ignoreIfMissing="true">
-    <type fullname="ZTMZ.PacenoteTool.RBR.RBRGameInstallationConfig" preserve="all" />
-  </assembly>
-  <assembly fullname="ZTMZ.PacenoteTool.Platform.Windows" ignoreIfMissing="true">
-    <type fullname="ZTMZ.PacenoteTool.UI.Windows.DashboardDescriptor" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.UI.Windows.DashboardResourceImageDescriptor" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.UI.Windows.DashboardConfigs" preserve="all" />
-  </assembly>
-  <assembly fullname="ZTMZ.PacenoteTool.WebDashboard">
-    <!-- Newtonsoft serializes the websocket payloads and drawing command subclasses by runtime type. -->
-    <type fullname="&lt;&gt;f__AnonymousType*" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.WebDashboard.*Command" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.WebDashboard.GradientInfo" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardBrowserLuaConfig" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardServer/BrowserLuaClientControlMessage" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardCatalog/DashboardDescriptorData" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.WebDashboard.WebDashboardCatalog/DashboardResourceData" preserve="all" />
-  </assembly>
-  <!-- Reflection-bound XAML, including runtime-created columns, reads these properties by name. -->
-  <assembly fullname="com.ztmz.PacenoteTool">
-    <type fullname="ZTMZ.PacenoteTool.Avalonia.ViewModels.*" preserve="all" />
-    <type fullname="ZTMZ.PacenoteTool.Avalonia.Views.*" preserve="all" />
-  </assembly>
-  <assembly fullname="ZTMZ.PacenoteTool.Core">
-    <type fullname="ZTMZ.PacenoteTool.Core.Championships.*" preserve="all" />
+    <type fullname="ZTMZ.PacenoteTool.RBR.RBRMemData" preserve="fields" />
   </assembly>
   <assembly fullname="Avalonia.Base">
     <type fullname="Avalonia.Rect" preserve="all" />

@@ -2,8 +2,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:fa="clr-namespace:FluentAvalonia.UI.Controls;assembly=FluentAvalonia"
         xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+        xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
+        xmlns:core="using:ZTMZ.PacenoteTool.Core"
+        xmlns:champ="using:ZTMZ.PacenoteTool.Core.Championships"
         x:Class="ZTMZ.PacenoteTool.Avalonia.Views.MainWindow"
-        Title="{Binding WindowTitle}"
         Width="1120"
         Height="700"
         MinWidth="1024"
@@ -60,7 +62,7 @@
     </Style>
   </Window.Styles>
 
-  <Grid x:Name="ShellGrid" RowDefinitions="48,*">
+  <Grid x:Name="ShellGrid" RowDefinitions="48,*" x:DataType="vm:MainWindowViewModel" x:CompileBindings="True">
     <Grid x:Name="CustomTitleBar"
           Grid.Row="0"
           Height="48"
@@ -108,7 +110,7 @@
                          Text="{DynamicResource settingsSearch.noResults}" IsVisible="False" />
               <ListBox x:Name="SettingsSearchResults" MaxHeight="300" IsVisible="False"
                        SelectionChanged="OnSettingsSearchSelected">
-                <ListBox.ItemTemplate><DataTemplate>
+                <ListBox.ItemTemplate><DataTemplate x:DataType="core:SettingSearchResult">
                   <StackPanel><TextBlock Text="{Binding Title}" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding PageTitle}" Opacity="0.65" /></StackPanel>
                 </DataTemplate></ListBox.ItemTemplate>
@@ -248,7 +250,7 @@
             <StackPanel Spacing="3" HorizontalAlignment="Center">
               <Grid Width="36">
                 <materialIcons:MaterialIcon Kind="TrophyOutline" Width="23" Height="23" />
-                <Ellipse x:Name="ChampionshipUpdateDot" IsVisible="{Binding HasUnread}" Width="9" Height="9" Fill="#D13438" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                <Ellipse x:Name="ChampionshipUpdateDot" x:DataType="champ:ChampionshipViewModel" IsVisible="{Binding HasUnread}" Width="9" Height="9" Fill="#D13438" HorizontalAlignment="Right" VerticalAlignment="Top" />
               </Grid>
               <TextBlock Text="{DynamicResource tabs.championship}" TextWrapping="Wrap" />
             </StackPanel>

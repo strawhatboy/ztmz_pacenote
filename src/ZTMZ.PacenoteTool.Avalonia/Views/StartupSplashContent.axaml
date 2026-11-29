@@ -1,5 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
+             x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.StartupSplashContent"
              Background="{DynamicResource ApplicationPageBackgroundThemeBrush}">
   <Grid>
@@ -50,7 +52,7 @@
           </Style>
         </ItemsControl.Styles>
         <ItemsControl.ItemTemplate>
-          <DataTemplate>
+          <DataTemplate x:DataType="vm:StartupStatusEntry">
             <TextBlock Text="{Binding Text}"
                        Classes.startup-status-current="{Binding IsCurrent}"
                        TextAlignment="Center"

@@ -223,8 +223,7 @@ internal static class ACRProtonBridgeController
 
     private static (string RelayPath, string BridgePath, string ManifestPath) GetBundlePaths()
     {
-        var assemblyDirectory = Path.GetDirectoryName(typeof(ACRProtonBridgeController).Assembly.Location)
-            ?? throw new InvalidOperationException("Cannot locate the ACR game provider directory.");
+        var assemblyDirectory = GameProviderFiles.GetDirectory(typeof(ACRProtonBridgeController).Assembly);
         var bridgeDirectory = Path.Combine(assemblyDirectory, "ACRExperimentalBridge");
         return (
             Path.Combine(assemblyDirectory, "ACRProton", RelayFileName),

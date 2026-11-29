@@ -2,6 +2,7 @@
 
 using System.Diagnostics;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 
 namespace ZTMZ.PacenoteTool.Avalonia.Services;
 
@@ -76,8 +77,8 @@ internal static class AvaloniaDataFolderMigrationLauncher
             return Environment.ProcessPath;
         }
 
-        var assemblyPath = Assembly.GetEntryAssembly()?.Location;
-        if (!string.IsNullOrWhiteSpace(assemblyPath) && File.Exists(assemblyPath))
+        if (RuntimeFeature.IsDynamicCodeSupported &&
+            Assembly.GetEntryAssembly()?.Location is { Length: > 0 } assemblyPath && File.Exists(assemblyPath))
         {
             return assemblyPath;
         }

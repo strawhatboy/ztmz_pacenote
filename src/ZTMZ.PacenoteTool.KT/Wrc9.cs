@@ -6,6 +6,8 @@ namespace ZTMZ.PacenoteTool.KT;
 [GameConfig("wrc9_bridge")]
 public sealed class Wrc9Config : IGameConfig
 {
+    System.Text.Json.Serialization.Metadata.JsonTypeInfo IGameConfig.GetJsonTypeInfo() => KTGameConfigJson.Default.Wrc9Config;
+
     public const string Name = "wrc9_bridge";
     public bool ControlsEnabled { get; set; }
 }
