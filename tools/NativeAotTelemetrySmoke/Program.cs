@@ -20,6 +20,11 @@ try
     Environment.SetEnvironmentVariable("ZTMZ_DATA_HOME", directory.FullName);
     Config.CONFIG_FILE = Path.Combine(directory.FullName, "config.json");
     Config.USER_CONFIG_FILE = Path.Combine(directory.FullName, "userconfig.json");
+    if (args is ["--liquid-glass", var packageDirectory])
+    {
+        await LiquidGlassFixture.RunAsync(Path.GetFullPath(packageDirectory));
+        return;
+    }
     await CheckExistingFilesAsync(directory.FullName);
     await CheckReplayAsync(directory.FullName);
     await CheckDashboardPayloadAsync(directory.FullName);
