@@ -32,24 +32,49 @@ public static class RepositoryHttpReader
         Func<HttpContent, CancellationToken, Task<T>> read, CancellationToken token) =>
         GetAsync(client, url, read, token, Tls12Client);
 
-    internal static async Task<T> GetAsync<T>(HttpClient client, string url,
-        Func<HttpContent, CancellationToken, Task<T>> read, CancellationToken token, HttpClient tls12Client)
+    internal static Task<T> GetAsync<T>(HttpClient client, string url,
+        Func<HttpContent, CancellationToken, Task<T>> read, CancellationToken token, HttpClient tls12Client) =>
+        GetResponseAsync(client, url, null, (response, ct) => read(response.Content, ct), token, tls12Client);
+
+    public static Task<T> GetResponseAsync<T>(HttpClient client, string url, Action<HttpRequestMessage> prepareRequest,
+        Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken token) =>
+        GetResponseAsync(client, url, prepareRequest, read, token, Tls12Client);
+
+    private static async Task<T> GetResponseAsync<T>(HttpClient client, string url, Action<HttpRequestMessage>? prepareRequest,
+        Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken token, HttpClient tls12Client)
     {
         var uri = client.BaseAddress == null ? new Uri(url, UriKind.Absolute) : new Uri(client.BaseAddress, url);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(client.Timeout);
         var transport = client;
+        bool rangeRejected = false;
         for (var attempt = 1; ; attempt++)
         {
             var delay = TimeSpan.FromMilliseconds(500 * attempt);
             try
             {
-                using var response = await transport.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri)
+                {
+                    Version = transport.DefaultRequestVersion,
+                    VersionPolicy = transport.DefaultVersionPolicy
+                };
+                prepareRequest?.Invoke(request);
+                if (rangeRejected)
+                {
+                    request.Headers.Range = null;
+                    request.Headers.IfRange = null;
+                }
+                using var response = await transport.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+                if (response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable && request.Headers.Range != null && attempt < MaxAttempts)
+                {
+                    rangeRejected = true;
+                    continue;
+                }
                 var retryAfter = response.Headers.RetryAfter;
                 var serverDelay = retryAfter?.Delta ?? (retryAfter?.Date - DateTimeOffset.UtcNow);
                 if (serverDelay > delay) delay = serverDelay.Value;
                 response.EnsureSuccessStatusCode();
-                return await read(response.Content, deadline.Token).ConfigureAwait(false);
+                return await read(response, deadline.Token).ConfigureAwait(false);
             }
             catch (Exception error) when (attempt < MaxAttempts && !deadline.IsCancellationRequested &&
                 delay <= TimeSpan.FromSeconds(10) && IsTransient(error))

@@ -1,5 +1,7 @@
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text.Json;
 using ZTMZ.PacenoteTool.Base;
@@ -53,28 +55,60 @@ internal sealed class AvaloniaUpdateService(HttpClient http)
         var path = Path.Combine(directory, $"ztmz-update-{Guid.NewGuid():N}{extension}");
         try
         {
-            await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
-            await RepositoryHttpReader.GetAsync(http, update.Package.AbsoluteUri, async (content, ct) =>
+            await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 81920, true);
+            EntityTagHeaderValue? entityTag = null;
+            var buffer = new byte[81920];
+            void PrepareRequest(HttpRequestMessage request)
             {
-                output.Position = 0;
-                output.SetLength(0);
-                using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                request.Headers.AcceptEncoding.ParseAdd("identity");
+                if (output.Position == 0 || output.Position == update.Size) return;
+                request.Headers.Range = new RangeHeaderValue(output.Position, null);
+                if (entityTag is { IsWeak: false }) request.Headers.IfRange = new RangeConditionHeaderValue(entityTag);
+            }
+
+            await RepositoryHttpReader.GetResponseAsync(http, update.Package.AbsoluteUri, PrepareRequest, async (response, ct) =>
+            {
+                var content = response.Content;
+                var end = update.Size;
+                if (response.StatusCode == HttpStatusCode.PartialContent)
+                {
+                    var range = content.Headers.ContentRange;
+                    if (output.Position == 0 || range?.From != output.Position || range.To is not long last ||
+                        !string.Equals(range.Unit, "bytes", StringComparison.OrdinalIgnoreCase) ||
+                        (range.Length.HasValue && range.Length != update.Size) || last >= update.Size ||
+                        (entityTag is { IsWeak: false } && response.Headers.ETag is { } received && !entityTag.Equals(received)))
+                        throw new InvalidDataException("Invalid update package byte range.");
+                    end = last + 1;
+                }
+                else if (response.StatusCode == HttpStatusCode.OK)
+                {
+                    // A server may ignore Range or return the whole file when If-Range no longer matches.
+                    if (output.Position > 0) progress.Report(0);
+                    output.SetLength(0);
+                    entityTag = response.Headers.ETag;
+                }
+                else throw new InvalidDataException("Unexpected update package response.");
+
+                if (content.Headers.ContentLength is long length && length != end - output.Position)
+                    throw new InvalidDataException("Unexpected update package size.");
                 using var input = await content.ReadAsStreamAsync(ct);
-                var buffer = new byte[81920];
                 long reported = -1;
                 int count;
                 while ((count = await input.ReadAsync(buffer, ct)) > 0)
                 {
-                    if (output.Position + count > update.Size) throw new InvalidDataException("Unexpected update package size.");
+                    if (count > end - output.Position) throw new InvalidDataException("Unexpected update package size.");
                     await output.WriteAsync(buffer.AsMemory(0, count), ct);
-                    digest.AppendData(buffer, 0, count);
                     var percent = (long)(100d * output.Position / update.Size);
                     if (percent != reported) { progress.Report(percent); reported = percent; }
                 }
-                if (output.Length != update.Size || !Convert.ToHexString(digest.GetHashAndReset()).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException("Update package verification failed.");
+                if (output.Position < update.Size)
+                    throw new HttpIOException(HttpRequestError.ResponseEnded, "Update download ended before the package was complete.");
                 return true;
             }, token);
+            output.Position = 0;
+            var digest = await SHA256.HashDataAsync(output, token);
+            if (!Convert.ToHexString(digest).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Update package verification failed.");
             return path;
         }
         catch
