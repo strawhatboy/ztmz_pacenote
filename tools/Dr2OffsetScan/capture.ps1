@@ -11,7 +11,8 @@ param(
     [string] $Out = "C:\Users\Andy\lab\dr2-scan.ndjson",
     [int] $GamePid = 0,
     [int] $WindowSize = 0x3000,
-    [int] $UdpPort = 59996
+    [int] $UdpPort = 59996,
+    [switch] $CompareStageDistance
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +42,14 @@ if ($GamePid -le 0) {
     if (-not $proc) { throw "pid $GamePid not found" }
 }
 
-$imageBase = [IntPtr]$proc.Modules[0].BaseAddress
+$module = $proc.MainModule
+if ($CompareStageDistance) {
+    $exeHash = (Get-FileHash -LiteralPath $module.FileName -Algorithm SHA256).Hash
+    if ($exeHash -ne 'C119F509FC315D8168AA7AAA5D0A1EE8E3570C7220BD6CBB2D337D6725D73442') {
+        throw 'Unsupported DR2 build for the stage-distance comparison.'
+    }
+}
+$imageBase = [IntPtr]$module.BaseAddress
 $handle = [Dr2Mem]::OpenProcess(0x0410, $false, $GamePid)
 if ($handle -eq [IntPtr]::Zero) { throw "OpenProcess failed: $([Runtime.InteropServices.Marshal]::GetLastWin32Error())" }
 
@@ -64,8 +72,8 @@ function Read-Bytes([IntPtr]$addr, [int]$count) {
 
 function Read-Ptr([IntPtr]$addr) { [BitConverter]::ToUInt64((Read-Bytes $addr 8), 0) }
 
-# --- Locate the physics pointer exactly as Dr2VehicleMemory.Read does ---
-function Find-Physics {
+# --- Locate the local vehicle exactly as Dr2VehicleMemory.Read does ---
+function Find-Vehicle {
     # Vehicle wrapper array + count are at fixed RVAs from the supported build.
     $countAddr  = [IntPtr]($imageBase.ToInt64() + 0x201b930)
     $arrayAddr  = [IntPtr]($imageBase.ToInt64() + 0x201b7b0)
@@ -89,7 +97,50 @@ function Find-Physics {
     }
     if ($vehicle -eq 0) { return $null }
 
-    return [UInt64](Read-Ptr ([IntPtr]($vehicle + 8)))
+    return $vehicle
+}
+
+# The UDP exporter matches the descriptor to the same vehicle pointer.
+function Read-StageDistance([UInt64]$vehicle) {
+    $track = Read-Ptr ([IntPtr]($imageBase.ToInt64() + 0x1588800))
+    if ($track -eq 0) { return $null }
+    $begin = Read-Ptr ([IntPtr]($track + 656))
+    $end = Read-Ptr ([IntPtr]($track + 664))
+    if ($begin -eq 0 -or $end -lt $begin -or ($end - $begin) % 8 -ne 0 -or $end - $begin -gt 4096) {
+        return $null
+    }
+    $distance = $null
+    for ($address = $begin; $address -lt $end; $address += 8) {
+        $entry = Read-Ptr ([IntPtr]$address)
+        if ($entry -eq 0) { continue }
+        $owner = Read-Ptr ([IntPtr]($entry + 288))
+        if ($owner -eq 0 -or (Read-Ptr ([IntPtr]($owner + 48))) -ne $vehicle) { continue }
+        $reference = Read-Ptr ([IntPtr]($entry + 24))
+        if ($reference -eq 0) { continue }
+        $current = Read-Bytes ([IntPtr]($entry + 124)) 12
+        $origin = Read-Bytes ([IntPtr]($reference + 128)) 12
+        $length = [BitConverter]::ToSingle($current, 0)
+        $position = [BitConverter]::ToSingle($current, 8)
+        $start = [BitConverter]::ToSingle($origin, 8)
+        if ([single]::IsNaN($length) -or [single]::IsInfinity($length) -or $length -le 0 -or
+            [single]::IsNaN($position) -or [single]::IsInfinity($position) -or
+            [single]::IsNaN($start) -or [single]::IsInfinity($start) -or
+            $length -ne [BitConverter]::ToSingle($origin, 0) -or
+            $current[4] -ne $origin[4] -or $current[5] -ne $origin[5] -or $current[6] -ne $origin[6]) {
+            continue
+        }
+        $delta = [single]($position - $start)
+        if ($current[5] -eq 0) { $delta = -$delta }
+        if ($current[4] -eq 0) {
+            $distance = [Math]::Max([Math]::Min($delta, $length), -$length)
+        } else {
+            $distance = $delta % $length
+            if ($distance -lt 0) { $distance += $length }
+            if ($distance -eq 0 -and $delta -gt 0) { $distance = $length }
+        }
+    }
+    if ((Read-Ptr ([IntPtr]($imageBase.ToInt64() + 0x1588800))) -ne $track) { return $null }
+    return $distance
 }
 
 # --- Listen for UDP ground truth ---
@@ -103,6 +154,7 @@ $writer.AutoFlush = $true
 
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $physics = [UInt64]0
+$vehicle = [UInt64]0
 $samples = 0
 $lastPhysicsCheck = 0
 $idleMaxSeen = @()
@@ -119,8 +171,13 @@ try {
         # Refresh physics pointer periodically (changes on stage reload).
         if ($physics -eq 0 -or ($sw.Elapsed.TotalMilliseconds - $lastPhysicsCheck) -gt 2000) {
             $lastPhysicsCheck = $sw.Elapsed.TotalMilliseconds
-            $found = Find-Physics
-            if ($found) { $physics = $found }
+            $physics = 0
+            try {
+                $vehicle = Find-Vehicle
+                if ($vehicle) { $physics = Read-Ptr ([IntPtr]($vehicle + 8)) }
+            } catch {
+                continue
+            }
         }
         if ($physics -eq 0) { continue }
 
@@ -173,6 +230,16 @@ try {
                 brakeTempFrontRight= [BitConverter]::ToSingle($packet, 54 * 4)
             }
             mem = [Convert]::ToBase64String($dump)
+        }
+        if ($CompareStageDistance) {
+            $row.udp['stageTime'] = $f[1]
+            $row.udp['trackLength'] = $f[61]
+            $row['stageDistanceMemory'] = $null
+            try {
+                $row['stageDistanceMemory'] = Read-StageDistance $vehicle
+            } catch {
+                # A disappearing stage can invalidate the descriptor mid-sample.
+            }
         }
 
         $writer.WriteLine(($row | ConvertTo-Json -Compress -Depth 5))

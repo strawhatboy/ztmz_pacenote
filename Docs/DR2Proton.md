@@ -1,10 +1,8 @@
 # DiRT Rally 2.0 on Linux / Proton
 
-The native Avalonia provider receives DR2's legacy UDP telemetry and plays its
-existing stored pacenotes. A read-only Windows helper inside the running game's
-Proton session supplies the extra data used on Windows: native start lights,
-retirement/terminal-damage state, handbrake, shift RPM, car identity, damage and
-turbo data. DR2 does not require DLL injection or a connect-bridge action.
+The native Avalonia app reads DR2 telemetry through a Windows helper running inside
+the game's Proton session. The helper supplies stage and car identity, timing,
+pace-note distance, controls, wheel motion, damage and turbo pressure.
 
 ## Build and use
 
@@ -13,15 +11,9 @@ turbo data. DR2 does not require DLL injection or a connect-bridge action.
 ./artifacts/avalonia-linux/com.ztmz.PacenoteTool
 ```
 
-Select DiRT Rally 2.0, install/select a co-driver voice, and use the existing
-telemetry setup/fix action with DR2 closed. The setup checker locates
-`Documents/My Games/DiRT Rally 2.0/hardwaresettings` inside Steam app 690790's
-Proton prefix. It configures enabled UDP with `extradata="3"`; the default ZTMZ
-port is 30000. Restart the game after changing its configuration. Existing
-co-driver and stage-package requirements are the same as on Windows.
-
-Launch the game through Steam as the same normal user as ZTMZ. The supplemental
-reader starts automatically when the DR2 reader needs it. It discovers that
+Select DiRT Rally 2.0 and a co-driver voice. Launch the game through Steam as
+the same user as ZTMZ. Polling starts automatically at the configured memory
+refresh rate. The helper discovers that
 launch's actual Proton runner and prefix, even if other games use different
 Proton versions. WRC and DR2 share the process discovery/container launcher in
 `ZTMZ.PacenoteTool.Base`; their telemetry protocols and readers stay independent.
@@ -29,15 +21,16 @@ Proton versions. WRC and DR2 share the process discovery/container launcher in
 ## Data integrity and lifecycle
 
 The helper reuses `Dr2VehicleMemoryReader` and its verified executable SHA-256
-check. Unsupported builds retain UDP and stored-pacenote support, with optional
-memory channels unavailable. No writes are made to game memory.
+check. Unknown builds leave telemetry unavailable. The helper reads game memory through a read-only handle.
 
 A random token authenticates the local TCP connection. Frames have bounded
 length and a checked game identity/version. The host requests snapshots at
-roughly 20 Hz, using the current UDP engine limits to identify the vehicle.
-Vehicle responses are only consumed with the same UDP engine fingerprint.
-Supplemental frames expire after 250 ms and are cleared on disconnect. Native
-start lights and result state can still be read when DR2 temporarily stops UDP.
+the configured memory refresh rate (20 Hz by default on Linux), using the
+current race record to request stage and car identity independently of UDP.
+Each vehicle snapshot is matched to the local physics object in its race frame.
+Frames expire after the greater of 250 ms and two polling
+intervals and are cleared on disconnect. The local race record, lights, pause
+flag and stage clocks determine race status independently of UDP delivery.
 
 The helper exits when the native host disconnects or the game exits. If it does
 not stop within three seconds, the host terminates only its own helper process.

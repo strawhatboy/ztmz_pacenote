@@ -67,11 +67,6 @@ public sealed class UpdateConfigurationMigrationService
         return new Dictionary<Version, Action<ZTMZPacenoteTool>>
         {
             [new Version("2.99.99.51")] = _ => MispackagedAcrProfileMigration.Remove(_paths.GetPath("")),
-            [new Version("2.99.99.20")] = tool =>
-            {
-                SetUdpPort(tool, "Dirt Rally 1.0", 30000);
-                SetUdpPort(tool, "Dirt Rally 2.0", 30000);
-            },
             [new Version("2.99.99.21")] = _ =>
             {
                 Config.Instance.CollisionSpeedChangeThreshold_Slight = 160f;

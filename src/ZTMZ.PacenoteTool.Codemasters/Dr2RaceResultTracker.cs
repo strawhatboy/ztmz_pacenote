@@ -27,16 +27,17 @@ public sealed class Dr2RaceResultTracker
         if (HasAbnormalResult || !observedRacing) return null;
         var result = current.State switch
         {
+            Dr2RaceState.Finished => GameStateRaceEnd.Normal,
             Dr2RaceState.TerminalDamage => (GameStateRaceEnd?)GameStateRaceEnd.Crashed,
             Dr2RaceState.Retired => GameStateRaceEnd.Retired,
             Dr2RaceState.Disqualified => GameStateRaceEnd.Disqualified,
             Dr2RaceState.TimedOut => GameStateRaceEnd.TimeOut,
             _ => null
         };
-        // None, finished and other unhandled states cannot leave an old racing
+        // None and other unhandled states cannot leave an old racing
         // observation armed for a later menu/result screen.
         observedRacing = false;
-        if (result.HasValue) HasAbnormalResult = true;
+        if (result.HasValue) HasAbnormalResult = result != GameStateRaceEnd.Normal;
         return result;
     }
 

@@ -35,7 +35,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
 
         public IGamePacenoteReader GamePacenoteReader { get; } = new BasePacenoteReader();
 
-        public IGameDataReader GameDataReader { get; } = new DirtGameDataReader();
+        public IGameDataReader GameDataReader { get; }
 
         public string ImageUri { get; } = "pack://application:,,,/ZTMZ.PacenoteTool.Codemasters;component/dirtrally2.jpg";
         
@@ -44,18 +44,19 @@ namespace ZTMZ.PacenoteTool.Codemasters
         internal static int DefaultMemoryRate => OperatingSystem.IsLinux() ? 20 : 60;
         public bool IsRunning { get; set; }
         public bool IsInitialized { get; set; }
+        public bool IsObsoleteConfiguration(string name) => name == UdpGameConfig.Name;
         public int Order => 2000;
 
-        public IGamePrerequisiteChecker GamePrerequisiteChecker { get; } = new DirtGamePrerequisiteChecker();
+        public IGamePrerequisiteChecker GamePrerequisiteChecker { get; } = new DirtMemoryPrerequisites();
 
         public Dictionary<string, IGameConfig> DefaultGameConfigurations { get; } = new Dictionary<string, IGameConfig>() 
         {
-            { MemoryGameConfig.Name, new MemoryGameConfig { RefreshRate = DefaultMemoryRate } },
-            { UdpGameConfig.Name, new UdpGameConfig() { IPAddress = System.Net.IPAddress.Loopback.ToString(), Port = 30000 } }
+            { MemoryGameConfig.Name, new MemoryGameConfig { RefreshRate = DefaultMemoryRate } }
         };
 
         public DirtRally2()
         {
+            GameDataReader = new Dr2GameDataReader();
             this.Description = I18NLoader.Instance["game.dr2.description"];
             this.GameConfigurations = DefaultGameConfigurations;
         }

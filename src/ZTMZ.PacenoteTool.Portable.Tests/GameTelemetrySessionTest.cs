@@ -46,12 +46,12 @@ public sealed class GameTelemetrySessionTest
     [Fact]
     public void ActivatingRealCodemastersReaderBindsAndReleasesUdpPort()
     {
-        var game = new DirtRally();
+        var game = new WRC();
         var configuration = Assert.IsType<UdpGameConfig>(
             game.GameConfigurations[UdpGameConfig.Name]);
         configuration.IPAddress = "127.0.0.1";
         configuration.Port = GetAvailableUdpPort();
-        var reader = Assert.IsType<DirtGameDataReader>(game.GameDataReader);
+        var reader = Assert.IsType<WRCGameDataReader>(game.GameDataReader);
         using var session = new GameTelemetrySession();
 
         Assert.True(session.Activate(game));

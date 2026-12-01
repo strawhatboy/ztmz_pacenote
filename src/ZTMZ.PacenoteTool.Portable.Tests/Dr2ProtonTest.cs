@@ -26,10 +26,14 @@ public class Dr2ProtonTest
     {
         var frame = new Dr2ProtonFrame("snapshot")
         {
-            Verified = true, Idle = 100, Maximum = 800, Lights = new(0x10000, 3),
-            Race = new(0x20000, Dr2RaceState.TerminalDamage),
-            Vehicle = new(0.75f, 6500, "a2q")
-            { PhysicsAddress = 0x30000, Damage = CarDamageSnapshot.Unavailable("DR2") }
+            Verified = true, Lights = new(0x10000, 3),
+            Identity = new(6681.61f, "usa_rally_01_route_5", "fr5"),
+            Race = new(0x20000, Dr2RaceState.Racing)
+            {
+                Progress = new(15, 70, 0, 0, 0) { Motion = new() { G_lat = .25f, BrakeTempFrontLeft = 150 } },
+                Vehicle = new(0.75f, 6500, "a2q")
+                    { PhysicsAddress = 0x30000, Damage = CarDamageSnapshot.Unavailable("DR2") }
+            }
         };
         using var stream = new MemoryStream();
         await Dr2ProtonProtocol.WriteAsync(stream, frame, default);
@@ -37,29 +41,48 @@ public class Dr2ProtonTest
         var received = await Dr2ProtonProtocol.ReadAsync(stream, default);
         Assert.True(received.Verified);
         Assert.Equal(frame.Lights, received.Lights);
-        Assert.Equal(frame.Race, received.Race);
-        Assert.Equal(0.75f, received.Vehicle!.Value.HandBrake);
-        Assert.Equal("DR2", received.Vehicle.Value.Damage!.Source);
-        Assert.Equal(0x30000UL, received.Vehicle.Value.PhysicsAddress);
+        Assert.Equal(.25f, received.Race!.Value.Progress!.Value.Motion.G_lat);
+        Assert.Equal(150, received.Race.Value.Progress.Value.Motion.BrakeTempFrontLeft);
+        Assert.Equal(frame.Identity, received.Identity);
+        Assert.Equal(0.75f, received.Race!.Value.Vehicle!.Value.HandBrake);
+        Assert.Equal("DR2", received.Race!.Value.Vehicle.Value.Damage!.Source);
+        Assert.Equal(0x30000UL, received.Race!.Value.Vehicle.Value.PhysicsAddress);
     }
 
     [Fact]
-    public void ExpiredDisconnectedOrDifferentVehicleDataIsUnavailable()
+    public void ExpiredOrDisconnectedFrameIsUnavailable()
     {
         long now = 100;
         var cache = new Dr2ProtonSnapshotCache(() => now);
         var frame = new Dr2ProtonFrame("snapshot")
-        { Idle = 100, Maximum = 800, Lights = new(0x10000, 3), Vehicle = new(1, 6500, "a2q") };
+        { Lights = new(0x10000, 3), Race = new(0x20000, Dr2RaceState.Racing) };
         cache.Update(frame);
-        Assert.NotNull(cache.Vehicle(100, 800));
-        Assert.Null(cache.Vehicle(101, 800));
-        Assert.Null(cache.Vehicle(100, 900));
+        Assert.NotNull(cache.Current?.Race);
         now += 250;
         Assert.Null(cache.Current);
-        Assert.Null(cache.Vehicle(100, 800));
         cache.Update(frame);
         cache.Update(null);
         Assert.Null(cache.Current);
+    }
+
+    [Fact]
+    public async Task Dr1FramePreservesNativeTelemetryAndCannotBeAcceptedByTheDr2Host()
+    {
+        var data = new DirtRawData { LapDistance = 1234.5f, RPM = 4000, BrakeTempRearRight = 52 };
+        var frame = new Dr2ProtonFrame("snapshot")
+        {
+            GameId = "dr1",
+            Dr1 = new(new(12, 13, Dr2RaceState.Racing, false, 6, data), new("Stage", "Car", "Class"), true)
+        };
+        using var stream = new MemoryStream();
+        await Dr2ProtonProtocol.WriteAsync(stream, frame, default);
+        stream.Position = 0;
+        await Assert.ThrowsAsync<InvalidDataException>(() => Dr2ProtonProtocol.ReadAsync(stream, default));
+        stream.Position = 0;
+        var received = (await Dr2ProtonProtocol.ReadAsync(stream, default, "dr1")).Dr1!;
+        Assert.Equal(1234.5f, received.Race.Timing.LapDistance);
+        Assert.Equal(52, received.Race.Timing.BrakeTempRearRight);
+        Assert.Equal("Stage", received.Identity.TrackName);
     }
 
     [Fact]

@@ -1,8 +1,9 @@
 # DiRT Rally 2.0 memory offsets
 
-Status: **partial UDP replacement.** The pacenote-critical fields are solved and
-verified; suspension and brake temperatures are **not** solved. See
-[Unsolved](#unsolved) before assuming completeness.
+Production DR2 telemetry uses the memory reader on Windows and through the Proton helper. Native wheel telemetry now has static
+and recorded-capture evidence. On a live 6.68 km stage, the game's own
+stage-distance calculation matched UDP in every on-stage sample. The production
+reader uses that calculation and the local race clock to drive pacenote playback.
 
 All offsets are relative to the `physics` pointer, reached from the local player
 vehicle wrapper:
@@ -41,31 +42,87 @@ speeds, which differ by `0.0077` km/h from float rounding in the ×3.6 conversio
 
 Implemented in `src/ZTMZ.PacenoteTool.Codemasters/Dr2DerivedTelemetry.cs`.
 
-### Which wheel is which is unproven
+The four standalone wheel-speed offsets in this initial table are provisional.
+Use the corner mapping and formulas from the native callbacks below.
 
-The four wheel-speed offsets are individually correct, but the mapping of
-offset → corner has **not** been established. The matcher cross-matched them
-(FL's best candidate was sometimes the offset also reported for RL). Treat the
-corner labels as provisional until confirmed with a single-wheel test, e.g.
-locking one wheel and observing which offset drops.
+## Native motion telemetry
 
-## Derived fields
+`sub_140529980` passes the `motion_platform` UDP configuration to
+`sub_140DA23A0`. Its UDP object uses `sub_140DB0A00` to register the 66
+descriptors for `extradata=3` in packet order. `sub_140DBBFF0` calls their
+getters through `sub_140DA7310`, writes four bytes per descriptor and calls
+`sendto`. These addresses use the analysis image base `0x140000000`.
 
-`lapDistance`, `completionRate`, `gLong` and `gLat` are **not stored** as plain
-floats — every scan failed to find them, which is consistent with the game
-deriving them. `Dr2DerivedTelemetry.Tracker` computes them instead:
+### Wheels
 
-- `lapDistance` — integrate position deltas (ignore steps > 50 m as teleports)
-- `completionRate` — `lapDistance / trackLength` (trackLength is UDP byte 244)
-- `gLong` — differentiate speed
-- `gLat` — speed × yaw rate
+`sub_1407317E0` returns the inline wheel state at
+`physics + 0x1480 + 0x420 * wheelIndex`. The UDP descriptors establish the
+order as rear left, rear right, front left, front right.
 
-These have **not** been validated against UDP yet.
+| Field | UDP float slots | Read from each wheel |
+|---|---|---|
+| Suspension travel | 17–20 | `float(+0x84) × 1000` in mm |
+| Suspension velocity | 21–24 | `float(+0x80) × 1000` in mm/s |
+| Wheel speed | 25–28 | `float(+0x104) × float(+0x68)` in m/s |
+| Brake temperature | 51–54 | `float(+0x13c) − 273.15f` in °C |
 
-## Unsolved
+Replaying 3,236 paired samples from `dr2-scan7.ndjson` matched 3,226 samples
+per corner for suspension travel (0.2 mm), suspension velocity (1 mm/s) and
+wheel speed (0.025 km/h). Brake temperature matched 3,233 samples per corner
+within 0.01 °C. The larger deviations cluster in the same frames across
+corners, consistent with the packet and memory read sampling different ticks.
+The wheel-speed formula also matched over 99% of samples in captures 3 and 4.
 
-Suspension (×4), suspension speed (×4) and brake temperature (×4) were **not
-found**. Four approaches failed:
+### Stage distance and timing
+
+The stage-export update `sub_140534770` builds the snapshot that the UDP
+getters receive. It reads the track manager also stored at
+`imageBase + 0x1588800`. The manager's range at `+0x290/+0x298` contains
+entry pointers. The exporter matches each entry's owner vehicle
+(`*(*(entry + 0x120) + 0x30)`) to its local vehicle. For a matching entry,
+`sub_140920B50` compares the track coordinate at `entry + 0x7c` with the
+origin at `*(entry + 0x18) + 0x80`. Each descriptor contains the length,
+orientation flags and a coordinate at offset 8. The game subtracts the
+coordinate values and applies sign and clamp or wrap from the flags. The
+result is copied to snapshot `+0x90` and becomes UDP byte 8.
+
+The same snapshot carries stage time at `+0x9c`, completion at `+0xa0`,
+last lap time at `+0xc0` and track length at `+0xc4`. The exporter resolves
+the active stage by looking up the unsigned ID at `trackManager + 0x280`
+in the map at `trackManager + 0x80` through `sub_14092D800` and
+`sub_14092B160`. It takes the stage's first segment with `sub_14092C780`
+and copies the float at segment `+0xc8` into the track-length slot. Lap
+time and last lap time come from virtual methods on the local
+`neRacing::VehicleRaceInformation` component at vtable offsets `+0x58`
+and `+0x168`, respectively, and pass
+through `sub_140929880` to convert the native time to seconds. Completion
+uses the component's `+0xa8` virtual method. Resolving those methods to
+stable in-memory inputs remains open. The older `Dr2DerivedTelemetry.Tracker`
+has no callers. Its `DistanceTravelled` accumulates movement in either direction and cannot
+serve as stage progress.
+
+`tools/Dr2OffsetScan/capture.ps1 -CompareStageDistance` logs the native
+coordinate calculation beside UDP. The probe checks the executable hash.
+Its ownership, sign, forward, reverse and wrapping cases passed on synthetic
+memory. On 2026-12-01 the probe recorded 16,370 samples during a WPF run on a
+6,681.61 m stage. All 16,369 packets with a positive track length matched the
+memory distance exactly, from −2.389 m at the start line through 6,683.429 m
+just past the finish. This included all 16,003 samples with a running stage
+clock. In the final packet UDP cleared the track length and distance to zero
+while memory still returned 6,684.062 m. A consumer needs a separate indication
+that the stage has ended before using that coordinate for pacenotes. A live
+restart remains untested.
+
+The motion reader projects the acceleration vector at vehicle `+0xc930`
+onto the physics right and forward axes at `+0x2f0` and `+0x310` and scales
+by 0.10193679, matching the two native G-force getters. The gear-ratio count
+at physics `+0x4d8` includes reverse. The clutch getter reads `+0x39c`.
+The current race information also supplies sector splits, lap count and position.
+
+## Earlier suspension and brake-temperature searches
+
+The following scans did not identify the field layout before the UDP
+descriptors were traced:
 
 1. Float scan over the first 12 KB of `physics`
 2. Float scan over 64 KB
@@ -95,9 +152,9 @@ and read where each float comes from. `sub_1403CECA0` is only the config parser
 (it reads the `extradata` string and `127.0.0.1`), not the sender. Tracing the
 sender gives ground truth for every field at once instead of guessing offsets.
 
-#### The packet builder was found, and it does not help
+#### A different UDP sender was ruled out
 
-`sub_140CA1E60` is the telemetry sender, reached through the socket wrapper
+`sub_140CA1E60` is a UDP sender reached through the socket wrapper
 `sub_140CA20D0` (which calls `sendto`):
 
 ```c
@@ -110,11 +167,9 @@ if (v7) {
 }
 ```
 
-It is a **generic descriptor-driven serializer**, not a per-field writer. The
-extra-data block is copied wholesale from `a2 + 1280`; the 66 floats are pushed
-by *channel name* through the `da_telemetry_*` registry elsewhere. There is no
-function containing 66 `buf[i] = ...` assignments to read, so this route does not
-yield field offsets. `sub_140DAD7A0` is only the socket teardown/send wrapper.
+This function copies a prepared payload and adds a two-byte header. The
+configured motion exporter sends the 264-byte payload directly through the
+separate `sub_140DBBFF0` callback described above.
 
 #### The vehicle object was also scanned
 

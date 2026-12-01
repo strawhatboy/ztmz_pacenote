@@ -1,35 +1,46 @@
 # DiRT Rally 2.0 telemetry
 
-## UDP and vehicle identity
+## Stage and car identification
 
-Extra-data 3 packets contain 66 floats (264 bytes). Truncated packets are ignored.
-DR2 exports engine speeds in radians/second; public GameData uses RPM, converted
-with `60 / (2 * PI)`. The legacy raw-data RPM fingerprint remains unchanged for
-compatibility with existing car lookup tables.
+The Windows reader and Proton relay read the scene loader's current location
+and route strings at image RVAs `0x168cb80` and `0x168cbc0`. The game's getters
+are `0x47e0f0` and `0x47e100`. For example, `usa_rally_01` and `route_5`
+select the existing Fury Lake Depart pacenote file. This also identifies a
+route when joining mid-stage. The local player's car code identifies the car.
+Route selection retries while the game loads and resets on restart.
 
-On supported Windows builds, a read-only process reader supplements UDP with
-handbrake, the vehicle's actual shift warning threshold, and its three-character
-car code. This does not inject a DLL or run work on the game's rendering thread.
-The executable SHA-256 gate is:
+On Fury Lake Depart, the production reader identified the Ford Fiesta R5 and
+its R5 class while receiving zero UDP packets. Run `Dr2Probe --identity` during
+a stage to repeat this check using the desktop telemetry reader. Pacenote playback
+uses the native track-coordinate distance, stage clock and vehicle speed.
+The same memory poll supplies vehicle and wheel motion, G-forces, brake
+temperatures, controls, gear, engine and shift RPM, damage and turbo pressure.
+The collision and car-reset detectors compare consecutive racing frames.
+The app opens no DR2 UDP port and does not configure the game's motion exporter.
+The Proton helper transports the same snapshot over its private local TCP connection.
+
+## Vehicle data
+
+Public RPM uses the conversion from radians/second, `60 / (2 * PI)`.
+The supported executable SHA-256 is
 
 `C119F509FC315D8168AA7AAA5D0A1EE8E3570C7220BD6CBB2D337D6725D73442`
 
 Vehicle wrappers are found through RVA `0x201b7b0`, count `0x201b930`.
 The reader requires a unique mode-0 player wrapper, validates its vtable and
-checks decoded idle/max RPM against UDP before accepting supplemental values.
+checks the physics pointer again before accepting the vehicle sample.
 Physics-relative fields are handbrake `0x390`, car code `0x4d0`, idle/max engine
 limits `0x6d0`/`0x6d4`, and encoded shift warning speed `0x804`.
 Pointers are re-read rather than retained across stage reloads.
 
-Unknown executable builds and non-Windows hosts retain UDP and existing car
-fingerprint fallback. They must not claim valid handbrake data. The car-code
+Unknown executable builds leave telemetry unavailable. The car-code
 catalog distinguishes vehicles that share RPM fingerprints. Catalog reference:
 [RallyGamer DR2 car list](https://www.rallygamer.com/downloads/dirtrally2/tools/dirt_rally_2.0_car_list.pdf),
 cross-checked against installed car archive names.
 
 ## Turbo pressure (2026-10-17)
 
-The verified Windows memory reader now supplies `GameData.Turbo` alongside UDP.
+The verified Windows memory reader supplies `GameData.Turbo` with the native vehicle sample.
 The in-game HUD getter at RVA `0x7313f0` reads physics `+0x2538`. Its update at
 `0x74e750` smooths physics `+0x1388` minus `1.0` into that field. Publish this
 displayed gauge pressure in bar directly; do not subtract atmosphere again or
@@ -45,7 +56,7 @@ are omitted. Valid negative gauge pressure and zero remain visible.
 
 Read failures or partial reads omit only turbo telemetry, preserving handbrake
 and shift RPM. Parameter and player-physics pointers are rechecked after sampling.
-The existing executable hash and unique player/UDP RPM checks still apply.
+The existing executable hash and unique player checks still apply.
 Unsupported builds and non-Windows readers leave turbo unavailable.
 
 A read-only Fiesta R5 capture observed a decoded pressure limit of 3.5 and HUD
@@ -55,7 +66,7 @@ reported -0.742 to +2.500 and returned to approximately -0.113 when paused at id
 The user confirmed the native gauge spans -1 to 4. A non-turbo car has unit-test
 coverage but has not been live driven for this change. Tests cover negative/zero/positive pressure,
 non-turbo cars, invalid values, reset sentinels, failed/partial reads and pointer
-replacement. `tools/Dr2Probe --turbo <idle-rad/s> <max-rad/s> [seconds] [log-path]`
+replacement. `tools/Dr2Probe --turbo [seconds] [log-path]`
 records the production memory reader without changing game UDP configuration.
 
 ## Native start sequence (2026-10-17)
@@ -79,15 +90,17 @@ are rejected. The native updater `0x4b3be0` advances this phase; `+0xa4` is a
 phase-change flag, **not** an active-countdown flag. We do not calculate the
 number from either the native elapsed timer or UDP time.
 
-A dedicated 50 ms poll reads start lights while a valid pre-start session is
-present. UDP still establishes stage telemetry and the pre-start session, but
-packet arrival, pauses, silence, clock jumps, and the duration of the handbrake
-wait do not drive countdown numbers. Native transitions are deduplicated;
+The race-state poll runs at the configured memory refresh rate. The local racing
+record and waiting lights establish the grid. Phases 1–5 announce the countdown
+and phase 6 signals Go. A positive native stage clock also supports attaching
+mid-stage when lights are unavailable. The pause screen sets its service flag
+through `0x4d3f50` and clears it on resume. The same memory poll supplies driving telemetry.
+Native transitions are deduplicated;
 failed reads do not reset the last announced number, and missed numbers are
 not replayed. A native waiting phase or a new stage resets the sequence.
 Attaching during a countdown can announce the current native number only.
-Unknown executable builds and non-Windows hosts skip numbered countdown cues;
-there is no UDP timing fallback. Service ownership and phase are checked again
+Windows and the Proton relay use the same executable hash and memory layout.
+Unsupported builds report unknown race status. Service ownership and phase are checked again
 after sampling to reject replacement/reset during the read.
 
 The live capture held native phase 0 from 21:19:03.918 until 21:19:30.820,
@@ -174,7 +187,7 @@ The 264-byte UDP packet has no verified retirement field. Do not turn silence,
 zero speed, a damaged engine, or incomplete stage distance into retirement.
 The supplemental **Windows** reader now uses the game's local-player result
 record, under the same executable SHA-256 gate above. WPF and Windows Avalonia
-share it; Linux and unverified builds retain UDP without invented retirements.
+share it with the Linux Proton helper.
 
 Native evidence (all addresses are RVAs in that verified executable):
 
@@ -193,10 +206,7 @@ Native evidence (all addresses are RVAs in that verified executable):
   `0x280bc0` also compares the decoded value with 5 before selecting `retired`.
 
 The reader bounds pointers/counts, requires an unambiguous matching player/result,
-rejects unknown state values, and rechecks ownership during a snapshot. It reads
-at most five times/second with UDP, and through the existing one-second timer
-when UDP stops. A UDP end/reset packet also triggers a fresh state read so a stale
-LastLapTime cannot override an already reported native retirement.
+rejects unknown state values, and rechecks ownership during a snapshot. It polls at the configured memory refresh rate.
 
 Only a terminal state **after observed Racing and a started stage in the same
 record** emits a result. Native Retired/TerminalDamage/Disqualified/TimedOut map
@@ -205,8 +215,9 @@ voice. No finish time is fabricated and no completed replay is saved. Repeated
 results are latched; delayed UDP racing packets cannot revive the ended attempt.
 Restart/grid/menu transitions clear the old racing observation. Attaching to an
 old result screen, changing player records, or losing memory reads does not
-fabricate a new result. Other native statuses remain unhandled, and normal
-finish timing keeps its existing UDP path.
+fabricate a new result. Native Finished emits a normal finish. The optional
+official finish time comes from the local VehicleRaceInformation last-lap
+accessor. An unavailable time still allows a finish event and end-of-stage cue.
 
 Live validation: during the user's 2026-10-13 test, the same player result record
 reported **Racing at 18:35:00.054** and **Retired at 18:36:12.235 (+08:00)**,

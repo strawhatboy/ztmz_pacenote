@@ -27,7 +27,7 @@ public sealed class Dr2VehicleMemoryTest
     [Fact]
     public void ReadsNativeHandbrakeAndShiftWarning()
     {
-        var result = Dr2VehicleMemory.Read(Read, Image, 188.49556f, 774.9262f);
+        var result = Dr2VehicleMemory.Read(Read, Image);
         Assert.NotNull(result);
         Assert.Equal(0.75f, result.Value.HandBrake);
         Assert.Equal("fr5", result.Value.CarCode);
@@ -40,14 +40,14 @@ public sealed class Dr2VehicleMemoryTest
     public void NeverReadsGhostOrOtherVehicleModes(int mode)
     {
         Put(Vehicle + 0xd48, BitConverter.GetBytes(mode));
-        Assert.Null(Dr2VehicleMemory.Read(Read, Image, 188.49556f, 774.9262f));
+        Assert.Null(Dr2VehicleMemory.Read(Read, Image));
     }
 
     [Fact]
-    public void RejectsVehicleThatDoesNotMatchUdp()
+    public void RejectsInvalidNativeEngineRange()
     {
-        Assert.Null(Dr2VehicleMemory.Read(Read, Image, 180f, 774.9262f));
-        Assert.Null(Dr2VehicleMemory.Read(Read, Image, 188.49556f, 800f));
+        Encoded(Physics + 0x6d4, 100f, 0x6fa85a41);
+        Assert.Null(Dr2VehicleMemory.Read(Read, Image));
     }
 
     [Theory]
@@ -57,10 +57,46 @@ public sealed class Dr2VehicleMemoryTest
     public void RejectsInvalidHandbrake(float value)
     {
         Put(Physics + 0x390, BitConverter.GetBytes(value));
-        Assert.Null(Dr2VehicleMemory.Read(Read, Image, 188.49556f, 774.9262f));
+        Assert.Null(Dr2VehicleMemory.Read(Read, Image));
     }
 
     private const ulong Parameters = 0x400000000;
+
+    [Fact]
+    public void MotionUsesNativeAxesAndKeepsEachWheelAtItsOwnCorner()
+    {
+        var physics = new byte[0x250c];
+        void Float(int offset, float value) => BitConverter.GetBytes(value).CopyTo(physics, offset);
+        Float(0x2f0, 1);
+        Float(0x310 + 8, -1);
+        Float(0x39c, .75f);
+        BitConverter.GetBytes(10).CopyTo(physics, 0x1448);
+        BitConverter.GetBytes(7UL).CopyTo(physics, 0x4d8);
+        for (var index = 0; index < 4; index++)
+        {
+            var wheel = 0x1480 + 0x420 * index;
+            Float(wheel + 0x104, 10 + index);
+            Float(wheel + 0x68, .5f);
+            Float(wheel + 0x13c, 273.15f + 20 * index);
+            Float(wheel + 0x84, .001f * index);
+            Float(wheel + 0x80, -.002f * index);
+        }
+        var acceleration = new byte[12];
+        BitConverter.GetBytes(9.81f).CopyTo(acceleration, 0);
+        BitConverter.GetBytes(19.62f).CopyTo(acceleration, 8);
+        var motion = Dr2MotionMemory.Read(physics, acceleration);
+        var dashboard = DirtTelemetry.Convert(motion, Dr2VehicleMemory.AngularVelocityToRPM / 10, .9f);
+        Assert.Equal(1f, dashboard.G_lat, 3);
+        Assert.Equal(-2f, dashboard.G_long, 3);
+        Assert.Equal(-1, dashboard.Gear);
+        Assert.Equal(6, dashboard.MaxGears);
+        Assert.Equal(.75f, dashboard.Clutch);
+        Assert.Equal(18f, dashboard.SpeedRearLeft, 2);
+        Assert.Equal(23.4f, dashboard.SpeedFrontRight, 2);
+        Assert.Equal(2f, dashboard.SuspensionFrontLeft, 2);
+        Assert.Equal(-2f, dashboard.SuspensionSpeedRearRight, 2);
+        Assert.Equal(60f, dashboard.BrakeTempFrontRight, 2);
+    }
 
     private void Turbo(float maximum, float pressure)
     {
@@ -77,7 +113,7 @@ public sealed class Dr2VehicleMemoryTest
     {
         Turbo(3.5f, pressure);
         var before = DateTimeOffset.UtcNow;
-        var result = Dr2VehicleMemory.Read(Read, Image, 188.49556f, 774.9262f);
+        var result = Dr2VehicleMemory.Read(Read, Image);
         var turbo = Assert.IsType<TurboTelemetrySnapshot>(result!.Value.Turbo);
         Assert.Equal(pressure, turbo.PressureBar);
         Assert.Equal(TurboPressureReference.Gauge, turbo.PressureReference);
@@ -98,7 +134,7 @@ public sealed class Dr2VehicleMemoryTest
     public void InvalidOrUnavailableTurboPreservesOtherVehicleData(float maximum, float pressure)
     {
         Turbo(maximum, pressure);
-        var result = Dr2VehicleMemory.Read(Read, Image, 188.49556f, 774.9262f);
+        var result = Dr2VehicleMemory.Read(Read, Image);
         Assert.NotNull(result);
         Assert.Null(result.Value.Turbo);
         Assert.Equal(.75f, result.Value.HandBrake);
@@ -112,7 +148,7 @@ public sealed class Dr2VehicleMemoryTest
         Turbo(3.5f, 2.5f);
         byte[] ReadFailing(ulong address, int count) => address == Physics + 0x2538
             ? partial ? new byte[3] : throw new IOException("read failure") : Read(address, count);
-        var result = Dr2VehicleMemory.Read(ReadFailing, Image, 188.49556f, 774.9262f);
+        var result = Dr2VehicleMemory.Read(ReadFailing, Image);
         Assert.NotNull(result);
         Assert.Null(result.Value.Turbo);
         Assert.Equal(.75f, result.Value.HandBrake);
@@ -122,9 +158,9 @@ public sealed class Dr2VehicleMemoryTest
     public void DoesNotRetainTurboWhenCarLosesAvailability()
     {
         Turbo(3.5f, 2.5f);
-        Assert.NotNull(Dr2VehicleMemory.Read(Read, Image, 188.49556f, 774.9262f)!.Value.Turbo);
+        Assert.NotNull(Dr2VehicleMemory.Read(Read, Image)!.Value.Turbo);
         Turbo(0, 2.5f);
-        Assert.Null(Dr2VehicleMemory.Read(Read, Image, 188.49556f, 774.9262f)!.Value.Turbo);
+        Assert.Null(Dr2VehicleMemory.Read(Read, Image)!.Value.Turbo);
     }
 
     [Fact]
@@ -134,7 +170,7 @@ public sealed class Dr2VehicleMemoryTest
         var reads = 0;
         byte[] Replacing(ulong address, int count) => address == Physics + 0x1378 && ++reads == 2
             ? BitConverter.GetBytes(Parameters + 0x1000) : Read(address, count);
-        Assert.Null(Dr2VehicleMemory.Read(Replacing, Image, 188.49556f, 774.9262f)!.Value.Turbo);
+        Assert.Null(Dr2VehicleMemory.Read(Replacing, Image)!.Value.Turbo);
     }
 
     [Fact]
@@ -147,7 +183,7 @@ public sealed class Dr2VehicleMemoryTest
             if (address == Physics + 0x2538) Put(Vehicle + 8, BitConverter.GetBytes(Physics + 0x10000));
             return bytes;
         }
-        Assert.Null(Dr2VehicleMemory.Read(Replacing, Image, 188.49556f, 774.9262f));
+        Assert.Null(Dr2VehicleMemory.Read(Replacing, Image));
     }
 
     private void Encoded(ulong address, float value, uint multiplier)

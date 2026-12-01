@@ -10,16 +10,16 @@ namespace ZTMZ.PacenoteTool.Codemasters;
 
 internal sealed record Dr2ProtonFrame(string Kind)
 {
-    public int Version { get; init; } = 1;
+    public int Version { get; init; } = 2;
     public string GameId { get; init; } = "dr2";
     public string? Token { get; init; }
     public string? Error { get; init; }
     public bool Verified { get; init; }
-    public float Idle { get; init; }
-    public float Maximum { get; init; }
     public Dr2StartLightsSnapshot? Lights { get; init; }
+    public Dr1Frame? Dr1 { get; init; }
     public Dr2RaceStateSnapshot? Race { get; init; }
-    public Dr2VehicleTelemetry? Vehicle { get; init; }
+    public ulong IdentityRecord { get; init; }
+    public Dr2StageIdentity? Identity { get; init; }
 }
 
 internal static class Dr2ProtonProtocol
@@ -32,16 +32,16 @@ internal static class Dr2ProtonProtocol
     public static Task WriteAsync(Stream stream, Dr2ProtonFrame message, CancellationToken token) =>
         ProtonJsonFraming.WriteAsync(stream, message, MaximumPayload, Dr2ProtonJson.Default.Dr2ProtonFrame, token);
 
-    public static async Task<Dr2ProtonFrame> ReadAsync(Stream stream, CancellationToken token)
+    public static Task<Dr2ProtonFrame> ReadAsync(Stream stream, CancellationToken token) => ReadAsync(stream, token, Game.Id);
+
+    public static async Task<Dr2ProtonFrame> ReadAsync(Stream stream, CancellationToken token, string gameId)
     {
         var result = await ProtonJsonFraming.ReadAsync<Dr2ProtonFrame>(stream, MaximumPayload, Dr2ProtonJson.Default.Dr2ProtonFrame, token).ConfigureAwait(false);
-        if (result.Version != 1 || result.GameId != "dr2") throw new InvalidDataException("Unexpected DR2 relay identity or version.");
+        if (result.Version != 2 || result.GameId != gameId) throw new InvalidDataException("Unexpected DiRT relay identity or version.");
         return result;
     }
 }
 
-// Receipt age bounds all supplemental data; vehicle data also belongs to the
-// UDP engine fingerprint that requested it. Missing/stale data stays unavailable.
 internal sealed class Dr2ProtonSnapshotCache(Func<long>? clock = null, int pollInterval = 50)
 {
     private readonly Func<long> now = clock ?? (() => Environment.TickCount64);
@@ -54,8 +54,6 @@ internal sealed class Dr2ProtonSnapshotCache(Func<long>? clock = null, int pollI
     {
         get { lock (gate) { var age = now() - received; return age >= 0 && age < maximumAge ? snapshot : null; } }
     }
-    public Dr2VehicleTelemetry? Vehicle(float idle, float maximum) => Current is { } frame &&
-        frame.Idle == idle && frame.Maximum == maximum ? frame.Vehicle : null;
 }
 
 [JsonSourceGenerationOptions(IncludeFields = true, MaxDepth = 24)]

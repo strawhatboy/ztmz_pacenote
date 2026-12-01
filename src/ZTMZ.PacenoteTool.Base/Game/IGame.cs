@@ -39,6 +39,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
         /// </summary>
         IGameDataReader GameDataReader { get; }
 
+        bool IsObsoleteConfiguration(string name) => false;
         IGamePrerequisiteChecker GamePrerequisiteChecker { get; }
 
         /// <summary>

@@ -99,45 +99,6 @@ public sealed class SteamGameDocumentsLocatorTest
     }
 
     [Fact]
-    public void DirtPrerequisiteChecker_TreatsInstalledGameWithoutSettingsAsRepairable()
-    {
-        var checker = new DirtGamePrerequisiteChecker(new InstalledGameDocumentsLocator());
-
-        var result = checker.CheckPrerequisites(new DirtRally());
-
-        Assert.Equal(PrerequisitesCheckResultCode.PORT_NOT_OPEN, result.Code);
-    }
-
-    [Fact]
-    public void DirtPrerequisiteChecker_UsesLocatedProtonDocuments()
-    {
-        using var directory = new TemporaryDirectory();
-        var documents = Path.Combine(directory.Path, "Proton Documents");
-        var settingsDirectory = Path.Combine(
-            documents,
-            "My Games",
-            "DiRT Rally 2.0",
-            "hardwaresettings");
-        Directory.CreateDirectory(settingsDirectory);
-        File.WriteAllText(
-            Path.Combine(settingsDirectory, "hardware_settings_config.xml"),
-            """
-            <hardware_settings_config>
-              <motion_platform>
-                <udp enabled="true" extradata="3" ip="127.0.0.1" port="30000" delay="1" />
-              </motion_platform>
-            </hardware_settings_config>
-            """);
-        var checker = new DirtGamePrerequisiteChecker(
-            new FixedGameDocumentsLocator(documents));
-
-        var result = checker.CheckPrerequisites(new DirtRally2());
-
-        Assert.True(result.IsOK);
-        Assert.Equal(PrerequisitesCheckResultCode.OK, result.Code);
-    }
-
-    [Fact]
     public void WrcPrerequisiteChecker_UsesLocatedProtonDocuments()
     {
         using var directory = new TemporaryDirectory();
@@ -270,14 +231,6 @@ public sealed class SteamGameDocumentsLocatorTest
         }
     }
 
-    private sealed class InstalledGameDocumentsLocator :
-        IGameDocumentsLocator,
-        ISteamGameInstallationLocator
-    {
-        public IReadOnlyList<string> FindDocumentsDirectories(uint steamAppId) => [];
-
-        public bool IsInstalled(uint steamAppId) => steamAppId == DirtRally.SteamAppId;
-    }
 
     private sealed class TemporaryDirectory : IDisposable
     {

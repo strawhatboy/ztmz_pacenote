@@ -10,7 +10,7 @@ public sealed class GameConfigUpgradeTest
     [Fact]
     public void GamesWithMemoryPollingUpgradeOldSettingsAndHonorTheSavedRate()
     {
-        IGame[] games = [new Codemasters.DirtRally2(), new KT.Wrc7(), new KT.Wrc9(), new KT.WrcGenerations()];
+        IGame[] games = [new Codemasters.DirtRally(), new Codemasters.DirtRally2(), new KT.Wrc7(), new KT.Wrc9(), new KT.WrcGenerations()];
         var directory = Directory.CreateTempSubdirectory();
         try
         {
@@ -18,7 +18,7 @@ public sealed class GameConfigUpgradeTest
             {
                 var path = Path.Combine(directory.FullName, game.Name + ".json");
                 var hybrid = game.GameConfigurations.ContainsKey(UdpGameConfig.Name);
-                File.WriteAllText(path, hybrid ? """{"udp":{"IPAddress":"0.0.0.0","Port":31234}}""" : "{}");
+                File.WriteAllText(path, hybrid || game is Codemasters.DirtRally or Codemasters.DirtRally2 ? """{"udp":{"IPAddress":"0.0.0.0","Port":31234}}""" : "{}");
                 game.GameConfigurations = Config.LoadGameConfigFromPath(game, path);
                 var memory = Assert.IsType<MemoryGameConfig>(game.GameConfigurations[MemoryGameConfig.Name]);
                 Assert.True(memory.RefreshRate > 0);
@@ -29,12 +29,17 @@ public sealed class GameConfigUpgradeTest
                     Assert.True(BuiltInGameSettingsProviders.GroupUdpFields(udp, game));
                 }
                 var json = JsonNode.Parse(File.ReadAllText(path))!;
+                if (game is Codemasters.DirtRally or Codemasters.DirtRally2)
+                {
+                    Assert.False(game.GameConfigurations.ContainsKey(UdpGameConfig.Name));
+                    Assert.Null(json["udp"]);
+                }
                 json["memory"]!["RefreshRate"] = 5;
                 File.WriteAllText(path, json.ToJsonString());
                 game.GameConfigurations = Config.LoadGameConfigFromPath(game, path);
                 Assert.Equal(200, MemoryGameConfig.PollIntervalMilliseconds(game, 20));
             }
-            var udpOnly = new Codemasters.DirtRally();
+            var udpOnly = new Codemasters.WRC();
             Assert.False(BuiltInGameSettingsProviders.GroupUdpFields(udpOnly.GameConfigurations[UdpGameConfig.Name], udpOnly));
         }
         finally { directory.Delete(true); }

@@ -2,6 +2,12 @@ using System;
 
 namespace ZTMZ.PacenoteTool.Base.Game
 {
+    public interface IGameStageMetadataSource
+    {
+        bool IsTrackPending { get; }
+        event Action StageMetadataChanged;
+    }
+
     public interface IGameDataReader
     {
         GameState GameState { set; get; }

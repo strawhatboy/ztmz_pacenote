@@ -6,63 +6,51 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public sealed class Dr2ReaderStateTest
 {
-    private sealed class Reader : DirtGameDataReader
+    private sealed class Reader : Dr2GameDataReader
     {
         public Dr2StartLightsSnapshot? Lights;
+        public Dr2StageIdentity? Identity;
+        protected override Dr2StageIdentity? ReadStageIdentity(ulong record) => Identity;
+        public Dr2RaceStateSnapshot? Race = new(0x20000, Dr2RaceState.Racing) { Paused = false };
+        protected override Dr2RaceStateSnapshot? ReadRaceState() => Race;
         public readonly List<GameStateChangeEvent> Changes = [];
-        private byte[]? previous;
         public Reader()
         {
-            _game = new DirtRally2();
             onGameStateChanged += Changes.Add;
         }
-        protected override Dr2StartLightsSnapshot? ReadDr2StartLights() => Lights;
+        protected override Dr2StartLightsSnapshot? ReadStartLights() => Lights;
         public void Poll(int? phase)
         {
             Lights = phase.HasValue ? new(0x10000, phase.Value) : null;
-            PollDr2Countdown();
-        }
-        public void Send(float time, float lap = 0, float distance = -2.3893f, float track = 6681.61f)
-        {
-            var packet = Packet(time, lap, distance, track);
-            onNewUdpMessage(previous!, packet);
-            previous = packet;
+            PollSession();
         }
         public int[] Numbers => Changes.Where(e => e.Parameters?.ContainsKey("number") == true)
             .Select(e => (int)e.Parameters["number"]).ToArray();
-        public void Silence() => UpdateStateForUdpSilence();
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AdvancingOnlineUdpBeforeHandbrakeDoesNotAnnounceNumbers(bool memoryAvailable)
+    public void WaitingOnGridDoesNotAnnounceNumbers(bool memoryAvailable)
     {
         var reader = new Reader();
-        reader.Silence();
         for (var i = 0; i < 900; i++)
         {
-            reader.Send(19.6f + i / 30f);
             reader.Poll(memoryAvailable ? 0 : null);
         }
         Assert.Empty(reader.Numbers);
-        Assert.Equal(GameState.RaceBegin, reader.GameState);
+        Assert.Equal(memoryAvailable ? GameState.RaceBegin : GameState.Unknown, reader.GameState);
     }
 
     [Fact]
-    public void NativeNumbersContinueWithoutUdpAndGoUsesActualLapStart()
+    public void NativeCountdownAndGoAreAnnouncedOnce()
     {
         var reader = new Reader();
-        reader.Send(46, 13.2f, 35);
-        reader.Send(46); // restart packet, before holding handbrake
         reader.Poll(0);
-        reader.Silence();
         Assert.Empty(reader.Numbers);
         Assert.Equal(GameState.RaceBegin, reader.GameState);
-        // No further packets during the native countdown. Polling is independent.
         reader.Poll(1);
         reader.Poll(2);
-        reader.Send(46); // identical packet: paused
         reader.Poll(2);
         reader.Poll(null);
         reader.Poll(2);
@@ -71,37 +59,17 @@ public sealed class Dr2ReaderStateTest
         reader.Poll(5);
         reader.Poll(6);
         Assert.Equal(new[] { 5, 4, 3, 2, 1 }, reader.Numbers);
-        reader.Send(139.47037f, .033332f);
-        reader.Send(139.50f, .066f, -2.3f);
         var go = Assert.Single(reader.Changes.Where(e => e.NewGameState == GameState.Racing));
         Assert.Equal(GameState.CountingDown, go.LastGameState);
-        reader.Poll(1); // stale start state after GO must not play
+        reader.Poll(6);
         Assert.Equal(5, reader.Numbers.Length);
-    }
-
-    [Fact]
-    public void UdpClockResetOrJumpCannotReplayOrAdvanceNativeNumbers()
-    {
-        var reader = new Reader();
-        reader.Send(20);
-        reader.Poll(1);
-        foreach (var clock in new[] { 100f, 0f, 30f, 999f })
-        {
-            reader.Send(clock);
-            reader.Poll(1);
-        }
-        Assert.Equal(new[] { 5 }, reader.Numbers);
-        reader.Poll(2);
-        Assert.Equal(new[] { 5, 4 }, reader.Numbers);
     }
 
     [Fact]
     public void AttachmentDuringCountdownOnlyAnnouncesTheCurrentNativeNumber()
     {
         var reader = new Reader();
-        reader.Send(23.85f);
         reader.Poll(3);
-        reader.Send(23.88f);
         reader.Poll(3);
         Assert.Equal(new[] { 3 }, reader.Numbers);
     }
@@ -110,38 +78,197 @@ public sealed class Dr2ReaderStateTest
     public void LeavingGridSuppressesStaleMemoryAndNewStageCanCountAgain()
     {
         var reader = new Reader();
-        reader.Send(90);
         reader.Poll(1);
-        reader.Send(0, track: 0);
+        reader.Race = new(0x20000, Dr2RaceState.None);
         reader.Poll(2);
-        reader.Send(20.830814f);
+        reader.Race = new(0x21000, Dr2RaceState.Racing);
         reader.Poll(0);
         reader.Poll(1);
         Assert.Equal(new[] { 5, 5 }, reader.Numbers);
+        reader.Race = null;
         reader.Uninitialize(new DirtRally2());
         reader.Poll(2);
         Assert.Equal(new[] { 5, 5 }, reader.Numbers);
     }
 
     [Fact]
-    public void EmptyOrTruncatedPacketsDoNotPublishDataOrArmCountdown()
+    public void MissingNativeRaceDoesNotPublishDataOrArmCountdown()
     {
-        var reader = new Reader();
+        var reader = new Reader { Race = null };
         var count = 0;
         reader.onNewGameData += (_, _) => count++;
-        reader.onNewUdpMessage(null!, new byte[12]);
         reader.Poll(1);
         Assert.Equal(0, count);
         Assert.Empty(reader.Numbers);
-        reader.onNewUdpMessage(null!, new byte[264]);
         Assert.Equal(GameState.Unknown, reader.GameState);
     }
 
-    private static byte[] Packet(float time, float lap, float distance, float track)
+    [Fact]
+    public void MemoryDrivesPauseResumeAndFinish()
     {
-        var bytes = new byte[264];
-        void Put(int offset, float value) => BitConverter.GetBytes(value).CopyTo(bytes, offset);
-        Put(0, time); Put(4, lap); Put(8, distance); Put(244, track);
-        return bytes;
+        var reader = new Reader();
+        reader.Poll(0);
+        reader.Poll(1);
+        reader.Poll(6);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        reader.Race = new(0x20000, Dr2RaceState.Racing) { Paused = true };
+        reader.Poll(6);
+        Assert.Equal(GameState.Paused, reader.GameState);
+        reader.Race = new(0x20000, Dr2RaceState.Racing) { Paused = false };
+        reader.Poll(6);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        reader.Race = new(0x20000, Dr2RaceState.Finished) { FinishSeconds = 223.96f };
+        reader.Poll(null); reader.Poll(null);
+        var end = Assert.Single(reader.Changes, e => e.NewGameState == GameState.RaceEnd);
+        Assert.Equal(223.96f, end.Parameters[GameStateRaceEndProperty.FINISH_TIME]);
+        Assert.Equal(GameStateRaceEnd.Normal, end.Parameters[GameStateRaceEndProperty.FINISH_STATE]);
     }
+
+    [Fact]
+    public void GridSubscribersSeeNativeStageAndCarBeforeAnyPacket()
+    {
+        var reader = new Reader { Identity = new(6681.609863f, "usa_rally_01_route_5", "fr5") };
+        string[]? atStart = null;
+        reader.onGameStateChanged += e =>
+        {
+            if (e.NewGameState == GameState.RaceBegin)
+                atStart = [reader.TrackName, reader.CarName, reader.CarClass];
+        };
+        reader.Poll(0);
+        Assert.Equal(new[] { "US_ New England_ Fury Lake Depart", "Ford Fiesta R5", "R5" }, atStart);
+    }
+
+    [Fact]
+    public void NativeIdentityArrivingAfterGoUpdatesSubscribersOnceAndClearsOnStageChange()
+    {
+        var reader = new Reader();
+        var changes = new List<string>();
+        reader.StageMetadataChanged += () => changes.Add(reader.TrackName);
+        reader.Poll(0);
+        reader.Poll(6);
+        Assert.True(reader.IsTrackPending);
+        reader.Identity = new(6681.61f, "usa_rally_01_route_5", "fr5");
+        reader.Poll(6);
+        reader.Poll(6);
+        Assert.Equal("US_ New England_ Fury Lake Depart", Assert.Single(changes));
+        Assert.False(reader.IsTrackPending);
+        reader.Race = new(0x21000, Dr2RaceState.Racing);
+        reader.Identity = null;
+        reader.Poll(0);
+        Assert.True(reader.IsTrackPending);
+        Assert.Equal("UnknownCar", reader.CarName);
+    }
+
+    [Theory]
+    [InlineData("wales_rally_02_route_4", "UK_ Powys_ Dyffryn Afon")]
+    [InlineData("wales_rally_02_route_3", "UK_ Powys_ Dyffryn Afon Reverse")]
+    [InlineData("france_rally_01_route_2", "MC_ Monte Carlo_ Gordolon – Courte montee")]
+    [InlineData("france_rally_01_route_5", "MC_ Monte Carlo_ Col de Turini – Descente")]
+    public void MidStageAttachUsesRouteIdWithoutLengthOrStartPosition(string id, string name)
+    {
+        var reader = new Reader { Identity = new(null, id, "fr5") };
+        reader.Poll(6);
+        Assert.Equal(name, reader.TrackName);
+    }
+
+    [Fact]
+    public void CarResetUsesConsecutiveRacingFramesAndIgnoresPauseAndLostFrames()
+    {
+        var reader = new Reader();
+        var resets = 0;
+        reader.onCarReset += () => resets++;
+        void Frame(float time, float distance, float speed, bool paused = false)
+        {
+            reader.Race = new(0x20000, Dr2RaceState.Racing)
+                { StageSeconds = time, Progress = new(distance, speed, 0, 0, 0), Paused = paused };
+            reader.Poll(6);
+        }
+        Frame(5, 200, 75);
+        Frame(6, 150, 0);
+        Assert.Equal(1, resets);
+        Frame(7, 250, 90, true);
+        Frame(8, 150, 0);
+        Frame(9, 250, 90);
+        reader.Race = null;
+        reader.Poll(null);
+        Frame(10, 150, 0);
+        Assert.Equal(1, resets);
+    }
+
+    public static IEnumerable<object[]> SupportedRoutes() =>
+        DRHelper.Instance.RouteNames_DR2.Select(route => new object[] { route.Key, route.Value });
+
+    [Theory]
+    [MemberData(nameof(SupportedRoutes))]
+    public void EverySupportedRouteDecodesAndPublishesAtMidStage(string key, string expected)
+    {
+        const ulong image = 0x140000000;
+        var separator = key.LastIndexOf("_route_", StringComparison.Ordinal);
+        var buffers = new byte[128];
+        System.Text.Encoding.ASCII.GetBytes(key[..separator]).CopyTo(buffers, 0);
+        System.Text.Encoding.ASCII.GetBytes(key[(separator + 1)..]).CopyTo(buffers, 64);
+        var id = Dr2StageIdentityMemory.ReadRouteId((address, count) =>
+        {
+            Assert.Equal(image + 0x168cb80, address);
+            Assert.Equal(buffers.Length, count);
+            return buffers;
+        }, image);
+        var reader = new Reader { Identity = new(null, id, "fr5") };
+        reader.Poll(6);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        Assert.Equal(expected.Replace(',', '_'), reader.TrackName);
+    }
+
+    [Fact]
+    public void NativeRouteCatalogCoversEveryPreviouslySupportedVenue()
+    {
+        var original = DRHelper.Instance.ItineraryMap_DR2.Values.SelectMany(stages => stages)
+            .Select(stage => stage.track_name).ToHashSet(StringComparer.Ordinal);
+        Assert.True(original.SetEquals(DRHelper.Instance.RouteNames_DR2.Values));
+    }
+
+    [Theory]
+    [InlineData(15, 10, 1, 0, 5)]
+    [InlineData(15, 10, 0, 0, -5)]
+    [InlineData(5, 95, 1, 1, 10)]
+    [InlineData(95, 5, 0, 1, 10)]
+    [InlineData(105, 0, 1, 0, 100)]
+    public void NativeStageDistanceUsesRouteDirectionAndWrap(float point, float start, byte direction, byte closed, float expected)
+    {
+        byte[] Coordinate(float value)
+        {
+            var data = new byte[12];
+            BitConverter.GetBytes(100f).CopyTo(data, 0);
+            data[4] = closed;
+            data[5] = direction;
+            BitConverter.GetBytes(value).CopyTo(data, 8);
+            return data;
+        }
+        Assert.Equal(expected, Dr2StageProgressMemory.CalculateDistance(Coordinate(point), Coordinate(start)));
+    }
+
+    [Fact]
+    public void NativePlaybackProgressAdvancesAndSkipsMissingSamples()
+    {
+        var reader = new Reader { Identity = new(6681.61f, "usa_rally_01_route_5", "fr5") };
+        var samples = new List<GameData>();
+        reader.onNewGameData += (_, sample) => samples.Add(sample);
+        void Advance(float distance, float seconds)
+        {
+            reader.Race = new(0x20000, Dr2RaceState.Racing)
+            { StageSeconds = seconds, Progress = new(distance, 90, 2, 3, 4), Paused = false };
+            reader.Poll(6);
+        }
+        Advance(100, 5);
+        Advance(220, 9);
+        reader.Race = new(0x20000, Dr2RaceState.Racing);
+        reader.Poll(6);
+        Assert.Equal(new float[] { 100, 220 }, samples.Select(s => s.LapDistance));
+        Advance(315, 12);
+        Assert.Equal(315, reader.CurrentGameData.LapDistance);
+        Assert.Equal(90, reader.CurrentGameData.Speed);
+        Assert.Equal(12, reader.CurrentGameData.LapTime);
+        Assert.Equal(6681.61f, reader.CurrentGameData.TrackLength);
+    }
+
 }

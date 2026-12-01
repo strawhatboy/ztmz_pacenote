@@ -1293,6 +1293,11 @@ namespace ZTMZ.PacenoteTool.Base
                 new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             foreach (var property in json.RootElement.EnumerateObject())
             {
+                if (game.IsObsoleteConfiguration(property.Name))
+                {
+                    repairedGameConfig = true;
+                    continue;
+                }
                 game.GameConfigurations.TryGetValue(property.Name, out var declaredConfig);
                 if (declaredConfig == null)
                     game.DefaultGameConfigurations.TryGetValue(property.Name, out declaredConfig);

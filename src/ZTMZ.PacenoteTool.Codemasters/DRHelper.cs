@@ -26,6 +26,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
     [JsonSerializable(typeof(Dictionary<string, List<ItineraryProperty>>), TypeInfoPropertyName = "Tracks")]
     [JsonSerializable(typeof(Dictionary<string, CarNameAndShiftRPMPercentage>), TypeInfoPropertyName = "Cars")]
     [JsonSerializable(typeof(Dictionary<string, string[]>), TypeInfoPropertyName = "CarCodes")]
+    [JsonSerializable(typeof(Dictionary<string, string>), TypeInfoPropertyName = "RouteNames")]
     internal partial class DirtLookupJsonContext : JsonSerializerContext { }
 
     public class DRHelper
@@ -40,6 +41,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
         public Dictionary<string, CarNameAndShiftRPMPercentage> CarMap_DR1 { set; get; } = new();
         public Dictionary<string, CarNameAndShiftRPMPercentage> CarMap_DR2 { set; get; } = new();
         public Dictionary<string, string[]> CarCodes_DR2 { get; }
+        public IReadOnlyDictionary<string, string> RouteNames_DR2 { get; }
         private DRHelper()
         {
             var json = DirtLookupJsonContext.Default;
@@ -48,6 +50,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
             CarMap_DR1 = ReadLookup("car_dict_dr1.json", json.Cars);
             CarMap_DR2 = ReadLookup("car_dict_dr2.json", json.Cars);
             CarCodes_DR2 = ReadLookup("car_codes_dr2.json", json.CarCodes);
+            RouteNames_DR2 = ReadLookup("route_names_dr2.json", json.RouteNames);
         }
 
         private static T ReadLookup<T>(string name, JsonTypeInfo<T> typeInfo) where T : class =>

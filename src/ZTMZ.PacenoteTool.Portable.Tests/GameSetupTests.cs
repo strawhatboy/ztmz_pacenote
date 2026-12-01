@@ -25,17 +25,17 @@ public class GameSetupTests
         var messages = new List<GameSetupPrompt>();
         using var setup = new GameSetupCoordinator(_ => Ready(), _ => Assert.Fail("No repair expected"),
             (_, _) => Task.FromResult(false), message => { messages.Add(message); return Task.CompletedTask; }, Text);
-        await setup.RequestAsync(new DirtRally2(), new() { Code = PrerequisitesCheckResultCode.UNKNOWN });
+        await setup.RequestAsync(new WRC(), new() { Code = PrerequisitesCheckResultCode.UNKNOWN });
         Assert.Contains("unknown", Assert.Single(messages).Message);
     }
 
     [Fact]
     public void BindFailureUsesReportedPortInsteadOfTelemetryPort()
     {
-        var prompt = GameSetupPrompt.Create(new DirtRally2(), new()
+        var prompt = GameSetupPrompt.Create(new WRC(), new()
         { Code = PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE, Params = [44445] }, Text);
         Assert.Contains("44445", prompt.Message);
-        Assert.DoesNotContain("30000", prompt.Message);
+        Assert.DoesNotContain("30002", prompt.Message);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class GameSetupTests
     [Fact]
     public async Task ApprovedRepairWaitsForNormalExitAndRechecks()
     {
-        var game = new DirtRally2 { IsRunning = true };
+        var game = new WRC { IsRunning = true };
         int repairs = 0, checks = 0, prompts = 0;
         var messages = new List<GameSetupPrompt>();
         using var setup = new GameSetupCoordinator(_ => { checks++; return repairs == 0 ? Required() : Ready(); },
@@ -71,7 +71,7 @@ public class GameSetupTests
     [Fact]
     public async Task CancelDoesNotWriteAndManualCheckCanRetry()
     {
-        var game = new DirtRally2();
+        var game = new WRC();
         int repairs = 0, prompts = 0;
         using var setup = new GameSetupCoordinator(_ => Required(), _ => repairs++,
             (_, _) => { prompts++; return Task.FromResult(false); }, _ => Task.CompletedTask, Text);
@@ -86,7 +86,7 @@ public class GameSetupTests
     [Fact]
     public async Task ShutdownCancelsApprovedPendingRepair()
     {
-        var game = new DirtRally2 { IsRunning = true };
+        var game = new WRC { IsRunning = true };
         int repairs = 0;
         var setup = new GameSetupCoordinator(_ => Required(), _ => repairs++, (_, _) => Task.FromResult(true), _ => Task.CompletedTask, Text);
         await setup.RequestAsync(game);
@@ -99,19 +99,19 @@ public class GameSetupTests
     [Fact]
     public async Task IneffectiveRepairIsReportedAsFailureNotSuccess()
     {
-        var game = new DirtRally2();
+        var game = new WRC();
         var messages = new List<GameSetupPrompt>();
         using var setup = new GameSetupCoordinator(_ => Required(), _ => { }, (_, _) => Task.FromResult(true),
             message => { messages.Add(message); return Task.CompletedTask; }, Text);
         await setup.RequestAsync(game);
         Assert.Contains("forceFixError", Assert.Single(messages).Title);
-        Assert.Contains("127.0.0.1:30000", messages[0].Message);
+        Assert.Contains("127.0.0.1:30002", messages[0].Message);
     }
 
     [Fact]
     public async Task StateChangedWhileDialogOpenIsRecheckedBeforeWriting()
     {
-        var game = new DirtRally2();
+        var game = new WRC();
         bool ready = false;
         int repairs = 0;
         using var setup = new GameSetupCoordinator(_ => ready ? Ready() : Required(), _ => repairs++,
@@ -123,12 +123,12 @@ public class GameSetupTests
     [Fact]
     public void BeamNgInstructionsUseConfiguredPortAndMissingFolderDoesNotOfferInstall()
     {
-        var game = new DirtRally2();
+        var game = new WRC();
         var result = new PrerequisitesCheckResult { Code = PrerequisitesCheckResultCode.SETUP_REQUIRED,
             Params = ["missing-user-folder"], RepairAvailable = false, SetupInstructionsKey = "outgauge" };
         var prompt = GameSetupPrompt.Create(game, result, Text);
         Assert.Null(prompt.ActionLabel);
-        Assert.Contains("127.0.0.1:30000", prompt.Message);
+        Assert.Contains("127.0.0.1:30002", prompt.Message);
         Assert.Contains("setupUserFolderRequired", prompt.Message);
     }
 
@@ -159,7 +159,7 @@ public class GameSetupTests
     [Fact]
     public async Task SafePortRepairIsDeferredSharedAndDoesNotOverwriteANewerChoice()
     {
-        var game = new DirtRally2 { IsRunning = true };
+        var game = new WRC { IsRunning = true };
         var udp = (UdpGameConfig)game.GameConfigurations[UdpGameConfig.Name];
         var previous = udp.Port;
         var writes = new List<int>();
@@ -183,7 +183,7 @@ public class GameSetupTests
     [Fact]
     public async Task FailedSafePortWriteRollsBackAndCancellationNeverWrites()
     {
-        var game = new DirtRally2();
+        var game = new WRC();
         var udp = (UdpGameConfig)game.GameConfigurations[UdpGameConfig.Name];
         var previous = udp.Port;
         var writes = new List<int>();
@@ -207,7 +207,7 @@ public class GameSetupTests
     [Fact]
     public void BindFailureForAnotherPortCannotRewriteTelemetrySettings()
     {
-        var game = new DirtRally2();
+        var game = new WRC();
         Assert.Null(GameSetupPrompt.Create(game, new()
         { Code = PrerequisitesCheckResultCode.PORT_ACCESS_DENIED, Params = [44445] }, Text).ActionLabel);
     }
