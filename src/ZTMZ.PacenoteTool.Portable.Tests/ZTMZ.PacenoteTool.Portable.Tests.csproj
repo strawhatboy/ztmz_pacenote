@@ -50,4 +50,7 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../../tools/WrcGenerationsProbe/Replay/WrcGenerationsTelemetry.cs" Link="WrcGenerationsTelemetry.cs" />
+  </ItemGroup>
 </Project>

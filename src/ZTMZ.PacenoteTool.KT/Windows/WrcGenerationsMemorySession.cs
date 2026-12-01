@@ -8,8 +8,7 @@ using Microsoft.Win32.SafeHandles;
 namespace ZTMZ.PacenoteTool.KT;
 
 /// <summary>
-/// Optional Windows metadata reader. Only queries memory; never injects, writes,
-/// suspends a thread or calls a game function. Unknown builds retain UDP/audio.
+/// Reads telemetry and session metadata from the supported Windows executable.
 /// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource

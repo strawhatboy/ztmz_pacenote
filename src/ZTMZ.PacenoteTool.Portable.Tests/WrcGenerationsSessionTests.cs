@@ -111,6 +111,19 @@ public sealed class WrcGenerationsSessionTests
     }
 
     [Fact]
+    public void LeavingTheStartGridWithoutDrivingClearsThePreviousStage()
+    {
+        var source = new Source();
+        using var reader = new WrcGenerationsGameDataReader(source);
+        Send(reader, source, 0);
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
+        source.Value = null;
+        for (var i = 0; i < 12; i++) reader.CheckTelemetrySilence();
+        Assert.Equal(GameState.Unknown, reader.GameState);
+        Assert.Empty(reader.TrackName);
+    }
+
+    [Fact]
     public void ShiftWarningUsesSelectedCarHudConfigAndClearsWhenUnavailable()
     {
         var memory = new Memory();
@@ -122,12 +135,12 @@ public sealed class WrcGenerationsSessionTests
         long now = 0;
         var source = new Source { Value = snapshot };
         using var reader = new WrcGenerationsGameDataReader(source, () => now);
-        Send(reader, 10);
+        Send(reader, source, 10);
         Assert.True(reader.CurrentGameData.ShiftLightsRPMValid);
         Assert.Equal(7500, reader.CurrentGameData.ShiftLightsRPMEnd);
-        source.Value = null;
+        source.Value = snapshot with { ShiftWarningRpm = null };
         now = 1000;
-        Send(reader, 11);
+        Send(reader, source, 11);
         Assert.False(reader.CurrentGameData.ShiftLightsRPMValid);
         memory.Put32(0x601f8, 4, 9000);
         Assert.Null(WrcGenerationsSessionMemory.Decode(memory.Read, 0x10000000, Catalog())!.ShiftWarningRpm);
@@ -139,39 +152,23 @@ public sealed class WrcGenerationsSessionTests
         long now = 0;
         using var reader = new WrcGenerationsGameDataReader(() => now);
         var attempts = 0;
+        var source = new Source();
         IWrcGenerationsSessionSource Create()
         {
             if (++attempts == 1) throw new IOException("Scene still loading");
-            return new Source();
+            return source;
         }
         await reader.DiscoverMetadataAsync(Create);
         await reader.DiscoverMetadataAsync(Create);
         Assert.Equal(1, attempts);
-        Send(reader, 10); // Failure still permits UDP.
-        Assert.Equal(10, reader.CurrentGameData.LapTime);
+        Assert.Equal(GameState.Unknown, reader.GameState);
         now = 5000;
         await reader.DiscoverMetadataAsync(Create);
-        Send(reader, 11);
+        Send(reader, source, 11);
         Assert.Equal(2, attempts);
         Assert.NotEmpty(reader.TrackName);
         await reader.DiscoverMetadataAsync(Create);
         Assert.Equal(2, attempts);
-    }
-
-    [Fact]
-    public void HandBrakeIsFreshPerPacketAndNeverRetainedAfterUnavailableRead()
-    {
-        var source = new Source { HandBrake = 0 };
-        using var reader = new WrcGenerationsGameDataReader(source, () => 0);
-        Send(reader, 10);
-        Assert.True(reader.CurrentGameData.HandBrakeValid);
-        source.HandBrake = 0.75f;
-        Send(reader, 10.01f);
-        Assert.Equal(0.75f, reader.CurrentGameData.HandBrake);
-        source.HandBrake = null;
-        Send(reader, 10.02f);
-        Assert.False(reader.CurrentGameData.HandBrakeValid);
-        Assert.Equal(0, reader.CurrentGameData.HandBrake);
     }
 
     [Fact]
@@ -373,25 +370,25 @@ public sealed class WrcGenerationsSessionTests
         var reader = new WrcGenerationsGameDataReader(source, () => now);
         var reported = new List<float>();
         reader.onNewGameData += (_, current) => reported.Add(current.LapTime);
-        Send(reader, 10);
+        Send(reader, source, 10);
         Assert.Equal(20f, reader.CurrentGameData.LapTime);
         Assert.Equal(20f, ZTMZ.PacenoteTool.Core.ZTMZPacenoteTool.CreateReplayDetailsPerTime(reader.CurrentGameData, true).time);
         now = 250;
         source.Value = source.Value! with { Timing = new(1, 10250, 10000) };
-        Send(reader, 10.25f);
+        Send(reader, source, 10.25f);
         Assert.Equal(20.25f, reader.CurrentGameData.LapTime);
         Assert.Equal(GameState.Racing, reader.GameState);
         now = 1000;
         source.Value = source.Value! with { Timing = new(1, 10250, 20000) };
-        Send(reader, 10.25f);
+        Send(reader, source, 10.25f);
         Assert.Equal(GameState.Paused, reader.GameState);
         Assert.Equal(30.25f, reported[^1]);
         now = 1250;
         source.Value = source.Value! with { Timing = null };
-        Send(reader, 10.5f);
+        Send(reader, source, 10.5f);
         Assert.Equal(30.5f, reported[^1]);
-        Send(reader, 0);
-        Send(reader, 0.25f);
+        Send(reader, source, 0);
+        Send(reader, source, 0.25f);
         Assert.Equal(0.25f, reported[^1]);
     }
 
@@ -409,45 +406,45 @@ public sealed class WrcGenerationsSessionTests
         var source = new Source();
         source.Value = source.Value! with { Timing = new(1, 379000, 20000) };
         var reader = new WrcGenerationsGameDataReader(source);
-        Send(reader, 379);
+        Send(reader, source, 379);
         source.Value = source.Value! with { ResultReady = true, RaceMilliseconds = 379457, ResultMilliseconds = 399457 };
-        Send(reader, 379.457f, true);
+        Send(reader, source, 379.457f, true);
         Assert.Equal(GameState.RaceEnd, reader.GameState);
         Assert.Equal(399.457f, reader.CurrentGameData.LapTime);
-        Send(reader, 379.457f, true);
+        Send(reader, source, 379.457f, true);
         Assert.Equal(399.457f, reader.CurrentGameData.LapTime);
     }
 
     [Fact]
-    public void LongUdpSilencePreservesSessionAndPenaltyUntilResume()
+    public void LongTelemetrySilencePreservesSessionAndPenaltyUntilResume()
     {
         var source = new Source();
         source.Value = source.Value! with { Timing = new(1, 10000, 10000) };
         var reader = new WrcGenerationsGameDataReader(source);
         var transitions = new List<GameState>();
         reader.onGameStateChanged += e => transitions.Add(e.NewGameState);
-        Send(reader, 10); Send(reader, 10.1f);
+        Send(reader, source, 10); Send(reader, source, 10.1f);
         for (var second = 0; second < 120; second++) reader.CheckTelemetrySilence();
         Assert.Equal(GameState.Paused, reader.GameState);
         Assert.Equal(20.1f, reader.CurrentGameData.LapTime);
         Assert.Equal("Finland - Harju", reader.TrackName);
-        Send(reader, 10.2f);
+        Send(reader, source, 10.2f);
         Assert.Equal(GameState.Racing, reader.GameState);
         Assert.Equal(20.2f, reader.CurrentGameData.LapTime);
         Assert.Equal(new[] { GameState.AdHocRaceBegin, GameState.Racing, GameState.Paused, GameState.Racing }, transitions);
-        Send(reader, 0);
+        Send(reader, source, 0);
         Assert.Equal(GameState.RaceBegin, reader.GameState);
         Assert.Equal(0f, reader.CurrentGameData.LapTime);
     }
 
     [Fact]
-    public void UdpSilenceDoesNotOverwriteConfirmedFinish()
+    public void TelemetrySilenceDoesNotOverwriteConfirmedFinish()
     {
         var source = new Source();
         var reader = new WrcGenerationsGameDataReader(source);
-        Send(reader, 100);
+        Send(reader, source, 100);
         source.Value = source.Value! with { ResultReady = true, RaceMilliseconds = 379457, ResultMilliseconds = 399457 };
-        Send(reader, 379.457f, true);
+        Send(reader, source, 379.457f, true);
         for (var second = 0; second < 120; second++) reader.CheckTelemetrySilence();
         Assert.Equal(GameState.RaceEnd, reader.GameState);
     }
@@ -462,7 +459,7 @@ public sealed class WrcGenerationsSessionTests
         var reader = new WrcGenerationsGameDataReader(source);
         var finishes = 0;
         reader.onGameStateChanged += e => { if (e.NewGameState == GameState.RaceEnd) finishes++; };
-        Send(reader, 10); Send(reader, 10.1f);
+        Send(reader, source, 10); Send(reader, source, 10.1f);
         reader.CheckTelemetrySilence(); reader.CheckTelemetrySilence();
         Assert.Equal(GameState.Paused, reader.GameState);
         source.Value = changedScene ? source.Value with { Identity = "other-stage" } : null;
@@ -488,20 +485,16 @@ public sealed class WrcGenerationsSessionTests
 
     private sealed class Source : IWrcGenerationsSessionSource
     {
-        internal float? HandBrake;
-        public float? ReadHandBrake() => HandBrake;
         internal WrcGenerationsSessionSnapshot? Value = new("stage:car", "Finland - Harju", "Ford Puma Rally1", "WRC", false, 0, 0);
         public WrcGenerationsSessionSnapshot? Read() => Value;
         public void Dispose() { }
     }
 
-    private static void Send(WrcGenerationsGameDataReader reader, float time, bool finish = false)
+    private static void Send(WrcGenerationsGameDataReader reader, Source source, float time, bool finish = false)
     {
-        var packet = new byte[280];
-        BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(4), time);
-        BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(8), time > 0 ? 2000 : -1);
-        if (finish) BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(248), MathF.Round(time * 1000));
-        reader.onNewUdpMessage([], packet);
+        if (source.Read() is not { } snapshot) return;
+        var data = new GameData { LapTime = time, LapDistance = time > 0 ? 100 : -1 };
+        reader.ProcessMemoryFrame(snapshot, new(data, finish ? time : null));
     }
 
     [Fact]
@@ -511,26 +504,26 @@ public sealed class WrcGenerationsSessionTests
         var reader = new WrcGenerationsGameDataReader(source, () => 1000);
         var tracks = new List<string>();
         reader.onGameStateChanged += e => { if (e.NewGameState == GameState.AdHocRaceBegin) tracks.Add(reader.TrackName); };
-        Send(reader, 10);
+        Send(reader, source, 10);
         source.Value = source.Value! with { Identity = "different", Track = "Finland - Reverse" };
-        Send(reader, 0); Send(reader, 10);
+        Send(reader, source, 0); Send(reader, source, 10);
         Assert.Contains("Finland - Harju", tracks);
         Assert.Equal("Finland - Reverse", reader.TrackName);
     }
 
     [Fact]
-    public void MetadataRecoveryRepreparesAnInitiallyUnnamedRunningSession()
+    public void WaitsForStageIdentityBeforePreparingALateAttachment()
     {
         long now = 0;
         var source = new Source { Value = null };
         var reader = new WrcGenerationsGameDataReader(source, () => now);
         var tracks = new List<string>();
         reader.onGameStateChanged += e => { if (e.NewGameState == GameState.AdHocRaceBegin) tracks.Add(reader.TrackName); };
-        Send(reader, 10); Send(reader, 11);
+        Send(reader, source, 10); Send(reader, source, 11);
         source.Value = new("new", "Finland - Harju", "Puma", "WRC", false, 0, 0);
         now = 1000;
-        Send(reader, 12);
-        Assert.Equal(new[] { "", "Finland - Harju" }, tracks);
+        Send(reader, source, 12);
+        Assert.Equal(new[] { "Finland - Harju" }, tracks);
     }
 
     [Fact]
@@ -541,14 +534,14 @@ public sealed class WrcGenerationsSessionTests
         var completion = new TaskCompletionSource<GameStateChangeEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
         var count = 0;
         reader.onGameStateChanged += e => { if (e.NewGameState == GameState.RaceEnd) { count++; completion.TrySetResult(e); } };
-        Send(reader, 100);
-        Send(reader, 379.457f, true);
+        Send(reader, source, 100);
+        Send(reader, source, 379.457f, true);
         Assert.False(completion.Task.IsCompleted);
         source.Value = source.Value! with { ResultReady = true, RaceMilliseconds = 379457, ResultMilliseconds = 399457 };
         var result = await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(399.457f, result.Parameters[GameStateRaceEndProperty.FINISH_TIME]);
         Assert.Equal(20f, result.Parameters[GameStateRaceEndProperty.FINISH_TIME_PANALTY]);
-        Send(reader, 379.457f, true);
+        Send(reader, source, 379.457f, true);
         Assert.Equal(1, count);
         Assert.Equal(399.457f, reader.CurrentGameData.LapTime);
     }
@@ -560,9 +553,9 @@ public sealed class WrcGenerationsSessionTests
         var reader = new WrcGenerationsGameDataReader(source);
         var finishes = 0;
         reader.onGameStateChanged += e => { if (e.NewGameState == GameState.RaceEnd) finishes++; };
-        Send(reader, 100); Send(reader, 379.457f, true);
+        Send(reader, source, 100); Send(reader, source, 379.457f, true);
         source.Value = source.Value! with { ResultReady = true, RaceMilliseconds = 379457, ResultMilliseconds = 399457 };
-        Send(reader, 0);
+        Send(reader, source, 0);
         await Task.Delay(150);
         Assert.Equal(0, finishes);
         Assert.Equal(GameState.RaceBegin, reader.GameState);
@@ -575,7 +568,7 @@ public sealed class WrcGenerationsSessionTests
         var reader = new WrcGenerationsGameDataReader(source);
         var completion = new TaskCompletionSource<GameStateChangeEvent>(TaskCreationOptions.RunContinuationsAsynchronously);
         reader.onGameStateChanged += e => { if (e.NewGameState == GameState.RaceEnd) completion.TrySetResult(e); };
-        Send(reader, 100); Send(reader, 379.457f, true);
+        Send(reader, source, 100); Send(reader, source, 379.457f, true);
         var result = await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(379.457f, result.Parameters[GameStateRaceEndProperty.FINISH_TIME]);
         Assert.False(result.Parameters.ContainsKey(GameStateRaceEndProperty.FINISH_TIME_PANALTY));

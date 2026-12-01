@@ -124,7 +124,7 @@ public sealed class WrcGenerationsHybridTests
         source.Session = source.Session! with { Timing = null,
             NativeResult = new(Memory.Race, Memory.Timer, false, false, false, false, false) };
         using var reader = new WrcGenerationsGameDataReader(source, () => 0);
-        reader.onNewUdpMessage([], new byte[280]);
+        reader.ProcessMemoryFrame(source.Session!, new(default, null));
         Assert.Equal(1, source.Reads);
         Assert.Same(source.Hybrid, reader.CurrentGameData.Hybrid);
         // Results without a valid lap must never supply the fallback timer.
@@ -134,20 +134,20 @@ public sealed class WrcGenerationsHybridTests
     }
 
     [Fact]
-    public void UdpSamplesEveryPacketAndClearsMissingHybridWithoutLosingDrivingData()
+    public void ReaderSamplesEveryFrameAndClearsMissingHybridWithoutLosingDrivingData()
     {
         var m = new Memory(); var source = new Source { Hybrid = m.Hybrid() }; long clock = 0;
         using var reader = new WrcGenerationsGameDataReader(source, () => clock);
         void Send(float time)
         {
-            var packet = new byte[280]; BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(4), time);
-            BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(8), 100); reader.onNewUdpMessage([], packet);
+            if (source.Session is { } session)
+                reader.ProcessMemoryFrame(session, new(new GameData { LapTime = time, LapDistance = 100 }, null));
         }
         Send(10); Assert.Same(source.Hybrid, reader.CurrentGameData.Hybrid);
         m.Energy(2); source.Hybrid = m.Hybrid(); Send(10.05f);
         Assert.Equal(2, source.Reads); Assert.Equal(2, reader.CurrentGameData.Hybrid.BatteryEnergyKWh);
         source.Hybrid = null; Send(10.1f); Assert.Null(reader.CurrentGameData.Hybrid); Assert.Equal(100, reader.CurrentGameData.LapDistance);
         source.Hybrid = m.Hybrid(); Send(0); Assert.NotNull(reader.CurrentGameData.Hybrid);
-        source.Session = null; clock = 1000; Send(.1f); Assert.Null(reader.CurrentGameData.Hybrid);
+        source.Session = source.Session! with { Timing = null, NativeResult = null }; clock = 1000; Send(.1f); Assert.Null(reader.CurrentGameData.Hybrid);
     }
 }

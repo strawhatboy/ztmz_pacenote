@@ -96,16 +96,6 @@ public abstract class UdpGameDataReader : IGameDataReader, IDisposable
         return true;
     }
 
-    protected bool InitializeWithoutUdp(IGame game)
-    {
-        if (isInitialized) return false;
-        ArgumentNullException.ThrowIfNull(game);
-        _game = game;
-        System.Threading.Interlocked.Exchange(ref _timerMessageAvailableCount, 10);
-        StartAvailabilityTimer();
-        return true;
-    }
-
     private void StartAvailabilityTimer()
     {
         _timer = new Timer(1000);

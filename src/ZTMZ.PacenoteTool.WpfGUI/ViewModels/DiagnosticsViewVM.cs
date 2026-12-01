@@ -315,7 +315,7 @@ public partial class DiagnosticsViewVM : ObservableObject
         if (snapshot.Udp is not null && snapshot.LocalBridge is { } localBridge)
         {
             TransportStatusLabel = $"UDP / {I18NLoader.Instance["diagnostics.transportBridge"]}";
-            // The bridge and UDP are independent transports (e.g. WRCG). Keep
+            // The bridge and UDP are independent transports. Keep
             // packet details in the tooltip and expose bridge health on the card.
             UdpTooltip = string.Join(Environment.NewLine, UdpTooltip, UdpActivity,
                 GetLocalBridgeLabel(localBridge.Name), localBridge.Detail);

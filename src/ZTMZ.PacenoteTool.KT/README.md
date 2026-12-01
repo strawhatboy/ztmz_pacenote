@@ -8,8 +8,8 @@ extracted game configuration. It preserves atom order and repeated calls, reject
 missing atom references, and leaves immersion/unknown resources unresolved.
 The game data is not embedded or redistributed in this assembly.
 
-WPF and Avalonia discover the same provider and show generic UDP/bridge settings.
-Select the game, configure UDP (default 127.0.0.1:20778), start WRCG, then use
+WPF and Avalonia discover the same provider and show memory refresh and live bridge settings.
+Select the game, start WRCG, then use
 "Connect live pacenotes" in its settings and accept the injection confirmation.
 The status changes to connected only after the injected worker sends READY.
 It does not silently inject. Restarting ZTMZ reconnects to a still-injected game.
@@ -63,40 +63,12 @@ bridge/over_bridge for under_bridge or invent directional audio fallbacks.
 establish a distinct timing interval, so this audit does not invent one. Unused
 atoms absent from the official vocabulary remain rejected rather than guessed.
 
-`WrcGenerationsGameDataReader` uses the shared UDP receiver and converts validated
-280-byte packets into GameData. Packet field reference:
-https://github.com/PHARTGAMES/SpaceMonkey/blob/main/WRCGenAPI/WRCGenData.cs
-The reference's later inline field numbers are inconsistent with its actual field
-order; offsets follow the declarations (70 floats). Speed is converted m/s to km/h,
-engine/max/idle RPM multiplied by 10, and gear retained as -1 reverse / 0 neutral.
-The 2026-10-09 Harju capture decoded 25,722 packets without rejection. Max/idle
-fields were 890/80, supporting the conversion to 8900/800 RPM. RaceBegin,
-late attachment, progress and frozen-clock pause are supported; small backwards
-clock corrections at the finish do not start another race. Finish detection uses
-field 62's positive integer result milliseconds only when they match the lap clock
-within 2 ms. The captured full stage produces one Racing -> RaceEnd transition;
-a frozen clock alone is never finish evidence. Countdown voices now follow the
-GUI countdown event's FMOD timeline, including Go before the car crosses the
-start line; the user has verified countdown playback. On the verified Windows
-build, a bounded read-only session reader supplies the actual selected car and
-special (including reverse routes) using the installed game's display names.
-It also reads the player's official penalty-inclusive result, matched to the
-current run and UDP finish clock. Unknown builds retain UDP/audio and explicitly
-log that the fallback finish time has unknown penalties. Completion percentage
-remains unimplemented. See `Docs/WrcGenerationsLifecycle.md` for exact build,
-offset evidence, timing, and the remaining live finish validation.
-The saved Harju ghost independently confirms the user's 399.457 s result, versus
-379.457 s in UDP: exactly 20 s, distinct from the 16 ms finish-clock correction.
-No vehicle/stage names are guessed from RPM, distance or preloaded model order.
-
-`WrcGenerationsPrerequisiteChecker` locates Documents through the shared Windows /
-Proton locator for Steam app 1953520. It recognizes UserSettings.cfg (observed on
-this machine) and UserSetting.cfg. Repair changes only the four telemetry values,
-preserves encoding, backs up the previous file and refuses ambiguous assignments
-or repair while the game is marked running. The endpoint comes from UdpGameConfig;
-it must match the receiver, including 127.0.1.1 versus 127.0.0.1. Do not hard-code
-SimHub's 22888 port or bind two applications to it; use a configured relay for
-coexistence. Forwarded mode bypasses game-file checking and repair.
+On the verified WRCG build, the reader samples the active stage, selected vehicle,
+race timer, vehicle dynamics and result from memory. The Proton relay supplies
+the same samples to the Linux app. The game settings expose the memory refresh
+rate and the live pacenote bridge. Loading an older ZTMZ profile removes its
+UDP endpoint and preserves its bridge preference. See
+`Docs/WrcGenerationsLifecycle.md` for the supported build and capture evidence.
 
 Native source is in tools/WrcGenerationsProbe/Bridge.cpp. The KT project compiles
 and stages the DLL/injector incrementally on Windows; shared KT.GameProvider.targets

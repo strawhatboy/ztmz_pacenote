@@ -17,22 +17,21 @@ public sealed class GameConfigUpgradeTest
             foreach (var game in games)
             {
                 var path = Path.Combine(directory.FullName, game.Name + ".json");
-                var hybrid = game.GameConfigurations.ContainsKey(UdpGameConfig.Name);
-                File.WriteAllText(path, hybrid || game is Codemasters.DirtRally or Codemasters.DirtRally2 ? """{"udp":{"IPAddress":"0.0.0.0","Port":31234}}""" : "{}");
+                var hadUdp = game.IsObsoleteConfiguration(UdpGameConfig.Name);
+                var oldProfile = game is KT.WrcGenerations
+                    ? """{"udp":{"Port":31234},"wrcg_bridge":{"ControlsEnabled":true,"ReceiveForwardedTelemetry":true}}"""
+                    : hadUdp ? """{"udp":{"IPAddress":"0.0.0.0","Port":31234}}""" : "{}";
+                File.WriteAllText(path, oldProfile);
                 game.GameConfigurations = Config.LoadGameConfigFromPath(game, path);
                 var memory = Assert.IsType<MemoryGameConfig>(game.GameConfigurations[MemoryGameConfig.Name]);
                 Assert.True(memory.RefreshRate > 0);
-                if (hybrid)
-                {
-                    var udp = Assert.IsType<UdpGameConfig>(game.GameConfigurations[UdpGameConfig.Name]);
-                    Assert.Equal(31234, udp.Port);
-                    Assert.True(BuiltInGameSettingsProviders.GroupUdpFields(udp, game));
-                }
                 var json = JsonNode.Parse(File.ReadAllText(path))!;
-                if (game is Codemasters.DirtRally or Codemasters.DirtRally2)
+                Assert.False(game.GameConfigurations.ContainsKey(UdpGameConfig.Name));
+                Assert.Null(json["udp"]);
+                if (game is KT.WrcGenerations)
                 {
-                    Assert.False(game.GameConfigurations.ContainsKey(UdpGameConfig.Name));
-                    Assert.Null(json["udp"]);
+                    Assert.True(json["wrcg_bridge"]!["ControlsEnabled"]!.GetValue<bool>());
+                    Assert.Null(json["wrcg_bridge"]!["ReceiveForwardedTelemetry"]);
                 }
                 json["memory"]!["RefreshRate"] = 5;
                 File.WriteAllText(path, json.ToJsonString());

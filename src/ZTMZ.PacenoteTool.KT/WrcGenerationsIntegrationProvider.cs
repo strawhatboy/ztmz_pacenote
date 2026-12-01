@@ -11,8 +11,7 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
     public Type ConfigurationType => typeof(WrcGenerationsConfig);
     public IReadOnlyList<GameSettingField> Fields { get; } =
         [new("controlsEnabled", "game.wrcg.enable", GameSettingFieldKind.Boolean,
-            Confirmation: new("game.wrcg.title", "game.wrcg.warning", "game.wrcg.inject", WhenEnablingOnly: true)),
-         new("forwarded", "game.wrcg.forwarded", GameSettingFieldKind.Boolean, "game.wrcg.forwardedHint")];
+            Confirmation: new("game.wrcg.title", "game.wrcg.warning", "game.wrcg.inject", WhenEnablingOnly: true))];
     public IReadOnlyList<string> InformationKeys => ["game.wrcg.limitations"];
     public IReadOnlyList<GameIntegrationAction> Actions { get; } =
         [new("inject", "game.wrcg.inject", Confirmation: new("game.wrcg.title", "game.wrcg.warning", "game.wrcg.inject"),
@@ -20,7 +19,6 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
     public TimeSpan StatusRefreshInterval => TimeSpan.FromSeconds(1);
     public object GetFieldValue(IGameConfig configuration, string fieldId) => fieldId switch
     {
-        "forwarded" => ((WrcGenerationsConfig)configuration).ReceiveForwardedTelemetry,
         "controlsEnabled" => ((WrcGenerationsConfig)configuration).ControlsEnabled,
         _ => throw new ArgumentOutOfRangeException(nameof(fieldId))
     };
@@ -33,8 +31,7 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
                 GameRuntimeNotifications.NotifyLocalBridgeControlsEnabled(game);
             return;
         }
-        if (fieldId != "forwarded") throw new ArgumentOutOfRangeException(nameof(fieldId));
-        ((WrcGenerationsConfig)configuration).ReceiveForwardedTelemetry = Convert.ToBoolean(value);
+        throw new ArgumentOutOfRangeException(nameof(fieldId));
     }
     public GameIntegrationStatus GetStatus(IGameConfig configuration, IGame game)
     {

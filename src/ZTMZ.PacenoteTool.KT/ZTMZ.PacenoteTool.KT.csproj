@@ -7,6 +7,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ZTMZ.PacenoteTool.Portable.Tests" />
     <InternalsVisibleTo Include="ZTMZ.WrcGenerations.SessionProbe" />
+    <InternalsVisibleTo Include="ZTMZ.WrcGenerations.Replay" />
     <InternalsVisibleTo Include="ZTMZ.Wrc7.Probe" />
     <InternalsVisibleTo Include="ZTMZ.Kt.ProtonRelay" />
     <InternalsVisibleTo Include="ZTMZ.Wrc9.Probe" />

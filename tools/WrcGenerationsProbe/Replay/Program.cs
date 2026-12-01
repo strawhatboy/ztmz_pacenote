@@ -7,6 +7,7 @@ if (Encoding.ASCII.GetString(reader.ReadBytes(8)) != "WRCGUDP1") throw new Inval
 long now=0;
 var gameReader = new WrcGenerationsGameDataReader(()=>now);
 gameReader.onGameStateChanged += e => Console.WriteLine($"State {e.LastGameState} -> {e.NewGameState}; lap={gameReader.CurrentGameData.LapTime}");
+var session = new WrcGenerationsSessionSnapshot("recording", "", "", "", false, 0, 0);
 int count=0, rejected=0;
 while (reader.BaseStream.Position + 12 <= reader.BaseStream.Length)
 {
@@ -15,8 +16,9 @@ while (reader.BaseStream.Position + 12 <= reader.BaseStream.Length)
     if (size is < 0 or > 65535) throw new InvalidDataException("Packet length");
     if(reader.BaseStream.Position+size>reader.BaseStream.Length)break;
     var bytes=reader.ReadBytes(size);
-    if (!WrcGenerationsTelemetry.TryDecode(bytes,out _)) rejected++;
-    else gameReader.onNewUdpMessage([],bytes);
+    if (!WrcGenerationsTelemetry.TryDecode(bytes, out var data)) rejected++;
+    else gameReader.ProcessMemoryFrame(session, new(data,
+        WrcGenerationsTelemetry.TryGetFinishTime(bytes, out var finish) ? finish : null));
     count++;
 }
 Console.WriteLine($"Packets={count}, rejected={rejected}; final time={gameReader.CurrentGameData.LapTime}; RPM max/idle={gameReader.CurrentGameData.MaxRPM}/{gameReader.CurrentGameData.IdleRPM}");

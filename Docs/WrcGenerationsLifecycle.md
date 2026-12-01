@@ -2,10 +2,10 @@
 
 ## Memory telemetry transport
 
-For the supported executable below, the Windows reader can start without
-opening a UDP socket. The Proton relay sends the same memory telemetry to
-the Linux app. An explicit forwarded-telemetry configuration keeps UDP as
-the source. Other executable builds can still use the legacy UDP reader.
+WPF and Avalonia read telemetry exclusively from the verified executable.
+On Windows the provider polls game memory directly. On Linux the Proton relay
+delivers the same samples. The game can leave UDP export disabled. Older
+ZTMZ profiles migrate to memory polling when loaded.
 
 The 280-byte UDP exporter at RVA `0x911d16`–`0x9122c6` supplies the field
 layout used by the memory reader. Stage distance is the game-maintained
@@ -31,7 +31,11 @@ finish. The saved captures below cover existing telemetry and lifecycle
 paths. They lack a simultaneous full memory and UDP recording for a live
 comparison of the new reader.
 
-## Retirement detection (2026-10-14)
+## Archived investigation and capture evidence
+
+The observations below include the earlier UDP implementation used to compare game values.
+
+### Retirement detection (2026-10-14)
 
 Located the game at `N:\SteamLibrary\steamapps\common\WRC Generations - The FIA WRC Official Game`.
 The executable matches the SHA-256 already supported by the memory reader below.

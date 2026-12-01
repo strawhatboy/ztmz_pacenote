@@ -32,7 +32,7 @@ if (args.Length == 4 && args[0] == "capture")
 }
 
 if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("This probe reads a Windows WRCG process");
-if (args.Length is < 1 or > 2 || !int.TryParse(args[0], out var pid)) throw new ArgumentException("Expected WRCG PID [local UDP port]");
+if (args.Length is < 1 or > 2 || !int.TryParse(args[0], out var pid)) throw new ArgumentException("Expected WRCG PID [--inputs | --telemetry]");
 using var process = Process.GetProcessById(pid);
 var watch = Stopwatch.StartNew();
 using var source = new WrcGenerationsMemorySession(process);
@@ -55,21 +55,17 @@ if (args.Length == 2 && args[1] == "--inputs")
 }
 else if (args.Length == 2)
 {
-    using var udp = new System.Net.Sockets.UdpClient(new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, int.Parse(args[1])));
-    using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-    using var reader = new WrcGenerationsGameDataReader(source);
-    reader.onGameStateChanged += e => Console.WriteLine($"Lifecycle {e.NewGameState}: {reader.TrackName} | {reader.CarName} | {reader.CarClass}");
-    Console.WriteLine("Waiting for one UDP packet (paused games may send none)...");
-    try
+    if (args[1] != "--telemetry") throw new ArgumentException("Expected --inputs or --telemetry");
+    if (snapshot is null || source.ReadTelemetry(snapshot) is not { } frame)
     {
-        var packet = await udp.ReceiveAsync(timeout.Token);
-        reader.onNewUdpMessage([], packet.Buffer);
-        Console.WriteLine($"UDP: {packet.Buffer.Length} bytes, time={reader.CurrentGameData.LapTime}, distance={reader.CurrentGameData.LapDistance}");
-    }
-    catch (OperationCanceledException) when (timeout.IsCancellationRequested)
-    {
-        Console.WriteLine("No UDP packet received; memory snapshot succeeded, live lifecycle not verified.");
+        Console.WriteLine("No active vehicle telemetry.");
         Environment.ExitCode = 2;
+    }
+    else
+    {
+        using var reader = new WrcGenerationsGameDataReader(source);
+        reader.ProcessMemoryFrame(snapshot, frame);
+        Console.WriteLine($"{reader.GameState} | {reader.TrackName} | {reader.CarName} | {reader.CurrentGameData.LapDistance:F2} m");
     }
 }
 

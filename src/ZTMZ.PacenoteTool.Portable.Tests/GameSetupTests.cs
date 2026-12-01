@@ -39,12 +39,12 @@ public class GameSetupTests
     }
 
     [Fact]
-    public void WrcgDialogUsesGameAndEndpointWithoutLegacyMessageArguments()
+    public void UdpSetupDialogUsesGameAndEndpointWithoutLegacyMessageArguments()
     {
-        var game = new WrcGenerations();
+        var game = new WRC();
         var prompt = GameSetupPrompt.Create(game, Required(), Text);
-        Assert.Contains("WRC Generations", prompt.Title);
-        Assert.Contains("127.0.0.1:20778", prompt.Message);
+        Assert.Contains(game.Name, prompt.Title);
+        Assert.Contains("127.0.0.1:30002", prompt.Message);
         Assert.NotNull(prompt.ActionLabel);
     }
 
@@ -140,23 +140,6 @@ public class GameSetupTests
     }
 
     [Fact]
-    public void WrcgAmbiguousConfigurationIsNotOfferedForAutomaticRepair()
-    {
-        var root = Directory.CreateTempSubdirectory("ztmz-wrcg-setup-").FullName;
-        try
-        {
-            var directory = Path.Combine(root, "My Games", "WRCG");
-            Directory.CreateDirectory(directory);
-            var file = Path.Combine(directory, "UserSettings.cfg");
-            File.WriteAllText(file, "WRC.Telemetry.EnableTelemetry = false;\nWRC.Telemetry.EnableTelemetry = true;\n");
-            var checker = new WrcGenerationsPrerequisiteChecker(new Documents(root));
-            var result = checker.CheckPrerequisites(new WrcGenerations());
-            Assert.Equal(PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL, result.Code);
-            Assert.False(GameSetupPrompt.CanRepair(result));
-        }
-        finally { Directory.Delete(root, true); }
-    }
-    [Fact]
     public async Task SafePortRepairIsDeferredSharedAndDoesNotOverwriteANewerChoice()
     {
         var game = new WRC { IsRunning = true };
@@ -211,7 +194,4 @@ public class GameSetupTests
         Assert.Null(GameSetupPrompt.Create(game, new()
         { Code = PrerequisitesCheckResultCode.PORT_ACCESS_DENIED, Params = [44445] }, Text).ActionLabel);
     }
-
-    private sealed class Documents(string root) : IGameDocumentsLocator
-    { public IReadOnlyList<string> FindDocumentsDirectories(uint id) => [root]; }
 }

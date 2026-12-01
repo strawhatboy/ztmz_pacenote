@@ -9,5 +9,4 @@ public sealed class WrcGenerationsConfig : IGameConfig
 
     public const string Name = "wrcg_bridge";
     public bool ControlsEnabled { get; set; }
-    public bool ReceiveForwardedTelemetry { get; set; }
 }

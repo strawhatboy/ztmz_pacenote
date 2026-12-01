@@ -85,11 +85,9 @@ public class WrcGenerationsIntegrationTests
         reader.onGameStateChanged += states.Add;
         void Send(float lap, float result, float distance)
         {
-            var packet = new byte[280];
-            BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(4, 4), lap);
-            BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(8, 4), distance);
-            BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(248, 4), result);
-            reader.onNewUdpMessage([], packet);
+            var finished = result > 0 ? result / 1000f : (float?)null;
+            var session = new WrcGenerationsSessionSnapshot("stage", "Harju", "Puma", "WRC", false, 0, 0);
+            reader.ProcessMemoryFrame(session, new(new GameData { LapTime = lap, LapDistance = distance }, finished));
         }
         Send(20, -27833, 100);
         Send(21, -27833, 110);
@@ -181,10 +179,8 @@ public class WrcGenerationsIntegrationTests
         reader.onGameStateChanged += e => states.Add(e.NewGameState);
         void Send(float time, float distance)
         {
-            var packet = new byte[280];
-            BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(4,4),time);
-            BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(8,4),distance);
-            reader.onNewUdpMessage([],packet);
+            var session = new WrcGenerationsSessionSnapshot("stage", "Harju", "Puma", "WRC", false, 0, 0);
+            reader.ProcessMemoryFrame(session, new(new GameData { LapTime = time, LapDistance = distance }, null));
         }
         Send(40,300);Send(40.1f,301);Send(40.084f,301);Send(0,-1);Send(.1f,1);
         Assert.Equal(new[]{GameState.AdHocRaceBegin,GameState.Racing,GameState.RaceBegin,GameState.Racing},states);
@@ -224,16 +220,14 @@ public class WrcGenerationsIntegrationTests
     }
 
     [Fact]
-    public void ForwardedModeDoesNotRequireOrRewriteGameSettings()
+    public void WrcgRequiresOnlyGameMemoryForTelemetry()
     {
         var game = new WrcGenerations();
-        ((WrcGenerationsConfig)game.GameConfigurations[WrcGenerationsConfig.Name]).ReceiveForwardedTelemetry=true;
-        var checker=new WrcGenerationsPrerequisiteChecker(new MissingDocuments());
-        Assert.True(checker.CheckPrerequisites(game).IsOK);
-        checker.ForceFix(game);
-    }
-    private sealed class MissingDocuments : IGameDocumentsLocator
-    {
-        public IReadOnlyList<string> FindDocumentsDirectories(uint steamAppId)=>[];
+        Assert.True(game.GameDataReader.RequiresRunningGame);
+        Assert.False(game.GameDataReader is UdpGameDataReader);
+        Assert.DoesNotContain(UdpGameConfig.Name, game.DefaultGameConfigurations.Keys);
+        Assert.DoesNotContain(game.IntegrationProviders.SelectMany(p => p.Fields), f => f.Id == "forwarded");
+        Assert.True(game.GamePrerequisiteChecker.CheckPrerequisites(game).IsOK);
+        game.GamePrerequisiteChecker.ForceFix(game);
     }
 }

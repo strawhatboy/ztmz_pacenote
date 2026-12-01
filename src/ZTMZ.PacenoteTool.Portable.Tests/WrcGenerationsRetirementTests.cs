@@ -19,13 +19,11 @@ public sealed class WrcGenerationsRetirementTests
         Timing = null,
         NativeResult = new(0x40000, 0x50000, true, true, true, true, true)
     };
-    private static void Send(WrcGenerationsGameDataReader reader, float time, bool finish = false)
+    private static void Send(WrcGenerationsGameDataReader reader, Source source, float time, bool finish = false)
     {
-        var bytes = new byte[280];
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(4), time);
-        BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(8), time > 0 ? 100 : -1);
-        if (finish) BinaryPrimitives.WriteSingleLittleEndian(bytes.AsSpan(248), MathF.Round(time * 1000));
-        reader.onNewUdpMessage([], bytes);
+        if (source.Read() is not { } snapshot) return;
+        var data = new GameData { LapTime = time, LapDistance = time > 0 ? 100 : -1 };
+        reader.ProcessMemoryFrame(snapshot, new(data, finish ? time : null));
     }
     private static List<GameStateChangeEvent> Endings(WrcGenerationsGameDataReader reader)
     {
@@ -45,8 +43,8 @@ public sealed class WrcGenerationsRetirementTests
         var source = new Source();
         using var reader = new WrcGenerationsGameDataReader(source, () => 1000);
         var events = Endings(reader);
-        Send(reader, 10);
-        Poll(reader); // Pause, then retire without another UDP packet.
+        Send(reader, source, 10);
+        Poll(reader); // Pause, then retire without another vehicle sample.
         source.Value = Failed();
         Poll(reader); Poll(reader);
         var ending = Assert.Single(events);
@@ -59,19 +57,19 @@ public sealed class WrcGenerationsRetirementTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void RetiredUdpIncludingZeroClockCannotReopenRaceOrPublishNormal(bool zeroClock)
+    public void RetiredSamplesIncludingZeroClockCannotReopenRaceOrPublishNormal(bool zeroClock)
     {
         long now = 0;
         var source = new Source();
         using var reader = new WrcGenerationsGameDataReader(source, () => now);
         var events = Endings(reader);
-        Send(reader, 10);
+        Send(reader, source, 10);
         source.Value = Failed();
         now = 1000;
-        Send(reader, zeroClock ? 0 : 10);
-        Send(reader, 0);
+        Send(reader, source, zeroClock ? 0 : 10);
+        Send(reader, source, 0);
         now = 2000;
-        Send(reader, 10, true);
+        Send(reader, source, 10, true);
         Assert.Single(events);
         Assert.Equal(GameStateRaceEnd.Retired, events[0].Parameters[GameStateRaceEndProperty.FINISH_STATE]);
         Assert.Equal(GameState.RaceEnd, reader.GameState);
@@ -96,7 +94,7 @@ public sealed class WrcGenerationsRetirementTests
         if (scenario == "unmatched-timing") source.Value = Active() with { Timing = new(0x50000, 1000, 0) };
         using var reader = new WrcGenerationsGameDataReader(source, () => 1000);
         var events = Endings(reader);
-        Send(reader, scenario == "pre-start" ? 0 : 10);
+        Send(reader, source, scenario == "pre-start" ? 0 : 10);
         var failed = Failed();
         source.Value = scenario switch
         {
@@ -120,13 +118,13 @@ public sealed class WrcGenerationsRetirementTests
         var source = new Source();
         using var reader = new WrcGenerationsGameDataReader(source, () => 1000);
         var events = Endings(reader);
-        Send(reader, 10);
+        Send(reader, source, 10);
         source.Value = Active() with
         {
             Timing = new(0x50000, 0, 0),
             NativeResult = Active().NativeResult! with { TimerStarted = false }
         };
-        if (silent) Poll(reader); else Send(reader, 0);
+        if (silent) Poll(reader); else Send(reader, source, 0);
         source.Value = Failed(); // A subsequent pre-start abandonment is not an observed race.
         Poll(reader);
         Assert.Empty(events);
@@ -139,12 +137,12 @@ public sealed class WrcGenerationsRetirementTests
         var source = new Source();
         using var reader = new WrcGenerationsGameDataReader(source, () => now);
         var events = Endings(reader);
-        Send(reader, 10);
+        Send(reader, source, 10);
         source.Value = Failed(); Poll(reader);
         source.Value = Active() with { Timing = new(0x50000, 0, 0) };
-        now = 1000; Send(reader, 0);
+        now = 1000; Send(reader, source, 0);
         source.Value = Active();
-        now = 2000; Send(reader, 10);
+        now = 2000; Send(reader, source, 10);
         source.Value = Failed(); Poll(reader);
         Assert.Equal(2, events.Count);
     }
@@ -155,7 +153,7 @@ public sealed class WrcGenerationsRetirementTests
         var source = new Source { Value = Failed() };
         using var reader = new WrcGenerationsGameDataReader(source);
         var events = Endings(reader);
-        Send(reader, 10, true);
+        Send(reader, source, 10, true);
         Assert.Empty(events);
         Assert.Equal(GameState.Unknown, reader.GameState);
     }
@@ -166,9 +164,9 @@ public sealed class WrcGenerationsRetirementTests
         var source = new Source();
         using var reader = new WrcGenerationsGameDataReader(source);
         var events = Endings(reader);
-        Send(reader, 10);
+        Send(reader, source, 10);
         source.Value = Active() with { ResultReady = true, RaceMilliseconds = 11000, ResultMilliseconds = 11000 };
-        Send(reader, 11, true);
+        Send(reader, source, 11, true);
         source.Value = Failed(); Poll(reader);
         Assert.Equal(GameStateRaceEnd.Normal, Assert.Single(events).Parameters[GameStateRaceEndProperty.FINISH_STATE]);
     }

@@ -51,7 +51,8 @@ public class WrcGenerationsTelemetryTests
             Assert.Equal(42, reader.CurrentGameData.LapTime);
             Assert.False(data.HandBrakeValid);
         };
-        reader.onNewUdpMessage([], packet);
+        Assert.True(WrcGenerationsTelemetry.TryDecode(packet, out var frame));
+        reader.ProcessMemoryFrame(new("stage", "Harju", "Puma", "WRC", false, 0, 0), new(frame, null));
         Assert.True(received);
     }
 
@@ -66,27 +67,4 @@ public class WrcGenerationsTelemetryTests
         BinaryPrimitives.WriteSingleLittleEndian(packet.AsSpan(7 * 4, 4), float.NaN);
         Assert.False(WrcGenerationsTelemetry.TryDecode(packet, out _));
     }
-
-    private const string Settings = """
-        // WRC.Telemetry.EnableTelemetry = false;
-        WRC.Telemetry.TelemetryRate = 60;
-        WRC.Telemetry.TelemetryAdress = "127.0.1.1";
-        WRC.Telemetry.EnableTelemetry = false;
-        WRC.Telemetry.TelemetryPort = 20777;
-        Unrelated = "preserve me";
-        """;
-
-    [Fact]
-    public void ConfiguresOnlyTelemetryAndIsIdempotent()
-    {
-        var result = WrcGenerationsTelemetrySettings.Configure(Settings, "127.0.0.1", 20778);
-        Assert.True(WrcGenerationsTelemetrySettings.Matches(result, "127.0.0.1", 20778));
-        Assert.Contains("Unrelated = \"preserve me\";", result);
-        Assert.Contains("// WRC.Telemetry.EnableTelemetry = false;", result);
-        Assert.Equal(result, WrcGenerationsTelemetrySettings.Configure(result, "127.0.0.1", 20778));
-    }
-
-    [Fact]
-    public void RefusesDuplicateSettings() => Assert.Throws<InvalidDataException>(() =>
-        WrcGenerationsTelemetrySettings.Configure(Settings + "\nWRC.Telemetry.TelemetryPort = 22888;", "127.0.0.1", 20778));
 }

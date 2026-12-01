@@ -19,12 +19,10 @@ immediately, avoiding shell redirection buffering during interactive validation.
 
 Verify the decoder with `python -m unittest discover -s tools/WrcGenerationsProbe -p test_capture_results.py`.
 
-`dotnet run --project tools/WrcGenerationsProbe/Session -- <WRCG-PID> [UDP-port]`
-uses the production, executable-fingerprint-guarded metadata reader. It prints
-the selected special/car, result readiness and read cost. With a port it waits
-up to two minutes for one local UDP packet and prints the first lifecycle event's
-identity. Close ZTMZ before binding its port. Pause can stop UDP; a timeout does
-not mean the memory read failed. No game settings, assets or memory are changed.
+`dotnet run --project tools/WrcGenerationsProbe/Session -- <WRCG-PID> --telemetry`
+uses the production memory reader. It prints the selected stage and car, the
+result state, and the current stage distance when a vehicle sample is available.
+Use `--inputs` to observe handbrake changes.
 
 Extract `--session` reads local metadata definitions, including English/Chinese
 PLOC tables, for investigation. `inspect-session.py` inspects executable strings,

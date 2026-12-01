@@ -10,7 +10,7 @@ is packaged for all three games.
 | --- | --- | --- |
 | WRC7 | 621830 | Verified memory snapshots and native live-pacenote bridge |
 | WRC9 | 1267540 | Verified memory snapshots and native live-pacenote bridge |
-| WRC Generations | 1953520 | Read-only memory telemetry on the verified build, UDP fallback, native FMOD pacenote bridge |
+| WRC Generations | 1953520 | Read-only memory telemetry on the verified build, native FMOD pacenote bridge |
 
 Each launch is discovered independently. Different games can use different
 Proton versions, and changing a game's Proton version is supported on its next
@@ -52,12 +52,10 @@ enable its experimental live bridge, and use **Connect live pacenotes**. The
 relay initially reads telemetry without injecting. WRC7/WRC9 verify the game
 executable hash before reading fixed offsets or injecting. WRC Generations
 retains its independent FMOD version check for injection and executable hash
-check for memory telemetry. Unsupported executable builds can still use its UDP
-receiver. The injected DLL remains loaded until the game exits.
+check for memory telemetry. The injected DLL remains loaded until the game exits.
 
-Generations uses the relay's memory frames when available. Legacy UDP can be
-configured in the game's Proton Documents directory. Forwarded-telemetry mode
-uses the configured UDP input and preserves the external sender's settings.
+Generations uses the relay's memory frames for telemetry. The app can start
+with the game's UDP output disabled.
 Original game speech remains enabled for calls that ZTMZ cannot resolve.
 
 The home status distinguishes process detection, relay readiness, and a
@@ -104,7 +102,7 @@ validate driving, finish results or spoken pacenotes; stage tests remain needed.
 WRC Generations also completed relay authentication, native FMOD bridge
 injection and a clean relay exit in its own Proton Experimental session. No
 stage metadata or pacenotes were observed during that startup/menu check;
-driving, UDP telemetry and spoken audio still require an end-to-end stage test.
+driving, memory telemetry and spoken audio still require an end-to-end stage test.
 
 The external dashboard uses the existing Linux overlay. The earlier smooth
 WRC7 in-game dashboard was a manual DX11 injection test; this change does not

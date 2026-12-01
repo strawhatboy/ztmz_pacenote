@@ -11,6 +11,7 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public string ImageUri => new Uri(Path.Combine(AppContext.BaseDirectory, "Assets", "Games", "wrcg.jpg")).AbsoluteUri;
     public string Executable => ProtonGameCatalog.WrcGenerations.Executable;
     public uint SteamApplicationId => ProtonGameCatalog.WrcGenerations.SteamId;
+    public bool IsObsoleteConfiguration(string name) => name == UdpGameConfig.Name;
     public int Order => 4100;
     public bool UseLivePacenotesOnly => true;
     public bool AllowLivePacenotesBeforeGo => true;
@@ -24,7 +25,6 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public Dictionary<string, IGameConfig> DefaultGameConfigurations => new()
     {
         [MemoryGameConfig.Name] = new MemoryGameConfig { RefreshRate = DefaultMemoryRate },
-        [UdpGameConfig.Name] = new UdpGameConfig { IPAddress = "127.0.0.1", Port = 20778 },
         [WrcGenerationsConfig.Name] = new WrcGenerationsConfig()
     };
     public Dictionary<string, IGameConfig> GameConfigurations { get; set; }
@@ -34,7 +34,7 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public WrcGenerations()
     {
         GameConfigurations = DefaultGameConfigurations;
-        GameDataReader = new WrcGenerationsGameDataReader(this);
+        GameDataReader = new WrcGenerationsGameDataReader();
     }
 
     public string InjectionTitleKey => "game.wrcg.title";
