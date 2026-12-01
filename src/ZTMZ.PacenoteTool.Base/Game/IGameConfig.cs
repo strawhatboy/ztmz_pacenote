@@ -45,8 +45,12 @@ public class MemoryGameConfig : IGameConfig
 
     public static string Name => "memory";
 
-    public MemoryGameConfig()
+    public static int PollIntervalMilliseconds(IGame game, int defaultRate)
     {
+        var rate = game.GameConfigurations.TryGetValue(Name, out var config) &&
+            config is MemoryGameConfig memory && float.IsFinite(memory.RefreshRate) && memory.RefreshRate > 0
+            ? memory.RefreshRate : defaultRate;
+        return (int)Math.Round(1000d / Math.Clamp(rate, 1, 1000));
     }
 }
 

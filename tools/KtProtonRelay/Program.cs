@@ -67,6 +67,7 @@ try
     using var process = processes[0];
     using var session = await RelayGameSession.OpenAsync(game, process,
         setup.Vocabulary.ToHashSet(StringComparer.Ordinal), Send, lifetime.Token);
+    var pollInterval = Math.Clamp(setup.PollIntervalMilliseconds ?? 50, 1, 1000);
     Task? injection = null;
     var connected = false;
     Send(new("status") { Detail = "ready" });
@@ -85,7 +86,7 @@ try
                 Send(new("status") { Connected = connected });
             }
             Send(session.Read());
-            await Task.Delay(50, lifetime.Token);
+            await Task.Delay(pollInterval, lifetime.Token);
         }
     }
     finally

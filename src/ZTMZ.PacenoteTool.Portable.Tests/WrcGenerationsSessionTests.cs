@@ -7,6 +7,110 @@ using ZTMZ.PacenoteTool.KT;
 public sealed class WrcGenerationsSessionTests
 {
     [Fact]
+    public void MemoryTelemetryUsesNativeDistanceAndMatchesUdpChannelOrder()
+    {
+        const ulong imageBase = 0x10000000;
+        var memory = new Memory();
+        foreach (var (address, size) in new (ulong, int)[]
+        {
+            (imageBase + 0x1d61938, 8), (imageBase + 0x1cf62e0, 8), (imageBase + 0x1c9df60, 8),
+            (0x40000, 0x2a0), (0x70000, 0x900), (0x80000, 0xe0), (0x90000, 0x80),
+            (0xa0000, 0x1744), (0xb0000, 0xb28), (0xc0000, 0x284), (0xd0000, 0x2b4),
+            (0xe0000, 0x30), (0xf0000, 0x60), (0x100000, 0x50), (0x110000, 0x60)
+        })
+            memory.Blocks[address] = new byte[size];
+
+        void Single(ulong block, int offset, float value) => memory.Put32(block, offset, BitConverter.SingleToInt32Bits(value));
+        memory.Put64(0x20000, 0x48, 0x70000);
+        memory.Put64(imageBase + 0x1d61938, 0, 0x70000);
+        memory.Put64(0x70000, 0x4e8, 0x80000);
+        memory.Put64(0x80000, 0xa0, 0x90000);
+        memory.Put64(0x90000, 0x38, 0x80000);
+        memory.Put64(0x90000, 0x70, 0xa0000);
+        memory.Put64(0x90000, 0x28, 0xf0000);
+        memory.Put64(0xf0000, 0x58, 0x100000);
+        memory.Put32(0x100000, 0x48, 1);
+        memory.Put64(imageBase + 0x1cf62e0, 0, 0x110000);
+        memory.Put64(0xa0000, 0, imageBase + 0x1744518);
+        memory.Put64(0xa0000, 0x80, 0x90000);
+        memory.Put64(0xa0000, 0xa0, 0xb0000);
+        memory.Put64(0xa0000, 0xa8, 0xd0000);
+        memory.Put64(0xb0000, 0x30, 0xc0000);
+        memory.Put64(0xb0000, 0x60, 0xe0000);
+        memory.Put32(0xb0000, 0x1b8, 3);
+        memory.Put32(0xb0000, 0xb24, 7);
+        Single(0x110000, 0x3c, 830);
+        Single(0x110000, 0x4c, -20);
+        Single(0x110000, 0x5c, 9);
+        Single(0xa0000, 0x1398, 890);
+        Single(0xa0000, 0x13b8, 80);
+        Single(0xb0000, 0x180, 0.5f);
+        Single(0xb0000, 0x178, 0.75f);
+        Single(0xb0000, 0x1c4, MathF.Tau * 100);
+        Single(0x40000, 0x29c, 2.5f);
+        Single(0x80000, 0x88, -5);
+        for (var corner = 0; corner < 4; ++corner)
+        {
+            Single(0xc0000, 0x2c + corner * 0x70, corner + 1);
+            Single(0xd0000, 0x5c + corner * 0xb0, 1);
+            Single(0xd0000, 0x60 + corner * 0xb0, corner + 4);
+            Single(0xd0000, 0xa0 + corner * 0xb0, corner + 10);
+            Single(0xc0000, 0x1c0 + corner * 0x40, 0.5f);
+            Single(0xe0000, 0x20 + corner * 4, 4 + corner * 2);
+        }
+        var session = new WrcGenerationsSessionSnapshot("stage", "Harju", "Puma", "WRC", false, 0, 0)
+        {
+            StageAddress = 0x40000,
+            NativeResult = new(0x70000, 0x80000, false, false, false, false, false)
+        };
+        var frame = Assert.IsType<WrcGenerationsMemoryFrame>(WrcGenerationsSessionMemory.ReadTelemetry(memory.Read, imageBase, session));
+        Assert.Equal(-5, frame.Data.LapDistance);
+        Assert.Equal(2500, frame.Data.TrackLength);
+        Assert.Equal((830f, -20f, 9f), (frame.Data.PosX, frame.Data.PosY, frame.Data.PosZ));
+        Assert.Equal(14.4f, frame.Data.Speed, 3);
+        Assert.Equal(12, frame.Data.SpeedRearLeft);
+        Assert.Equal(7, frame.Data.SuspensionRearRight);
+        Assert.Equal(5, frame.Data.SuspensionSpeedFrontRight);
+        Assert.Equal(6000, frame.Data.RPM, 2);
+        Assert.Equal(2, frame.Data.Gear);
+        Assert.Equal(-0.5f, frame.Data.Steering);
+        Assert.Equal(0.75f, frame.Data.HandBrake);
+        Assert.Null(frame.FinishTime);
+        memory.Put64(0xa0000, 0x80, 0x90008);
+        Assert.Null(WrcGenerationsSessionMemory.ReadTelemetry(memory.Read, imageBase, session));
+    }
+
+    [Fact]
+    public void MemoryFramesDriveLifecycleAndFinishWithOfficialPenaltyWithoutUdp()
+    {
+        long now = 0;
+        using var reader = new WrcGenerationsGameDataReader(() => now);
+        var session = new WrcGenerationsSessionSnapshot("stage", "Harju", "Puma", "WRC", false, 0, 0);
+        var finishes = new List<GameStateChangeEvent>();
+        reader.onGameStateChanged += e => { if (e.NewGameState == GameState.RaceEnd) finishes.Add(e); };
+        void SendFrame(float seconds, float distance = 0, float? finish = null) =>
+            reader.ProcessMemoryFrame(session, new(new GameData { LapTime = seconds, LapDistance = distance }, finish));
+        SendFrame(0, -4);
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
+        SendFrame(1);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        now = 600;
+        SendFrame(1);
+        Assert.Equal(GameState.Paused, reader.GameState);
+        SendFrame(1.5f, 25);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        SendFrame(0, -4);
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
+        SendFrame(1);
+        session = session with { ResultReady = true, RaceMilliseconds = 2000, ResultMilliseconds = 3000 };
+        SendFrame(2, 100, 2);
+        SendFrame(2, 100, 2);
+        var result = Assert.Single(finishes);
+        Assert.Equal(3f, result.Parameters[GameStateRaceEndProperty.FINISH_TIME]);
+        Assert.Equal(1f, result.Parameters[GameStateRaceEndProperty.FINISH_TIME_PANALTY]);
+    }
+
+    [Fact]
     public void ShiftWarningUsesSelectedCarHudConfigAndClearsWhenUnavailable()
     {
         var memory = new Memory();

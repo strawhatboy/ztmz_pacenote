@@ -12,13 +12,19 @@ internal sealed class Dr2ProtonMemoryReader : IDr2SupplementalReader
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly object gate = new();
-    private readonly Dr2ProtonSnapshotCache cache = new();
+    private readonly Dr2ProtonSnapshotCache cache;
     private readonly Task worker;
     private float idle, maximum;
     private bool disposed;
     public string? Error { get; private set; }
     public bool Verified => cache.Current?.Verified == true;
-    public Dr2ProtonMemoryReader() => worker = Task.Run(RunAsync);
+    private readonly int pollInterval;
+    public Dr2ProtonMemoryReader(int pollInterval = 50)
+    {
+        this.pollInterval = pollInterval;
+        cache = new(pollInterval: pollInterval);
+        worker = Task.Run(RunAsync);
+    }
     public Dr2StartLightsSnapshot? ReadStartLights() => cache.Current?.Lights;
     public Dr2RaceStateSnapshot? ReadRaceState() => cache.Current?.Race;
     public Dr2VehicleTelemetry? Read(float idle, float maximum)
@@ -68,7 +74,7 @@ internal sealed class Dr2ProtonMemoryReader : IDr2SupplementalReader
                             if (Error is not null && Error != previousError) logger.Warn("DR2 Proton: {0}", Error);
                             previousError = Error;
                             cache.Update(response);
-                            await Task.Delay(50, token);
+                            await Task.Delay(pollInterval, token);
                         }
                     }
                     finally

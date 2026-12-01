@@ -19,14 +19,20 @@ internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource
     private readonly ulong imageBase;
     private readonly WrcGenerationsSessionCatalog catalog;
 
-    internal WrcGenerationsMemorySession(Process process)
+    internal static ProcessModule Verify(Process process)
     {
         var module = process.MainModule ?? throw new InvalidDataException("WRCG module unavailable");
         if (!Path.GetFileName(module.FileName).Equals("WRCG.exe", StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException("Not a WRCG process");
         using (var file = File.OpenRead(module.FileName))
             if (Convert.ToHexString(SHA256.HashData(file)) != SupportedHash)
-                throw new NotSupportedException("WRCG session metadata: executable build is not verified; UDP/audio remain available");
+                throw new NotSupportedException("WRCG executable build is not verified for memory telemetry");
+        return module;
+    }
+
+    internal WrcGenerationsMemorySession(Process process)
+    {
+        var module = Verify(process);
         imageBase = (ulong)module.BaseAddress.ToInt64();
         handle = OpenProcess(0x1010, false, process.Id); // QUERY_LIMITED_INFORMATION | VM_READ
         if (handle.IsInvalid) { handle.Dispose(); throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }
@@ -55,6 +61,9 @@ internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource
 
     public float? ReadHandBrake() => WrcGenerationsSessionMemory.ReadHandBrake(ReadBytes, imageBase);
 
+    public WrcGenerationsMemoryFrame? ReadTelemetry(WrcGenerationsSessionSnapshot session) =>
+        WrcGenerationsSessionMemory.ReadTelemetry(ReadBytes, imageBase, session);
+
     private byte[] ReadBytes(ulong address, int length)
     {
         if (address < 0x10000 || address > 0x7fffffffffffUL - (ulong)length || length is < 1 or > 8192)
@@ -77,6 +86,75 @@ internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource
 /// <summary>Bounded portable decoder, separately testable without Win32 or a game.</summary>
 internal static class WrcGenerationsSessionMemory
 {
+    internal static WrcGenerationsMemoryFrame? ReadTelemetry(Func<ulong, int, byte[]> read, ulong imageBase,
+        WrcGenerationsSessionSnapshot session)
+    {
+        if (session.VehicleTimerAddress is not { } timer || session.StageAddress == 0 ||
+            session.NativeResult?.TimerFailed == true) return null;
+
+        return ReadVehicleOptional<WrcGenerationsMemoryFrame>(read, imageBase, timer, (participant, vehicle) =>
+        {
+            ulong Pointer(ulong address) => BinaryPrimitives.ReadUInt64LittleEndian(read(address, 8));
+            var manager = Pointer(imageBase + 0x1c61660);
+            if (manager == 0 || Pointer(manager + 0xd50) != session.StageAddress) return null;
+
+            // 0x911d16–0x9122c6 fills the legacy UDP packet from these roots.
+            var car = read(vehicle, 0x1744);
+            var drive = BinaryPrimitives.ReadUInt64LittleEndian(car.AsSpan(0xa0));
+            var wheels = BinaryPrimitives.ReadUInt64LittleEndian(car.AsSpan(0xa8));
+            if (drive == 0 || wheels == 0) return null;
+            var inputs = read(drive, 0xb28);
+            var configuration = BinaryPrimitives.ReadUInt64LittleEndian(inputs.AsSpan(0x30));
+            var dynamics = BinaryPrimitives.ReadUInt64LittleEndian(inputs.AsSpan(0x60));
+            if (configuration == 0 || dynamics == 0) return null;
+
+            var positionOwner = Pointer(participant + 0x28);
+            if (positionOwner == 0) return null;
+            var positionHandle = Pointer(positionOwner + 0x58);
+            var positionTable = Pointer(imageBase + 0x1cf62e0);
+            if (positionHandle == 0 || positionTable == 0) return null;
+            int ReadPositionIndex() => BinaryPrimitives.ReadInt32LittleEndian(read(positionHandle + 0x48, 4));
+            var positionIndex = ReadPositionIndex();
+            if (positionIndex is < 0 or >= 4096) return null;
+            var position = read(checked(positionTable + (ulong)positionIndex * 0x30), 0x30);
+
+            var length = BinaryPrimitives.ReadSingleLittleEndian(read(session.StageAddress + 0x98, 4));
+            if (length == 0) length = BinaryPrimitives.ReadSingleLittleEndian(read(session.StageAddress + 0x29c, 4));
+            var distance = BinaryPrimitives.ReadSingleLittleEndian(read(timer + 0x88, 4));
+            var flags = read(timer + 0x9c, 4);
+            if (flags[1] > 1 || flags[3] != 0) return null;
+            var data = WrcGenerationsVehicleTelemetry.Decode(car, inputs, read(configuration, 0x284),
+                read(wheels, 0x2b4), read(dynamics, 0x30), position, distance, length);
+            if (data is null) return null;
+
+            var managerData = read(manager, 0x1381);
+            var timing = ReadTiming(read, imageBase, manager, managerData);
+            var freshTiming = timing?.TimerAddress == timer ? timing : null;
+            if (freshTiming is null && (session.Timing is not null || flags[1] == 1 ||
+                BinaryPrimitives.ReadInt32LittleEndian(read(timer + 0x3c, 4)) != 0)) return null;
+            var frame = data.Value;
+            frame.LapTime = (freshTiming?.RawLapMilliseconds ?? 0) / 1000f;
+            // 0xcd1750 uses the process-wide QueryPerformanceCounter epoch.
+            var timeOwner = Pointer(imageBase + 0x1c9df60);
+            if (timeOwner != 0)
+            {
+                var start = BinaryPrimitives.ReadInt64LittleEndian(read(timeOwner + 8, 8));
+                var epoch = BinaryPrimitives.ReadInt64LittleEndian(read(imageBase + 0x1c9df70, 8));
+                var counter = Stopwatch.GetTimestamp();
+                if (epoch >= 0 && start >= 0 && counter >= epoch && counter - epoch >= start)
+                    frame.Time = (counter - epoch - start) / (float)Stopwatch.Frequency;
+            }
+
+            if (Pointer(manager + 0xd50) != session.StageAddress || Pointer(vehicle + 0xa0) != drive ||
+                Pointer(vehicle + 0xa8) != wheels || Pointer(drive + 0x30) != configuration ||
+                Pointer(drive + 0x60) != dynamics || Pointer(imageBase + 0x1cf62e0) != positionTable ||
+                Pointer(participant + 0x28) != positionOwner || Pointer(positionOwner + 0x58) != positionHandle ||
+                ReadPositionIndex() != positionIndex || !read(timer + 0x9c, 4).AsSpan().SequenceEqual(flags)) return null;
+            float? finish = flags[1] == 1 && freshTiming is { LapEnded: true } && frame.LapTime > 0 ? frame.LapTime : null;
+            return new(frame, finish);
+        });
+    }
+
     internal static ZTMZ.PacenoteTool.Base.Game.CarDamageSnapshot? ReadDamage(
         Func<ulong, int, byte[]> read, ulong imageBase, ulong expectedTimer) =>
         ReadVehicleOptional(read, imageBase, expectedTimer,
@@ -216,7 +294,7 @@ internal static class WrcGenerationsSessionMemory
         var ready = profile[0x1a4] == 1 && profile[0x1a5] == 0 && raw is > 0 and < 86_400_000 && total >= raw && total < 86_400_000;
         return new($"{rallyIndex}:{stageIndex}:{carNameId}:{profileAddress:x}",
             $"{rallyName} - {trackName}", carName, catalog.Class(carNameId), ready, raw, total, timing)
-        { ShiftWarningRpm = shiftWarning, NativeResult = nativeResult };
+        { ShiftWarningRpm = shiftWarning, NativeResult = nativeResult, StageAddress = stageAddress };
     }
 
     private static WrcGenerationsNativeResult? ReadNativeResult(Func<ulong, int, byte[]> read,
@@ -294,8 +372,9 @@ internal static class WrcGenerationsSessionMemory
             // Validate ownership and lap identity again after the numeric reads.
             if (Pointer(manager + 0x48) != race || Pointer(imageBase + 0x1d61938) != race ||
                 Pointer(slot) != timer || Integer(timer + 0x3c) != count || Pointer(timer + 0x40) != laps ||
-                ReadProtectedInteger(read, imageBase, lap + 0x10) != start) return null;
-            return new(timer, (int)raw, penalty.Value);
+                ReadProtectedInteger(read, imageBase, lap + 0x10) != start ||
+                ReadProtectedInteger(read, imageBase, lap + 0x20) != end) return null;
+            return new(timer, (int)raw, penalty.Value) { LapEnded = end != 0 };
         }
         catch (IOException) { return null; }
         catch (OverflowException) { return null; }

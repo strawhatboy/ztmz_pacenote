@@ -42,16 +42,17 @@ internal static class Dr2ProtonProtocol
 
 // Receipt age bounds all supplemental data; vehicle data also belongs to the
 // UDP engine fingerprint that requested it. Missing/stale data stays unavailable.
-internal sealed class Dr2ProtonSnapshotCache(Func<long>? clock = null)
+internal sealed class Dr2ProtonSnapshotCache(Func<long>? clock = null, int pollInterval = 50)
 {
     private readonly Func<long> now = clock ?? (() => Environment.TickCount64);
+    private readonly int maximumAge = Math.Max(250, 2 * pollInterval);
     private readonly object gate = new();
     private Dr2ProtonFrame? snapshot;
     private long received;
     public void Update(Dr2ProtonFrame? value) { lock (gate) { snapshot = value; received = now(); } }
     public Dr2ProtonFrame? Current
     {
-        get { lock (gate) return now() - received is >= 0 and < 250 ? snapshot : null; }
+        get { lock (gate) { var age = now() - received; return age >= 0 && age < maximumAge ? snapshot : null; } }
     }
     public Dr2VehicleTelemetry? Vehicle(float idle, float maximum) => Current is { } frame &&
         frame.Idle == idle && frame.Maximum == maximum ? frame.Vehicle : null;

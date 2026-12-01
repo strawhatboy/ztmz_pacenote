@@ -784,7 +784,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
                 }
                 var instance = provider is null
                     ? null
-                    : new GameIntegrationConfigSettingsPane(setting.Value, provider);
+                    : new GameIntegrationConfigSettingsPane(setting.Value, provider,
+                        BuiltInGameSettingsProviders.GroupUdpFields(setting.Value, game.Game));
 
                 if (instance != null) {
                     instance.InitializeWithGame(game.Game);

@@ -23,6 +23,9 @@ public static class BuiltInGameSettingsProviders
         _ => null
     };
 
+    public static bool GroupUdpFields(IGameConfig configuration, IGame? game) =>
+        configuration is UdpGameConfig && game?.GameConfigurations.ContainsKey(MemoryGameConfig.Name) == true;
+
     private sealed class UdpSettingsProvider : IGameIntegrationProvider
     {
         public IReadOnlyList<GameSettingField> Fields { get; } =

@@ -2,13 +2,48 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.KT;
 
-/// <summary>Uses the shared UDP transport; lifecycle evidence is supplied separately.</summary>
+/// <summary>Processes verified local memory telemetry, with UDP support for external senders and other builds.</summary>
 public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLivePacenoteSource
 {
     private WrcGenerationsLiveSession? live;
     private KtProtonSession? proton;
     private CancellationTokenSource? protonLifetime;
     private Task? protonWorker;
+    private System.Threading.Timer? memoryPoll;
+    private readonly WrcGenerations? owner;
+    private bool memoryOnly;
+    private int memoryPollInterval = 25;
+    private long lastMemoryFrame = long.MinValue;
+    private bool ReceivingMemory
+    {
+        get
+        {
+            var last = Interlocked.Read(ref lastMemoryFrame);
+            if (last == long.MinValue) return false;
+            var age = clock() - last;
+            return age >= 0 && age < Math.Max(1000, 2 * memoryPollInterval);
+        }
+    }
+    internal static bool UsesForwardedTelemetry(IGame game) =>
+        game.GameConfigurations.TryGetValue(WrcGenerationsConfig.Name, out var config) &&
+        config is WrcGenerationsConfig { ReceiveForwardedTelemetry: true };
+    public override bool RequiresRunningGame => owner is not null && !UsesForwardedTelemetry(owner);
+    public override bool IsUdpTelemetryOptional => memoryOnly ||
+        (isInitialized ? ReceivingMemory : owner is not null && MemoryTelemetryAvailable(owner));
+
+    internal static bool MemoryTelemetryAvailable(IGame game)
+    {
+        if (UsesForwardedTelemetry(game)) return false;
+        if (OperatingSystem.IsLinux()) return KtProtonGame.Generations.IsAvailable;
+        if (!OperatingSystem.IsWindows()) return false;
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessesByName("WRCG").FirstOrDefault();
+            return process is not null && WrcGenerationsMemorySession.Verify(process) is not null;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or
+            System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { return false; }
+    }
     public bool BridgeConnected => live?.Connected == true || proton?.Connected == true;
     public string? BridgeError => proton?.Error ?? live?.Error;
     internal string? ProtonStatusKey => proton?.StatusKey;
@@ -35,12 +70,50 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
     private bool retirementPublished;
     private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
     public WrcGenerationsGameDataReader(Func<long>? monotonicMilliseconds = null) => clock = monotonicMilliseconds ?? (() => Environment.TickCount64);
+    internal WrcGenerationsGameDataReader(WrcGenerations owner) : this() => this.owner = owner;
     internal WrcGenerationsGameDataReader(IWrcGenerationsSessionSource source, Func<long>? monotonicMilliseconds = null)
         : this(monotonicMilliseconds) => metadata = source;
 
     public override bool Initialize(IGame game)
     {
-        if (!base.Initialize(game)) return false;
+        if (isInitialized) return false;
+        memoryPollInterval = MemoryGameConfig.PollIntervalMilliseconds(game, WrcGenerations.DefaultMemoryRate);
+        if (OperatingSystem.IsWindows() && !UsesForwardedTelemetry(game))
+        {
+            try
+            {
+                using var process = System.Diagnostics.Process.GetProcessesByName("WRCG").FirstOrDefault();
+                if (process is not null) metadata ??= new WrcGenerationsMemorySession(process);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or
+                System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException)
+            {
+                Log.Warn(error, "WRCG memory telemetry is unavailable. Using UDP");
+            }
+        }
+        memoryOnly = OperatingSystem.IsWindows() && metadata is WrcGenerationsMemorySession && !UsesForwardedTelemetry(game);
+        var pollLocally = memoryOnly;
+        var useProton = OperatingSystem.IsLinux() && KtProtonGame.Generations.IsAvailable;
+        try
+        {
+            if (!(memoryOnly ? InitializeWithoutUdp(game) : base.Initialize(game)))
+            {
+                if (!useProton || UsesForwardedTelemetry(game) || !InitializeWithoutUdp(game)) return false;
+                memoryOnly = true;
+            }
+        }
+        catch (Exception error) when (useProton && !UsesForwardedTelemetry(game) &&
+            error is PortAlreadyInUseException or PortAccessDeniedException)
+        {
+            if (!InitializeWithoutUdp(game)) return false;
+            memoryOnly = true;
+            Log.Info("WRCG will use the Proton memory reader because the UDP port cannot be bound");
+        }
+        if (pollLocally)
+        {
+            var generation = lifetime;
+            memoryPoll = new System.Threading.Timer(_ => PollMemory(generation), null, memoryPollInterval, memoryPollInterval);
+        }
         if (OperatingSystem.IsLinux()) StartProton(game);
         BeginMetadataDiscovery();
         if (OperatingSystem.IsWindows())
@@ -64,14 +137,23 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
             var previous = protonWorker;
             var source = new KtProtonGenerationsSource();
             metadata = source;
-            var relay = proton = new KtProtonSession(KtProtonGame.Generations);
+            var relay = proton = new KtProtonSession(KtProtonGame.Generations, memoryPollInterval);
             protonWorker = Task.Run(async () =>
             {
                 try
                 {
                     if (previous is not null) await previous;
                     await relay.RunAsync(Base.Script.ScriptResource.Instance.FilenameToIdDict.Keys.ToHashSet(StringComparer.Ordinal),
-                        message => source.Update(message?.Generations), evt =>
+                        message =>
+                        {
+                            lock (dataLock)
+                            {
+                                if (protonLifetime != cancellation || cancellation.IsCancellationRequested) return;
+                                source.Update(message?.Generations);
+                                if (!UsesForwardedTelemetry(game) && message?.Generations is { Snapshot: { } session, Telemetry: { } frame })
+                                    ProcessMemoryFrame(session, frame);
+                            }
+                        }, evt =>
                         {
                             lock (dataLock)
                                 if (protonLifetime == cancellation && !cancellation.IsCancellationRequested &&
@@ -133,7 +215,41 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
     public override void onNewUdpMessage(byte[] oldMsg, byte[] newMsg)
     {
         if (!WrcGenerationsTelemetry.TryDecode(newMsg, out var next)) return;
-        lock (dataLock) ProcessPacket(oldMsg, newMsg, next);
+        lock (dataLock)
+        {
+            if (memoryOnly || ReceivingMemory) return;
+            base.onNewUdpMessage(oldMsg, newMsg);
+            var finish = WrcGenerationsTelemetry.TryGetFinishTime(newMsg, out var seconds) ? (float?)seconds : null;
+            ProcessFrame(next, finish);
+        }
+    }
+
+    private void PollMemory(long generation)
+    {
+        if (!Monitor.TryEnter(dataLock)) return;
+        try
+        {
+            if (generation != lifetime || !isInitialized || !memoryOnly || metadata is null) return;
+            var session = metadata.Read();
+            if (session is null) return;
+            if (session.NativeResult?.Retired == true)
+            {
+                TryPublishRetirement(session);
+                return;
+            }
+            if (metadata.ReadTelemetry(session) is { } frame)
+                ProcessMemoryFrame(session, frame);
+        }
+        catch (Exception error) { Log.Warn(error, "WRCG memory telemetry sample failed"); }
+        finally { Monitor.Exit(dataLock); }
+    }
+
+    internal void ProcessMemoryFrame(WrcGenerationsSessionSnapshot session, WrcGenerationsMemoryFrame frame)
+    {
+        Interlocked.Exchange(ref lastMemoryFrame, clock());
+        _timerCount = 0;
+        if (TryPublishRetirement(session)) return;
+        ProcessFrame(frame.Data, frame.FinishTime, session);
     }
 
     protected override void UpdateStateForUdpSilence() => CheckTelemetrySilence();
@@ -171,7 +287,7 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
         }
     }
 
-    private void ProcessPacket(byte[] oldMsg, byte[] newMsg, GameData next)
+    private void ProcessFrame(GameData next, float? finishTime, WrcGenerationsSessionSnapshot? memorySession = null)
     {
         if (isInitialized && metadata is null) BeginMetadataDiscovery();
         // Discovery is off the UI/UDP/game thread. Wait for identity before the
@@ -184,11 +300,13 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
         {
             // Some end screens zero UDP clocks. A verified current failure
             // takes precedence; an actual restart has cleared native flags.
-            RefreshMetadata(true);
+            if (memorySession is null) RefreshMetadata(true);
+            else ApplyMetadata(memorySession);
             if (TryPublishRetirement(snapshot)) return;
         }
         if (restarting && !retirementPublished) ResetResult();
-        RefreshMetadata(restarting || state is GameState.Unknown or GameState.RaceBegin);
+        if (memorySession is null) RefreshMetadata(restarting || state is GameState.Unknown or GameState.RaceBegin);
+        else ApplyMetadata(memorySession);
         if (retirementPublished)
         {
             // Results may continue sending frozen UDP packets. Do not reopen
@@ -210,14 +328,13 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
             }
             preparedIdentity = current.Identity;
         }
-        base.onNewUdpMessage(oldMsg, newMsg);
         invalidSilentSessionTicks = 0;
         rawLapTime = raw;
         UpdateLivePenalty(raw);
         next.LapTime = publishedFinishTime ?? (raw > 0 ? raw + (livePenaltyMilliseconds ?? 0) / 1000f : raw);
         next = KtShiftLights.ApplyWarning(next, snapshot?.ShiftWarningRpm ?? 0);
         // Inputs must be sampled per packet, not with the 200 ms name/result cache.
-        if (snapshot is not null && metadata?.ReadHandBrake() is { } handBrake &&
+        if (memorySession is null && snapshot is not null && metadata?.ReadHandBrake() is { } handBrake &&
             float.IsFinite(handBrake) && handBrake is >= 0 and <= 1)
         {
             next.HandBrake = handBrake;
@@ -246,17 +363,17 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
         if (raw > 0 && snapshot is { NativeResult: { Pending: true, TimerStarted: true } native, Timing: { } timing } observed &&
             timing.TimerAddress == native.TimerAddress && MathF.Abs(timing.RawLapMilliseconds / 1000f - raw) <= 0.5f)
             retirementAttempt = (observed.Identity, native.RaceAddress, native.TimerAddress);
-        if (WrcGenerationsTelemetry.TryGetFinishTime(newMsg, out var finishTime))
+        if (finishTime is { } finishedSeconds)
         {
             damageEvents.Reset();
             if (state != GameState.RaceEnd && pendingFinish is null)
             {
-                RefreshMetadata(true);
-                pendingFinish = finishTime;
+                if (memorySession is null) RefreshMetadata(true);
+                pendingFinish = finishedSeconds;
                 pendingIdentity = snapshot?.Identity ?? string.Empty;
                 if (!TryPublishOfficialResult())
                 {
-                    if (metadata is null) PublishFinish(finishTime, null);
+                    if (metadata is null) PublishFinish(finishedSeconds, null);
                     else _ = AwaitFinalResultAsync(runGeneration, lifetime);
                 }
             }
@@ -294,6 +411,8 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
         lock (sessionLock) { live?.Dispose(); live = null; }
         lock (dataLock)
         {
+            memoryPoll?.Dispose(); memoryPoll = null;
+            memoryOnly = false; Interlocked.Exchange(ref lastMemoryFrame, long.MinValue);
             protonLifetime?.Cancel(); protonLifetime = null;
             proton?.Dispose(); proton = null;
             ++lifetime;
@@ -353,6 +472,11 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
             snapshot = null;
             return;
         }
+        ApplyMetadata(current);
+    }
+
+    private void ApplyMetadata(WrcGenerationsSessionSnapshot current)
+    {
         if (snapshot?.Identity != current.Identity)
         {
             if (snapshot is not null) ResetResult();
@@ -468,7 +592,7 @@ public sealed class WrcGenerationsGameDataReader : UdpGameDataReader, IGameLiveP
         Log.Info("WRCG finish result: time={0}s, penalty={1}, source={2}", time,
             penalty?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unknown",
             official ? "player-profile (including penalties)" :
-            penalty.HasValue ? "UDP plus live cumulative penalty" : "UDP raw time (penalties unavailable)");
+            penalty.HasValue ? "stage clock plus live cumulative penalty" : "stage clock (penalties unavailable)");
         onGameStateChanged?.Invoke(new() { LastGameState = previous, NewGameState = state, Parameters = parameters });
     }
 }

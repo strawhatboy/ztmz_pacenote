@@ -36,7 +36,7 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
     private IGame? _game;
     private bool _isRefreshing;
 
-    public GameIntegrationSettingsPane(IGameConfig configuration, IGameSettingsProvider provider)
+    public GameIntegrationSettingsPane(IGameConfig configuration, IGameSettingsProvider provider, bool groupUdpFields = false)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
@@ -44,10 +44,22 @@ public sealed class GameIntegrationSettingsPane : GameSettingsPane
         _fields = provider.GetFields(configuration);
 
         var root = new StackPanel { Spacing = 8 };
+        var fieldsPanel = root;
+        if (groupUdpFields)
+        {
+            fieldsPanel = new StackPanel { Spacing = 8 };
+            root.Children.Add(new Expander
+            {
+                Header = I18NLoader.Instance["diagnostics.udp"],
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = fieldsPanel
+            });
+        }
 
         foreach (var field in _fields)
         {
-            AddField(root, field);
+            AddField(fieldsPanel, field);
         }
 
         foreach (var informationKey in _integrationProvider?.InformationKeys ?? [])

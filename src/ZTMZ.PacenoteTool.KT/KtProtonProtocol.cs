@@ -13,6 +13,7 @@ internal sealed record KtProtonMessage(string Kind)
     public long CreatedAtMilliseconds { get; init; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     public string? Token { get; init; }
     public string[]? Vocabulary { get; init; }
+    public int? PollIntervalMilliseconds { get; init; }
     public string? GameId { get; init; }
     public Wrc7Snapshot? Snapshot { get; init; }
     public Wrc9Snapshot? Wrc9Snapshot { get; init; }

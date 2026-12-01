@@ -5,7 +5,7 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.KT;
 
-internal sealed class KtProtonSession(KtProtonGame game) : IDisposable
+internal sealed class KtProtonSession(KtProtonGame game, int pollInterval) : IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
     private readonly SemaphoreSlim writes = new(1, 1);
@@ -44,7 +44,12 @@ internal sealed class KtProtonSession(KtProtonGame game) : IDisposable
                         deadline => AcceptAuthenticatedAsync(listener, secret, deadline, game.Id), process, TimeSpan.FromSeconds(45), token);
                     listener.Stop();
                     var connection = client.GetStream();
-                    await KtProtonProtocol.WriteAsync(connection, new("configure") { GameId = game.Id, Vocabulary = vocabulary.ToArray() }, token);
+                    await KtProtonProtocol.WriteAsync(connection, new("configure")
+                    {
+                        GameId = game.Id,
+                        Vocabulary = vocabulary.ToArray(),
+                        PollIntervalMilliseconds = pollInterval
+                    }, token);
                     lock (gate) stream = connection;
                     Error = null;
                     while (true)

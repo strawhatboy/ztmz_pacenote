@@ -18,6 +18,7 @@ public sealed class WrcGenerationsPrerequisiteChecker : IGamePrerequisiteChecker
     {
         if (game.GameConfigurations.TryGetValue(WrcGenerationsConfig.Name, out var bridge) &&
             bridge is WrcGenerationsConfig { ReceiveForwardedTelemetry: true }) return Result(PrerequisitesCheckResultCode.OK);
+        if (WrcGenerationsGameDataReader.MemoryTelemetryAvailable(game)) return Result(PrerequisitesCheckResultCode.OK);
         var file = FindSettingsFile();
         if (file is null) return Result(PrerequisitesCheckResultCode.GAME_NOT_INSTALLED);
         if (!game.GameConfigurations.TryGetValue(UdpGameConfig.Name, out var config) || config is not UdpGameConfig udp)
@@ -39,6 +40,7 @@ public sealed class WrcGenerationsPrerequisiteChecker : IGamePrerequisiteChecker
     {
         if (game.GameConfigurations.TryGetValue(WrcGenerationsConfig.Name, out var bridge) &&
             bridge is WrcGenerationsConfig { ReceiveForwardedTelemetry: true }) return;
+        if (WrcGenerationsGameDataReader.MemoryTelemetryAvailable(game)) return;
         if (game.IsRunning) throw new InvalidOperationException("Close WRC Generations before changing telemetry settings.");
         var file = FindSettingsFile() ?? throw new FileNotFoundException("WRCG user settings not found.");
         var udp = (UdpGameConfig)game.GameConfigurations[UdpGameConfig.Name];

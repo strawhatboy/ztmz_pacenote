@@ -48,6 +48,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
         lock (gate)
         {
             if (cancellation is not null) return true;
+            var pollInterval = MemoryGameConfig.PollIntervalMilliseconds(game, Wrc7.DefaultMemoryRate);
             var lifetime = cancellation = new CancellationTokenSource();
             listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
             Error = null;
@@ -63,7 +64,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                     lifetime.Token.ThrowIfCancellationRequested();
                     if (OperatingSystem.IsLinux())
                     {
-                        using var relay = new KtProtonSession(KtProtonGame.Wrc7);
+                        using var relay = new KtProtonSession(KtProtonGame.Wrc7, pollInterval);
                         lock (gate)
                         {
                             if (cancellation != lifetime) return;
@@ -122,7 +123,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                             if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
                             ApplySnapshot(current, session, damageEvents, ref available, ref vehicleTelemetryAvailable);
                         }
-                        await Task.Delay(50, lifetime.Token);
+                        await Task.Delay(pollInterval, lifetime.Token);
                     }
                     receiver.Dispose(); receiver = null;
                     lock (gate)

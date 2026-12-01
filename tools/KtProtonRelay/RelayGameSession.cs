@@ -81,7 +81,8 @@ internal sealed class RelayGameSession : IDisposable
         return new("snapshot") { Generations = new(snapshot,
             snapshot is null ? null : generations?.ReadHandBrake(),
             timer is { } damageTimer ? generations?.ReadDamage(damageTimer) : null,
-            timer is { } hybridTimer ? generations?.ReadHybrid(hybridTimer) : null) };
+            timer is { } hybridTimer ? generations?.ReadHybrid(hybridTimer) : null)
+            { Telemetry = snapshot is null ? null : generations?.ReadTelemetry(snapshot) } };
     }
 
     public void VerifyInjection()

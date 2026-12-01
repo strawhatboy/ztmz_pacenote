@@ -10,7 +10,7 @@ is packaged for all three games.
 | --- | --- | --- |
 | WRC7 | 621830 | Verified memory snapshots and native live-pacenote bridge |
 | WRC9 | 1267540 | Verified memory snapshots and native live-pacenote bridge |
-| WRC Generations | 1953520 | UDP vehicle telemetry, optional verified memory metadata, native FMOD pacenote bridge |
+| WRC Generations | 1953520 | Read-only memory telemetry on the verified build, UDP fallback, native FMOD pacenote bridge |
 
 Each launch is discovered independently. Different games can use different
 Proton versions, and changing a game's Proton version is supported on its next
@@ -52,13 +52,13 @@ enable its experimental live bridge, and use **Connect live pacenotes**. The
 relay initially reads telemetry without injecting. WRC7/WRC9 verify the game
 executable hash before reading fixed offsets or injecting. WRC Generations
 retains its independent FMOD version check for injection and executable hash
-check for optional metadata. Unsupported metadata does not disable its UDP
+check for memory telemetry. Unsupported executable builds can still use its UDP
 receiver. The injected DLL remains loaded until the game exits.
 
-For Generations, use the existing telemetry setup/fix action to configure UDP
-in the game's Proton Documents directory. Forwarded-telemetry mode preserves
-the user's existing telemetry destination. Original game speech remains enabled
-for calls that ZTMZ cannot resolve.
+Generations uses the relay's memory frames when available. Legacy UDP can be
+configured in the game's Proton Documents directory. Forwarded-telemetry mode
+uses the configured UDP input and preserves the external sender's settings.
+Original game speech remains enabled for calls that ZTMZ cannot resolve.
 
 The home status distinguishes process detection, relay readiness, and a
 connected live bridge. Disconnecting clears old snapshots; Generations also

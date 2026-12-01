@@ -10,6 +10,18 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 public class Dr2ProtonTest
 {
     [Fact]
+    public void SlowPollingKeepsAFrameBetweenReadsAndStillExpiresIt()
+    {
+        long now = 0;
+        var cache = new Dr2ProtonSnapshotCache(() => now, pollInterval: 1000);
+        cache.Update(new Dr2ProtonFrame("snapshot"));
+        now = 1100;
+        Assert.NotNull(cache.Current);
+        now = 2000;
+        Assert.Null(cache.Current);
+    }
+
+    [Fact]
     public async Task SnapshotPreservesCountdownResultAndOptionalVehicleData()
     {
         var frame = new Dr2ProtonFrame("snapshot")

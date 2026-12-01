@@ -17,11 +17,13 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public bool UseTelemetryGoSound => false;
     public bool IsRunning { get; set; }
     public bool IsInitialized { get; set; }
-    public IGameDataReader GameDataReader { get; } = new WrcGenerationsGameDataReader();
+    public IGameDataReader GameDataReader { get; }
     public IGamePacenoteReader GamePacenoteReader { get; } = new BasePacenoteReader();
     public IGamePrerequisiteChecker GamePrerequisiteChecker { get; } = new WrcGenerationsPrerequisiteChecker();
+    internal static int DefaultMemoryRate => OperatingSystem.IsLinux() ? 20 : 40;
     public Dictionary<string, IGameConfig> DefaultGameConfigurations => new()
     {
+        [MemoryGameConfig.Name] = new MemoryGameConfig { RefreshRate = DefaultMemoryRate },
         [UdpGameConfig.Name] = new UdpGameConfig { IPAddress = "127.0.0.1", Port = 20778 },
         [WrcGenerationsConfig.Name] = new WrcGenerationsConfig()
     };
@@ -29,7 +31,11 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public IReadOnlyList<IGameIntegrationProvider> IntegrationProviders { get; } = [new WrcGenerationsIntegrationProvider()];
     public event Action<int, string>? onCustomMessage;
     public void OnCustomMessage(int level, string message) => onCustomMessage?.Invoke(level, message);
-    public WrcGenerations() => GameConfigurations = DefaultGameConfigurations;
+    public WrcGenerations()
+    {
+        GameConfigurations = DefaultGameConfigurations;
+        GameDataReader = new WrcGenerationsGameDataReader(this);
+    }
 
     public string InjectionTitleKey => "game.wrcg.title";
     public string InjectionWarningKey => "game.wrcg.warning";

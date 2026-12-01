@@ -3,7 +3,10 @@ using ZTMZ.PacenoteTool.Base.Game;
 namespace ZTMZ.PacenoteTool.KT;
 
 internal sealed record KtProtonGenerationsFrame(WrcGenerationsSessionSnapshot? Snapshot,
-    float? HandBrake, CarDamageSnapshot? Damage, HybridTelemetrySnapshot? Hybrid);
+    float? HandBrake, CarDamageSnapshot? Damage, HybridTelemetrySnapshot? Hybrid)
+{
+    public WrcGenerationsMemoryFrame? Telemetry { get; init; }
+}
 
 // The UDP reader consumes the same metadata interface on both platforms. Never
 // pair optional vehicle data with a different race timer or retain stale frames.

@@ -60,9 +60,13 @@ public class DirtGameDataReader : UdpGameDataReader
 
     private float _currentCarShiftPercentage = 0.9f;
     private IDr2SupplementalReader? _vehicleMemory;
+    private int _memoryInterval = 50;
+    private long _nextVehicleRead;
+    private (float Idle, float Max) _vehicleRpmRange;
+    private Dr2VehicleTelemetry? _vehicleSample;
     private IDr2SupplementalReader? SupplementalReader => _vehicleMemory ??=
         OperatingSystem.IsWindows() ? new Dr2VehicleMemoryReader() :
-        OperatingSystem.IsLinux() ? new Dr2ProtonMemoryReader() : null;
+        OperatingSystem.IsLinux() ? new Dr2ProtonMemoryReader(_memoryInterval) : null;
     private string? _nativeCarCode;
     private readonly Dr2Countdown _countdown = new();
     private bool _preStart;
@@ -75,6 +79,8 @@ public class DirtGameDataReader : UdpGameDataReader
 
     public override bool Initialize(IGame game)
     {
+        if (game is DirtRally2 && !isInitialized)
+            _memoryInterval = MemoryGameConfig.PollIntervalMilliseconds(game, DirtRally2.DefaultMemoryRate);
         if (!base.Initialize(game)) return false;
         if (game is DirtRally2)
             _countdownTimer = new System.Threading.Timer(_ =>
@@ -85,8 +91,22 @@ public class DirtGameDataReader : UdpGameDataReader
                     try { PollDr2Countdown(); }
                     catch (Exception ex) { Logger.Debug(ex, "DR2 native countdown read failed."); }
                 }
-            }, null, 0, 50);
+            }, null, 0, _memoryInterval);
         return true;
+    }
+
+    private Dr2VehicleTelemetry? ReadVehicleSample(float idle, float maximum)
+    {
+        // The Proton worker already samples at the configured rate.
+        if (!OperatingSystem.IsWindows()) return SupplementalReader?.Read(idle, maximum);
+        var now = Environment.TickCount64;
+        if (now >= _nextVehicleRead || _vehicleRpmRange != (idle, maximum))
+        {
+            _vehicleSample = SupplementalReader?.Read(idle, maximum);
+            _vehicleRpmRange = (idle, maximum);
+            _nextVehicleRead = now + _memoryInterval;
+        }
+        return _vehicleSample;
     }
 
     protected virtual Dr2StartLightsSnapshot? ReadDr2StartLights()
@@ -162,6 +182,8 @@ public class DirtGameDataReader : UdpGameDataReader
             _countdownTimer = null;
             _vehicleMemory?.Dispose();
             _vehicleMemory = null;
+            _vehicleSample = null;
+            _nextVehicleRead = 0;
             _nativeCarCode = null;
             _countdown.Reset();
             _preStart = _hasPacket = false;
@@ -451,7 +473,7 @@ public class DirtGameDataReader : UdpGameDataReader
         gameData.ShiftLightsRPMEnd = gameData.MaxRPM * _currentCarShiftPercentage;
         if (_game is DirtRally2)
         {
-            if (SupplementalReader?.Read(data.IdleRPM / 10f, data.MaxRPM / 10f) is { } vehicle)
+            if (ReadVehicleSample(data.IdleRPM / 10f, data.MaxRPM / 10f) is { } vehicle)
             {
                 gameData.HandBrake = vehicle.HandBrake;
                 gameData.HandBrakeValid = true;

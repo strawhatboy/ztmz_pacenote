@@ -26,7 +26,8 @@ public static class GameSettingsPaneFactory
         if (provider is null)
             return null;
 
-        var pane = new GameIntegrationSettingsPane(configuration, provider);
+        var pane = new GameIntegrationSettingsPane(configuration, provider,
+            BuiltInGameSettingsProviders.GroupUdpFields(configuration, game));
         if (game is not null)
             pane.InitializeWithGame(game);
         return pane;

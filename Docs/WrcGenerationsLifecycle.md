@@ -1,5 +1,36 @@
 # WRC Generations lifecycle evidence
 
+## Memory telemetry transport
+
+For the supported executable below, the Windows reader can start without
+opening a UDP socket. The Proton relay sends the same memory telemetry to
+the Linux app. An explicit forwarded-telemetry configuration keeps UDP as
+the source. Other executable builds can still use the legacy UDP reader.
+
+The 280-byte UDP exporter at RVA `0x911d16`–`0x9122c6` supplies the field
+layout used by the memory reader. Stage distance is the game-maintained
+float at timer `+0x88`. Position comes from the participant's indexed
+transform in the table rooted at RVA `0x1cf62e0`. Track length comes from
+stage `+0x98` or `+0x29c` when the first value is zero, in kilometres.
+The reader follows the same vehicle and wheel links as the exporter for
+speed, suspension, controls, gearbox, engine RPM and G-forces. It rechecks
+object ownership and the timer flags after sampling to reject scene changes.
+
+The protected lap timer supplies elapsed time. A completed interval and
+the native timer-ended flag supply the finish time. The same lifecycle
+handling applies the player profile's penalties and handles restart,
+pause and retirement for both sources. Pacenote audio still comes through
+the existing FMOD bridge.
+
+The memory layout is based on static inspection of the exact supported
+executable. The saved raw damage capture contains 1,350 timer snapshots,
+with stage distance at `+0x88` ranging from −1.0 m to 560.98 m. Tests
+exercise the native pointer path with synthetic memory and
+the memory-only lifecycle through pause, restart and a penalty-inclusive
+finish. The saved captures below cover existing telemetry and lifecycle
+paths. They lack a simultaneous full memory and UDP recording for a live
+comparison of the new reader.
+
 ## Retirement detection (2026-10-14)
 
 Located the game at `N:\SteamLibrary\steamapps\common\WRC Generations - The FIA WRC Official Game`.

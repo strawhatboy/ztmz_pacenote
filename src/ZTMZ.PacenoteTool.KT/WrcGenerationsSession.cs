@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.KT;
 
@@ -9,6 +10,7 @@ internal sealed record WrcGenerationsSessionSnapshot(
     WrcGenerationsTimingSnapshot? Timing = null)
 {
     public float? ShiftWarningRpm { get; init; }
+    public ulong StageAddress { get; init; }
     public WrcGenerationsNativeResult? NativeResult { get; init; }
     // Before GO, the active timer exists but cannot yet produce a positive lap
     // time. Its verified pending-result identity still permits vehicle readings.
@@ -23,11 +25,17 @@ internal sealed record WrcGenerationsNativeResult(ulong RaceAddress, ulong Timer
     public bool Retired => TimerEnded && TimerFailed && ProfileReady && ProfileFailed;
 }
 
-internal sealed record WrcGenerationsTimingSnapshot(ulong TimerAddress, int RawLapMilliseconds, int PenaltyMilliseconds);
+internal sealed record WrcGenerationsTimingSnapshot(ulong TimerAddress, int RawLapMilliseconds, int PenaltyMilliseconds)
+{
+    public bool LapEnded { get; init; }
+}
+
+internal sealed record WrcGenerationsMemoryFrame(GameData Data, float? FinishTime);
 
 internal interface IWrcGenerationsSessionSource : IDisposable
 {
     WrcGenerationsSessionSnapshot? Read();
+    WrcGenerationsMemoryFrame? ReadTelemetry(WrcGenerationsSessionSnapshot session) => null;
     float? ReadHandBrake() => null;
     ZTMZ.PacenoteTool.Base.Game.CarDamageSnapshot? ReadDamage(ulong timer) => null;
     ZTMZ.PacenoteTool.Base.Game.HybridTelemetrySnapshot? ReadHybrid(ulong timer) => null;

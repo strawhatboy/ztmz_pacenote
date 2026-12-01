@@ -41,6 +41,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
         
         public Dictionary<string, IGameConfig> GameConfigurations { set; get; }
 
+        internal static int DefaultMemoryRate => OperatingSystem.IsLinux() ? 20 : 60;
         public bool IsRunning { get; set; }
         public bool IsInitialized { get; set; }
         public int Order => 2000;
@@ -49,6 +50,7 @@ namespace ZTMZ.PacenoteTool.Codemasters
 
         public Dictionary<string, IGameConfig> DefaultGameConfigurations { get; } = new Dictionary<string, IGameConfig>() 
         {
+            { MemoryGameConfig.Name, new MemoryGameConfig { RefreshRate = DefaultMemoryRate } },
             { UdpGameConfig.Name, new UdpGameConfig() { IPAddress = System.Net.IPAddress.Loopback.ToString(), Port = 30000 } }
         };
 

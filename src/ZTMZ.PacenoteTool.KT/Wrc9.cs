@@ -29,7 +29,12 @@ public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     public IGameDataReader GameDataReader { get; } = new Wrc9GameDataReader();
     public IGamePacenoteReader GamePacenoteReader { get; } = new BasePacenoteReader();
     public IGamePrerequisiteChecker GamePrerequisiteChecker { get; } = new Wrc9Prerequisites();
-    public Dictionary<string, IGameConfig> DefaultGameConfigurations => new() { [Wrc9Config.Name] = new Wrc9Config() };
+    internal const int DefaultMemoryRate = 20;
+    public Dictionary<string, IGameConfig> DefaultGameConfigurations => new()
+    {
+        [MemoryGameConfig.Name] = new MemoryGameConfig { RefreshRate = DefaultMemoryRate },
+        [Wrc9Config.Name] = new Wrc9Config()
+    };
     public Dictionary<string, IGameConfig> GameConfigurations { get; set; }
     public IReadOnlyList<IGameIntegrationProvider> IntegrationProviders { get; } = [new Wrc9IntegrationProvider()];
     public event Action<int, string>? onCustomMessage;

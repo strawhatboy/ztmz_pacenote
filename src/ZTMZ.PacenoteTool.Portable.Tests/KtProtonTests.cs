@@ -59,6 +59,14 @@ public sealed class KtProtonTests
     }
 
     [Fact]
+    public async Task RelayConfigurationCarriesTheSelectedPollingInterval()
+    {
+        var setup = await RoundTrip(new("configure") { GameId = "wrc9", PollIntervalMilliseconds = 125 });
+        Assert.Equal(125, setup.PollIntervalMilliseconds);
+        Assert.Null((await RoundTrip(new("configure"))).PollIntervalMilliseconds);
+    }
+
+    [Fact]
     public async Task Wrc9SnapshotPreservesVehicleDamageAndVerifiedResult()
     {
         var snapshot = new Wrc9Snapshot("race", "stage", "car", "class", 1200)
@@ -82,8 +90,14 @@ public sealed class KtProtonTests
         var snapshot = new WrcGenerationsSessionSnapshot("race", "stage", "car", "WRC", false, 1000, 0,
             new(20, 1000, 300)) { ShiftWarningRpm = 6500 };
         var frame = new KtProtonGenerationsFrame(snapshot, 0.75f, CarDamageSnapshot.Unavailable("wrcg"),
-            new("wrcg", DateTimeOffset.UtcNow) { BatteryChargeFraction = 0.5f, BoostActive = true });
+            new("wrcg", DateTimeOffset.UtcNow) { BatteryChargeFraction = 0.5f, BoostActive = true })
+        {
+            Telemetry = new(new GameData { LapDistance = 560.25f, LapTime = 12.5f, RPM = 5500 }, 12.5f)
+        };
         var result = await RoundTrip(new("snapshot") { GameId = "wrcg", Generations = frame });
+        Assert.Equal(560.25f, result.Generations!.Telemetry!.Data.LapDistance);
+        Assert.Equal(5500f, result.Generations.Telemetry.Data.RPM);
+        Assert.Equal(12.5f, result.Generations.Telemetry.FinishTime);
         long time = 100;
         using var source = new KtProtonGenerationsSource(() => time);
         source.Update(result.Generations);

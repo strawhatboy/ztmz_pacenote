@@ -8,6 +8,39 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 public sealed class GameConfigUpgradeTest
 {
     [Fact]
+    public void GamesWithMemoryPollingUpgradeOldSettingsAndHonorTheSavedRate()
+    {
+        IGame[] games = [new Codemasters.DirtRally2(), new KT.Wrc7(), new KT.Wrc9(), new KT.WrcGenerations()];
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            foreach (var game in games)
+            {
+                var path = Path.Combine(directory.FullName, game.Name + ".json");
+                var hybrid = game.GameConfigurations.ContainsKey(UdpGameConfig.Name);
+                File.WriteAllText(path, hybrid ? """{"udp":{"IPAddress":"0.0.0.0","Port":31234}}""" : "{}");
+                game.GameConfigurations = Config.LoadGameConfigFromPath(game, path);
+                var memory = Assert.IsType<MemoryGameConfig>(game.GameConfigurations[MemoryGameConfig.Name]);
+                Assert.True(memory.RefreshRate > 0);
+                if (hybrid)
+                {
+                    var udp = Assert.IsType<UdpGameConfig>(game.GameConfigurations[UdpGameConfig.Name]);
+                    Assert.Equal(31234, udp.Port);
+                    Assert.True(BuiltInGameSettingsProviders.GroupUdpFields(udp, game));
+                }
+                var json = JsonNode.Parse(File.ReadAllText(path))!;
+                json["memory"]!["RefreshRate"] = 5;
+                File.WriteAllText(path, json.ToJsonString());
+                game.GameConfigurations = Config.LoadGameConfigFromPath(game, path);
+                Assert.Equal(200, MemoryGameConfig.PollIntervalMilliseconds(game, 20));
+            }
+            var udpOnly = new Codemasters.DirtRally();
+            Assert.False(BuiltInGameSettingsProviders.GroupUdpFields(udpOnly.GameConfigurations[UdpGameConfig.Name], udpOnly));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
     public void MissingConfigFileIsCreatedFromCurrentDefaults()
     {
         WithTemporaryDirectory((game, path) =>

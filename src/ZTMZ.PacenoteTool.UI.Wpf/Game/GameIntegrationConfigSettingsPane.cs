@@ -33,7 +33,7 @@ public sealed class GameIntegrationConfigSettingsPane : IGameConfigSettingsPane
 
     public GameIntegrationConfigSettingsPane(
         IGameConfig configuration,
-        IGameSettingsProvider provider)
+        IGameSettingsProvider provider, bool groupUdpFields = false)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _provider = provider ?? throw new ArgumentNullException(nameof(provider));
@@ -41,9 +41,21 @@ public sealed class GameIntegrationConfigSettingsPane : IGameConfigSettingsPane
         _fields = provider.GetFields(configuration);
 
         var root = new StackPanel();
+        var fieldsPanel = root;
+        if (groupUdpFields)
+        {
+            fieldsPanel = new StackPanel();
+            var udp = new System.Windows.Controls.Expander
+            {
+                Content = fieldsPanel,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch
+            };
+            udp.SetResourceReference(HeaderedContentControl.HeaderProperty, "diagnostics.udp");
+            root.Children.Add(udp);
+        }
         foreach (var field in _fields)
         {
-            AddField(root, field);
+            AddField(fieldsPanel, field);
         }
 
         foreach (var informationKey in _integrationProvider?.InformationKeys ?? [])

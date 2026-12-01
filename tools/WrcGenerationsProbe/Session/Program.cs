@@ -14,13 +14,16 @@ if (args.Length == 4 && args[0] == "capture")
     using var memory = new WrcGenerationsMemorySession(target);
     using var file = new StreamWriter(new FileStream(args[3], FileMode.CreateNew));
     var captureClock = Stopwatch.StartNew();
-    Console.WriteLine("READY: read-only WRCG production damage/hybrid capture");
+    var captureJson = new JsonSerializerOptions { IncludeFields = true };
+    Console.WriteLine("READY: read-only WRCG memory telemetry capture");
     while (!target.HasExited && captureClock.Elapsed.TotalSeconds < seconds && !File.Exists(args[3] + ".stop"))
     {
         var sample = memory.Read();
         var damage = sample?.VehicleTimerAddress is { } timer ? memory.ReadDamage(timer) : null;
         var hybrid = sample?.VehicleTimerAddress is { } hybridTimer ? memory.ReadHybrid(hybridTimer) : null;
-        await file.WriteLineAsync(JsonSerializer.Serialize(new { elapsedMs = captureClock.ElapsedMilliseconds, snapshot = sample, damage, hybrid }));
+        var telemetry = sample is not null ? memory.ReadTelemetry(sample) : null;
+        await file.WriteLineAsync(JsonSerializer.Serialize(new { elapsedMs = captureClock.ElapsedMilliseconds, snapshot = sample, telemetry, damage, hybrid },
+            captureJson));
         await file.FlushAsync();
         await Task.Delay(100);
     }

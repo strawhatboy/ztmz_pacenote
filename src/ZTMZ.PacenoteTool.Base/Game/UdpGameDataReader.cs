@@ -91,12 +91,27 @@ public abstract class UdpGameDataReader : IGameDataReader, IDisposable
 
         System.Threading.Interlocked.Exchange(ref _timerMessageAvailableCount, 10);
         _udpReceiver = udpReceiver;
+        StartAvailabilityTimer();
+        _logger.Debug("UdpGameDataReader initialized");
+        return true;
+    }
+
+    protected bool InitializeWithoutUdp(IGame game)
+    {
+        if (isInitialized) return false;
+        ArgumentNullException.ThrowIfNull(game);
+        _game = game;
+        System.Threading.Interlocked.Exchange(ref _timerMessageAvailableCount, 10);
+        StartAvailabilityTimer();
+        return true;
+    }
+
+    private void StartAvailabilityTimer()
+    {
         _timer = new Timer(1000);
         _timer.Elapsed += OnTimerElapsed;
         isInitialized = true;
         _timer.Start();
-        _logger.Debug("UdpGameDataReader initialized");
-        return true;
     }
 
     private void OnUdpMessageReceived(byte[] oldMessage, byte[] newMessage)
