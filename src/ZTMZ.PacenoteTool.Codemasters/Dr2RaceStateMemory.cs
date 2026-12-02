@@ -166,7 +166,7 @@ public static class Dr2RaceStateMemory
         catch (IOException) { /* Split data can unload before the stage clock. */ }
         if (U64(manager + 288) != first || U64(first) != entity ||
             U64(components + (ulong)slot * 8) != info) return default;
-        return (elapsed <= int.MaxValue ? (float)(elapsed * 0.000001) : null,
-                last is > 0 and <= int.MaxValue ? (float)(last * 0.000001) : null, timing with { SessionSeconds = sessionSeconds });
+        return (elapsed <= long.MaxValue ? (float)(elapsed * 0.000001) : null,
+                last is > 0 and <= long.MaxValue ? (float)(last * 0.000001) : null, timing with { SessionSeconds = sessionSeconds });
     }
 }

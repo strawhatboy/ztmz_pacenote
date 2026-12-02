@@ -6,7 +6,7 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Codemasters;
 
-internal readonly record struct DirtStageMetadata(float? Length, string? Track, string? Car, string? Class);
+internal readonly record struct DirtStageMetadata(float? Length, string? Track, string? Car, string? Class, ulong StageAddress);
 
 public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMetadataSource
 {
@@ -24,13 +24,16 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
             if (_gameState == value) return;
             var previous = _gameState;
             _gameState = value;
-            onGameStateChanged?.Invoke(new() { LastGameState = previous, NewGameState = value });
+            var change = new GameStateChangeEvent { LastGameState = previous, NewGameState = value };
+            _visit.MarkStart(change);
+            onGameStateChanged?.Invoke(change);
         }
     }
     public string TrackName => _trackName ?? "UnknownTrack";
     public string CarName => _carName ?? "UnknownCar";
     public string CarClass => _carClass ?? "UnknownCarClass";
     public bool IsTrackPending => _trackName is null;
+    public bool IsStageRestart => _visit.IsRestart;
     public event Action? StageMetadataChanged;
     public event Action<GameData, GameData>? onNewGameData;
     public event Action<GameStateChangeEvent>? onGameStateChanged;
@@ -42,10 +45,12 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     private int _memoryInterval;
     private string? _carName, _carClass;
     private readonly Dr2Countdown _countdown = new();
+    private readonly GameStageVisit _visit = new();
     private bool _stageStarted;
     private ulong _stageRecord;
     private bool _onGrid;
     private long _lastNativeRead;
+    private long? _finishDeadline;
     private System.Threading.Timer? _raceTimer;
     private string? _trackName;
     private float _stageLength;
@@ -103,6 +108,8 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     {
         if (_trackName is not null && _carName is not null && _stageLength > 0) return;
         if (ReadMetadata(_stageRecord) is not { } identity) return;
+        _visit.Observe(identity.StageAddress, identity.Track == "UnknownTrack" ? null : identity.Track,
+            attemptInProgress: notify && GameStateStageActivity.IsActive(GameState));
         var previousTrack = _trackName;
         var previousCar = _carName;
         _carName ??= identity.Car;
@@ -120,14 +127,25 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         }
     }
 
-    protected internal void PollSession()
+    protected internal void PollSession() => PollSession(Environment.TickCount64);
+
+    internal void PollSession(long now)
     {
         var race = ReadRaceState();
+        var readTimeout = Math.Max(2000, 3 * _memoryInterval);
+        if (_finishDeadline is { } deadline)
+        {
+            // The result flag and last-lap clock can become readable on different polls.
+            var sameFinish = race is { State: Dr2RaceState.Finished } result && result.RecordAddress == _stageRecord;
+            var finishTime = sameFinish ? race?.FinishSeconds : null;
+            if (finishTime is > 0 and < float.PositiveInfinity || now >= deadline || (race.HasValue && !sameFinish))
+                PublishResult(GameStateRaceEnd.Normal, finishTime);
+        }
         if (race is null)
         {
             _consecutiveRacingFrames = false;
             // Scene changes can tear a read. Expire only after sustained loss of native data.
-            if (_available && Environment.TickCount64 - _lastNativeRead >= Math.Max(2000, 3 * _memoryInterval))
+            if (_available && now - _lastNativeRead >= readTimeout)
             {
                 ClearSession();
                 SetAvailable(false);
@@ -136,11 +154,12 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         }
 
         SetAvailable(true);
-        _lastNativeRead = Environment.TickCount64;
+        _lastNativeRead = now;
         var current = race.Value;
         if (current.RecordAddress != _stageRecord)
         {
-            ClearSession();
+            // A retry may allocate a new race record inside the same loaded stage.
+            ClearSession(leaveStage: false);
             _stageRecord = current.RecordAddress;
         }
 
@@ -148,25 +167,25 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         {
             _consecutiveRacingFrames = false;
             var result = _raceResult.Observe(current, _stageStarted);
-            if (result.HasValue)
-            {
-                var parameters = new Dictionary<string, object> { [GameStateRaceEndProperty.FINISH_STATE] = result.Value };
-                if (result == GameStateRaceEnd.Normal && current.FinishSeconds is > 0)
-                    parameters[GameStateRaceEndProperty.FINISH_TIME] = current.FinishSeconds.Value;
-                var previous = _gameState;
-                _gameState = GameState.RaceEnd;
-                onGameStateChanged?.Invoke(new() { LastGameState = previous, NewGameState = _gameState, Parameters = parameters });
-                _stageStarted = _onGrid = false;
-                _countdown.Reset();
-            }
-            else if (current.State is Dr2RaceState.None or Dr2RaceState.Spectated or Dr2RaceState.Disconnected
+            if (result == GameStateRaceEnd.Normal && current.FinishSeconds is not (> 0 and < float.PositiveInfinity))
+                _finishDeadline = now + readTimeout;
+            else if (result.HasValue)
+                PublishResult(result.Value, current.FinishSeconds);
+            else if (_onGrid || current.State is Dr2RaceState.None or Dr2RaceState.Spectated or Dr2RaceState.Disconnected
                 or Dr2RaceState.Griefing or Dr2RaceState.Eliminated)
                 ClearSession();
             return;
         }
 
         var lights = ReadStartLights();
-        var enteringGrid = lights is { Phase: >= 0 and < 6 } && !_onGrid;
+        // Some layouts have no numbered rally lights. A zero stage clock and the
+        // local car on the grid still establish pre-start. Closed routes can wrap
+        // a negative grid distance to the far end of lap zero.
+        var onGrid = lights is { Phase: >= 0 and < 6 } ||
+            (lights is null && current.StageSeconds == 0 && current.Progress is { } position &&
+             (!_stageStarted || (_currentGameData.LapTime > 0 && current.Timing.Lap == 0 && !(current.FinishSeconds > 0))) &&
+             (position.Distance <= 0 || (current.Timing.Lap == 0 && MathF.Abs(position.SpeedKmh) < 1)));
+        var enteringGrid = onGrid && !_onGrid;
         if (enteringGrid)
         {
             _stageLength = 0;
@@ -197,7 +216,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
             _currentGameData = ConvertMotion(raw, current.Vehicle);
         }
         UpdateStageIdentity(notify: !enteringGrid);
-        UpdateRacePhase(current, lights);
+        UpdateRacePhase(current, lights, onGrid);
         if (current.Progress.HasValue && GameStateStageActivity.IsActive(GameState))
         {
             if (current.Timing.Completion is null)
@@ -217,9 +236,22 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         else _consecutiveRacingFrames = false;
     }
 
-    private void UpdateRacePhase(Dr2RaceStateSnapshot current, Dr2StartLightsSnapshot? lights)
+    private void PublishResult(GameStateRaceEnd result, float? finishSeconds)
     {
-        if (lights is { Phase: >= 0 and < 6 })
+        _finishDeadline = null;
+        _stageStarted = _onGrid = false;
+        _countdown.Reset();
+        var parameters = new Dictionary<string, object> { [GameStateRaceEndProperty.FINISH_STATE] = result };
+        if (result == GameStateRaceEnd.Normal && finishSeconds is > 0 and < float.PositiveInfinity)
+            parameters[GameStateRaceEndProperty.FINISH_TIME] = finishSeconds.Value;
+        var previous = _gameState;
+        _gameState = GameState.RaceEnd;
+        onGameStateChanged?.Invoke(new() { LastGameState = previous, NewGameState = _gameState, Parameters = parameters });
+    }
+
+    private void UpdateRacePhase(Dr2RaceStateSnapshot current, Dr2StartLightsSnapshot? lights, bool onGrid)
+    {
+        if (onGrid)
         {
             if (!_onGrid)
             {
@@ -250,8 +282,10 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         else if (current.Paused == false || GameState != GameState.Paused) GameState = GameState.Racing;
     }
 
-    private void ClearSession()
+    private void ClearSession(bool leaveStage = true)
     {
+        if (leaveStage) _visit.Reset();
+        _finishDeadline = null;
         _stageStarted = _onGrid = false;
         _stageRecord = 0;
         _carClass = _carName = _trackName = null;

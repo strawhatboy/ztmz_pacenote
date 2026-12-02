@@ -42,6 +42,80 @@ public sealed class Dr2ReaderStateTest
         Assert.Equal(memoryAvailable ? GameState.RaceBegin : GameState.Unknown, reader.GameState);
     }
 
+    [Theory]
+    [InlineData(-2f)]
+    [InlineData(4998f)]
+    public void GridWithoutNumberedLightsPreparesStageOnce(float distance)
+    {
+        var reader = new Reader();
+        var grid = new Dr2RaceStateSnapshot(0x20000, Dr2RaceState.Racing)
+        {
+            StageSeconds = 0, Progress = new(distance, 0, 0, 0, 0), Paused = false
+        };
+        reader.Race = grid with { StageSeconds = null };
+        reader.Poll(null);
+        Assert.Equal(GameState.Unknown, reader.GameState);
+        reader.Race = grid;
+        reader.Poll(null); reader.Poll(null);
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
+        reader.Race = grid with { StageSeconds = .1f };
+        reader.Poll(null);
+        Assert.Equal(new[] { GameState.RaceBegin, GameState.Racing }, reader.Changes.Select(e => e.NewGameState));
+        Assert.Empty(reader.Numbers);
+        // A completed lap's clock may also reset on a circuit.
+        reader.Race = grid with { FinishSeconds = 60 };
+        reader.Poll(null);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        reader.Race = grid with { StageSeconds = 2 };
+        reader.Poll(null);
+        reader.Race = grid;
+        reader.Poll(null);
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
+    }
+
+    [Fact]
+    public void WelcomeFollowsStageVisitAcrossRetriesAndMenuReentry()
+    {
+        var reader = new Reader { Identity = new(5000, "usa_rally_01_route_5", "fr5") { StageAddress = 300 } };
+        var game = new DirtRally2();
+        var welcomes = new List<bool>();
+        reader.onGameStateChanged += change =>
+        {
+            if (change.NewGameState == GameState.RaceBegin)
+                welcomes.Add(ZTMZ.PacenoteTool.Core.RaceStartPlaybackPolicy.ShouldPlay(game, change, true));
+        };
+        reader.Poll(0); reader.Poll(1); reader.Poll(6);
+        reader.Poll(0); reader.Poll(1); reader.Poll(6);
+        reader.Race = new(0x21000, Dr2RaceState.Racing); // New player record in the loaded scene.
+        reader.Poll(0); reader.Poll(6);
+        reader.Race = new(0x21000, Dr2RaceState.None);
+        reader.Poll(null);
+        reader.Race = new(0x21000, Dr2RaceState.Racing);
+        reader.Poll(0); reader.Poll(6);
+        reader.Identity = reader.Identity!.Value with { StageAddress = 400 };
+        reader.Poll(0); // Same route reloaded into a different stage object.
+        Assert.Equal(new[] { true, false, false, true, true }, welcomes);
+        Assert.Equal(new[] { 5, 5 }, reader.Numbers);
+    }
+
+    [Fact]
+    public void TrackIdentifiedAfterGridCorrectsTheVisitBeforeTheNextRestart()
+    {
+        var reader = new Reader { Identity = new(5000, "usa_rally_01_route_5", "fr5") };
+        reader.Poll(0); reader.Poll(6);
+        reader.Identity = null;
+        reader.Race = new(0x21000, Dr2RaceState.Racing);
+        reader.Poll(0);
+        Assert.True(reader.IsTrackPending);
+        Assert.True(reader.IsStageRestart);
+        reader.Identity = new(5500, "wales_rally_02_route_4", "fr5");
+        reader.Poll(0);
+        Assert.False(reader.IsTrackPending);
+        Assert.False(reader.IsStageRestart);
+        reader.Poll(6); reader.Poll(0);
+        Assert.True(reader.IsStageRestart);
+    }
+
     [Fact]
     public void NativeCountdownAndGoAreAnnouncedOnce()
     {

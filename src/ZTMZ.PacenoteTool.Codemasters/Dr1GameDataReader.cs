@@ -55,7 +55,8 @@ public sealed class Dr1GameDataReader : DirtMemoryGameDataReader
 
     private protected override DirtStageMetadata? ReadMetadata(ulong record) =>
         current is { } frame && frame.Race.RecordAddress == record
-            ? new(frame.Race.Timing.TrackLength, frame.Identity.TrackName, frame.Identity.CarName, frame.Identity.CarClass) : null;
+            ? new(frame.Race.Timing.TrackLength, frame.Identity.TrackName, frame.Identity.CarName, frame.Identity.CarClass,
+                frame.Race.StageAddress) : null;
 
     private protected override GameData ConvertMotion(DirtRawData raw, Dr2VehicleTelemetry? vehicle)
     {

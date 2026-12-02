@@ -109,6 +109,9 @@ public sealed class Dr2RetirementTest
         reader.State(Dr2RaceState.Racing); reader.Phase = 0; reader.Poll();
         reader.State(Dr2RaceState.Retired); reader.Poll();
         Assert.DoesNotContain(reader.Changes, e => e.NewGameState == GameState.RaceEnd);
+        Assert.Equal(GameState.Unknown, reader.GameState);
+        reader.State(Dr2RaceState.Racing); reader.Poll();
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
     }
 
     [Theory]
@@ -121,11 +124,30 @@ public sealed class Dr2RetirementTest
 
         Assert.Equal(GameState.Racing, reader.GameState);
         reader.Native = new(0x20000, Dr2RaceState.Finished) { FinishSeconds = withTime ? 123.45f : null };
-        reader.Poll(); reader.Poll();
+        reader.PollSession(1000);
+        reader.PollSession(3000);
         var end = Assert.Single(reader.Changes, e => e.NewGameState == GameState.RaceEnd);
         Assert.Equal(GameStateRaceEnd.Normal, end.Parameters[GameStateRaceEndProperty.FINISH_STATE]);
         Assert.Equal(withTime, end.Parameters.ContainsKey(GameStateRaceEndProperty.FINISH_TIME));
         if (withTime) Assert.Equal(123.45f, end.Parameters[GameStateRaceEndProperty.FINISH_TIME]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void LateClockMustBelongToTheFinishedRecord(bool sameRecord)
+    {
+        var reader = new Reader();
+        reader.State(Dr2RaceState.Racing); reader.PollSession(100);
+        reader.State(Dr2RaceState.Finished); reader.PollSession(200);
+        reader.Native = null; reader.PollSession(300);
+        Assert.DoesNotContain(reader.Changes, e => e.NewGameState == GameState.RaceEnd);
+        reader.Native = new(sameRecord ? 0x20000ul : 0x30000ul, Dr2RaceState.Finished) { FinishSeconds = 123.45f };
+        reader.PollSession(400); reader.PollSession(500);
+        var end = Assert.Single(reader.Changes, e => e.NewGameState == GameState.RaceEnd);
+        Assert.Equal(GameStateRaceEnd.Normal, end.Parameters[GameStateRaceEndProperty.FINISH_STATE]);
+        Assert.Equal(sameRecord, end.Parameters.ContainsKey(GameStateRaceEndProperty.FINISH_TIME));
+        if (sameRecord) Assert.Equal(123.45f, end.Parameters[GameStateRaceEndProperty.FINISH_TIME]);
     }
 
     [Fact]

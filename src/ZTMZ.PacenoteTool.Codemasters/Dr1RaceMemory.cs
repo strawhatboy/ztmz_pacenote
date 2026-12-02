@@ -1,9 +1,13 @@
 using System;
+using System.IO;
 
 namespace ZTMZ.PacenoteTool.Codemasters;
 
 internal readonly record struct Dr1RaceSnapshot(ulong VehicleAddress, ulong RecordAddress, Dr2RaceState State,
-    bool? Paused, int? StartPhase, DirtRawData Timing);
+    bool? Paused, int? StartPhase, DirtRawData Timing)
+{
+    public ulong StageAddress { get; init; }
+}
 
 internal static class Dr1RaceMemory
 {
@@ -54,8 +58,12 @@ internal static class Dr1RaceMemory
             var result = new DirtRawData();
             if (state == Dr2RaceState.Finished)
             {
-                var key = BitConverter.ToUInt64(read(imageBase + 0xdb6550, 8));
-                result.LastLapTime = Seconds(BitConverter.ToUInt64(read(info + 112, 8)) ^ key);
+                try
+                {
+                    var key = BitConverter.ToUInt64(read(imageBase + 0xdb6550, 8));
+                    result.LastLapTime = Seconds(BitConverter.ToUInt64(read(info + 112, 8)) ^ key);
+                }
+                catch (IOException) { /* The result can precede a readable finish time. */ }
             }
             return SamePlayer() ? new(vehicle, info, state, null, null, result) : null;
         }
@@ -97,7 +105,7 @@ internal static class Dr1RaceMemory
         var phase = Dr1PhaseMemory.Read(read, imageBase);
         if (!SamePlayer() || Ptr(world + 5136) != track || Ptr(track + 240) != entries ||
             Ptr(track + 244) != entriesEnd || Ptr(track + 120) != routes || Ptr(routes) != segment) return null;
-        return new(vehicle, info, state, phase.Item1, phase.Item2, timing);
+        return new(vehicle, info, state, phase.Item1, phase.Item2, timing) { StageAddress = segment };
     }
 
     private static float Seconds(ulong micros) => micros <= long.MaxValue ? (float)(micros * .000001) : 0;

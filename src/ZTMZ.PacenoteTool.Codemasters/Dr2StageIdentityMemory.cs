@@ -3,17 +3,21 @@ using System.IO;
 
 namespace ZTMZ.PacenoteTool.Codemasters;
 
-public readonly record struct Dr2StageIdentity(float? TrackLength, string? RouteId, string? CarCode);
+public readonly record struct Dr2StageIdentity(float? TrackLength, string? RouteId, string? CarCode)
+{
+    public ulong StageAddress { get; init; }
+}
 
 internal static class Dr2StageIdentityMemory
 {
     public static Dr2StageIdentity Read(Func<ulong, int, byte[]> read, ulong imageBase)
     {
         float? length = null;
+        ulong stageAddress = 0;
         string? code = null, route = null;
         try { route = ReadRouteId(read, imageBase); }
         catch (IOException) { /* The scene loader clears these buffers during transitions. */ }
-        try { length = ReadTrackLength(read, imageBase); }
+        try { length = ReadTrackLength(read, imageBase, out stageAddress); }
         catch (IOException) { /* Track and vehicle load independently. */ }
         try
         {
@@ -30,7 +34,7 @@ internal static class Dr2StageIdentityMemory
             }
         }
         catch (IOException) { /* Local car is being replaced. */ }
-        return new(length, route, code);
+        return new(length, route, code) { StageAddress = stageAddress };
     }
 
     internal static string? ReadRouteId(Func<ulong, int, byte[]> read, ulong imageBase)
@@ -55,8 +59,9 @@ internal static class Dr2StageIdentityMemory
         return System.Text.Encoding.ASCII.GetString(buffer[..end]).ToLowerInvariant();
     }
 
-    private static float? ReadTrackLength(Func<ulong, int, byte[]> read, ulong imageBase)
+    private static float? ReadTrackLength(Func<ulong, int, byte[]> read, ulong imageBase, out ulong stageAddress)
     {
+        stageAddress = 0;
         ulong Ptr(ulong at) => BitConverter.ToUInt64(read(at, 8));
         uint U32(ulong at) => BitConverter.ToUInt32(read(at, 4));
         var manager = Ptr(imageBase + 0x1588800);
@@ -79,7 +84,10 @@ internal static class Dr2StageIdentityMemory
             if (float.IsFinite(length) && length > 0 && Ptr(imageBase + 0x1588800) == manager &&
                 U32(manager + 0x280) == activeId && Ptr(node + 24) == stage &&
                 Ptr(stage + 32) == segments && Ptr(segments) == first)
+            {
+                stageAddress = stage;
                 return length;
+            }
             break;
         }
         return null;

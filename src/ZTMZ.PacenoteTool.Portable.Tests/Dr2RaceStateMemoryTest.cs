@@ -45,8 +45,10 @@ public sealed class Dr2RaceStateMemoryTest
         Assert.Equal(new Dr2RaceStateSnapshot(Record, state), Dr2RaceStateMemory.Read(Read, Image));
     }
 
-    [Fact]
-    public void ReadsPauseAndTimingFromTheActiveNativeServices()
+    [Theory]
+    [InlineData(false, 123000000L, 223960000L)]
+    [InlineData(true, 3600000000L, 3601500000L)]
+    public void ReadsPauseAndTimingFromTheActiveNativeServices(bool alternate, long lapMicros, long finishMicros)
     {
         const ulong pause = 0x310000, manager = 0x320000, list = 0x330000, entity = 0x340000,
             registry = 0x350000, components = 0x360000, info = 0x370000, timeKey = 0x12345678;
@@ -54,17 +56,19 @@ public sealed class Dr2RaceStateMemoryTest
         U64(Image + 0x1695220, manager); U64(manager + 288, list); U64(manager + 296, list + 8);
         U64(list, entity); U64(entity + 40, registry); U64(registry + 8, components);
         I32(Image + 0x1f58490, 3); U64(components + 3 * 8, info); U64(info, Image + 0x1390500);
-        U64(Image + 0x15e3500, timeKey); Put(info + 25084, [0]); I32(info + 36, Key);
-        U64(info + 56, 124000000 ^ timeKey); U64(info + 64, 0); U64(info + 72, 1000000 ^ timeKey);
-        U64(info + 128, 223960000 ^ timeKey);
+        U64(Image + 0x15e3500, timeKey); Put(info + 25084, [alternate ? (byte)1 : (byte)0]); I32(info + 36, Key);
+        Put(info + 24876, new byte[4]);
+        U64(info + 56, (ulong)(lapMicros + 1000000) ^ timeKey); U64(info + 64, 0); U64(info + 72, 1000000 ^ timeKey);
+        U64(info + 128, (ulong)finishMicros ^ timeKey);
         I32(info + 32, Key); I32(info + 12, Key ^ 1);
         I32(Image + 0x1683878, 0); I32(info + 1404, BitConverter.SingleToInt32Bits(.25f));
         Put(info + 1424 + 112, [1]); U64(info + 1424 + 16, 34000000 ^ timeKey);
         var sample = Dr2RaceStateMemory.Read(Read, Image)!.Value;
-        Assert.Equal(new Dr2RaceTiming(0, 0, 2, 1, 34, 0, .25f) { SessionSeconds = 124 }, sample.Timing);
+        var lapSeconds = (float)(lapMicros / 1_000_000d);
+        Assert.Equal(new Dr2RaceTiming(0, 0, 2, 1, 34, 0, .25f) { SessionSeconds = lapSeconds + 1 }, sample.Timing);
         Assert.True(sample.Paused);
-        Assert.Equal(123f, sample.StageSeconds);
-        Assert.Equal(223.96f, sample.FinishSeconds);
+        Assert.Equal(lapSeconds, sample.StageSeconds);
+        Assert.Equal((float)(finishMicros / 1_000_000d), sample.FinishSeconds);
         Put(pause + 1365, [0]); U64(info + 128, timeKey);
         sample = Dr2RaceStateMemory.Read(Read, Image)!.Value;
         Assert.False(sample.Paused);

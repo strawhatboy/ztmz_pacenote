@@ -55,6 +55,61 @@ public sealed class WrcGenerationsRetirementTests
     }
 
     [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, false, false)]
+    public void OfficialResultAfterVehicleUnloadIncludesPenaltyOnlyOnce(bool intervalStillReadable, bool participantStillReadable,
+        bool startedWithNativeFlags)
+    {
+        var source = new Source();
+        using var reader = new WrcGenerationsGameDataReader(source);
+        var ends = Endings(reader);
+        if (!startedWithNativeFlags) source.Value = Active() with { NativeResult = null };
+        Send(reader, source, 10);
+        var completed = Active() with
+        {
+            NativeResult = participantStillReadable ? new(0x40000, 0x50000, true, true, false, true, false) : null,
+            Timing = intervalStillReadable ? new(0x50000, 11000, 2000) { LapEnded = true } : null,
+            ResultReady = true, RaceMilliseconds = 11000, ResultMilliseconds = 13000
+        };
+        source.Value = completed;
+        reader.ProcessMemoryFrame(completed, null);
+        Poll(reader);
+        Send(reader, source, 11);
+        Assert.Equal(GameState.RaceEnd, reader.GameState);
+        reader.ProcessMemoryFrame(completed, null);
+        var end = Assert.Single(ends);
+        Assert.Equal(GameStateRaceEnd.Normal, end.Parameters[GameStateRaceEndProperty.FINISH_STATE]);
+        Assert.Equal(13f, end.Parameters[GameStateRaceEndProperty.FINISH_TIME]);
+        Assert.Equal(2f, end.Parameters[GameStateRaceEndProperty.FINISH_TIME_PANALTY]);
+        Assert.Equal(13f, reader.CurrentGameData.LapTime);
+    }
+
+    [Theory]
+    [InlineData("changed-stage")]
+    [InlineData("changed-timer")]
+    [InlineData("stale-profile")]
+    [InlineData("unstarted")]
+    [InlineData("profile-only")]
+    public void VehicleUnloadRejectsUnmatchedOrHistoricalResult(string scenario)
+    {
+        var source = new Source();
+        using var reader = new WrcGenerationsGameDataReader(source);
+        var ends = Endings(reader);
+        if (scenario != "unstarted") Send(reader, source, 10);
+        var completed = Active() with
+        {
+            Identity = scenario == "changed-stage" ? "another stage" : Active().Identity,
+            NativeResult = scenario == "profile-only" ? null : new(0x40000, scenario == "changed-timer" ? 0x51000ul : 0x50000ul, true, true, false, true, false),
+            Timing = scenario == "profile-only" ? null : new(0x50000, 11000, 0) { LapEnded = true },
+            ResultReady = true, RaceMilliseconds = scenario == "stale-profile" ? 15000 : 11000, ResultMilliseconds = 15000
+        };
+        reader.ProcessMemoryFrame(completed, null);
+        Assert.Empty(ends);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void RetiredSamplesIncludingZeroClockCannotReopenRaceOrPublishNormal(bool zeroClock)

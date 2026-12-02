@@ -7,6 +7,29 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 public sealed class Dr1ReaderStateTest
 {
     [Fact]
+    public void JoiningMidStageThenRetryingSkipsWelcomeUntilStageExit()
+    {
+        var race = new Dr1RaceSnapshot(123, 456, Dr2RaceState.Racing, false, 6,
+            new DirtRawData { TrackLength = 5000, LapTime = 10 }) { StageAddress = 300 };
+        var reader = new Dr1GameDataReader(() => new(race, new("Stage", "Car", "Class"), true));
+        var game = new DirtRally();
+        var welcomes = new List<bool>();
+        reader.onGameStateChanged += change =>
+        {
+            if (change.NewGameState is GameState.AdHocRaceBegin or GameState.RaceBegin)
+                welcomes.Add(ZTMZ.PacenoteTool.Core.RaceStartPlaybackPolicy.ShouldPlay(game, change, true));
+        };
+        reader.PollSession();
+        race = race with { StartPhase = 0, Timing = new DirtRawData { TrackLength = 5000 } };
+        reader.PollSession();
+        race = race with { State = Dr2RaceState.None };
+        reader.PollSession();
+        race = race with { State = Dr2RaceState.Racing };
+        reader.PollSession();
+        Assert.Equal(new[] { false, false, true }, welcomes);
+    }
+
+    [Fact]
     public void StageAndDashboardUseTheSameNativeAttemptFromGridToFinish()
     {
         Dr1Frame? frame = null;
@@ -35,6 +58,8 @@ public sealed class Dr1ReaderStateTest
         Poll(Dr2RaceState.Racing, 6, 12, 199, paused: true);
         Assert.Equal(GameState.Paused, reader.GameState);
         Poll(Dr2RaceState.Racing, 6, 14, 220);
+        Poll(Dr2RaceState.Finished, 6, 0, 5000);
+        Assert.DoesNotContain(changes, change => change.NewGameState == GameState.RaceEnd);
         Poll(Dr2RaceState.Finished, 6, 225, 5000);
         reader.PollSession();
         var end = Assert.Single(changes, change => change.NewGameState == GameState.RaceEnd);

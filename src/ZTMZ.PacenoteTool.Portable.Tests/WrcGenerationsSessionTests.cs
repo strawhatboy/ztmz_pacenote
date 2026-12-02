@@ -111,6 +111,29 @@ public sealed class WrcGenerationsSessionTests
     }
 
     [Fact]
+    public void SameStageRestartSkipsWelcomeAndMenuReentryPlaysItAgain()
+    {
+        var source = new Source();
+        using var reader = new WrcGenerationsGameDataReader(source);
+        var game = new WrcGenerations();
+        var welcomes = new List<bool>();
+        reader.onGameStateChanged += change =>
+        {
+            if (change.NewGameState == GameState.RaceBegin)
+                welcomes.Add(ZTMZ.PacenoteTool.Core.RaceStartPlaybackPolicy.ShouldPlay(game, change, true));
+        };
+        var stage = source.Value! with { StageAddress = 400 };
+        source.Value = stage;
+        Send(reader, source, 0); Send(reader, source, 10);
+        Send(reader, source, 0); Send(reader, source, 10);
+        source.Value = null;
+        for (int tick = 0; tick < 12; tick++) reader.CheckTelemetrySilence();
+        source.Value = stage;
+        Send(reader, source, 0);
+        Assert.Equal(new[] { true, false, true }, welcomes);
+    }
+
+    [Fact]
     public void LeavingTheStartGridWithoutDrivingClearsThePreviousStage()
     {
         var source = new Source();

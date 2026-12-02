@@ -54,6 +54,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private int _externalPacenoteSessionStarted;
     private TaskCompletionSource<bool> _externalPacenoteReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly object _liveDispatchLock = new();
+    private bool _recheckStageWelcome;
     private Task _liveDispatchTail = Task.CompletedTask;
 
     public IGame CurrentGame => _currentGame;
@@ -572,6 +573,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                     this._isReplaySession = false;
                 }
                 
+                // The DiRT relay can deliver the route a poll after the grid. A
+                // tentative restart may turn out to be a fresh visit to another stage.
+                _recheckStageWelcome = state == GameState.RaceBegin && lastState != GameState.Paused &&
+                    _currentGame.GameDataReader is IGameStageMetadataSource { IsTrackPending: true, IsStageRestart: true };
                 PrepareExternalPacenoteSession(
                     _currentGame,
                     shouldPlayExternalPacenotes,
@@ -694,7 +699,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             ShouldPlayExternalPacenotes(game) && Volatile.Read(ref _externalPacenoteSessionStarted) == 0)
         {
             var onGrid = state is GameState.RaceBegin or GameState.CountingDown;
-            PrepareExternalPacenoteSession(game, true, playStartSound: false,
+            var welcome = _recheckStageWelcome && onGrid && Config.Instance.PlayStartAndEndSound &&
+                game.GameDataReader is IGameStageMetadataSource { IsStageRestart: false };
+            _recheckStageWelcome = false;
+            PrepareExternalPacenoteSession(game, true, playStartSound: welcome,
                 playMinusScript: onGrid, relocateToCurrentDistance: !onGrid, reason: "stage identified");
         }
     }
@@ -786,6 +794,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
     private void ResetExternalPacenoteSession()
     {
+        _recheckStageWelcome = false;
         Interlocked.Exchange(ref _externalPacenoteReady,
             new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult(false);
         Interlocked.Exchange(ref _externalPacenoteSessionStarted, 0);

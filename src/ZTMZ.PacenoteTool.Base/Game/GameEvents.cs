@@ -60,6 +60,7 @@ public enum GameStateRaceEnd {
 }
 public static class GameStateRaceBeginProperty {
     public static readonly string IS_REPLAY = "is_replay";
+    public const string IS_RESTART = "is_restart";
 }
 
 public static class GameStateRaceEndProperty {

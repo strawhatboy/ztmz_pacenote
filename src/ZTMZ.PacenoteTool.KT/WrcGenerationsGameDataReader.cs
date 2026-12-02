@@ -41,7 +41,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
     private int invalidSilentSessionTicks;
     private string pendingIdentity = string.Empty;
     private string? preparedIdentity;
-    private (string Identity, ulong Race, ulong Timer)? retirementAttempt;
+    private (string Identity, ulong? Race, ulong Timer)? runningAttempt;
     private bool retirementPublished;
     private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
     public WrcGenerationsGameDataReader(Func<long>? monotonicMilliseconds = null) => clock = monotonicMilliseconds ?? (() => Environment.TickCount64);
@@ -97,10 +97,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
                                 if (protonLifetime != cancellation || cancellation.IsCancellationRequested) return;
                                 source.Update(message?.Generations);
                                 if (message?.Generations?.Snapshot is { } session)
-                                {
-                                    if (session.NativeResult?.Retired == true) TryPublishRetirement(session);
-                                    else if (message.Generations.Telemetry is { } frame) ProcessMemoryFrame(session, frame);
-                                }
+                                    ProcessMemoryFrame(session, message.Generations.Telemetry);
                             }
                         }, evt =>
                         {
@@ -140,6 +137,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
         }
     }
     private GameState state;
+    private readonly GameStageVisit stageVisit = new();
     public GameState GameState
     {
         get => state;
@@ -149,7 +147,9 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             var previous = state;
             state = value;
             if (value != GameState.Racing) damageEvents.Reset();
-            onGameStateChanged?.Invoke(new() { LastGameState = previous, NewGameState = value });
+            var change = new GameStateChangeEvent { LastGameState = previous, NewGameState = value };
+            stageVisit.MarkStart(change);
+            onGameStateChanged?.Invoke(change);
         }
     }
     public GameData LastGameData { get; set; }
@@ -189,23 +189,22 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             }
             var session = metadata.Read();
             if (session is null) return;
-            if (session.NativeResult?.Retired == true)
-            {
-                TryPublishRetirement(session);
-                return;
-            }
-            if (metadata.ReadTelemetry(session) is { } frame)
-                ProcessMemoryFrame(session, frame);
+            ProcessMemoryFrame(session, session.NativeResult?.Retired == true ? null : metadata.ReadTelemetry(session));
         }
         catch (Exception error) { Log.Warn(error, "WRCG memory telemetry sample failed"); }
         finally { Monitor.Exit(dataLock); }
     }
 
-    internal void ProcessMemoryFrame(WrcGenerationsSessionSnapshot session, WrcGenerationsMemoryFrame frame)
+    internal void ProcessMemoryFrame(WrcGenerationsSessionSnapshot session, WrcGenerationsMemoryFrame? frame)
     {
+        if (TryPublishRetirement(session) || session.NativeResult?.Retired == true) return;
+        if (frame is null)
+        {
+            TryPublishFinishWithoutVehicle(session);
+            return;
+        }
         Interlocked.Exchange(ref lastMemoryFrame, clock());
         silentTicks = 0;
-        if (TryPublishRetirement(session)) return;
         ProcessFrame(frame.Data, frame.FinishTime, session);
     }
 
@@ -219,8 +218,10 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             // Silence alone also happens on race exit or transport failure.
             // Only a live, matching, frozen race timer establishes pause.
             var current = metadata?.Read();
-            if (TryPublishRetirement(current)) return;
-            if (current?.Identity == preparedIdentity && state is GameState.RaceBegin or GameState.RaceEnd)
+            if (TryPublishRetirement(current) || TryPublishFinishWithoutVehicle(current)) return;
+            if (current is not null && current.Identity == preparedIdentity &&
+                (current.VehicleTimerAddress.HasValue || current.NativeResult is not null || current.ResultReady) &&
+                state is GameState.RaceBegin or GameState.RaceEnd)
             {
                 invalidSilentSessionTicks = 0;
                 return;
@@ -242,6 +243,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
                 ResetResult();
                 snapshot = null;
                 preparedIdentity = null;
+                stageVisit.Reset();
                 rawLapTime = 0;
                 LastGameData = CurrentGameData = default;
                 GameState = GameState.Unknown;
@@ -256,16 +258,17 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
         var restarting = raw < previousRaw - 1 || (raw <= 0 && previousRaw > 0);
         if (restarting && !retirementPublished) ResetResult();
         ApplyMetadata(memorySession);
+        var stageChanged = stageVisit.Observe(memorySession.StageAddress, memorySession.Track);
         if (retirementPublished)
         {
             // Results may continue sending frozen stage timers. Do not reopen
             // the race or turn an already reported retirement into a finish.
-            if (snapshot?.NativeResult?.Pending != true && snapshot?.Identity == preparedIdentity) return;
+            if (!stageChanged && snapshot?.NativeResult?.Pending != true && snapshot?.Identity == preparedIdentity) return;
             if (snapshot is null) return;
             ResetResult();
             state = GameState.Unknown;
         }
-        if (snapshot is { } current && preparedIdentity != current.Identity)
+        if (snapshot is { } current && (stageChanged || preparedIdentity != current.Identity))
         {
             // Also recover if metadata was briefly unavailable at initial attach.
             // This must happen before lifecycle callbacks capture the names.
@@ -288,16 +291,21 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             ? metadata?.ReadHybrid(hybridTimer) : null;
         LastGameData = CurrentGameData;
         CurrentGameData = next;
-        // A failed native result at late attachment is not a fresh retirement,
-        // but it must not be reinterpreted as a successful finish either.
-        if (snapshot?.NativeResult?.Retired == true)
+        if (publishedFinishTime.HasValue)
         {
+            // Vehicle sampling may resume on the results screen without a finish
+            // marker. A restart or identity change above releases the result.
             onNewGameData?.Invoke(LastGameData, CurrentGameData);
             return;
         }
-        if (raw > 0 && snapshot is { NativeResult: { Pending: true, TimerStarted: true } native, Timing: { } timing } observed &&
-            timing.TimerAddress == native.TimerAddress && MathF.Abs(timing.RawLapMilliseconds / 1000f - raw) <= 0.5f)
-            retirementAttempt = (observed.Identity, native.RaceAddress, native.TimerAddress);
+        if (raw > 0 && snapshot is { ResultReady: false, Timing: { LapEnded: false } timing } observed &&
+            MathF.Abs(timing.RawLapMilliseconds / 1000f - raw) <= 0.5f)
+        {
+            if (observed.NativeResult is { Pending: true, TimerStarted: true } native && timing.TimerAddress == native.TimerAddress)
+                runningAttempt = (observed.Identity, native.RaceAddress, native.TimerAddress);
+            else if (observed.NativeResult is null && runningAttempt?.Timer != timing.TimerAddress)
+                runningAttempt = (observed.Identity, null, timing.TimerAddress);
+        }
         if (finishTime is { } finishedSeconds)
         {
             damageEvents.Reset();
@@ -358,6 +366,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             ResetResult();
             metadata?.Dispose(); metadata = null; snapshot = null;
             preparedIdentity = null;
+            stageVisit.Reset();
             metadataLoading = false; nextDiscovery = 0;
             LastGameData = CurrentGameData = default;
             rawLapTime = 0;
@@ -432,19 +441,20 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
         resultArmed = false;
         livePenaltyMilliseconds = null;
         publishedFinishTime = null;
-        retirementAttempt = null;
+        runningAttempt = null;
         retirementPublished = false;
     }
 
     private bool TryPublishRetirement(WrcGenerationsSessionSnapshot? current)
     {
-        if (retirementAttempt is { } armed && current is not null &&
+        if (runningAttempt is { } armed && current is not null &&
             (current.Identity != armed.Identity ||
-             current.NativeResult is { } live && (!live.TimerStarted || live.RaceAddress != armed.Race || live.TimerAddress != armed.Timer) ||
+             current.NativeResult is { } live && (!live.TimerStarted || live.TimerAddress != armed.Timer ||
+                 (armed.Race.HasValue && live.RaceAddress != armed.Race)) ||
              current.Timing is { } timing && timing.RawLapMilliseconds / 1000f < rawLapTime - 1))
-            retirementAttempt = null;
+            runningAttempt = null;
         if (state is not (GameState.Racing or GameState.AdHocRaceBegin or GameState.Paused) ||
-            pendingFinish is not null || retirementPublished || retirementAttempt is not { } attempt ||
+            pendingFinish is not null || retirementPublished || runningAttempt is not { } attempt ||
             current is not { NativeResult: { Retired: true } result } ||
             current.Identity != preparedIdentity || current.Identity != attempt.Identity ||
             result.RaceAddress != attempt.Race || result.TimerAddress != attempt.Timer) return false;
@@ -480,6 +490,36 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             return false;
         PublishFinish(result.ResultMilliseconds / 1000f, (result.ResultMilliseconds - result.RaceMilliseconds) / 1000f);
         return true;
+    }
+
+    private bool TryPublishFinishWithoutVehicle(WrcGenerationsSessionSnapshot? current)
+    {
+        if (state is not (GameState.Racing or GameState.AdHocRaceBegin or GameState.Paused) ||
+            !resultArmed || runningAttempt is not { } attempt || current is not { ResultReady: true } ||
+            current.Identity != attempt.Identity)
+            return false;
+
+        // Either terminal timer flags or the completed lap interval may outlive
+        // the participant. Check both if both are readable.
+        if (current.NativeResult is { } result &&
+            (!result.TimerStarted || !result.TimerEnded || result.TimerFailed || !result.ProfileReady || result.ProfileFailed ||
+             (attempt.Race.HasValue && result.RaceAddress != attempt.Race) || result.TimerAddress != attempt.Timer))
+            return false;
+        if (current.Timing is { } timing)
+        {
+            if (timing.TimerAddress != attempt.Timer || !timing.LapEnded ||
+                Math.Abs((long)timing.RawLapMilliseconds - current.RaceMilliseconds) > 2) return false;
+        }
+        else if (current.NativeResult is null || attempt.Race is null) return false;
+
+        var raw = current.RaceMilliseconds / 1000f;
+        if (raw < rawLapTime - 1) return false;
+        if (pendingFinish is { } pending && MathF.Abs(pending - raw) > 0.002f) return false;
+        ApplyMetadata(current);
+        pendingIdentity = current.Identity;
+        pendingFinish = raw;
+        rawLapTime = raw;
+        return TryPublishOfficialResult();
     }
 
     private async Task AwaitFinalResultAsync(long generation, long owner)

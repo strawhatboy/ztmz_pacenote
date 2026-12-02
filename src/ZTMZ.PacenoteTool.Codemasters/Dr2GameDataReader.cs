@@ -23,7 +23,7 @@ public class Dr2GameDataReader : DirtMemoryGameDataReader
             ? DRHelper.Instance.RouteNames_DR2.TryGetValue(id, out var name) ? name.Replace(',', '_') : "UnknownTrack"
             : null;
         var car = identity.CarCode is { } code ? DRHelper.Instance.CarCodes_DR2.GetValueOrDefault(code) : null;
-        return new(identity.TrackLength, track, car?[0], car?[1]);
+        return new(identity.TrackLength, track, car?[0], car?[1], identity.StageAddress);
     }
 
     private protected override GameData ConvertMotion(DirtRawData raw, Dr2VehicleTelemetry? vehicle) =>
