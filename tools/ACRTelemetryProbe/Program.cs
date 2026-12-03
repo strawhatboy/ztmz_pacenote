@@ -147,12 +147,11 @@ try
             vehicle = supplement.Read();
             if (vehicle is null) await Task.Delay(100);
         }
-        var raw = new ACRGameRawData
-        {
-            GraphicsData = Read<ACRGraphicsData>(graphicsView),
-            PhysicsData = Read<ACRPhysicsData>(physicsView),
-            StaticInfo = Read<ACRStaticInfo>(staticView)
-        };
+        using var reader = new ACRGameDataReader();
+        reader.TryOpenAll();
+        var raw = reader.ReadAll();
+        if (!raw.HasLiveTelemetry)
+            throw new IOException("ACR graphics and physics samples are required for converted telemetry.");
         if (args.Contains("--damage"))
         {
             var data = ACRGameDataConverter.Convert(raw, vehicle);

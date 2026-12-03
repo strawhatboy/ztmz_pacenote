@@ -193,34 +193,8 @@ public struct ACRGraphicsData
     public int ChequeredFlagGlobal;
 
     public int RedFlagGlobal;
-
-    public int MFDTyreSetSelection;
-
-    public float MFDFuelToAddAmount;
-
-    public float MFDTyrePressureFrontLeft;
-
-    public float MFDTyrePressureFrontRight;
-
-    public float MFDTyrePressureRearLeft;
-
-    public float MFDTyrePressureRearRight;
-
-    public ACC_TRACK_GRIP_STATUS TrackGripCondition;
-
-    public ACC_RAIN_INTENSITY CurrentRainIntensity;
-
-    public ACC_RAIN_INTENSITY RainIntensity10Min;
-
-    public ACC_RAIN_INTENSITY RainIntensity30Min;
-
-    public int ActiveTyreSet;
-
-    public int StrategyTyreSetTarget;
-
-    public int TimeGapAhead;
-
-    public int TimeGapBehind;
+    // End the mapped prefix at the last field used by the ACR probe. Build 26756580
+    // allocates 0x610 bytes for graphics, shorter than the full inherited ACC layout.
 
     internal bool IsValidLap()
     {
@@ -547,9 +521,11 @@ public struct ACRStaticInfo
 public class ACRGameRawData
 {
     public ACRGraphicsData GraphicsData;
+    public bool GraphicsDataValid;
     public ACRPhysicsData PhysicsData;
     // Kept outside the packed shared-memory ABI. Failed reads must not manufacture zero FFB.
     public bool PhysicsDataValid;
+    internal bool HasLiveTelemetry => GraphicsDataValid && PhysicsDataValid;
     public ACRStaticInfo StaticInfo;
 }
 

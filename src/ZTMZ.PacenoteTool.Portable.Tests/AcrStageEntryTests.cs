@@ -193,13 +193,16 @@ public sealed class AcrStageEntryTests
         Assert.True(RaceStartPlaybackPolicy.AllowsLiveSound(Constants.SYSTEM_COUNTDOWNS[4], welcome, go));
     }
 
-    [Fact]
-    public void NativeReaderUsesOwnedNonReplayStateWithoutRequiringVehicle()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeReaderUsesOwnedNonReplayStateWithoutRequiringVehicle(bool beta)
     {
-        var memory = new Memory();
-        Assert.Equal(Stage(4), ACRStageMemory.Read(memory.Read, Memory.Image));
+        var layout = beta ? ACRMemoryLayout.Build26756580 : ACRMemoryLayout.September;
+        var memory = new Memory(layout);
+        Assert.Equal(Stage(4), ACRStageMemory.Read(memory.Read, Memory.Image, layout));
         memory.Put(0xa0120, 6);
-        Assert.Equal(Stage(6), ACRStageMemory.Read(memory.Read, Memory.Image));
+        Assert.Equal(Stage(6), ACRStageMemory.Read(memory.Read, Memory.Image, layout));
     }
 
     [Theory]
@@ -210,7 +213,7 @@ public sealed class AcrStageEntryTests
     public void NativeReaderRejectsUnrelatedOwnersAndReplay(long address, long replacement)
     {
         var memory = new Memory();memory.Put((ulong)address, (ulong)replacement);
-        Assert.Throws<IOException>(() => ACRStageMemory.Read(memory.Read, Memory.Image));
+        Assert.Throws<IOException>(() => ACRStageMemory.Read(memory.Read, Memory.Image, ACRMemoryLayout.September));
     }
 
     [Theory]
@@ -218,15 +221,15 @@ public sealed class AcrStageEntryTests
     public void NativeReaderRejectsInvalidPlayerCountOrPhase(long address, int value)
     {
         var memory = new Memory();memory.Put((ulong)address, value);
-        Assert.Throws<IOException>(() => ACRStageMemory.Read(memory.Read, Memory.Image));
+        Assert.Throws<IOException>(() => ACRStageMemory.Read(memory.Read, Memory.Image, ACRMemoryLayout.September));
     }
 
     [Fact]
     public void NativeReaderRejectsInvalidCollectionAndMidReadSceneChange()
     {
         var memory = new Memory();memory.Array(0x60290, 0x80000, 2, 1);
-        Assert.Throws<IOException>(() => ACRStageMemory.Read(memory.Read, Memory.Image));
-        foreach (var address in new[] { Memory.Image + ACRVehicleMemory.WorldRva, 0xa0120UL })
+        Assert.Throws<IOException>(() => ACRStageMemory.Read(memory.Read, Memory.Image, ACRMemoryLayout.September));
+        foreach (var address in new[] { Memory.Image + ACRMemoryLayout.September.WorldRva, 0xa0120UL })
         {
             memory = new Memory();var count = 0;
             byte[] Read(ulong at, int size)
@@ -235,7 +238,7 @@ public sealed class AcrStageEntryTests
                 if (at == address && ++count == 2) bytes[0] ^= 8;
                 return bytes;
             }
-            Assert.Throws<IOException>(() => ACRStageMemory.Read(Read, Memory.Image));
+            Assert.Throws<IOException>(() => ACRStageMemory.Read(Read, Memory.Image, ACRMemoryLayout.September));
         }
     }
 
@@ -243,14 +246,15 @@ public sealed class AcrStageEntryTests
     {
         public const ulong Image = 0x140000000;
         private readonly Dictionary<ulong, byte[]> values = new();
-        public Memory()
+        public Memory(ACRMemoryLayout? layout = null)
         {
+            layout ??= ACRMemoryLayout.September;
             foreach (var (address, value) in new (ulong, ulong)[]
             {
-                (Image + ACRVehicleMemory.WorldRva, 0x20000), (0x20228, 0x30000),
+                (Image + layout.WorldRva, 0x20000), (0x20228, 0x30000),
                 (0x30038, 0x40000), (0x40000, 0x50000), (0x50030, 0x60000),
-                (0x602b0, 0x70000), (0x80000, 0x90000), (0x90000, Image + 0x9dd8c98),
-                (0x900a0, 0x60000), (0x90200, 0xa0000), (0xa0000, Image + 0x9dd5da0),
+                (0x602b0, 0x70000), (0x80000, 0x90000), (0x90000, Image + layout.RallyManagerVtable),
+                (0x900a0, 0x60000), (0x90200, 0xa0000), (0xa0000, Image + layout.RaceStateVtable),
                 (0xa00a0, 0x70000)
             }) Put(address, value);
             Put(0x30040, 1);Array(0x60280, 0, 0, 0);Array(0x60290, 0x80000, 1, 1);

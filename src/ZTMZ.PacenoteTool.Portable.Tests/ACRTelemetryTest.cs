@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using Xunit;
 using ZTMZ.PacenoteTool.AC;
@@ -7,6 +8,54 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public sealed class ACRTelemetryTest
 {
+    [Fact]
+    public void SelectsThePrivateLayoutForTheExactExecutable()
+    {
+        Assert.Same(ACRMemoryLayout.September, ACRMemoryLayout.ForExecutable(
+            "42C359B0CD24774A86441710FDC7D7DB3BC06B57B3FF30CB9EA5D56FB71448FB"));
+        Assert.Same(ACRMemoryLayout.Build26756580, ACRMemoryLayout.ForExecutable(
+            "184CAD45FB68C01B80C776BF8C17065705367DFE447F562F57151FAEEBF3112D"));
+        Assert.Null(ACRMemoryLayout.ForExecutable(new string('0', 64)));
+    }
+
+    [Fact]
+    public void MappedStructuresFitThePagesCreatedByAcrBuild26756580()
+    {
+        // Page sizes are the CreateFileMappingW arguments in this build's acr.exe.
+        Assert.InRange(Marshal.SizeOf<ACRGraphicsData>(), 1532, 0x610);
+        Assert.Equal(0x320, Marshal.SizeOf<ACRPhysicsData>());
+        Assert.Equal(0x334, Marshal.SizeOf<ACRStaticInfo>());
+    }
+
+    [Fact]
+    public void APartialSetOfMappingsDoesNotProduceLiveTelemetry()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var prefix = @"Local\ztmz-acr-test-" + Guid.NewGuid().ToString("N") + "-";
+        using var reader = new ACRGameDataReader(prefix);
+        using var metadata = MemoryMappedFile.CreateNew(prefix + "static", 0x334);
+        reader.TryOpenAll();
+        Assert.False(reader.ReadAll().HasLiveTelemetry);
+
+        using var graphics = MemoryMappedFile.CreateNew(prefix + "graphics", 0x610);
+        using var graphicsView = graphics.CreateViewAccessor();
+        graphicsView.Write(156, 321.5f);
+        reader.TryOpenAll();
+        var frame = reader.ReadAll();
+        Assert.True(frame.GraphicsDataValid);
+        Assert.False(frame.HasLiveTelemetry);
+
+        using var physics = MemoryMappedFile.CreateNew(prefix + "physics", 0x320);
+        using var physicsView = physics.CreateViewAccessor();
+        physicsView.Write(28, 86.5f);
+        reader.TryOpenAll();
+        frame = reader.ReadAll();
+        Assert.True(frame.HasLiveTelemetry);
+        var data = ACRGameDataConverter.Convert(frame);
+        Assert.Equal(321.5f, data.LapDistance);
+        Assert.Equal(86.5f, data.Speed);
+    }
+
     [Theory]
     [InlineData("00:48.090", 48.09f)]
     [InlineData("12:34.567", 754.567f)]
@@ -90,11 +139,14 @@ public sealed class ACRTelemetryTest
         Assert.Equal(0, data.SuspensionFrontLeft);
     }
 
-    [Fact]
-    public void ReadsOwnedVehicleAndDoesNotCountReverseOrNeutralAsForwardGears()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadsOwnedVehicleAndDoesNotCountReverseOrNeutralAsForwardGears(bool beta)
     {
-        var fixture = new MemoryFixture();
-        var data = ACRVehicleMemory.Read(fixture.Read, fixture.Image);
+        var layout = beta ? ACRMemoryLayout.Build26756580 : ACRMemoryLayout.September;
+        var fixture = new MemoryFixture(layout);
+        var data = ACRVehicleMemory.Read(fixture.Read, fixture.Image, layout);
         Assert.NotNull(data);
         Assert.Equal(.6f, data.HandBrake);
         Assert.Equal(5, data.MaxGears);
@@ -114,7 +166,7 @@ public sealed class ACRTelemetryTest
                 return BitConverter.GetBytes(fixture.Pawn + 0x1000);
             return fixture.Read(address, count);
         }
-        Assert.Null(ACRVehicleMemory.Read(Read, fixture.Image));
+        Assert.Null(ACRVehicleMemory.Read(Read, fixture.Image, ACRMemoryLayout.September));
     }
 
     [Theory]
@@ -124,7 +176,7 @@ public sealed class ACRTelemetryTest
     {
         var fixture = new MemoryFixture();
         fixture.Put(fixture.Instance + 0x40, players);
-        Assert.Null(ACRVehicleMemory.Read(fixture.Read, fixture.Image));
+        Assert.Null(ACRVehicleMemory.Read(fixture.Read, fixture.Image, ACRMemoryLayout.September));
     }
 
     [Fact]
@@ -132,15 +184,19 @@ public sealed class ACRTelemetryTest
     {
         var fixture = new MemoryFixture();
         fixture.Put(fixture.Engine + 8, fixture.Simulation + 0x1000);
-        Assert.Null(ACRVehicleMemory.Read(fixture.Read, fixture.Image));
+        Assert.Null(ACRVehicleMemory.Read(fixture.Read, fixture.Image, ACRMemoryLayout.September));
     }
 
-    [Fact]
-    public void ForcedHandbrakeIsReportedEvenWithoutPhysicalInput()
+    [Theory]
+    [InlineData(false, 0x131d)]
+    [InlineData(true, 0x130d)]
+    public void ForcedHandbrakeIsReportedEvenWithoutPhysicalInput(bool beta, int forceFlag)
     {
-        var fixture = new MemoryFixture();
-        fixture.Bytes[fixture.Simulation + 0x131d] = 1;
-        Assert.Equal(1, ACRVehicleMemory.Read(fixture.Read, fixture.Image)!.HandBrake);
+        var layout = beta ? ACRMemoryLayout.Build26756580 : ACRMemoryLayout.September;
+        var fixture = new MemoryFixture(layout);
+        fixture.Put(fixture.Simulation + layout.Controls + 0x14, 0f);
+        fixture.Bytes[fixture.Simulation + (ulong)forceFlag] = 1;
+        Assert.Equal(1, ACRVehicleMemory.Read(fixture.Read, fixture.Image, layout)!.HandBrake);
     }
 
     private sealed class MemoryFixture
@@ -148,20 +204,21 @@ public sealed class ACRTelemetryTest
         public readonly Dictionary<ulong, byte> Bytes = [];
         public readonly ulong Image = 0x140000000, Instance = 0x200000, Controller = 0x500000,
             Pawn = 0x600000, Simulation = 0x700000, Engine = 0xa00000;
-        public MemoryFixture()
+        public MemoryFixture(ACRMemoryLayout? layout = null)
         {
-            Put(Image + ACRVehicleMemory.WorldRva, 0x100000UL);
+            layout ??= ACRMemoryLayout.September;
+            Put(Image + layout.WorldRva, 0x100000UL);
             Put(0x100228, Instance); Put(Instance + 0x38, 0x300000UL); Put(Instance + 0x40, 1);
             Put(0x300000, 0x400000UL); Put(0x400030, Controller); Put(Controller + 0x2e8, Pawn);
-            Put(Pawn + 0x580, Simulation); Put(Simulation, Image + 0x96fb538);
-            Put(Pawn + 0x488, 0x800000UL); Put(Simulation + 0x1330, .6f);
-            Put(0x8002f0, 6700f); Put(0x8002fc, 7300f);
-            Put(Simulation + 0x28c0, 0x900000UL); Put(0x900000, Engine);
+            Put(Pawn + 0x580, Simulation); Put(Simulation, Image + layout.SimulationVtable);
+            Put(Pawn + 0x488, 0x800000UL); Put(Simulation + layout.Controls + 0x14, .6f);
+            Put(0x800000 + layout.ShiftThresholds, 6700f); Put(0x800000 + layout.ShiftThresholds + 12, 7300f);
+            Put(Simulation + layout.EngineHolder, 0x900000UL); Put(0x900000, Engine);
             Put(Engine + 8, Simulation); Put(Engine + 0xf0, Simulation); Put(Engine + 0x1c, 525f);
             Put(Engine + 0xf8, 0xb00000UL); Put(Engine + 0x100, 0xb0001cUL);
             float[] ratios = [-2.538f, 0, 3.167f, 2.133f, 1.571f, 1.25f, 1.043f];
             for (var i = 0; i < ratios.Length; i++) Put(0xb00000UL + (ulong)i * 4, ratios[i]);
-            Put(Simulation + 0x15e8, 0xc00000UL); Put(0xc00000, 0xd00000UL);
+            Put(Simulation + layout.WheelsHolder, 0xc00000UL); Put(0xc00000, 0xd00000UL);
             for (var i = 0; i < 4; i++)
             {
                 var wheel = 0xe00000UL + (ulong)i * 0x1000;

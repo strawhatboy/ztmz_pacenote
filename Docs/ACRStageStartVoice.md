@@ -51,10 +51,9 @@ or metadata arrives only after countdown, this policy cannot identify their
 entry in time. The diagnostic now records track/layout alongside native state
 so a later live check can verify these assumptions.
 
-When native state is unavailable (including an unverified executable or the
-current Proton relay, which does not carry this field), the welcome is skipped.
-It is not deferred to countdown. Both Windows WPF and Windows Avalonia use the
-same reader; no new native binary is required.
+Windows WPF, Windows Avalonia and the Windows helper under Proton use the same
+stage-entry reader. The Proton helper forwards the resulting cue to Avalonia.
+An unavailable native stage state skips the welcome for that sample.
 
 ## Verification
 

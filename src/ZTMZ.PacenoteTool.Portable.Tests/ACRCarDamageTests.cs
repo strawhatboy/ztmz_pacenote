@@ -33,11 +33,14 @@ public sealed class ACRCarDamageTests
         Assert.False(ACRGameDataConverter.Convert(new()).CarDamage.Dashboard.IsAvailable);
     }
 
-    [Fact]
-    public void ReadsCurrentVehiclePartsAndActualStateType()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadsCurrentVehiclePartsAndActualStateType(bool beta)
     {
-        var memory = new Fixture();
-        var result = ACRCarDamage.Read(memory.Read, Fixture.Image, Fixture.Pawn);
+        var layout = beta ? ACRMemoryLayout.Build26756580 : ACRMemoryLayout.September;
+        var memory = new Fixture(layout);
+        var result = ACRCarDamage.Read(memory.Read, Fixture.Image, Fixture.Pawn, layout);
         Assert.NotNull(result);
         Assert.Equal(3, result.Dashboard.EngineSeverity);
         Assert.Equal(.7f, result.Components.Single().Magnitude, 5);
@@ -82,7 +85,7 @@ public sealed class ACRCarDamageTests
 
     private static CarDamageSnapshot? ReadOrUnavailable(Func<ulong, int, byte[]> read)
     {
-        try { return ACRCarDamage.Read(read, Fixture.Image, Fixture.Pawn); }
+        try { return ACRCarDamage.Read(read, Fixture.Image, Fixture.Pawn, ACRMemoryLayout.September); }
         catch (IOException) { return null; }
     }
 
@@ -90,18 +93,19 @@ public sealed class ACRCarDamageTests
     {
         internal const ulong Image = 0x140000000, Pawn = 0x100000, Component = 0x300000, Part = 0x500000;
         private readonly Dictionary<ulong, byte> bytes = [];
-        public Fixture()
+        public Fixture(ACRMemoryLayout? layout = null)
         {
+            layout ??= ACRMemoryLayout.September;
             Put(Pawn + 0x290, BitConverter.GetBytes(0x200000UL));
             Put(Pawn + 0x298, BitConverter.GetBytes(1)); Put(Pawn + 0x29c, BitConverter.GetBytes(1));
             Put(0x200000, BitConverter.GetBytes(Component));
-            Put(Component, BitConverter.GetBytes(Image + ACRCarDamage.ComponentVtableRva));
+            Put(Component, BitConverter.GetBytes(Image + layout.DamageVtable));
             Put(Component + 0xa0, BitConverter.GetBytes(Pawn)); Put(Component + 0x20, BitConverter.GetBytes(Pawn));
             Put(Component + 0x118, BitConverter.GetBytes(0x400000UL));
             Put(Component + 0x120, BitConverter.GetBytes(1)); Put(Component + 0x124, BitConverter.GetBytes(1));
             Put(0x400000, BitConverter.GetBytes(Part)); Put(Part + 0x20, BitConverter.GetBytes(Component));
             Put(Part + 0x58, BitConverter.GetBytes(10));
-            Put(Image + ACRCarDamage.NamePoolRva + 0x10, BitConverter.GetBytes(0x700000UL));
+            Put(Image + layout.NamePoolRva + 0x10, BitConverter.GetBytes(0x700000UL));
             Put(0x700014, BitConverter.GetBytes((ushort)(6 << 6))); Put(0x700016, Encoding.UTF8.GetBytes("Engine"));
             Put(Part + 0xb8, BitConverter.GetBytes(100f)); Put(Part + 0x134, BitConverter.GetBytes(30f));
             Put(Part + 0x130, BitConverter.GetBytes(2)); Put(Part + 0xc0, BitConverter.GetBytes(0x600000UL));

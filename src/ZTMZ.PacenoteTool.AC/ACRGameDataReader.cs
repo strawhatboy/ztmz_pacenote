@@ -30,11 +30,13 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
     private int _reading;
     private readonly ACRStageEntry _stageEntry = new();
 
-    public ACRGameDataReader()
+    public ACRGameDataReader() : this(@"Local\acpmf_") { }
+
+    internal ACRGameDataReader(string mappingPrefix)
     {
-        AddReader<ACRGraphicsData>("Local\\acpmf_graphics");
-        AddReader<ACRPhysicsData>("Local\\acpmf_physics");
-        AddReader<ACRStaticInfo>("Local\\acpmf_static");
+        AddReader<ACRGraphicsData>(mappingPrefix + "graphics");
+        AddReader<ACRPhysicsData>(mappingPrefix + "physics");
+        AddReader<ACRStaticInfo>(mappingPrefix + "static");
         _readTimer = new System.Timers.Timer(TIMER_INTERVAL_MS);
         _readTimer.Elapsed += OnTimerElapsed;
         _readTimer.AutoReset = true;
@@ -192,16 +194,8 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
     {
         var data = new ACRGameRawData();
         
-        if (TryReadUnsafe<ACRGraphicsData>(out var graphicsData))
-        {
-            data.GraphicsData = graphicsData;
-        }
-        
-        if (TryReadUnsafe<ACRPhysicsData>(out var physicsData))
-        {
-            data.PhysicsData = physicsData;
-            data.PhysicsDataValid = true;
-        }
+        data.GraphicsDataValid = TryReadUnsafe(out data.GraphicsData);
+        data.PhysicsDataValid = TryReadUnsafe(out data.PhysicsData);
         
         if (TryReadUnsafe<ACRStaticInfo>(out var staticInfo))
         {
@@ -227,8 +221,8 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
                 TryOpenAllDebounced();
             }
 
-            // Check if we have any data available
-            bool hasData = IsAnyConnected;
+            var frame = IsAnyConnected ? ReadAll() : null;
+            bool hasData = frame is { HasLiveTelemetry: true };
             
             if (hasData != _isDataAvailable)
             {
@@ -242,7 +236,8 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
                 }
                 else
                 {
-                    _logger.Info("AC game data became unavailable");
+                    _currentRawGameData = new ACRGameRawData();
+                    _logger.Info("ACR live telemetry became unavailable");
                 }
             }
 
@@ -254,7 +249,7 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
 
             // Read all raw data
             _lastRawGameData = _currentRawGameData;
-            _currentRawGameData = ReadAll();
+            _currentRawGameData = frame!;
 
             // Convert raw data to GameData
             _lastGameData = _currentGameData;

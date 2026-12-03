@@ -49,10 +49,10 @@ internal sealed class ACRVehicleMemoryReader : IDisposable
                 if (Environment.TickCount64 >= nextStageRead)
                 {
                     nextStageRead = Environment.TickCount64 + 100;
-                    try { StageState = ACRStageMemory.Read(session.Read, session.ImageBase); }
+                    try { StageState = ACRStageMemory.Read(session.Read, session.ImageBase, session.Layout); }
                     catch (IOException) { StageState = null; }
                 }
-                try { snapshot = ACRVehicleMemory.Read(session.Read, session.ImageBase); }
+                try { snapshot = ACRVehicleMemory.Read(session.Read, session.ImageBase, session.Layout); }
                 catch (IOException) { /* Menus, stage loading and vehicle replacement. */ }
             }
             else StageState = null;
@@ -69,7 +69,7 @@ internal sealed class ACRVehicleMemoryReader : IDisposable
                     nextDamageRead = Environment.TickCount64 + 200;
                     // Component health changes slowly; never perform its name /
                     // collection reads at the physics telemetry rate.
-                    try { damage = ACRCarDamage.Read(session.Read, session.ImageBase, damageVehicle); }
+                    try { damage = ACRCarDamage.Read(session.Read, session.ImageBase, damageVehicle, session.Layout); }
                     catch (IOException) { damage = null; }
                 }
                 snapshot = snapshot with { Damage = damage };
@@ -96,13 +96,15 @@ internal sealed class ACRVehicleMemoryReader : IDisposable
             if (identity == rejectedProcess) return null;
             var module = process.MainModule ?? throw new IOException("ACR executable unavailable.");
             using var binary = File.OpenRead(module.FileName);
-            if (Convert.ToHexString(SHA256.HashData(binary)) != ACRVehicleMemory.SupportedHash)
+            var executableHash = Convert.ToHexString(SHA256.HashData(binary));
+            var layout = ACRMemoryLayout.ForExecutable(executableHash);
+            if (layout is null)
             {
                 rejectedProcess = identity;
-                logger.Warn("ACR supplemental telemetry disabled: executable build not verified. Shared-memory telemetry remains enabled.");
+                logger.Warn("ACR supplemental telemetry disabled for executable SHA-256 {0}. No verified memory layout for this build. Shared-memory telemetry remains enabled.", executableHash);
                 return null;
             }
-            return new Session(Process.GetProcessById(process.Id), (ulong)module.BaseAddress.ToInt64());
+            return new Session(Process.GetProcessById(process.Id), (ulong)module.BaseAddress.ToInt64(), layout);
         }
         catch (Exception ex)
         {
@@ -130,11 +132,13 @@ internal sealed class ACRVehicleMemoryReader : IDisposable
     {
         public Process Process { get; }
         public ulong ImageBase { get; }
+        public ACRMemoryLayout Layout { get; }
         private readonly SafeProcessHandle handle;
-        public Session(Process process, ulong imageBase)
+        public Session(Process process, ulong imageBase, ACRMemoryLayout layout)
         {
             Process = process;
             ImageBase = imageBase;
+            Layout = layout;
             handle = OpenProcess(0x1010, false, process.Id); // Query + VM_READ only.
             if (handle.IsInvalid) { Dispose(); throw new IOException("Cannot read ACR process."); }
         }

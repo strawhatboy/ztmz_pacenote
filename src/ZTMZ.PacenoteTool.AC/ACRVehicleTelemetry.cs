@@ -16,12 +16,9 @@ internal sealed record ACRVehicleTelemetry(float HandBrake, float ShiftStart, fl
 
 internal static class ACRVehicleMemory
 {
-    internal const string SupportedHash = "42C359B0CD24774A86441710FDC7D7DB3BC06B57B3FF30CB9EA5D56FB71448FB";
-    internal const ulong WorldRva = 0xb4ef3d8;
-
     // Verified against this executable's GetPlayerController, GetHandBrake,
     // GetRpmThresholds and physics shared-memory writer. No game calls/writes.
-    internal static ACRVehicleTelemetry? Read(Func<ulong, int, byte[]> read, ulong imageBase)
+    internal static ACRVehicleTelemetry? Read(Func<ulong, int, byte[]> read, ulong imageBase, ACRMemoryLayout layout)
     {
         ulong Pointer(ulong address)
         {
@@ -30,7 +27,7 @@ internal static class ACRVehicleMemory
                 throw new IOException("ACR vehicle pointer is unavailable.");
             return value;
         }
-        var world = Pointer(imageBase + WorldRva);
+        var world = Pointer(imageBase + layout.WorldRva);
         var instance = Pointer(world + 0x228);
         var players = Pointer(instance + 0x38);
         if (BinaryPrimitives.ReadInt32LittleEndian(read(instance + 0x40, 4)) != 1) return null;
@@ -38,19 +35,19 @@ internal static class ACRVehicleMemory
         var controller = Pointer(player + 0x30);
         var pawn = Pointer(controller + 0x2e8);
         var simulation = Pointer(pawn + 0x580);
-        if (Pointer(simulation) != imageBase + 0x96fb538) return null;
+        if (Pointer(simulation) != imageBase + layout.SimulationVtable) return null;
         var parameters = Pointer(pawn + 0x488);
-        var controls = read(simulation + 0x131c, 0x18);
-        // Native input serializer names +0x20 "handBrake" (controls start +0x1310).
+        var controls = read(simulation + layout.Controls, 0x18);
+        // Native input serializer names +0x20 "handBrake".
         var handBrake = BitConverter.ToSingle(controls, 0x14);
         if (controls[1] > 1 || !float.IsFinite(handBrake) || handBrake < 0 || handBrake > 1) return null;
         if (controls[1] != 0) handBrake = 1; // forceHandBrake, e.g. held at the start.
-        var thresholds = read(parameters + 0x2f0, 16);
+        var thresholds = read(parameters + layout.ShiftThresholds, 16);
         var start = BitConverter.ToSingle(thresholds, 0);
         var end = BitConverter.ToSingle(thresholds, 12);
         if (!float.IsFinite(start) || !float.IsFinite(end) || start <= 0 || end <= start || end > 30000)
             start = end = 0;
-        var engineHolder = Pointer(simulation + 0x28c0);
+        var engineHolder = Pointer(simulation + layout.EngineHolder);
         var engine = Pointer(engineHolder);
         if (Pointer(engine + 8) != simulation || Pointer(engine + 0xf0) != simulation) return null;
         // Engine::serialize -> EngineParams::serialize("minIdle").
@@ -72,7 +69,7 @@ internal static class ACRVehicleMemory
                         gearCount = 0;
             }
         }
-        var wheelsHolder = Pointer(simulation + 0x15e8);
+        var wheelsHolder = Pointer(simulation + layout.WheelsHolder);
         var wheels = Pointer(wheelsHolder);
         var radii = new float[4];
         for (var i = 0; i < 4; i++)
@@ -88,12 +85,12 @@ internal static class ACRVehicleMemory
         }
         // Reject a frame spanning a world/vehicle replacement. Resolve afresh on
         // every read, so returning to menus or changing cars cannot retain data.
-        if (Pointer(imageBase + WorldRva) != world || Pointer(world + 0x228) != instance ||
+        if (Pointer(imageBase + layout.WorldRva) != world || Pointer(world + 0x228) != instance ||
             Pointer(instance + 0x38) != players || Pointer(players) != player ||
             Pointer(player + 0x30) != controller || Pointer(controller + 0x2e8) != pawn ||
             Pointer(pawn + 0x580) != simulation || Pointer(pawn + 0x488) != parameters ||
-            Pointer(simulation + 0x28c0) != engineHolder || Pointer(engineHolder) != engine ||
-            Pointer(simulation + 0x15e8) != wheelsHolder || Pointer(wheelsHolder) != wheels ||
+            Pointer(simulation + layout.EngineHolder) != engineHolder || Pointer(engineHolder) != engine ||
+            Pointer(simulation + layout.WheelsHolder) != wheelsHolder || Pointer(wheelsHolder) != wheels ||
             Pointer(engine + 0xf8) != ratiosBegin || BinaryPrimitives.ReadUInt64LittleEndian(read(engine + 0x100, 8)) != ratiosEnd) return null;
         return new(handBrake, start, end) { VehicleIdentity = pawn, MaxGears = gearCount, IdleRPM = idle, WheelRadii = radii };
     }

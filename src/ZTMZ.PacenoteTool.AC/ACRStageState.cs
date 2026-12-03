@@ -11,7 +11,7 @@ internal sealed record ACRStageState(ulong World, ulong Controller, ulong State,
 // PreSemaphore -> Semaphore -> Running. Access requires the verified EXE hash.
 internal static class ACRStageMemory
 {
-    internal static ACRStageState Read(Func<ulong, int, byte[]> read, ulong image)
+    internal static ACRStageState Read(Func<ulong, int, byte[]> read, ulong image, ACRMemoryLayout layout)
     {
         var guards = new Dictionary<(ulong Address, int Count), byte[]>();
         byte[] Stable(ulong address, int count)
@@ -28,7 +28,7 @@ internal static class ACRStageMemory
                 throw new IOException("ACR stage pointer unavailable.");
             return value;
         }
-        var world = Pointer(image + ACRVehicleMemory.WorldRva);
+        var world = Pointer(image + layout.WorldRva);
         var instance = Pointer(world + 0x228);
         var players = Pointer(instance + 0x38);
         if (BitConverter.ToInt32(Stable(instance + 0x40, 4)) != 1)
@@ -50,13 +50,13 @@ internal static class ACRStageMemory
             {
                 var component = Pointer(array + (ulong)i * 8);
                 // Excludes the different RallyManagerReplay class.
-                if (Pointer(component) == image + 0x9dd8c98 && Pointer(component + 0xa0) == controller)
+                if (Pointer(component) == image + layout.RallyManagerVtable && Pointer(component + 0xa0) == controller)
                     managers.Add(component);
             }
         }
         if (managers.Count != 1) throw new IOException("ACR rally manager unavailable or ambiguous.");
         var state = Pointer(managers.Single() + 0x200);
-        if (Pointer(state) != image + 0x9dd5da0 || Pointer(state + 0xa0) != playerState)
+        if (Pointer(state) != image + layout.RaceStateVtable || Pointer(state + 0xa0) != playerState)
             throw new IOException("Invalid ACR race-state owner or type.");
         var raceId = BitConverter.ToInt32(Stable(state + 0x110, 4));
         var phase = BitConverter.ToInt32(Stable(state + 0x120, 4));

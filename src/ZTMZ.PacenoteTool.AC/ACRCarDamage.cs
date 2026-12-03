@@ -7,14 +7,11 @@ namespace ZTMZ.PacenoteTool.AC;
 
 internal sealed record ACRDamagePart(string Name, float Life, float Maximum, int StateIndex, byte StateType);
 
-// Offsets are gated by ACRVehicleMemory.SupportedHash. This is a read-only
+// Offsets are gated by the executable-specific layout. This is a read-only
 // UCarDamageComponent snapshot, not the unrelated acpmf vehicleDamage array.
 internal static class ACRCarDamage
 {
-    internal const ulong NamePoolRva = 0xb27ba80;
-    internal const ulong ComponentVtableRva = 0x9c11ca8;
-
-    internal static CarDamageSnapshot? Read(Func<ulong, int, byte[]> read, ulong image, ulong pawn)
+    internal static CarDamageSnapshot? Read(Func<ulong, int, byte[]> read, ulong image, ulong pawn, ACRMemoryLayout layout)
     {
         ulong Pointer(ulong address)
         {
@@ -36,7 +33,7 @@ internal static class ACRCarDamage
             var index = BitConverter.ToUInt32(name);
             var number = BitConverter.ToUInt32(name, 4);
             if (index >> 16 >= 8192 || number > 10000) throw new IOException("Invalid ACR part name.");
-            var block = Pointer(image + NamePoolRva + 0x10 + (index >> 16) * 8);
+            var block = Pointer(image + layout.NamePoolRva + 0x10 + (index >> 16) * 8);
             var entry = block + (index & 65535) * 2;
             var header = BitConverter.ToUInt16(read(entry, 2));
             var length = header >> 6;
@@ -57,7 +54,7 @@ internal static class ACRCarDamage
             {
                 var component = BitConverter.ToUInt64(pointers, i * 8);
                 if (component == 0) continue;
-                if (Pointer(component) != image + ComponentVtableRva) continue;
+                if (Pointer(component) != image + layout.DamageVtable) continue;
                 if (Pointer(component + 0xa0) != pawn || Pointer(component + 0x20) != pawn) return null;
                 var parts = Array(component + 0x118, 128);
                 if (parts.Count == 0) return null;

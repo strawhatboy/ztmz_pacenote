@@ -13,6 +13,34 @@ velocity requires a radius before conversion to km/h. Steering retains its sign:
 left negative, right positive. Clutch uses `1 - raw`, matching the game's own
 telemetry presentation.
 
+### Beta compatibility check, Steam build 26756580
+
+The input SHA-256 in `acr.exe.i64` matches the installed `acr.exe`
+(`184CAD45FB68C01B80C776BF8C17065705367DFE447F562F57151FAEEBF3112D`).
+The game creates 1,552 bytes for graphics, 800 for physics and 820 for static
+metadata. ZTMZ reads the 1,532-byte graphics prefix through the last flag used by
+the diagnostic probe. A live dashboard frame requires successful reads from
+both graphics and physics. Track and car metadata can arrive separately.
+
+On 2026-12-03 the production reader opened all three live pages on Windows.
+The game reported `威尔士 哈夫伦森林`, a stage length of 12,077.946 m, and
+`Hyundai i20N Rally2`. At idle the dashboard received 1,856 RPM, a 7,500 RPM
+limit and live force feedback. During the drive, speed reached 67.39 km/h.
+The brake input reached 100% at 65.45 km/h and the car came to a stop.
+The graphics status stayed `AC_OFF` throughout acceleration and braking.
+The formatted clock subsequently advanced while the integer clock stayed
+at zero. Replaying 2,632 captured samples through the dashboard converter
+reproduced the reported speed, distance, pedal inputs and formatted clock.
+
+The supplemental reader selects a layout by executable SHA-256. On this stage
+it identified the Hyundai pawn, its damage component with 27 named parts, and
+the local player's RallyManager and RaceStateData in phase 6 (Running).
+The Hyundai supplied four shift thresholds (6700, 7000, 7250 and 7300 RPM),
+five forward gears, a 525 RPM minimum idle and four 0.324 m wheel radii.
+The game's named handbrake serializer and its physics-page writer identify
+the control fields used by the reader. The separately checked FMOD bridge
+continues to supply spoken pacenotes and countdown events.
+
 ## Windows supplemental reader
 
 `ACRVehicleMemoryReader` supplies fields missing from shared memory using read-only
@@ -20,8 +48,9 @@ process access. Both WPF and Windows Avalonia use this same implementation.
 Executable verification runs asynchronously; unverified builds retain normal
 shared-memory telemetry without enabling version-specific reads.
 
-Verified executable SHA-256:
-`42C359B0CD24774A86441710FDC7D7DB3BC06B57B3FF30CB9EA5D56FB71448FB`.
+The two verified executable hashes and their offsets are in
+`src/ZTMZ.PacenoteTool.AC/ACRMemoryLayout.cs`. New hashes require an
+independent layout check and an on-track read before enabling the supplement.
 
 The local player/controller/pawn chain identifies the current vehicle. Ownership,
 vtable, pointer stability and value bounds are checked before accepting a sample.
@@ -46,9 +75,10 @@ defaults for other vehicles.
 
 Suspension travel is available; suspension velocity has no verified source and
 is not fabricated. The displayed lap clock is not
-claimed to include penalties. The supplemental process reader is Windows-only;
-Proton currently receives the shared-memory conversion improvements, but not the
-additional process-memory fields.
+claimed to include penalties. Under Proton, the Windows relay runs this same
+reader and forwards its results to Avalonia. Starting the relay currently
+requires the live bridge compatibility check to succeed or receive confirmation
+for an unverified pair. If bridge startup fails, the relay exits.
 
 `ACRTelemetryTest` covers raw layout, units, unavailable fields, malformed data,
 vehicle ownership and pointer replacement. Together with the existing ACR tests,
@@ -59,11 +89,11 @@ end-to-end dashboard/replay testing across vehicle changes.
 
 The Windows C# reader samples the current pawn's `UCarDamageComponent` at 5 Hz.
 It does not add work to the injected bridge or the game's render thread.
-Both actor component arrays (0x280 / 0x290), component vtable (RVA 0x9c11ca8),
+Both actor component arrays (0x280 / 0x290), the build-specific component vtable,
 owner, part outer, array bounds and pointer stability are checked. Parts are
 at component+0x118; each part exposes InstanceId at 0x58, maximum life at 0xb8,
 state definitions at 0xc0, state index at 0x130 and remaining life at 0x134.
-The verified FName pool is RVA 0xb27ba80.
+The reader resolves part names with the FName pool for the selected executable.
 
 State index is not severity: New and Normal both have native Type=1 and map to
 healthy. Light/Severe/Critical map to severity 2/3/4. Native state definitions
