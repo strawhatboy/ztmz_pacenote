@@ -571,7 +571,6 @@ public class WebDashboardCommandCaptureTest
         Assert.Contains("\"ShiftLightsRPMValid\":true", snapshot);
         Assert.Contains("\"Clutch\":0.1", snapshot);
         Assert.Contains("\"CompletionRate\":0.3", snapshot);
-        Assert.Contains("\"BestReplayTimeline\":[{\"Time\":0.0,\"Distance\":0.0}", snapshot);
         Assert.Contains("\"LocalReplayFinishTime\":98.5", snapshot);
         Assert.Contains("\"checkpoints\":10", snapshot);
         Assert.Contains("\"LocalReplayDelta\":-0.5", snapshot);
@@ -587,9 +586,11 @@ public class WebDashboardCommandCaptureTest
             Assert.Equal(0.0f, snapshotTelemetry.GetProperty("TrackLength").GetSingle());
             Assert.Equal(3, snapshotTelemetry.GetProperty("Gear").GetInt32());
             Assert.Equal(6, snapshotTelemetry.GetProperty("MaxGears").GetInt32());
-            var comparison = snapshotDocument.RootElement
-                .GetProperty("context")
-                .GetProperty("LocalReplayComparison");
+            var snapshotContext = snapshotDocument.RootElement.GetProperty("context");
+            var firstSample = snapshotContext.GetProperty("BestReplayTimeline")[0];
+            Assert.Equal(0f, firstSample.GetProperty("Time").GetSingle());
+            Assert.Equal(0f, firstSample.GetProperty("Distance").GetSingle());
+            var comparison = snapshotContext.GetProperty("LocalReplayComparison");
             Assert.True(comparison.GetProperty("Valid").GetBoolean());
             Assert.InRange(comparison.GetProperty("CurrentCompletionRate").GetSingle(), 0.299f, 0.301f);
             Assert.InRange(comparison.GetProperty("DeltaAtCurrentProgress").GetSingle(), -0.501f, -0.499f);

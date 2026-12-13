@@ -1049,10 +1049,22 @@ namespace ZTMZ.PacenoteTool.Core
 
         public void ReIndex(float distance)
         {
-            var res = this.AudioFiles.BinarySearch(new AudioFile() { Distance = (int)distance }, Comparer<AudioFile>.Create((a, b) => a.Distance.CompareTo(b.Distance)));
-            res = res > 0 ? res - 1 : ~res;
-            this.CurrentPlayIndex = res;
+            if (!float.IsFinite(distance)) return;
+            CurrentPlayIndex = FindNextPacenote(AudioFiles, distance);
             _logger.Info("reindex to {0}", this.CurrentPlayIndex);
+        }
+
+        internal static int FindNextPacenote(IReadOnlyList<AudioFile> notes, float distance)
+        {
+            // Lower bound keeps every call at the exact marker, including duplicates.
+            int low = 0, high = notes.Count;
+            while (low < high)
+            {
+                int mid = low + (high - low) / 2;
+                if (notes[mid].Distance < distance) low = mid + 1;
+                else high = mid;
+            }
+            return low;
         }
     }
 }

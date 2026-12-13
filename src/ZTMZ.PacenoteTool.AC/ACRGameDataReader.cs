@@ -27,7 +27,8 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
     private int _lastProbedChequeredFlag;
     private ACRLivePacenoteBridge? _livePacenoteBridge;
     private ACRVehicleMemoryReader? _vehicleMemory;
-    private int _reading;
+    private readonly object _sessionLock = new();
+    private bool _disposed;
     private readonly ACRStageEntry _stageEntry = new();
 
     public ACRGameDataReader() : this(@"Local\acpmf_") { }
@@ -132,6 +133,15 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
 
     public bool Initialize(IGame game)
     {
+        lock (_sessionLock)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return StartSession(game);
+        }
+    }
+
+    private bool StartSession(IGame game)
+    {
         if (_isInitialized)
         {
             return true;
@@ -155,9 +165,6 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
                 PublishBridgeGameState,
                 PublishBridgeCarDamage);
             if (OperatingSystem.IsWindows()) _vehicleMemory ??= new ACRVehicleMemoryReader();
-            _isInitialized = true;
-            _readTimer.Start();
-
             if (TryOpenAllDebounced())
             {
                 _logger.Info("ACRGameDataReader initialized successfully; live-pacenote bridge listening on {0}.", ACRLivePacenoteBridge.PipeName);
@@ -167,16 +174,27 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
                 _logger.Info("ACR shared memory is not ready; live-pacenote bridge is listening on {0} and shared-memory reads will retry.", ACRLivePacenoteBridge.PipeName);
             }
 
+            _isInitialized = true;
+            _readTimer.Start();
             return true;
         }
         catch (Exception ex)
         {
+            StopSession();
             _logger.Error(ex, "Error initializing ACRGameDataReader");
             return false;
         }
     }
 
     public void Uninitialize(IGame game)
+    {
+        lock (_sessionLock)
+        {
+            if (!_disposed) StopSession();
+        }
+    }
+
+    private void StopSession()
     {
         _isInitialized = false;
         _readTimer.Stop();
@@ -185,9 +203,21 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
         _livePacenoteBridge?.Dispose();
         _livePacenoteBridge = null;
         CloseAll();
-        ResetStateProbe();
+        _gameState = GameState.Unknown;
         _stageEntry.Reset();
+        ClearTelemetry();
         _logger.Info("ACRGameDataReader uninitialized");
+    }
+
+    private void ClearTelemetry()
+    {
+        _lastGameData = _currentGameData = default;
+        _lastRawGameData = new();
+        _currentRawGameData = new();
+        ResetStateProbe();
+        if (!_isDataAvailable) return;
+        _isDataAvailable = false;
+        onGameDataAvailabilityChanged?.Invoke(false);
     }
 
     public ACRGameRawData ReadAll()
@@ -207,7 +237,7 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
 
     private void OnTimerElapsed(object? sender, ElapsedEventArgs e)
     {
-        if (!_isInitialized || System.Threading.Interlocked.CompareExchange(ref _reading, 1, 0) != 0)
+        if (!System.Threading.Monitor.TryEnter(_sessionLock))
         {
             return;
         }
@@ -221,55 +251,38 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
                 TryOpenAllDebounced();
             }
 
-            var frame = IsAnyConnected ? ReadAll() : null;
-            bool hasData = frame is { HasLiveTelemetry: true };
-            
-            if (hasData != _isDataAvailable)
-            {
-                _isDataAvailable = hasData;
-                onGameDataAvailabilityChanged?.Invoke(hasData);
-                
-                if (hasData)
-                {
-                    _logger.Info("AC game data became available");
-                    _logger.Info("ACR state probe: shared memory became available; waiting for bridge race-start resources.");
-                }
-                else
-                {
-                    _currentRawGameData = new ACRGameRawData();
-                    _logger.Info("ACR live telemetry became unavailable");
-                }
-            }
-
-            if (!hasData)
-            {
-                _currentGameData.ForceFeedback = null;
-                return;
-            }
-
-            // Read all raw data
-            _lastRawGameData = _currentRawGameData;
-            _currentRawGameData = frame!;
-
-            // Convert raw data to GameData
-            _lastGameData = _currentGameData;
-            var vehicle = OperatingSystem.IsWindows() ? _vehicleMemory?.Read() : null;
-            _currentGameData = ACRGameDataConverter.Convert(_currentRawGameData, vehicle);
-
-            // Update game state
-            UpdateGameState();
-
-            // Raise new data event
-            onNewGameData?.Invoke(_lastGameData, _currentGameData);
-
-            // Check for car damage
-            CheckCarDamage();
+            ProcessFrame(IsAnyConnected ? ReadAll() : null);
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Error in timer elapsed");
         }
-        finally { System.Threading.Volatile.Write(ref _reading, 0); }
+        finally { System.Threading.Monitor.Exit(_sessionLock); }
+    }
+
+    internal void ProcessFrame(ACRGameRawData? frame)
+    {
+        if (frame is not { HasLiveTelemetry: true })
+        {
+            // A temporary read failure does not end the bridge's stage visit.
+            if (_isDataAvailable) ClearTelemetry();
+            return;
+        }
+
+        var vehicle = OperatingSystem.IsWindows() ? _vehicleMemory?.Read() : null;
+        var converted = ACRGameDataConverter.Convert(frame, vehicle);
+        _lastRawGameData = _currentRawGameData;
+        _currentRawGameData = frame;
+        _lastGameData = _currentGameData;
+        _currentGameData = converted;
+        if (!_isDataAvailable)
+        {
+            _isDataAvailable = true;
+            onGameDataAvailabilityChanged?.Invoke(true);
+        }
+        UpdateGameState();
+        onNewGameData?.Invoke(_lastGameData, _currentGameData);
+        CheckCarDamage();
     }
 
     private void UpdateGameState()
@@ -414,13 +427,18 @@ public class ACRGameDataReader : SharedMemoryGameReader, IGameDataReader, IGameL
         onCarDamaged?.Invoke(damageEvent);
     }
 
-    public new void Dispose()
+    public override void Dispose()
     {
-        _isInitialized = false;
-        _readTimer?.Stop();
-        _readTimer?.Dispose();
-        var vehicleMemory = System.Threading.Interlocked.Exchange(ref _vehicleMemory, null);
-        if (OperatingSystem.IsWindows()) vehicleMemory?.Dispose();
-        base.Dispose();
+        lock (_sessionLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            try { StopSession(); }
+            finally
+            {
+                _readTimer.Dispose();
+                base.Dispose();
+            }
+        }
     }
 }

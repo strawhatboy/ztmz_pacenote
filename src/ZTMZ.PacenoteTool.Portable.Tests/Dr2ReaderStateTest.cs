@@ -29,6 +29,33 @@ public sealed class Dr2ReaderStateTest
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void MidStageJoinWaitsForNativeDistanceBeforeSeeking(bool paused)
+    {
+        var reader = new Reader { Identity = new(5000, "usa_rally_01_route_5", "fr5") };
+        var race = new Dr2RaceStateSnapshot(0x20000, Dr2RaceState.Racing) { StageSeconds = 52, Paused = paused };
+        var positions = new List<float>();
+        reader.StageMetadataChanged += () =>
+        {
+            if (!reader.IsPlaybackPending) positions.Add(reader.CurrentGameData.LapDistance);
+        };
+        reader.Race = race;
+        reader.Poll(null);
+        Assert.True(reader.IsPlaybackPending);
+        Assert.False(reader.IsTrackPending);
+        Assert.Equal(paused ? GameState.Paused : GameState.Racing, reader.GameState);
+        reader.Race = race with { Progress = new(1146.8f, 40, 0, 0, 0) };
+        reader.Poll(null);
+        reader.Race = reader.Race.Value with { Paused = false };
+        reader.Poll(null);
+        Assert.Equal(new[] { 1146.8f }, positions);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        Assert.Single(reader.Changes, e => e.NewGameState == GameState.AdHocRaceBegin);
+        Assert.DoesNotContain(reader.Changes, e => e.NewGameState is GameState.RaceBegin or GameState.CountingDown);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void WaitingOnGridDoesNotAnnounceNumbers(bool memoryAvailable)
@@ -210,6 +237,22 @@ public sealed class Dr2ReaderStateTest
         };
         reader.Poll(0);
         Assert.Equal(new[] { "US_ New England_ Fury Lake Depart", "Ford Fiesta R5", "R5" }, atStart);
+    }
+
+    [Fact]
+    public void LoadingANewSceneCannotCombineTheOldRouteWithTheNewCar()
+    {
+        var reader = new Reader { Identity = new(5000, "usa_rally_01_route_5", null) { StageAddress = 100 } };
+        reader.Poll(0);
+        reader.Identity = new(null, null, "fr5") { StageAddress = 200 };
+        reader.Poll(0);
+        Assert.True(reader.IsTrackPending);
+        Assert.Equal(0, reader.CurrentGameData.TrackLength);
+        reader.Identity = new(5500, "wales_rally_02_route_4", "fr5") { StageAddress = 200 };
+        reader.Poll(0);
+        Assert.Equal("UK_ Powys_ Dyffryn Afon", reader.TrackName);
+        Assert.Equal("Ford Fiesta R5", reader.CarName);
+        Assert.Equal(5500, reader.CurrentGameData.TrackLength);
     }
 
     [Fact]

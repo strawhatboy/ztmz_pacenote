@@ -5,6 +5,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
     public interface IGameStageMetadataSource
     {
         bool IsTrackPending { get; }
+        bool IsPlaybackPending => IsTrackPending;
         bool IsStageRestart => false;
         event Action StageMetadataChanged;
     }

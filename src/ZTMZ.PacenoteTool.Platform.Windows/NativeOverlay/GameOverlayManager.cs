@@ -2339,18 +2339,15 @@ namespace ZTMZ.PacenoteTool.UI.Windows
             // _window.Join();
         }
 
-        ~GameOverlayManager()
-        {
-            Dispose(false);
-        }
-
         #region IDisposable Support
 
         private bool disposedValue;
 
         protected virtual void Dispose(bool disposing)
         {
-            if (!disposedValue)
+            // Dashboard shutdown takes locks and calls managed UI objects.
+            // The manager owns no raw handles that need finalization.
+            if (disposing && !disposedValue)
             {
                 StopWebDashboard();
                 lock (_webDashboardCaptureLock)

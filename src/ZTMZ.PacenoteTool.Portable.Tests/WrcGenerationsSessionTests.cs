@@ -125,7 +125,9 @@ public sealed class WrcGenerationsSessionTests
         var stage = source.Value! with { StageAddress = 400 };
         source.Value = stage;
         Send(reader, source, 0); Send(reader, source, 10);
-        Send(reader, source, 0); Send(reader, source, 10);
+        Send(reader, source, 0);
+        Assert.Equal(0, reader.LastGameData.LapTime);
+        Send(reader, source, 10);
         source.Value = null;
         for (int tick = 0; tick < 12; tick++) reader.CheckTelemetrySilence();
         source.Value = stage;

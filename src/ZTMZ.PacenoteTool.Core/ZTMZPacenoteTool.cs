@@ -35,7 +35,6 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private string _trackName;
     private string _carName;
     private string _carClass;
-    private float _trackLength;
     private float _currentReplayTrackLength;
     private Int64 _obsStartTimestamp;
     private Int64 _obsStopTimestamp;
@@ -359,7 +358,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         {
             ResetDamageSoundCooldowns();
             _profileManager.SetActiveGameAudioProvider(game);
-            // Initialize starts the UDP listener. Subscribe before it so the
+            // Initialize starts the reader. Subscribe before it so the
             // first Unknown -> AdHocRaceBegin transition cannot be lost.
             AttachGameDataReaderHandlers(game);
             if (!game.GameDataReader.Initialize(game))
@@ -552,6 +551,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             case GameState.RaceBegin:
             case GameState.AdHocRaceBegin:
                 ResetExternalPacenoteSession();
+                _currentReplayTrackLength = _currentGame.GameDataReader.CurrentGameData.TrackLength;
                 this.onRaceBegin?.Invoke(_currentGame);
                 if (_enableObsIntegration && lastState != GameState.Paused)
                 {
@@ -627,13 +627,14 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                         ObsManager.Instance.StartRecording();
                     }
                     
-                    this._trackLength = this._currentGame.GameDataReader.CurrentGameData.TrackLength;
-                    _logger.Info("Setting Track length when start racing: " + this._trackLength);
+                    var length = _currentGame.GameDataReader.CurrentGameData.TrackLength;
+                    if (float.IsFinite(length) && length > 0) _currentReplayTrackLength = length;
                 }
-                if (shouldPlayExternalPacenotes && lastState == GameState.Paused) {
-                    // paused to racing, probably adhoc, need to relocate pacenotes
+                if (shouldPlayExternalPacenotes && lastState == GameState.Paused &&
+                    GamePacenoteSourcePolicy.AllowsDistancePlayback(_currentGame) &&
+                    _currentGame.GameDataReader is not IGameStageMetadataSource { IsPlaybackPending: true }) {
                     var distance = this._currentGame.GameDataReader.CurrentGameData.LapDistance;
-                    _logger.Info($"game state changed to racing from paused, if in RBR need to relocate pacenote, tring to relocate the pacenote based on the car's position {distance}");
+                    _logger.Info("Resuming pacenotes at {0} m.", distance);
                     this._profileManager.ReIndex(distance);
                 }
                 break;
@@ -663,13 +664,13 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         if (!shouldPlayExternalPacenotes ||
             Volatile.Read(ref _externalPacenoteSessionStarted) != 0 ||
             _currentGame == null ||
-            _currentGame.GameDataReader is IGameStageMetadataSource { IsTrackPending: true })
+            _currentGame.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: true })
         {
             return;
         }
 
         // A host can attach after the game has already emitted its RaceBegin or
-        // AdHocRaceBegin event. The next UDP packet then only reports Racing.
+        // AdHocRaceBegin event. The next sample then only reports Racing.
         // Restore the route at the current distance without replaying start audio.
         _logger.Info(
             "Recovering external pacenote session for running stage {0}; previous state was {1}.",
@@ -695,7 +696,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         RefreshStageMetadata(game);
         if (_enableReplayIntegration && state is GameState.Racing or GameState.Paused)
             LoadBestLocalReplay();
-        if (game.GameDataReader is IGameStageMetadataSource { IsTrackPending: false } &&
+        if (game.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: false } &&
             ShouldPlayExternalPacenotes(game) && Volatile.Read(ref _externalPacenoteSessionStarted) == 0)
         {
             var onGrid = state is GameState.RaceBegin or GameState.CountingDown;
@@ -729,7 +730,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             return;
         }
 
-        if (game.GameDataReader is IGameStageMetadataSource { IsTrackPending: true })
+        if (game.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: true })
         {
             if (playStartSound) _profileManager.PlaySystem(Constants.SYSTEM_START_STAGE, true, true);
             return;
@@ -763,7 +764,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                     _profileManager.PlayMinusScript();
                 }
 
-                if (relocateToCurrentDistance)
+                if (relocateToCurrentDistance && GamePacenoteSourcePolicy.AllowsDistancePlayback(game))
                 {
                     var distance = game.GameDataReader.CurrentGameData.LapDistance;
                     _logger.Info(
@@ -838,7 +839,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         this.onNewGameData?.Invoke(_currentGame, msg);
         if (!isRacing || !ShouldPlayExternalPacenotes(_currentGame) ||
             !GamePacenoteSourcePolicy.AllowsDistancePlayback(_currentGame) ||
-            (_currentGame.GameDataReader is IGameStageMetadataSource { IsTrackPending: true }))
+            (_currentGame.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: true }))
         {
             // wont play if it's not in racing state
             return;
@@ -1091,7 +1092,6 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
 #region Replay
     private void initReplay() {
-        _currentReplayTrackLength = 0;
         this.ReplayDetailsPerCheckpoints.Clear();
         this.ReplayDetailsPerTimes.Clear();
         this.ReplayDetailsPerCheckpoints.Add(new ReplayDetailsPerCheckpoint() {
@@ -1287,7 +1287,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 replay.checkpoints = Math.Max(1, Config.Instance.ReplaySaveGranularity);
                 replay.date = DateTime.UtcNow;
                 replay.locked = false;
-                replay.track_length = this._trackLength;
+                replay.track_length = GetCurrentReplayTrackLength();
                 replay.finish_time = finishTime;
                 replay.retired = false;
                 replay.car_class = this._carClass;
@@ -1391,7 +1391,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             return _currentReplayTrackLength;
         }
 
-        return float.IsFinite(_trackLength) && _trackLength > 0 ? _trackLength : 0;
+        return 0;
     }
 
     private float getTimeByCheckpoint(List<ReplayDetailsPerCheckpoint> details, int checkpoint) {

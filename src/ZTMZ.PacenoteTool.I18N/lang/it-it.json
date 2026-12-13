@@ -567,7 +567,40 @@
       }
     }
   },
+  "homeStatus": {
+    "connectionPending": "Gioco rilevato, in attesa di connessione",
+    "telemetry": "Telemetria",
+    "lastActivity": "Ultima attività alle {0}",
+    "messages": "{0} messaggi | ultima attività alle {1}",
+    "queuedSounds": "{0} suoni in coda | ultima attività alle {1}",
+    "bridgeDisabled": "Note in tempo reale disattivate",
+    "enableBridge": "Attiva il bridge delle note in tempo reale nelle impostazioni del gioco",
+    "bridgeMissing": "File del bridge mancanti",
+    "bridgeWaiting": "In attesa di note in tempo reale",
+    "audioDevice": "{0} | {1} ms",
+    "dashboardClients": "{0} client | {1} FPS",
+    "waitingData": "In attesa della telemetria"
+  },
   "dialog": {
+    "gameSetup": {
+      "title": "Configura {0}",
+      "check": "Verifica configurazione",
+      "hint": "Verifica o configura la telemetria e il bridge richiesto.",
+      "configure": "Configura",
+      "configureOnExit": "Attendi la chiusura del gioco",
+      "deferExplanation": "Fai clic su «Attendi la chiusura del gioco» e lascia ZTMZ aperto. Torna al gioco ed esci dal menu. ZTMZ applicherà le impostazioni automaticamente. Riavvia il gioco dopo la conferma.",
+      "closeFirst": "Chiudi il gioco prima di modificare le impostazioni, poi ripeti la verifica.",
+      "configured": "Configurazione completata e verificata. Riavvia il gioco per applicare le impostazioni.",
+      "ready": "Configurazione di {0} verificata. Avvia una prova speciale per controllare la ricezione della telemetria.",
+      "udpRequired": "Attivare la telemetria di {0} e inviarla a {1}? ZTMZ modificherà le impostazioni del gioco.",
+      "portInUse": "La porta di telemetria di {0} ({1}) è occupata. Chiudi l’altra applicazione o cambia porta, poi ripeti la verifica.",
+      "portDenied": "Accesso negato alla porta di telemetria di {0} ({1}). Scegli una porta libera nelle impostazioni del gioco e ripeti la verifica.",
+      "missingSettings": "Impostazioni di {0} non trovate. Se il gioco è installato, avvialo una volta, esci normalmente e riprova. Per installazioni personalizzate controlla la cartella del gioco.",
+      "corrupted": "Il file delle impostazioni di {0} è illeggibile o danneggiato. Ripristinalo o lascia che il gioco lo ricrei, poi ripeti la verifica.",
+      "abnormal": "Le impostazioni di {0} sono ambigue. Verifica o ripara la configurazione prima di continuare.",
+      "setupRequired": "La configurazione di {0} è incompleta. Controlla le impostazioni del gioco prima di continuare.",
+      "unknown": "ZTMZ non ha potuto verificare la configurazione di {0}. Controlla le impostazioni del gioco e il registro dell’applicazione, poi riprova."
+    },
     "common": {
       "btn_ok": "OK",
       "btn_cancel": "Annulla",

@@ -9,10 +9,13 @@ public sealed class GameStageVisit
     private bool started;
     public bool IsRestart { get; private set; }
 
+    public bool IsDifferentStage(ulong address, string? trackName) =>
+            (address != 0 && stageAddress != 0 && address != stageAddress) ||
+            (!string.IsNullOrEmpty(trackName) && track != null && track != trackName);
+
     public bool Observe(ulong address, string? trackName, bool attemptInProgress = false)
     {
-        bool changed = (address != 0 && stageAddress != 0 && address != stageAddress) ||
-            (!string.IsNullOrEmpty(trackName) && track != null && track != trackName);
+        bool changed = IsDifferentStage(address, trackName);
         if (changed)
         {
             Reset();

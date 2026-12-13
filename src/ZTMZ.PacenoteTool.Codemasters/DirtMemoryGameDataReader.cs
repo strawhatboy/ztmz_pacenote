@@ -33,6 +33,8 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     public string CarName => _carName ?? "UnknownCar";
     public string CarClass => _carClass ?? "UnknownCarClass";
     public bool IsTrackPending => _trackName is null;
+    public bool IsPlaybackPending => IsTrackPending || _awaitingJoinDistance;
+    private bool _awaitingJoinDistance;
     public bool IsStageRestart => _visit.IsRestart;
     public event Action? StageMetadataChanged;
     public event Action<GameData, GameData>? onNewGameData;
@@ -104,14 +106,22 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     private protected abstract DirtStageMetadata? ReadMetadata(ulong record);
     private protected abstract GameData ConvertMotion(DirtRawData raw, Dr2VehicleTelemetry? vehicle);
 
-    private void UpdateStageIdentity(bool notify = true)
+    private bool UpdateStageIdentity(bool enteringGrid)
     {
-        if (_trackName is not null && _carName is not null && _stageLength > 0) return;
-        if (ReadMetadata(_stageRecord) is not { } identity) return;
-        _visit.Observe(identity.StageAddress, identity.Track == "UnknownTrack" ? null : identity.Track,
-            attemptInProgress: notify && GameStateStageActivity.IsActive(GameState));
+        if (_trackName is not null && _carName is not null && _stageLength > 0) return false;
+        if (ReadMetadata(_stageRecord) is not { } identity) return false;
+        var changedStage = _visit.Observe(identity.StageAddress, identity.Track == "UnknownTrack" ? null : identity.Track,
+            attemptInProgress: !enteringGrid && GameStateStageActivity.IsActive(GameState));
         var previousTrack = _trackName;
         var previousCar = _carName;
+        // Route, vehicle and length can resolve on separate polls during loading.
+        // Never fill in a new stage's missing fields from the preceding scene.
+        if (changedStage)
+        {
+            _trackName = _carName = _carClass = null;
+            _stageLength = _currentGameData.TrackLength = 0;
+            _consecutiveRacingFrames = false;
+        }
         _carName ??= identity.Car;
         _carClass ??= identity.Class;
         _trackName ??= identity.Track;
@@ -123,8 +133,9 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         if (_trackName != previousTrack || _carName != previousCar)
         {
             Logger.Info("{0}: {1}, car {2} ({3})", GetType().Name, TrackName, CarName, CarClass);
-            if (notify && GameStateStageActivity.IsActive(GameState)) StageMetadataChanged?.Invoke();
+            return true;
         }
+        return false;
     }
 
     protected internal void PollSession() => PollSession(Environment.TickCount64);
@@ -188,6 +199,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         var enteringGrid = onGrid && !_onGrid;
         if (enteringGrid)
         {
+            _awaitingJoinDistance = false;
             _stageLength = 0;
             _carClass = _carName = _trackName = null;
             _consecutiveRacingFrames = false;
@@ -215,7 +227,13 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
             raw.CompletionRate = current.Timing.Completion ?? 0;
             _currentGameData = ConvertMotion(raw, current.Vehicle);
         }
-        UpdateStageIdentity(notify: !enteringGrid);
+        // The race record can be available before the vehicle. Release a pending
+        // mid-stage seek only after publishing the first actual distance.
+        var distanceReady = _awaitingJoinDistance && current.Progress.HasValue;
+        if (distanceReady) _awaitingJoinDistance = false;
+        var identityChanged = UpdateStageIdentity(enteringGrid);
+        if (!enteringGrid && (identityChanged || distanceReady) && GameStateStageActivity.IsActive(GameState))
+            StageMetadataChanged?.Invoke();
         UpdateRacePhase(current, lights, onGrid);
         if (current.Progress.HasValue && GameStateStageActivity.IsActive(GameState))
         {
@@ -272,7 +290,11 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         {
             if (lights?.Phase != 6 && !(current.StageSeconds > 0)) return;
             if (GameState == GameState.RaceEnd) return;
-            if (!_onGrid) GameState = GameState.AdHocRaceBegin;
+            if (!_onGrid)
+            {
+                _awaitingJoinDistance = !current.Progress.HasValue;
+                GameState = GameState.AdHocRaceBegin;
+            }
             else if (GameState == GameState.Paused) SetCountdownState(null);
             _stageStarted = true;
             _onGrid = false;
@@ -285,6 +307,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     private void ClearSession(bool leaveStage = true)
     {
         if (leaveStage) _visit.Reset();
+        _awaitingJoinDistance = false;
         _finishDeadline = null;
         _stageStarted = _onGrid = false;
         _stageRecord = 0;

@@ -272,7 +272,7 @@ namespace ZTMZ.PacenoteTool.Base.Game
         /// <summary>
         /// Disposes all readers and releases resources
         /// </summary>
-        public void Dispose()
+        public virtual void Dispose()
         {
             if (_disposed)
             {

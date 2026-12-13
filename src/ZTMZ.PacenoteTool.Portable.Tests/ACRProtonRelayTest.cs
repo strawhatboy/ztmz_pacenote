@@ -108,6 +108,9 @@ public sealed class ACRProtonRelayTest
         receiver.Apply(await RoundTrip(new("availability") { Available = false }));
         Assert.Null(receiver.CurrentGameData.CarDamage);
         Assert.False(receiver.CurrentGameData.HandBrakeValid);
+        Assert.Null(receiver.LastGameData.CarDamage);
+        Assert.Empty(receiver.TrackName);
+        Assert.Empty(receiver.CarName);
     }
 
     [Fact]

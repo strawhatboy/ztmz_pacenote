@@ -31,6 +31,24 @@ public sealed class WrcGenerationsRetirementTests
         reader.onGameStateChanged += e => { if (e.NewGameState == GameState.RaceEnd) events.Add(e); };
         return events;
     }
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReusedProfileAndTimerCannotEndAnotherStage(bool silent)
+    {
+        var source = new Source { Value = Active() with { StageAddress = 100 } };
+        using var reader = new WrcGenerationsGameDataReader(source);
+        var ends = Endings(reader);
+        Send(reader, source, 10);
+        source.Value = Failed() with { StageAddress = 200 };
+        if (silent) Poll(reader);
+        else reader.ProcessMemoryFrame(source.Value, null);
+        Assert.Empty(ends);
+        Assert.Equal(GameState.Unknown, reader.GameState);
+        Assert.Empty(reader.TrackName);
+        Assert.Equal(0, reader.CurrentGameData.LapTime);
+    }
+
     private static void Poll(WrcGenerationsGameDataReader reader)
     {
         reader.CheckTelemetrySilence();

@@ -567,7 +567,40 @@
       }
     }
   },
+  "homeStatus": {
+    "connectionPending": "Spiel erkannt, warte auf Verbindung",
+    "telemetry": "Telemetrie",
+    "lastActivity": "Zuletzt um {0}",
+    "messages": "{0} Meldungen | zuletzt {1}",
+    "queuedSounds": "{0} Sounds in der Warteschlange | zuletzt {1}",
+    "bridgeDisabled": "Live-Pacenotes deaktiviert",
+    "enableBridge": "Aktiviere die Live-Pacenote-Bridge in den Spieleinstellungen",
+    "bridgeMissing": "Bridge-Dateien fehlen",
+    "bridgeWaiting": "Warte auf Live-Pacenotes",
+    "audioDevice": "{0} | {1} ms",
+    "dashboardClients": "{0} Clients | {1} FPS",
+    "waitingData": "Warte auf Telemetrie"
+  },
   "dialog": {
+    "gameSetup": {
+      "title": "{0} einrichten",
+      "check": "Spieleinstellungen prüfen",
+      "hint": "Telemetrie und die erforderliche Bridge prüfen oder einrichten.",
+      "configure": "Einrichten",
+      "configureOnExit": "Auf Spielende warten",
+      "deferExplanation": "Klicke auf „Auf Spielende warten“ und lass ZTMZ geöffnet. Beende dann das Spiel über das Spielmenü. ZTMZ übernimmt die Einstellungen automatisch. Starte das Spiel nach der Bestätigung neu.",
+      "closeFirst": "Beende das Spiel, bevor du die Einstellungen änderst. Prüfe sie danach erneut.",
+      "configured": "Einrichtung und Prüfung abgeschlossen. Starte das Spiel neu, um die Einstellungen zu übernehmen.",
+      "ready": "Die Einstellungen für {0} sind korrekt. Starte eine Etappe, um den Telemetrieempfang zu prüfen.",
+      "udpRequired": "Telemetrie für {0} aktivieren und an {1} senden? ZTMZ ändert die Spieleinstellungen.",
+      "portInUse": "Der Telemetrieport für {0} ({1}) ist belegt. Beende die andere Anwendung oder wähle einen anderen Port und prüfe die Einstellungen erneut.",
+      "portDenied": "Zugriff auf den Telemetrieport für {0} ({1}) verweigert. Wähle einen freien Port in den Spieleinstellungen und prüfe sie erneut.",
+      "missingSettings": "Einstellungen für {0} nicht gefunden. Starte das installierte Spiel einmal, beende es normal und prüfe erneut. Prüfe bei einer eigenen Installation den Spielordner.",
+      "corrupted": "Die Einstellungen für {0} sind unlesbar oder beschädigt. Stelle die Datei wieder her oder lass das Spiel sie neu erstellen und prüfe erneut.",
+      "abnormal": "Die Einstellungen für {0} sind nicht eindeutig. Prüfe oder repariere sie vor dem Fortfahren.",
+      "setupRequired": "Für {0} sind weitere Einstellungen nötig. Prüfe die Spieleinstellungen, bevor du fortfährst.",
+      "unknown": "ZTMZ konnte die Einstellungen für {0} nicht prüfen. Prüfe die Spieleinstellungen und das Protokoll und versuche es erneut."
+    },
     "common": {
       "btn_ok": "OK",
       "btn_cancel": "Abbrechen",

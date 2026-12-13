@@ -1,10 +1,16 @@
-using Newtonsoft.Json;
+using System.Text.Json;
 using Newtonsoft.Json.Linq;
 using Xunit;
 using ZTMZ.PacenoteTool.WebDashboard;
 
 public class GlassPanelCommandTests
 {
+    private static JObject SerializeCommand(DrawingCommand command)
+    {
+        var json = JsonSerializer.Serialize([command], DashboardJsonContext.Default.IReadOnlyListDrawingCommand);
+        return Assert.IsType<JObject>(Assert.Single(JArray.Parse(json)));
+    }
+
     [Theory]
     [InlineData(6,6)]
     [InlineData(100,9)]
@@ -14,7 +20,7 @@ public class GlassPanelCommandTests
     {
         var c=DrawGlassPanelCommand.CreateGeometry(0,[0,0,100,0,100,20,0,20],8,4,requested)!;
         Assert.Equal(expected,c.Radius);
-        Assert.Equal(expected,(float)JObject.Parse(JsonConvert.SerializeObject(c))["radius"]!);
+        Assert.Equal(expected,(float)SerializeCommand(c)["radius"]!);
     }
 
     [Fact]
@@ -30,7 +36,7 @@ public class GlassPanelCommandTests
         Assert.Equal(57, command.Points![0]); // Commands own their geometry snapshot.
         var reverse = command.Points.Chunk(2).Reverse().SelectMany(p => p).ToArray();
         Assert.Equal(command.Points, DrawGlassPanelCommand.CreateGeometry(0, reverse)!.Points);
-        Assert.Equal(16, ((JArray)JObject.Parse(JsonConvert.SerializeObject(command))["points"]!).Count);
+        Assert.Equal(16, ((JArray)SerializeCommand(command)["points"]!).Count);
     }
 
     [Fact]
@@ -50,7 +56,7 @@ public class GlassPanelCommandTests
     public void SerializesNativeWireContractAndPreservesArgb()
     {
         DrawingCommand command = DrawGlassPanelCommand.Create(0x8c123456, 10, 20, 210, 120, 16, 12, 6)!;
-        var json = JObject.Parse(JsonConvert.SerializeObject(command));
+        var json = SerializeCommand(command);
         Assert.Equal(new[] { "blur", "color", "height", "radius", "refraction", "type", "width", "x", "y" },
             json.Properties().Select(p => p.Name).OrderBy(n => n));
         Assert.Equal("drawGlassPanel", (string?)json["type"]);
@@ -89,7 +95,7 @@ public class GlassPanelCommandTests
         var command = DrawGlassPanelCommand.Create(0, 0, 0, 20, 100, 99, 0, 0, input)!;
         Assert.Equal(expected, command.Slant);
         Assert.Equal(radius, command.Radius);
-        var json = JObject.Parse(JsonConvert.SerializeObject(command));
+        var json = SerializeCommand(command);
         if (expected == 0) Assert.Null(json["slant"]);
         else Assert.Equal(expected, (float)json["slant"]!);
     }

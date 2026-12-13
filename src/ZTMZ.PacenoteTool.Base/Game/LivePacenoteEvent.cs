@@ -40,7 +40,7 @@ public static class GamePacenoteSourcePolicy
     public static bool AllowsLivePlayback(IGame game, GameState state) =>
         state == GameState.Racing ||
         (game is IGamePacenoteSourcePolicy { AllowLivePacenotesBeforeGo: true } &&
-            state is GameState.RaceBegin or GameState.CountingDown);
+            state is GameState.RaceBegin or GameState.CountingDown or GameState.AdHocRaceBegin);
 
     public static bool AllowsDistancePlayback(IGame game) =>
         game != null && game is not IGamePacenoteSourcePolicy { UseLivePacenotesOnly: true };

@@ -567,7 +567,40 @@
       }
     }
   },
+  "homeStatus": {
+    "connectionPending": "Jogo detectado, aguardando conexão",
+    "telemetry": "Telemetria",
+    "lastActivity": "Última atividade às {0}",
+    "messages": "{0} mensagens | última atividade às {1}",
+    "queuedSounds": "{0} sons na fila | última atividade às {1}",
+    "bridgeDisabled": "Notas em tempo real desativadas",
+    "enableBridge": "Ative a ponte de notas em tempo real nas configurações do jogo",
+    "bridgeMissing": "Arquivos da ponte ausentes",
+    "bridgeWaiting": "Aguardando notas em tempo real",
+    "audioDevice": "{0} | {1} ms",
+    "dashboardClients": "{0} clientes | {1} FPS",
+    "waitingData": "Aguardando telemetria"
+  },
   "dialog": {
+    "gameSetup": {
+      "title": "Configurar {0}",
+      "check": "Verificar configuração",
+      "hint": "Verifique ou configure a telemetria e a ponte necessária.",
+      "configure": "Configurar",
+      "configureOnExit": "Aguardar o fechamento do jogo",
+      "deferExplanation": "Clique em “Aguardar o fechamento do jogo” e deixe o ZTMZ aberto. Volte ao jogo e saia pelo menu. O ZTMZ aplicará as configurações automaticamente. Reinicie o jogo após a confirmação.",
+      "closeFirst": "Feche o jogo antes de alterar as configurações e repita a verificação.",
+      "configured": "Configuração concluída e verificada. Reinicie o jogo para aplicar as alterações.",
+      "ready": "Configuração de {0} verificada. Inicie uma especial para verificar a recepção da telemetria.",
+      "udpRequired": "Ativar a telemetria de {0} e enviá-la para {1}? O ZTMZ alterará as configurações do jogo.",
+      "portInUse": "A porta de telemetria de {0} ({1}) está ocupada. Feche o outro aplicativo ou escolha outra porta e repita a verificação.",
+      "portDenied": "Acesso negado à porta de telemetria de {0} ({1}). Selecione uma porta livre nas configurações do jogo e repita a verificação.",
+      "missingSettings": "Configurações de {0} não encontradas. Se o jogo estiver instalado, abra-o uma vez, saia normalmente e tente de novo. Se você personalizou a instalação, verifique a pasta do jogo.",
+      "corrupted": "O arquivo de configurações de {0} está ilegível ou corrompido. Restaure o arquivo ou deixe o jogo recriá-lo e repita a verificação.",
+      "abnormal": "As configurações de {0} são ambíguas. Verifique ou repare a configuração antes de continuar.",
+      "setupRequired": "A configuração de {0} está incompleta. Confira as configurações do jogo antes de continuar.",
+      "unknown": "O ZTMZ não conseguiu verificar a configuração de {0}. Confira as configurações do jogo e o registro do aplicativo e tente de novo."
+    },
     "common": {
       "btn_ok": "OK",
       "btn_cancel": "Cancelar",

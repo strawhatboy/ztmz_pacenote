@@ -133,15 +133,17 @@ internal sealed class ACRProtonGameDataReader : IGameDataReader, IGameLivePaceno
     private void ResetConnection()
     {
         ACRProtonBridgeRuntime.SetConnected(false);
-        LastGameData = CurrentGameData = default;
-        TrackName = CarName = CarClass = string.Empty;
         GameState = GameState.Unknown;
         SetDataAvailable(false);
     }
 
     private void SetDataAvailable(bool available)
     {
-        if (!available) CurrentGameData = default;
+        if (!available)
+        {
+            LastGameData = CurrentGameData = default;
+            TrackName = CarName = CarClass = string.Empty;
+        }
         if (dataAvailable == available) return;
         dataAvailable = available;
         onGameDataAvailabilityChanged?.Invoke(available);

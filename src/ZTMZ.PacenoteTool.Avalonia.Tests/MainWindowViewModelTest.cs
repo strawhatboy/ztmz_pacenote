@@ -12,6 +12,33 @@ namespace ZTMZ.PacenoteTool.Avalonia.Tests;
 
 public class MainWindowViewModelTest
 {
+    private static Views.MainWindow CreateHeadlessWindow(MainWindowViewModel vm)
+    {
+        var window = new Views.MainWindow(vm);
+        if (!OperatingSystem.IsWindows()) return window;
+
+        // The headless platform reuses its fake HWND and never sends WM_NCDESTROY.
+        // Remove just this window's FluentAvalonia registration when it closes.
+        var type = typeof(FluentAvalonia.UI.Windowing.FAAppWindow);
+        var manager = type.GetField("_win32Manager",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)?.GetValue(window);
+        if (manager is null) return window;
+        window.Closed += (_, _) =>
+        {
+            var registry = manager.GetType().GetField("_appWindowRegistry",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)?.GetValue(null)
+                as System.Collections.IDictionary;
+            if (registry is null) return;
+            foreach (var key in registry.Keys)
+            {
+                if (!ReferenceEquals(registry[key], manager)) continue;
+                registry.Remove(key);
+                break;
+            }
+        };
+        return window;
+    }
+
     [AvaloniaFact]
     public void HomePlaybackDeviceTemplateDisplaysTheSpeakerName()
     {
@@ -38,7 +65,7 @@ public class MainWindowViewModelTest
         var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { VoiceUpdateCount = 2 });
         await using var vm = new MainWindowViewModel(runtime);
         await vm.InitializeAsync();
-        var window = new ZTMZ.PacenoteTool.Avalonia.Views.MainWindow(vm);
+        var window = CreateHeadlessWindow(vm);
         var closed = new TaskCompletionSource();
         window.Closed += (_, _) => closed.TrySetResult();
         try
@@ -116,10 +143,10 @@ public class MainWindowViewModelTest
     public async Task MainWindowKeepsDispatcherAliveUntilRuntimeCleanupFinishes(bool explicitExit)
     {
         var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var runtime = new FakeDesktopRuntime(CreateReadySnapshot()) { Disposal = cleanup.Task };
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot());
         await using var vm = new MainWindowViewModel(runtime);
         await vm.InitializeAsync();
-        var window = new Views.MainWindow(vm);
+        var window = CreateHeadlessWindow(vm);
         var closed = new TaskCompletionSource();
         window.Closed += (_, _) => closed.TrySetResult();
         var showPrompt = Config.Instance.ShowClosePrompt;
@@ -128,6 +155,8 @@ public class MainWindowViewModelTest
         Config.Instance.CloseWindowToMinimize = explicitExit;
         try
         {
+            // Only block disposal once the finally block can release it.
+            runtime.Disposal = cleanup.Task;
             window.Show();
             if (explicitExit) window.RequestDataFolderMigrationShutdown();
             else window.Close();
@@ -446,7 +475,7 @@ public class MainWindowViewModelTest
         public IGame? CurrentGame => null;
         public IReadOnlyList<IGame> Games => [];
         public bool InitializeCalled { get; private set; }
-        public Task Disposal { get; init; } = Task.CompletedTask;
+        public Task Disposal { get; set; } = Task.CompletedTask;
         public int DisposeCalls { get; private set; }
         public bool? LastMuted { get; private set; }
         public double? LastPlaybackGainDb { get; private set; }

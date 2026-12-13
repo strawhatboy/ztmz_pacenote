@@ -6,6 +6,33 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public sealed class Dr1ReaderStateTest
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void JoiningDuringAStagePreparesOnceAtCurrentDistance(bool paused)
+    {
+        var race = new Dr1RaceSnapshot(123, 456, Dr2RaceState.Racing, paused, null,
+            new DirtRawData { TrackLength = 5000, LapTime = 62, LapDistance = 1234 });
+        var motion = false;
+        var reader = new Dr1GameDataReader(() => new(race, new("Stage", "Car", "Class"), motion));
+        var changes = new List<GameStateChangeEvent>();
+        reader.onGameStateChanged += changes.Add;
+        var distances = new List<float>();
+        reader.StageMetadataChanged += () => distances.Add(reader.CurrentGameData.LapDistance);
+        reader.PollSession();
+        Assert.True(reader.IsPlaybackPending);
+        Assert.Equal(paused ? GameState.Paused : GameState.Racing, reader.GameState);
+        motion = true;
+        reader.PollSession();
+        race = race with { Paused = false };
+        reader.PollSession();
+        Assert.False(reader.IsPlaybackPending);
+        Assert.Equal(new[] { 1234f }, distances);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        Assert.Single(changes, e => e.NewGameState == GameState.AdHocRaceBegin);
+        Assert.DoesNotContain(changes, e => e.NewGameState is GameState.RaceBegin or GameState.CountingDown);
+    }
+
     [Fact]
     public void JoiningMidStageThenRetryingSkipsWelcomeUntilStageExit()
     {

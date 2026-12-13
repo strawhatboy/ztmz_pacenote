@@ -197,6 +197,10 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
 
     internal void ProcessMemoryFrame(WrcGenerationsSessionSnapshot session, WrcGenerationsMemoryFrame? frame)
     {
+        if (frame is null || session.NativeResult?.Retired == true)
+        {
+            if (CheckStageChange(session)) return;
+        }
         if (TryPublishRetirement(session) || session.NativeResult?.Retired == true) return;
         if (frame is null)
         {
@@ -218,6 +222,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             // Silence alone also happens on race exit or transport failure.
             // Only a live, matching, frozen race timer establishes pause.
             var current = metadata?.Read();
+            if (current is not null && CheckStageChange(current)) return;
             if (TryPublishRetirement(current) || TryPublishFinishWithoutVehicle(current)) return;
             if (current is not null && current.Identity == preparedIdentity &&
                 (current.VehicleTimerAddress.HasValue || current.NativeResult is not null || current.ResultReady) &&
@@ -237,18 +242,35 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             }
             // Tolerate torn reads. A different identity is immediate scene-exit
             // evidence; missing timing must persist before invalidating a session.
-            if (current is not null && current.Identity != preparedIdentity || ++invalidSilentSessionTicks >= 10)
+            if (++invalidSilentSessionTicks >= 10)
             {
                 Log.Info("WRCG silent session is no longer verifiable; clearing active state without publishing a finish");
-                ResetResult();
-                snapshot = null;
-                preparedIdentity = null;
-                stageVisit.Reset();
-                rawLapTime = 0;
-                LastGameData = CurrentGameData = default;
-                GameState = GameState.Unknown;
+                ClearStage();
             }
         }
+    }
+
+    // The game can reuse profile and timer addresses when reloading the same track.
+    // Check the scene before accepting a result, even if the vehicle has unloaded.
+    private bool CheckStageChange(WrcGenerationsSessionSnapshot current)
+    {
+        if (preparedIdentity is null || (current.Identity == preparedIdentity &&
+            !stageVisit.IsDifferentStage(current.StageAddress, current.Track))) return false;
+        ClearStage();
+        return true;
+    }
+
+    private void ClearStage()
+    {
+        ResetResult();
+        snapshot = null;
+        preparedIdentity = null;
+        stageVisit.Reset();
+        rawLapTime = 0;
+        lastMemoryFrame = long.MinValue;
+        invalidSilentSessionTicks = 0;
+        LastGameData = CurrentGameData = default;
+        GameState = GameState.Unknown;
     }
 
     private void ProcessFrame(GameData next, float? finishTime, WrcGenerationsSessionSnapshot memorySession)
@@ -289,7 +311,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             ? metadata?.ReadDamage(damageTimer) : null;
         next.Hybrid = snapshot?.VehicleTimerAddress is { } hybridTimer
             ? metadata?.ReadHybrid(hybridTimer) : null;
-        LastGameData = CurrentGameData;
+        LastGameData = restarting || stageChanged || state == GameState.Unknown ? default : CurrentGameData;
         CurrentGameData = next;
         if (publishedFinishTime.HasValue)
         {
@@ -419,7 +441,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             snapshot = null;
             return;
         }
-        ApplyMetadata(current);
+        if (!CheckStageChange(current)) ApplyMetadata(current);
     }
 
     private void ApplyMetadata(WrcGenerationsSessionSnapshot current)

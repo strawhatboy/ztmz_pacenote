@@ -567,7 +567,40 @@
       }
     }
   },
+  "homeStatus": {
+    "connectionPending": "Jeu détecté, connexion en attente",
+    "telemetry": "Télémétrie",
+    "lastActivity": "Dernière activité à {0}",
+    "messages": "{0} messages | dernière activité à {1}",
+    "queuedSounds": "{0} sons en attente | dernière activité à {1}",
+    "bridgeDisabled": "Notes en direct désactivées",
+    "enableBridge": "Activez la passerelle de notes en direct dans les paramètres du jeu",
+    "bridgeMissing": "Fichiers de la passerelle manquants",
+    "bridgeWaiting": "En attente des notes en direct",
+    "audioDevice": "{0} | {1} ms",
+    "dashboardClients": "{0} clients | {1} i/s",
+    "waitingData": "En attente de télémétrie"
+  },
   "dialog": {
+    "gameSetup": {
+      "title": "Configurer {0}",
+      "check": "Vérifier la configuration",
+      "hint": "Vérifiez ou configurez la télémétrie et la passerelle requise.",
+      "configure": "Configurer",
+      "configureOnExit": "Attendre la fermeture du jeu",
+      "deferExplanation": "Cliquez sur « Attendre la fermeture du jeu » et laissez ZTMZ ouvert. Quittez le jeu depuis son menu. ZTMZ appliquera automatiquement les paramètres. Relancez le jeu après confirmation.",
+      "closeFirst": "Quittez le jeu avant de modifier les paramètres, puis relancez la vérification.",
+      "configured": "Configuration terminée et vérifiée. Relancez le jeu pour appliquer les paramètres.",
+      "ready": "Configuration de {0} vérifiée. Lancez une spéciale pour vérifier la réception de la télémétrie.",
+      "udpRequired": "Activer la télémétrie de {0} et l’envoyer à {1} ? ZTMZ modifiera les paramètres du jeu.",
+      "portInUse": "Le port de télémétrie de {0} ({1}) est occupé. Fermez l’autre application ou changez de port, puis relancez la vérification.",
+      "portDenied": "Accès refusé au port de télémétrie de {0} ({1}). Choisissez un port libre dans les paramètres du jeu et relancez la vérification.",
+      "missingSettings": "Paramètres de {0} introuvables. Si le jeu est installé, lancez-le une fois, quittez-le normalement et réessayez. Vérifiez le dossier du jeu en cas d’installation personnalisée.",
+      "corrupted": "Le fichier de paramètres de {0} est illisible ou endommagé. Restaurez-le ou laissez le jeu le recréer, puis réessayez.",
+      "abnormal": "Les paramètres de {0} sont ambigus. Vérifiez ou réparez la configuration avant de continuer.",
+      "setupRequired": "La configuration de {0} est incomplète. Vérifiez les paramètres du jeu avant de continuer.",
+      "unknown": "ZTMZ n’a pas pu vérifier la configuration de {0}. Consultez les paramètres du jeu et le journal de l’application, puis réessayez."
+    },
     "common": {
       "btn_ok": "OK",
       "btn_cancel": "Annuler",

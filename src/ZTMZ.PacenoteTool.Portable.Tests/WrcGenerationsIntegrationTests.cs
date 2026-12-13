@@ -121,6 +121,7 @@ public class WrcGenerationsIntegrationTests
     [Theory]
     [InlineData(GameState.RaceBegin, true)]
     [InlineData(GameState.CountingDown, true)]
+    [InlineData(GameState.AdHocRaceBegin, true)]
     [InlineData(GameState.Racing, true)]
     [InlineData(GameState.Unknown, false)]
     [InlineData(GameState.Paused, false)]
@@ -182,7 +183,12 @@ public class WrcGenerationsIntegrationTests
             var session = new WrcGenerationsSessionSnapshot("stage", "Harju", "Puma", "WRC", false, 0, 0);
             reader.ProcessMemoryFrame(session, new(new GameData { LapTime = time, LapDistance = distance }, null));
         }
-        Send(40,300);Send(40.1f,301);Send(40.084f,301);Send(0,-1);Send(.1f,1);
+        Send(40,300);
+        var game = new WrcGenerations();
+        Assert.True(GamePacenoteSourcePolicy.AllowsLivePlayback(game, reader.GameState));
+        Assert.False(GamePacenoteSourcePolicy.AllowsDistancePlayback(game));
+        Assert.Equal(300, reader.CurrentGameData.LapDistance);
+        Send(40.1f,301);Send(40.084f,301);Send(0,-1);Send(.1f,1);
         Assert.Equal(new[]{GameState.AdHocRaceBegin,GameState.Racing,GameState.RaceBegin,GameState.Racing},states);
     }
 

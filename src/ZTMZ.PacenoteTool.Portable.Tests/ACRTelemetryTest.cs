@@ -3,11 +3,48 @@ using System.IO.MemoryMappedFiles;
 using System.Runtime.InteropServices;
 using Xunit;
 using ZTMZ.PacenoteTool.AC;
+using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public sealed class ACRTelemetryTest
 {
+    [Fact]
+    public void ReconnectionPublishesFreshTelemetryAndNeverComparesDamageAcrossSessions()
+    {
+        using var reader = new ACRGameDataReader();
+        var changes = new List<(bool, string, float)>();
+        reader.onGameDataAvailabilityChanged += available =>
+            changes.Add((available, reader.TrackName, reader.CurrentGameData.Speed));
+        var damage = 0;
+        reader.onCarDamaged += _ => damage++;
+        static ACRGameRawData Frame(string track, float speed, float damage) => new()
+        {
+            GraphicsDataValid = true,
+            PhysicsDataValid = true,
+            StaticInfo = new() { TrackName = track },
+            PhysicsData = new() { SpeedKilometersPerHour = speed, VehicleDamage = [damage] }
+        };
+
+        reader.ProcessFrame(Frame("A", 18, 0));
+        reader.GameState = GameState.Racing;
+        reader.ProcessFrame(new() { GraphicsDataValid = true });
+        reader.ProcessFrame(null);
+        Assert.Equal(GameState.Racing, reader.GameState);
+        reader.ProcessFrame(Frame("B", 32, 1));
+        Assert.Equal(0, reader.LastGameData.Speed);
+        reader.ProcessFrame(Frame("B", 35, 2));
+        Assert.Equal(1, damage);
+        reader.Uninitialize(null!);
+        Assert.Equal(GameState.Unknown, reader.GameState);
+        Assert.False(reader.LastRawGameData.HasLiveTelemetry);
+        reader.ProcessFrame(Frame("C", 40, 3));
+        ((IDisposable)reader).Dispose();
+        Assert.Equal(1, damage);
+        Assert.Equal(new[] { (true, "A", 18f), (false, "", 0f), (true, "B", 32f),
+            (false, "", 0f), (true, "C", 40f), (false, "", 0f) }, changes);
+    }
+
     [Fact]
     public void SelectsThePrivateLayoutForTheExactExecutable()
     {

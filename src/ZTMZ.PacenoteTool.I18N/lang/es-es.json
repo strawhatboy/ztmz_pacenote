@@ -567,7 +567,40 @@
       }
     }
   },
+  "homeStatus": {
+    "connectionPending": "Juego detectado, esperando conexión",
+    "telemetry": "Telemetría",
+    "lastActivity": "Última actividad a las {0}",
+    "messages": "{0} mensajes | última actividad a las {1}",
+    "queuedSounds": "{0} sonidos en cola | última actividad a las {1}",
+    "bridgeDisabled": "Notas en directo desactivadas",
+    "enableBridge": "Activa el puente de notas en directo en los ajustes del juego",
+    "bridgeMissing": "Faltan archivos del puente",
+    "bridgeWaiting": "Esperando notas en directo",
+    "audioDevice": "{0} | {1} ms",
+    "dashboardClients": "{0} clientes | {1} FPS",
+    "waitingData": "Esperando telemetría"
+  },
   "dialog": {
+    "gameSetup": {
+      "title": "Configurar {0}",
+      "check": "Comprobar configuración",
+      "hint": "Comprueba o configura la telemetría y el puente necesario.",
+      "configure": "Configurar",
+      "configureOnExit": "Esperar al cierre del juego",
+      "deferExplanation": "Pulsa «Esperar al cierre del juego» y deja ZTMZ abierto. Vuelve al juego y sal desde su menú. ZTMZ aplicará los ajustes automáticamente. Vuelve a iniciar el juego cuando ZTMZ lo confirme.",
+      "closeFirst": "Cierra el juego antes de modificar los ajustes y vuelve a comprobarlos.",
+      "configured": "Configuración completada y verificada. Reinicia el juego para aplicar los ajustes.",
+      "ready": "Configuración de {0} verificada. Inicia un tramo para comprobar la recepción de telemetría.",
+      "udpRequired": "¿Activar la telemetría de {0} y enviarla a {1}? ZTMZ modificará los ajustes del juego.",
+      "portInUse": "El puerto de telemetría de {0} ({1}) está ocupado. Cierra la otra aplicación o cambia el puerto y vuelve a comprobarlo.",
+      "portDenied": "Acceso denegado al puerto de telemetría de {0} ({1}). Elige un puerto libre en los ajustes del juego y vuelve a comprobarlo.",
+      "missingSettings": "No se encontraron los ajustes de {0}. Si está instalado, inicia el juego, sal normalmente y vuelve a comprobarlo. Si elegiste una ruta personalizada, revisa la carpeta del juego.",
+      "corrupted": "El archivo de ajustes de {0} está dañado o no se puede leer. Restáuralo o deja que el juego lo vuelva a crear y repite la comprobación.",
+      "abnormal": "Los ajustes de {0} son ambiguos. Revisa o repara la configuración antes de continuar.",
+      "setupRequired": "Falta configurar algunas opciones de {0}. Revisa los ajustes del juego antes de continuar.",
+      "unknown": "ZTMZ no pudo verificar la configuración de {0}. Revisa los ajustes del juego y el registro de la aplicación e inténtalo de nuevo."
+    },
     "common": {
       "btn_ok": "Aceptar",
       "btn_cancel": "Cancelar",
