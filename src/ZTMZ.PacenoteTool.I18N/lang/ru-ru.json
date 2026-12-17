@@ -1036,6 +1036,10 @@
     "packagesAvailable": "\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043F\u0430\u043A\u0435\u0442\u043E\u0432: {0}"
   },
   "gameMods": {
+    "summary": "Всего модов: {0}, установлено: {1}",
+    "all": "Все",
+    "installed": "Установленные",
+    "updates": "Обновления",
     "downloadSize": "Загрузка {0}",
     "downloadAndInstalledSize": "Загрузка {0} | После установки {1}",
     "title": "Game Mods",

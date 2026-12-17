@@ -1082,6 +1082,10 @@
     "packagesAvailable": "\u5171 {0} \u4E2A\u8BED\u97F3\u5305"
   },
   "gameMods": {
+    "summary": "共 {0} 个，已安装 {1} 个",
+    "all": "全部",
+    "installed": "已安装",
+    "updates": "可更新",
     "downloadSize": "下载 {0}",
     "downloadAndInstalledSize": "下载 {0} | 安装后 {1}",
     "title": "游戏 Mod",

@@ -109,6 +109,9 @@ public sealed record GameModStatus(
     IReadOnlyList<object>? MessageArguments = null,
     IReadOnlySet<GameModActionKind>? EnabledActions = null)
 {
+    public bool IsInstalled => State is GameModInstallState.Installed or GameModInstallState.UpdateAvailable
+        or GameModInstallState.ExternalManagerEnabled;
+
     // An update can exist even when a conflict or an external manager prevents direct installation.
     public bool HasNewerPackage { get; init; }
     public bool IsUpdateAvailable => HasNewerPackage || State == GameModInstallState.UpdateAvailable;

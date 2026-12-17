@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using ZTMZ.PacenoteTool.UI.Windows.Game;
+using ZTMZ.PacenoteTool.WpfGUI.Views;
 
 namespace ZTMZ.PacenoteTool.Tests.WpfGUI;
 
@@ -121,6 +122,77 @@ public sealed class GameModCatalogPaneTest
         Assert.False(Visible(Get<ProgressBar>(row, "Progress")));
     });
 
+    [Fact]
+    public void HomeCardOpensSeparateCatalogWithoutCancellingDownload() => RunSta(async () =>
+    {
+        var manager = new ControlledManager();
+        using var pane = CreatePane(manager);
+        await Invoke(pane, "RefreshRowsAsync", false);
+        var card = Assert.IsType<Wpf.Ui.Controls.CardAction>(pane.Content);
+        var opened = false;
+        pane.OpenRequested += (_, _) => opened = true;
+        card.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Assert.True(opened);
+        Assert.Null(pane.Details.Parent);
+        var summary = Field<TextBlock>(pane, "_summary");
+        Assert.Contains("2", summary.Text);
+        var operation = Invoke(pane, "ExecuteActionAsync", Request(Row(pane, "first"), GameModActionKind.Install));
+        pane.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+        manager.Progress!.Report(new GameModOperationProgress(.42, "gameMods.progress.downloading"));
+        await Pump();
+        Assert.False(manager.Token.IsCancellationRequested);
+        Assert.Contains("42", summary.Text);
+        manager.Completion.SetResult(new GameModOperationResult(true, "done", MessageIsResourceKey: false));
+        await operation;
+        Assert.DoesNotContain("42", summary.Text);
+    });
+
+    [Fact]
+    public void NavigationUsesTheSelectedGamesCatalog() => RunSta(async () =>
+    {
+        using var pane = CreatePane(new ControlledManager());
+        var navigation = new Wpf.Ui.Controls.NavigationView();
+        // Supply the content host normally created by the window template.
+        navigation.GetType().GetProperty("NavigationViewContentPresenter", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(navigation, new Wpf.Ui.Controls.NavigationViewContentPresenter());
+        var page = new GameModsPage();
+        navigation.SetServiceProvider(new TestPages(page));
+        navigation.MenuItems.Add(new Wpf.Ui.Controls.NavigationViewItem { Content = "Home", TargetPageType = typeof(Page) });
+        Assert.True(navigation.Navigate(typeof(Page)));
+        var context = new GameModsContext(null!, pane);
+        Assert.True(navigation.NavigateWithHierarchy(typeof(GameModsPage), context));
+        await Pump();
+        Assert.Same(context, page.DataContext);
+        Assert.NotNull(pane.Details.Parent);
+        Assert.True(navigation.GoBack());
+    });
+
+    private sealed class TestPages(GameModsPage page) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => serviceType == typeof(GameModsPage) ? page : new Page();
+    }
+
+    [Fact]
+    public void FiltersSeparateInstalledAndUpdates() => RunSta(async () =>
+    {
+        var manager = new ControlledManager { FirstState = GameModInstallState.UpdateAvailable };
+        using var pane = CreatePane(manager);
+        await Invoke(pane, "RefreshRowsAsync", false);
+        var filter = Field<ComboBox>(pane, "_filter");
+        foreach (var index in new[] { 1, 2 })
+        {
+            filter.SelectedIndex = index;
+            Assert.True(Visible(Get<Border>(Row(pane, "first"), "Card")));
+            Assert.False(Visible(Get<Border>(Row(pane, "second"), "Card")));
+        }
+        manager.FirstState = GameModInstallState.ExternalManagerEnabled;
+        await Invoke(pane, "RefreshRowsAsync", false);
+        Assert.Equal(0, filter.SelectedIndex);
+        filter.SelectedIndex = 1;
+        Assert.True(Visible(Get<Border>(Row(pane, "first"), "Card")));
+        Assert.False(Visible(Get<Border>(Row(pane, "second"), "Card")));
+    });
+
     private static GameModCatalogPane CreatePane(ControlledManager manager)
     {
         if (I18NLoader.Instance.Resources is null)
@@ -197,9 +269,10 @@ public sealed class GameModCatalogPaneTest
         public GameModActionKind Action;
         public string? ModId;
         public int Executions;
+        public GameModInstallState FirstState = GameModInstallState.NotInstalled;
         public Task<GameModStatus> GetStatusAsync(GameModDefinition mod, IReadOnlyList<GameModDefinition> catalog,
             IGame game, CancellationToken token) => Task.FromResult(new GameModStatus(
-                GameModInstallState.NotInstalled, "gameMods.status.notInstalled", EnabledActions:
+                mod.Id == "first" ? FirstState : GameModInstallState.NotInstalled, "gameMods.status.notInstalled", EnabledActions:
                 new HashSet<GameModActionKind>(Enum.GetValues<GameModActionKind>())));
         public Task<GameModOperationResult> ExecuteActionAsync(GameModDefinition mod,
             IReadOnlyList<GameModDefinition> catalog, GameModActionKind action, IGame game,

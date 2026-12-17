@@ -74,6 +74,15 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
             ViewModel.SettingSearchRequested += OnSettingSearchRequested;
             SetPageService(pageService);
             contentDialogService.SetDialogHost(RootContentDialog);
+            RootNavigation.Navigated += (_, args) =>
+            {
+                // Hierarchical navigation can keep Home selected in the sidebar.
+                if (args.Page is GameModsPage or HomePage)
+                {
+                    RootNavigation.HeaderVisibility = args.Page is HomePage ? Visibility.Collapsed : Visibility.Visible;
+                    SetNavigationDynamicScrollEnabled(false);
+                }
+            };
             navigationService.SetNavigationControl(RootNavigation);
             _contentDialogService = contentDialogService;
 

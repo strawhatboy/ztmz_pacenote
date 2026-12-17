@@ -159,6 +159,7 @@ public partial class App : Application
             services.AddScoped<Views.DiagnosticsView>();
             services.AddScoped<ViewModels.DiagnosticsViewVM>();
             services.AddScoped<Views.HomePage>();
+            services.AddScoped<Views.GameModsPage>();
             services.AddScoped<ViewModels.HomePageVM>();
             services.AddScoped<Views.GeneralPage>();
             services.AddScoped<ViewModels.GeneralPageVM>();

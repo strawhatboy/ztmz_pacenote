@@ -4,6 +4,7 @@ using Xunit;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -122,6 +123,83 @@ public sealed class GameModCatalogPaneTest
         Assert.False(Visible(Get<ProgressBar>(row, "Progress")));
     });
 
+    [AvaloniaFact]
+    public async Task GameSectionsSeparateModsAndKeepDownloadWhenSwitchingGames()
+    {
+        var manager = new ControlledManager();
+        using var pane = CreatePane(manager);
+        typeof(GameModCatalogPane).GetField("_loaded", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(pane, true);
+        await Invoke(pane, "RefreshRowsAsync", false);
+        var game = DispatchProxy.Create<IGame, UnusedGame>();
+        using var supported = new Models.GameSettingsGroup(game, [pane], null);
+        using var other = new Models.GameSettingsGroup(game, [], null);
+        Assert.Empty(supported.SettingsPanes);
+        var view = new Views.GamesView();
+        var theme = new FluentAvalonia.Styling.FluentAvaloniaTheme();
+        var tabs = Assert.Single(((Grid)view.Content!).Children.OfType<TabControl>());
+        tabs.ItemsSource = new[] { supported, other };
+        tabs.SelectedItem = supported;
+        var window = new Window { Width = 1024, Height = 610, Content = view };
+        global::Avalonia.Application.Current!.Styles.Add(theme);
+        try
+        {
+            window.Show();
+            await Pump();
+            TabControl Sections() => Assert.Single(tabs.GetVisualDescendants().OfType<TabControl>());
+            var sections = Sections();
+            Assert.Equal(0, sections.SelectedIndex);
+            var mods = Assert.IsType<TabItem>(sections.Items[1]);
+            Assert.True(mods.IsVisible);
+            sections.SelectedIndex = 1;
+            await Pump();
+            Assert.Equal(1, supported.SectionIndex);
+            Assert.Same(pane, ((ContentControl)((ScrollViewer)mods.Content!).Content!).Content);
+            var operation = Invoke(pane, "ExecuteActionAsync", Request(Row(pane, "first"), GameModActionKind.Install));
+            tabs.SelectedItem = other;
+            await Pump();
+            Assert.False(Assert.IsType<TabItem>(Sections().Items[1]).IsVisible);
+            Assert.False(Assert.IsType<TabItem>(Sections().Items[0]).IsEffectivelyVisible);
+            Assert.Equal(0, Sections().SelectedIndex);
+            manager.Progress!.Report(new GameModOperationProgress(.42, "gameMods.progress.downloading"));
+            await Pump();
+            Assert.False(manager.Token.IsCancellationRequested);
+            Assert.Contains("42", pane.OperationSummary.Text);
+            tabs.SelectedItem = supported;
+            await Pump();
+            Assert.Equal(1, Sections().SelectedIndex);
+            Assert.True(pane.IsEffectivelyVisible);
+            manager.Completion.SetResult(new GameModOperationResult(true, "done", MessageIsResourceKey: false));
+            await operation;
+            Assert.False(pane.OperationSummary.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+            global::Avalonia.Application.Current!.Styles.Remove(theme);
+        }
+    }
+
+    [AvaloniaFact]
+    public Task FiltersSeparateInstalledAndUpdates() => RunAsync(async () =>
+    {
+        var manager = new ControlledManager { FirstState = GameModInstallState.UpdateAvailable };
+        using var pane = CreatePane(manager);
+        await Invoke(pane, "RefreshRowsAsync", false);
+        var filter = Field<ComboBox>(pane, "_filter");
+        foreach (var index in new[] { 1, 2 })
+        {
+            filter.SelectedIndex = index;
+            Assert.True(Visible(Get<Border>(Row(pane, "first"), "Card")));
+            Assert.False(Visible(Get<Border>(Row(pane, "second"), "Card")));
+        }
+        manager.FirstState = GameModInstallState.ExternalManagerEnabled;
+        await Invoke(pane, "RefreshRowsAsync", false);
+        Assert.Equal(0, filter.SelectedIndex);
+        filter.SelectedIndex = 1;
+        Assert.True(Visible(Get<Border>(Row(pane, "first"), "Card")));
+        Assert.False(Visible(Get<Border>(Row(pane, "second"), "Card")));
+    });
+
     private static GameModCatalogPane CreatePane(ControlledManager manager)
     {
         if (I18NLoader.Instance.Resources is null)
@@ -165,7 +243,8 @@ public sealed class GameModCatalogPaneTest
     public class UnusedGame : DispatchProxy
     {
         protected override object? Invoke(MethodInfo? method, object?[]? args) =>
-            throw new InvalidOperationException("The fake mod manager does not read game state.");
+            method?.Name is "get_Name" or "get_Description" ? "Test game" :
+                throw new InvalidOperationException("The fake mod manager does not read game state.");
     }
 
     private sealed class ControlledManager : IGameModManager, IGameWithModCatalog
@@ -179,9 +258,10 @@ public sealed class GameModCatalogPaneTest
         public GameModActionKind Action;
         public string? ModId;
         public int Executions;
+        public GameModInstallState FirstState = GameModInstallState.NotInstalled;
         public Task<GameModStatus> GetStatusAsync(GameModDefinition mod, IReadOnlyList<GameModDefinition> catalog,
             IGame game, CancellationToken token) => Task.FromResult(new GameModStatus(
-                GameModInstallState.NotInstalled, "gameMods.status.notInstalled", EnabledActions:
+                mod.Id == "first" ? FirstState : GameModInstallState.NotInstalled, "gameMods.status.notInstalled", EnabledActions:
                 new HashSet<GameModActionKind>(Enum.GetValues<GameModActionKind>())));
         public Task<GameModOperationResult> ExecuteActionAsync(GameModDefinition mod,
             IReadOnlyList<GameModDefinition> catalog, GameModActionKind action, IGame game,

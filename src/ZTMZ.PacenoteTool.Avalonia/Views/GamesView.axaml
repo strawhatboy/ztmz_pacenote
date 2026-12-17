@@ -12,17 +12,25 @@
       <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
       <Setter Property="BorderThickness" Value="1" />
     </Style>
-    <Style Selector="TabItem">
+    <Style Selector="TabControl.game-list > TabItem">
       <Setter Property="Padding" Value="4,6" />
       <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     </Style>
-    <Style Selector="TabItem:selected">
+    <Style Selector="TabControl.game-list > TabItem:selected">
       <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+    </Style>
+    <Style Selector="TabControl.sections > TabItem">
+      <Setter Property="FontSize" Value="{DynamicResource AppFontSize}" />
+      <Setter Property="FontWeight" Value="Normal" />
+      <Setter Property="Padding" Value="8,4" />
+    </Style>
+    <Style Selector="TabControl.settings-only /template/ ItemsPresenter#PART_ItemsPresenter">
+      <Setter Property="IsVisible" Value="False" />
     </Style>
   </UserControl.Styles>
   <Grid Margin="42,30,32,20" RowDefinitions="Auto,*" RowSpacing="16">
     <TextBlock Text="{DynamicResource tabs.games}" FontSize="{DynamicResource AppTitleFontSize}" FontWeight="SemiBold" />
-    <TabControl Grid.Row="1" TabStripPlacement="Left" ItemsSource="{Binding GameSettings}" SelectedItem="{Binding SelectedGameSettings, Mode=TwoWay}">
+    <TabControl Classes="game-list" Grid.Row="1" TabStripPlacement="Left" ItemsSource="{Binding GameSettings}" SelectedItem="{Binding SelectedGameSettings, Mode=TwoWay}">
       <TabControl.Template>
         <ControlTemplate>
           <Grid ColumnDefinitions="226,1,*" ColumnSpacing="14">
@@ -47,20 +55,38 @@
       </TabControl.ItemTemplate>
       <TabControl.ContentTemplate>
         <DataTemplate x:DataType="models:GameSettingsGroup" x:CompileBindings="True">
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Spacing="12" Margin="0,2,6,4">
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource AppSectionFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                <Border Grid.Column="1" Padding="8,3" CornerRadius="4" Background="{Binding ConnectionBrush}" IsVisible="{Binding IsRunning}">
-                  <TextBlock Text="{Binding ConnectionStatus}" Foreground="White" />
-                </Border>
-              </Grid>
-              <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-              <ItemsControl ItemsSource="{Binding Panes}">
-                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              </ItemsControl>
-            </StackPanel>
-          </ScrollViewer>
+          <Grid RowDefinitions="Auto,*" RowSpacing="8" Margin="0,2,0,0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <TextBlock Text="{Binding Name}" FontSize="{DynamicResource AppSectionFontSize}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              <Border Grid.Column="1" Padding="8,3" CornerRadius="4" Background="{Binding ConnectionBrush}" IsVisible="{Binding IsRunning}">
+                <TextBlock Text="{Binding ConnectionStatus}" Foreground="White" />
+              </Border>
+            </Grid>
+            <TabControl Classes="sections" Classes.settings-only="{Binding !HasMods}" Grid.Row="1" SelectedIndex="{Binding SectionIndex, Mode=TwoWay}">
+              <TabItem Header="{DynamicResource settings.gameSettings}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Spacing="12" Margin="0,2,6,4">
+                    <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Description}" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    <ItemsControl ItemsSource="{Binding SettingsPanes}">
+                      <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                  </StackPanel>
+                </ScrollViewer>
+              </TabItem>
+              <TabItem IsVisible="{Binding HasMods}">
+                <TabItem.Header>
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{DynamicResource gameMods.title}" VerticalAlignment="Center" />
+                    <ContentControl Content="{Binding ModPane.UpdateBadge}" />
+                    <ContentControl Content="{Binding ModPane.OperationSummary}" />
+                  </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                  <ContentControl Content="{Binding ModPane}" Margin="0,2,6,4" HorizontalContentAlignment="Stretch" />
+                </ScrollViewer>
+              </TabItem>
+            </TabControl>
+          </Grid>
         </DataTemplate>
       </TabControl.ContentTemplate>
     </TabControl>

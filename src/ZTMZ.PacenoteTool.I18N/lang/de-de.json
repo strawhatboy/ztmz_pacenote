@@ -1036,6 +1036,10 @@
     "packagesAvailable": "{0} Pakete verf\u00FCgbar"
   },
   "gameMods": {
+    "summary": "{0} Mods, {1} installiert",
+    "all": "Alle",
+    "installed": "Installiert",
+    "updates": "Updates",
     "downloadSize": "Download {0}",
     "downloadAndInstalledSize": "Download {0} | Installiert {1}",
     "title": "Game Mods",

@@ -1036,6 +1036,10 @@
     "packagesAvailable": "\uC0AC\uC6A9 \uAC00\uB2A5\uD55C \uD328\uD0A4\uC9C0 {0}\uAC1C"
   },
   "gameMods": {
+    "summary": "전체 {0}개, 설치됨 {1}개",
+    "all": "전체",
+    "installed": "설치됨",
+    "updates": "업데이트",
     "downloadSize": "다운로드 {0}",
     "downloadAndInstalledSize": "다운로드 {0} | 설치 후 {1}",
     "title": "Game Mods",

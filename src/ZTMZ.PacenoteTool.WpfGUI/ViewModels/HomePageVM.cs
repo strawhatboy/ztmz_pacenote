@@ -95,6 +95,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     [ObservableProperty]
     private object? _currentGameResources;
 
+    private readonly Dictionary<IGame, StackPanel> _modResources = new();
+
     [ObservableProperty]
     private bool _isGameSettingsUnlocked;
 
@@ -495,7 +497,13 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             Config.Instance.SaveGameConfig(game);
             RunOnUiThread(() => RefreshGameSettingsFromConfiguration(game));
         }, ConfirmGameSetupAsync, ShowGameSetupAsync, key => I18NLoader.Instance[key]);
-        Application.Current.Exit += (_, _) => _gameSetup.Dispose();
+        Application.Current.Exit += (_, _) =>
+        {
+            foreach (var panel in _modResources.Values)
+                foreach (var catalog in panel.Children.OfType<GameModCatalogPane>())
+                    catalog.Dispose();
+            _gameSetup.Dispose();
+        };
         _bridgePrompts = new ZTMZ.PacenoteTool.Core.LocalBridgePromptCoordinator(ConfirmLocalBridgeAsync, ShowLocalBridgeFailureAsync);
         Application.Current.Exit += (_, _) => _bridgePrompts.Dispose();
         _gameOverlayManager.OnNativeOverlayStatusChanged += _ =>
@@ -800,10 +808,24 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
                 }
             }
         }
+        CurrentGameResources = GetGameResources(game);
+        ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
+    }
+
+    private StackPanel? GetGameResources(GameWithImage game)
+    {
+        // Keep the catalog and its running operation alive across navigation and game switches.
+        if (_modResources.TryGetValue(game.Game, out var cached))
+            return cached;
+
         var gameResources = new StackPanel();
         if (game.Game is IGameWithModCatalog modGame)
         {
-            gameResources.Children.Add(new GameModCatalogPane(game.Game, modGame));
+            var catalog = new GameModCatalogPane(game.Game, modGame);
+            catalog.OpenRequested += (_, _) => App.GetService<INavigationService>()
+                .NavigateWithHierarchy(typeof(GameModsPage), new GameModsContext(game, catalog));
+            gameResources.Children.Add(catalog);
+            _modResources.Add(game.Game, gameResources);
         }
         if (game.Game is IGameWithResourceLinks resourceGame && game.Game is not IGameWithModCatalog { ModManager: IGameModSetup } &&
             (resourceGame.ResourceCatalogGameId is not null || resourceGame.ResourceLinks.Count > 0))
@@ -813,9 +835,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
                 links.Margin = new System.Windows.Thickness(0, 12, 0, 0);
             gameResources.Children.Add(links);
         }
-        CurrentGameResources = gameResources.Children.Count > 0 ? gameResources : null;
-
-        ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
+        return gameResources.Children.Count > 0 ? gameResources : null;
     }
 
     [RelayCommand]

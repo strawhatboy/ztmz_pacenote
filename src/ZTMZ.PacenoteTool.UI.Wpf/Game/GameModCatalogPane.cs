@@ -34,6 +34,10 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
     private readonly TextBlock? _setupText;
     private readonly Button? _setupButton;
     private readonly Button _refreshButton;
+    private readonly ComboBox _filter = new() { MinWidth = 156, Visibility = Visibility.Collapsed };
+    public event EventHandler? OpenRequested;
+    public StackPanel Details { get; } = new();
+    private readonly TextBlock _summary = new() { Opacity = 0.75, TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly Border _updateBadge = CreateUpdateBadge();
     private CancellationTokenSource? _operationCancellation;
     private IReadOnlyList<GameModDefinition> _mods = [];
@@ -48,7 +52,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         _game = game;
         _capability = capability;
 
-        var root = new StackPanel();
+        var root = Details;
         if (capability.ModManager is IGameModSetup setup)
         {
             _setupText = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -84,51 +88,48 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         _refreshButton = new Button
         {
             Content = Text("gameMods.action.refresh"),
-            Margin = new Thickness(0, 0, 0, 8),
-            HorizontalAlignment = HorizontalAlignment.Left
+            HorizontalAlignment = HorizontalAlignment.Right
         };
         _refreshButton.Click += async (_, _) => await RefreshRowsAsync(reloadCatalog: true);
-        root.Children.Add(_refreshButton);
+        _filter.SelectionChanged += (_, _) => ApplyFilter();
+        var toolbar = new DockPanel { Margin = new Thickness(0, 6, 0, 8) };
+        DockPanel.SetDock(_refreshButton, Dock.Right);
+        toolbar.Children.Add(_refreshButton);
+        _filter.HorizontalAlignment = HorizontalAlignment.Left;
+        toolbar.Children.Add(_filter);
+        root.Children.Add(toolbar);
         _catalogStatus.Text = Text("gameMods.loading");
         root.Children.Add(_catalogStatus);
         root.Children.Add(_catalogProgress);
         root.Children.Add(_items);
 
-        var header = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
-        };
+        var header = new DockPanel();
         header.Children.Add(new Wpf.Ui.Controls.SymbolIcon
         {
-            Symbol = Wpf.Ui.Controls.SymbolRegular.PuzzleCube24,
-            FontSize = 26,
-            Margin = new Thickness(0, 0, 10, 0),
-            VerticalAlignment = VerticalAlignment.Center
+            Symbol = Wpf.Ui.Controls.SymbolRegular.PuzzleCube24, FontSize = 26,
+            Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center
         });
-        var headerText = new TextBlock
-        {
-            Text = Text("gameMods.title"),
-            FontWeight = FontWeights.SemiBold,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        headerText.SetResourceReference(TextBlock.FontSizeProperty, "AppBodyStrongFontSize");
-        header.Children.Add(headerText);
+        DockPanel.SetDock(_updateBadge, Dock.Right);
         header.Children.Add(_updateBadge);
-        Content = new Wpf.Ui.Controls.CardExpander
+        var title = new TextBlock { Text = Text("gameMods.title"), FontWeight = FontWeights.SemiBold };
+        title.SetResourceReference(TextBlock.FontSizeProperty, "AppBodyStrongFontSize");
+        _summary.SetResourceReference(TextBlock.FontSizeProperty, "AppFontSize");
+        _summary.Text = Text("gameMods.loading");
+        header.Children.Add(new StackPanel { Children = { title, _summary } });
+        var card = new Wpf.Ui.Controls.CardAction
         {
-            Header = header,
-            Content = root,
-            IsExpanded = false,
-            Padding = new Thickness(16)
+            Content = header, Padding = new Thickness(16, 12, 16, 12),
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            IsChevronVisible = true
         };
+        card.Click += (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty);
+        Content = card;
         Loaded += OnLoaded;
-        Unloaded += (_, _) => _operationCancellation?.Cancel();
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs eventArgs)
     {
-        if (_loaded)
+        if (_disposed || _loaded)
             return;
         _loaded = true;
         await RefreshRowsAsync(reloadCatalog: true);
@@ -229,6 +230,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
             }
             ((TextBlock)_updateBadge.Child).Text = updates.ToString(CultureInfo.CurrentCulture);
             _updateBadge.Visibility = updates > 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateFilter(rows, updates);
             _catalogStatus.Text = completionMessage;
         }
         catch (Exception exception)
@@ -238,6 +240,8 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         finally
         {
             _isRefreshing = false;
+            _summary.Text = _rows.Count == 0 ? Text("gameMods.action.refresh") :
+                Format("gameMods.summary", _rows.Count, _rows.Values.Count(row => row.Status.IsInstalled));
             _catalogProgress.Visibility = Visibility.Collapsed;
             foreach (var row in _rows.Values)
             {
@@ -249,6 +253,35 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
             }
             _refreshButton.IsEnabled = !_disposed && _operationCancellation is null;
             _items.IsEnabled = !_disposed && _operationCancellation is null;
+        }
+    }
+
+    private void UpdateFilter(List<ModRow> rows, int updates)
+    {
+        int installed = rows.Count(row => row.Status.IsInstalled);
+        int selected = _filter.SelectedIndex;
+        _filter.ItemsSource = new[]
+        {
+            $"{Text("gameMods.all")} ({rows.Count})",
+            $"{Text("gameMods.installed")} ({installed})",
+            $"{Text("gameMods.updates")} ({updates})"
+        };
+        _filter.SelectedIndex = selected switch { 1 when installed > 0 => 1, 2 when updates > 0 => 2, _ => 0 };
+        _filter.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ApplyFilter();
+    }
+
+    private void ApplyFilter()
+    {
+        foreach (var row in _rows.Values)
+        {
+            var visible = _filter.SelectedIndex switch
+            {
+                1 => row.Status.IsInstalled,
+                2 => row.Status.IsUpdateAvailable,
+                _ => true
+            };
+            row.Card.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         }
     }
 
@@ -370,7 +403,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
             CornerRadius = new CornerRadius(6)
         };
         card.SetResourceReference(Border.BackgroundProperty, "CardBackgroundFillColorDefaultBrush");
-        var row = new ModRow(mod.Id, card, actions, operation, operationText, progress, cancel);
+        var row = new ModRow(mod.Id, status, card, actions, operation, operationText, progress, cancel);
         if (_operationResults.TryGetValue(mod.Id, out var result))
             ShowResult(row, result);
         return row;
@@ -396,9 +429,12 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
 
         using var cancellation = new CancellationTokenSource();
         _operationCancellation = cancellation;
+        var previousSummary = _summary.Text;
         _operationResults.Remove(request.Mod.Id);
         SetEnabled(false);
+        var name = request.Mod.GetName(I18NLoader.Instance.CurrentCultureName);
         row.Message.Text = Text("gameMods.progress.preparing");
+        _summary.Text = $"{name}  {row.Message.Text}";
         row.Operation.Visibility = Visibility.Visible;
         row.Progress.Value = 0;
         row.Progress.IsIndeterminate = true;
@@ -411,6 +447,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
             row.Cancel.IsEnabled = false;
             row.Message.Text = Text("gameMods.progress.cancelling");
             row.Progress.IsIndeterminate = true;
+            _summary.Text = $"{name}  {row.Message.Text}";
             cancellation.Cancel();
         }
         row.Cancel.Click += Cancel;
@@ -427,6 +464,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
                 row.Progress.Value = Math.Clamp(value.Fraction.Value, 0, 1);
                 row.Message.Text += " " + row.Progress.Value.ToString("P0", CultureInfo.CurrentCulture);
             }
+            _summary.Text = $"{name}  {row.Message.Text}";
         });
         GameModOperationResult result;
         try
@@ -455,6 +493,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
             acceptingProgress = false;
             row.Cancel.Click -= Cancel;
             _operationCancellation = null;
+            _summary.Text = previousSummary;
             row.Progress.Visibility = Visibility.Collapsed;
             row.Cancel.Visibility = Visibility.Collapsed;
             SetEnabled(true);
@@ -533,7 +572,7 @@ public sealed class GameModCatalogPane : UserControl, IDisposable
         _operationCancellation?.Cancel();
     }
 
-    private sealed record ModRow(string Id, Border Card, Panel Actions, StackPanel Operation,
+    private sealed record ModRow(string Id, GameModStatus Status, Border Card, Panel Actions, StackPanel Operation,
         TextBlock Message, ProgressBar Progress, Button Cancel);
 
     private sealed record ModAction(GameModDefinition Mod, GameModActionKind Action);

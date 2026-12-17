@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using ZTMZ.PacenoteTool.Avalonia.Views.GameSettings;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -15,6 +17,8 @@ public sealed partial class GameSettingsGroup : ObservableObject, IDisposable
         Name = game.Name;
         Description = game.Description;
         Panes = panes;
+        ModPane = panes.OfType<GameModCatalogPane>().SingleOrDefault();
+        SettingsPanes = ModPane is null ? panes : panes.Where(pane => pane != ModPane).ToArray();
         Image = image;
     }
 
@@ -25,6 +29,13 @@ public sealed partial class GameSettingsGroup : ObservableObject, IDisposable
     public string Description { get; }
 
     public IReadOnlyList<GameSettingsPane> Panes { get; }
+
+    public IReadOnlyList<GameSettingsPane> SettingsPanes { get; }
+    public GameModCatalogPane? ModPane { get; }
+    public bool HasMods => ModPane is not null;
+
+    [ObservableProperty]
+    private int _sectionIndex;
 
     public Bitmap? Image { get; }
 
