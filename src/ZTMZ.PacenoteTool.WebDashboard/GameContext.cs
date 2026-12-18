@@ -20,6 +20,37 @@ public class GameContext
     // only the latest call loses earlier dispatches between dashboard frames.
     public IReadOnlyList<PacenotePlaybackSnapshot> RecentPacenotes => Volatile.Read(ref _recentPacenotes);
 
+    internal void DispatchPacenote(PacenotePlaybackSnapshot snapshot, bool removeConnectors,
+        IReadOnlyDictionary<string, int>? tokenIds)
+    {
+        if (!removeConnectors || tokenIds == null || snapshot.Tokens.Count == 0)
+        {
+            CurrentPacenote = snapshot;
+            return;
+        }
+
+        bool IsConnector(string token) =>
+            tokenIds.TryGetValue(token, out var id) && Constants.IsPacenoteConnector(id);
+
+        // The editor also consumes the original snapshot. Filter only the dashboard copy.
+        var visible = new List<PacenotePlaybackToken>(snapshot.Tokens.Count);
+        foreach (var note in snapshot.Tokens)
+        {
+            var modifiers = note.Modifiers;
+            if (modifiers.Any(IsConnector))
+                modifiers = modifiers.Where(m => !IsConnector(m)).ToArray();
+
+            if (!IsConnector(note.Token))
+                visible.Add(modifiers == note.Modifiers ? note : note with { Modifiers = modifiers });
+            else if (modifiers.Count > 0)
+                visible.Add(new(modifiers[0], modifiers.Skip(1).ToArray()));
+        }
+
+        // An empty snapshot clears stage history. A silent call must leave it intact.
+        if (visible.Count > 0)
+            CurrentPacenote = snapshot with { Tokens = visible.ToArray() };
+    }
+
     public PacenotePlaybackSnapshot CurrentPacenote
     {
         get

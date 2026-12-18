@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -14,9 +13,53 @@ namespace ZTMZ.PacenoteTool.Avalonia.Views;
 
 public sealed partial class CoDriverView : UserControl
 {
+    private readonly VoiceProjectList _projects;
+    private async void OnCopy(object? sender, RoutedEventArgs args) => await StartProject(false);
+    private async void OnMove(object? sender, RoutedEventArgs args) => await StartProject(true);
+
+    private async Task StartProject(bool move)
+    {
+        if (DataContext is not MainWindowViewModel { SelectedVoicePackage: { } package }) return;
+        try
+        {
+            if (move) await _projects.ConvertAsync(package.PackagePath);
+            else await _projects.CreateAsync(package.PackagePath);
+        }
+        catch (Exception ex) { await ShowErrorAsync(ex.Message); }
+    }
+
+    private void OpenEditor(Base.VoiceProject project)
+    {
+        if (DataContext is not MainWindowViewModel model) return;
+        model.CloseVoicePackageDetailsCommand.Execute(null);
+        model.EditingVoiceProject = true;
+        var editor = new VoiceEditor();
+        editor.Start(project, model.PreviewProjectFile, CloseEditor);
+        VoiceContent.IsVisible = false;
+        StudioHost.Content = editor;
+        StudioHost.IsVisible = true;
+    }
+
+    internal async void CloseEditor()
+    {
+        if (StudioHost.Content is not VoiceEditor editor || !editor.CanLeave) return;
+        if (DataContext is MainWindowViewModel vm) vm.EditingVoiceProject = false;
+        StudioHost.Content = null;
+        StudioHost.IsVisible = false;
+        VoiceContent.IsVisible = true;
+        _projects.Refresh();
+        try
+        {
+            if (DataContext is MainWindowViewModel model) await model.ProjectsChangedAsync();
+        }
+        catch (Exception ex) { await ShowErrorAsync(ex.Message); }
+    }
+
     public CoDriverView()
     {
-        AvaloniaXamlLoader.Load(this);
+        InitializeComponent();
+        _projects = new VoiceProjectList(this, VoiceProjectsPanel, OpenEditor);
+        AttachedToVisualTree += (_, _) => _projects.Refresh();
         var columns = this.FindControl<DataGrid>("VoicePackageDetailsGrid")!.Columns;
         columns[0].SetSortKey((VoicePackageTokenChoice token) => token.Id);
         columns[1].SetSortKey((VoicePackageTokenChoice token) => token.Token);

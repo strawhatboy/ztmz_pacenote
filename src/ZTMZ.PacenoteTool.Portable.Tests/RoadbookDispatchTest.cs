@@ -11,6 +11,52 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 public sealed class RoadbookDispatchTest
 {
     [Theory]
+    [InlineData(false, "script")]
+    [InlineData(true, "script")]
+    [InlineData(false, "live")]
+    [InlineData(true, "live")]
+    public void ConnectorSettingAppliesToNotesAndModifiersWithoutChangingTheSource(bool serialized, string source)
+    {
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection(new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(AppContext.BaseDirectory, "TestData", "official-data.zdb"),
+            Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly
+        }.ToString());
+        db.Open();
+        using var query = db.CreateCommand();
+        query.CommandText = "SELECT filename, id FROM pacenote_filenames";
+        using var rows = query.ExecuteReader();
+        var ids = new Dictionary<string, int>();
+        while (rows.Read()) ids.Add(rows.GetString(0), rows.GetInt32(1));
+
+        using var lua = new Lua();
+        var env = Load(lua);
+        var context = new GameContext();
+        var call = Call("6_left", 100) with
+        {
+            Source = source, GroupId = source == "live" ? "acr-1" : "",
+            Tokens = [new("6_left", ["long", "into"]), new("detail_and", []),
+                new("onto", ["2_right", "detail_into", "dont_cut"]), new("custom_and", [])]
+        };
+        context.DispatchPacenote(call, true, ids);
+        Render(env, context, serialized);
+        Assert.Equal("6_left,long,2_right,dont_cut,custom_and", (string)env.CallMember("displayedTokens")[0]);
+        Assert.Equal(call.DispatchId, context.CurrentPacenote.DispatchId);
+        Assert.Equal(call.GroupId, context.CurrentPacenote.GroupId);
+
+        context.DispatchPacenote(Call("and", 200) with { Tokens = [new("and", ["detail_onto"])] }, true, ids);
+        Assert.Equal(call.DispatchId, Assert.Single(context.RecentPacenotes).DispatchId);
+
+        context.CurrentPacenote = PacenotePlaybackSnapshot.Empty;
+        Render(env, context, serialized);
+        context.DispatchPacenote(call, false, ids);
+        Assert.Same(call, context.CurrentPacenote);
+        Render(env, context, serialized);
+        Assert.Equal("6_left,long,into,detail_and,onto,2_right,detail_into,dont_cut,custom_and",
+            (string)env.CallMember("displayedTokens")[0]);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void DifferentCallsWithinOneSecondAreBothDisplayed(bool serialized)

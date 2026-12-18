@@ -105,6 +105,7 @@ internal interface IDesktopRuntime : IAsyncDisposable
         VoicePackageSnapshot package,
         IProgress<CoDriverPackageUpdateProgress>? progress = null,
         CancellationToken cancellationToken = default);
+    Task ReloadVoiceProjectsAsync() => Task.CompletedTask;
     Task ImportVoicePackageAsync(string archivePath, string? existingPackagePath = null);
     Task<CoDriverPackageImportPlan> InspectVoicePackageImportAsync(string archivePath);
     Task ExportVoicePackageAsync(string id, string archivePath);
@@ -242,7 +243,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             status.Definition.integrity_normal,
             status.Definition.integrity_complex)).ToList();
 
-        foreach (var local in localPackages.Where(local => snapshots.All(item =>
+        foreach (var local in localPackages.Where(local => !VoiceProjects.IsProject(local.Path) && snapshots.All(item =>
                      !string.Equals(item.Id, local.id, StringComparison.Ordinal))))
         {
             snapshots.Add(new VoicePackageSnapshot(
@@ -280,6 +281,13 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             package.PackagePath,
             progress,
             cancellationToken);
+        await _tool.RefreshCodriversAsync();
+        RaiseSnapshotChanged();
+    }
+
+    public async Task ReloadVoiceProjectsAsync()
+    {
+        if (_tool == null) return;
         await _tool.RefreshCodriversAsync();
         RaiseSnapshotChanged();
     }

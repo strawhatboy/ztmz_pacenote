@@ -48,19 +48,23 @@ public sealed class CoDriverPackageCatalogService
         var plan = InspectImport(archivePath);
         var coDriversRoot = GetCoDriversRoot();
 
+        var package = await CoDriverPackage.Import(archivePath, coDriversRoot);
         if (!string.IsNullOrWhiteSpace(existingPackagePath))
         {
             var existingPath = Path.GetFullPath(existingPackagePath);
             if (IsManagedDestination(coDriversRoot, existingPath) &&
                 !PathsEqual(existingPath, plan.DestinationPath) &&
-                Directory.Exists(existingPath))
+                Directory.Exists(existingPath) &&
+                !File.GetAttributes(existingPath).HasFlag(FileAttributes.ReparsePoint) &&
+                !string.IsNullOrWhiteSpace(package.Info.id) &&
+                File.Exists(Path.Combine(existingPath, Constants.CODRIVER_PACKAGE_INFO_FILENAME)) &&
+                string.Equals(VoiceProjects.Read(existingPath).id, package.Info.id, StringComparison.OrdinalIgnoreCase))
             {
                 await Task.Run(() => Directory.Delete(existingPath, true));
             }
         }
 
-        return await CoDriverPackage.Import(archivePath, coDriversRoot)
-            ?? throw new InvalidDataException("The co-driver package could not be imported.");
+        return package;
     }
 
     public Task ExportAsync(CoDriverPackage package, string archivePath)
@@ -87,10 +91,8 @@ public sealed class CoDriverPackageCatalogService
 
     private static bool IsManagedDestination(string root, string destination)
     {
-        var relativePath = Path.GetRelativePath(root, destination);
-        return !Path.IsPathRooted(relativePath) &&
-               !relativePath.Equals("..", StringComparison.Ordinal) &&
-               !relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal);
+        var parent = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(destination));
+        return parent != null && PathsEqual(parent, root);
     }
 
     private static bool PathsEqual(string left, string right)

@@ -616,7 +616,15 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
     public bool IsVoicePackageListVisible => !IsVoicePackageDetailsOpen && !IsVoiceSettingsOpen;
 
-    public IReadOnlyList<string> VoiceBreadcrumbItems => IsVoiceSettingsOpen
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VoiceBreadcrumbItems))]
+    [NotifyPropertyChangedFor(nameof(NavigationBreadcrumbItems))]
+    [NotifyPropertyChangedFor(nameof(HasNavigationBreadcrumb))]
+    private bool _editingVoiceProject;
+
+    public IReadOnlyList<string> VoiceBreadcrumbItems => EditingVoiceProject
+        ? [AvaloniaLocalization.Get("tabs.voices"), AvaloniaLocalization.Get("studio.editor")]
+        : IsVoiceSettingsOpen
         ? [AvaloniaLocalization.Get("tabs.voices"), AvaloniaLocalization.Get("settings.subsection.voicePackage")]
         : IsVoicePackageDetailsOpen && SelectedVoicePackage != null
             ? [AvaloniaLocalization.Get("tabs.voices"), SelectedVoicePackage.Name]
@@ -1504,6 +1512,17 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
     internal Task<CoDriverPackageImportPlan> InspectVoicePackageImportAsync(string archivePath) =>
         _runtime.InspectVoicePackageImportAsync(archivePath);
+
+    internal void PreviewProjectFile(string path) => _runtime.PlayVoicePackageFile(path);
+
+    internal async Task ProjectsChangedAsync()
+    {
+        await _runtime.ReloadVoiceProjectsAsync();
+        _voiceCatalogRevision++;
+        foreach (var item in VoicePackages.Where(p => p.IsInstalled && !string.IsNullOrEmpty(p.PackagePath) &&
+                     !System.IO.Directory.Exists(p.PackagePath)).ToArray())
+            VoicePackages.Remove(item);
+    }
 
     internal async Task ImportVoicePackageAsync(string archivePath, string? existingPackagePath = null)
     {

@@ -77,7 +77,7 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
             RootNavigation.Navigated += (_, args) =>
             {
                 // Hierarchical navigation can keep Home selected in the sidebar.
-                if (args.Page is GameModsPage or HomePage)
+                if (args.Page is GameModsPage or HomePage or VoiceEditorPage)
                 {
                     RootNavigation.HeaderVisibility = args.Page is HomePage ? Visibility.Collapsed : Visibility.Visible;
                     SetNavigationDynamicScrollEnabled(false);
@@ -462,7 +462,7 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
                 : Visibility.Visible;
 
             // These pages own their scroll surfaces so tables and status rows stay in the viewport.
-            var ownsScrolling = isHomePage || navigationView.SelectedItem?.TargetPageType == typeof(ChampionshipPage) || navigationView.SelectedItem?.TargetPageType == typeof(ChampionshipDetailPage);
+            var ownsScrolling = isHomePage || navigationView.SelectedItem?.TargetPageType == typeof(ChampionshipPage) || navigationView.SelectedItem?.TargetPageType == typeof(ChampionshipDetailPage) || navigationView.SelectedItem?.TargetPageType == typeof(VoiceEditorPage);
             SetNavigationDynamicScrollEnabled(!ownsScrolling);
         }
 

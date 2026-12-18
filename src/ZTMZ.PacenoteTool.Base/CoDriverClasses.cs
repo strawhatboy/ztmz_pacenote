@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
-using System.IO.Compression;
+using System;
 using System.Threading.Tasks;
 using System.Linq;
 using SharpSevenZip;
@@ -33,6 +33,8 @@ namespace ZTMZ.PacenoteTool.Base
         public string description { set; get; }
         public string gender { set; get; }
         public string language { set; get; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string author { set; get; }
         public string homepage { set; get; }
         public string version { set; get; }
         // integrity check, the percentage of the sounds that cover the pacenote tokens.
@@ -51,6 +53,22 @@ namespace ZTMZ.PacenoteTool.Base
         [System.Text.Json.Serialization.JsonIgnore]
         public string DisplayText =>
             string.Format("[{0}][{1}] {2}", language, GenderStr, name);
+
+        internal void UpdateCoverage(IEnumerable<int> available)
+        {
+            var resource = Script.ScriptResource.Instance;
+            var counts = new int[3];
+            foreach (var id in available)
+            {
+                var level = resource.PacenoteDict[id].complexity;
+                if (level is >= 0 and <= 2) counts[level]++;
+            }
+            static float Ratio(int count, int total) => total == 0 ? 0 : (float)count / total;
+            int simple = resource.SimpleTokensCount, normal = simple + resource.NormalTokensCount;
+            integrity_simple = Ratio(counts[0], simple);
+            integrity_normal = Ratio(counts[0] + counts[1], normal);
+            integrity_complex = Ratio(counts.Sum(), normal + resource.ComplexTokensCount);
+        }
 
         public override string ToString()
         {
@@ -95,221 +113,129 @@ namespace ZTMZ.PacenoteTool.Base
             CoDriverPackage package = new CoDriverPackage();
             _logger.Debug("loading codriver sounds from {0}", codriverPath);
 
-            // try load info
-            var infoFilePath = Path.Join(codriverPath, Constants.CODRIVER_PACKAGE_INFO_FILENAME);
-            if (File.Exists(infoFilePath))
+            var infoPath = Path.Combine(codriverPath, Constants.CODRIVER_PACKAGE_INFO_FILENAME);
+            package.Info = File.Exists(infoPath)
+                ? await ReadMetadataAsync(infoPath)
+                : new CoDriverPackageInfo { name = codriverPath, version = "0.0.0" };
+            package.Info.Path = codriverPath;
+
+            var ids = Script.ScriptResource.Instance.FilenameToIdDict;
+            var preload = Config.Instance.PreloadSounds;
+            foreach (var file in VoiceProjects.AudioFiles(codriverPath))
             {
-                try
-                {
-                    package.Info =
-                        System.Text.Json.JsonSerializer.Deserialize(
-                            await File.ReadAllTextAsync(infoFilePath), PackageJsonContext.Default.CoDriverPackageInfo);
-                    package.Info.Path = codriverPath;
-                }
-                catch
-                {
-                    // boom
-                }
+                var token = VoiceProjects.AudioToken(codriverPath, file);
+                var known = ids.TryGetValue(token, out var id);
+                package.tokensPath.GetOrAdd(token, _ => new()).Add(file);
+                if (known) package.id2tokensPath.GetOrAdd(id, _ => new()).Add(file);
+                if (!preload) continue;
+                var sound = new AutoResampledCachedSound(file);
+                package.tokens.GetOrAdd(token, _ => new()).Add(sound);
+                if (known) package.id2tokens.GetOrAdd(id, _ => new()).Add(sound);
             }
-            else
-            {
-                package.Info = new CoDriverPackageInfo()
-                {
-                    name = codriverPath,
-                    Path = codriverPath,
-                    version = "0.0.0",
-                };
-            }
-
-            _logger.Debug("loaded codriver info: {0}", package.Info);
-            List<string> filePaths = new List<string>();
-            // try file directly
-
-            foreach (var supportedFilter in Constants.SupportedAudioTypes)
-            {
-                filePaths.AddRange(Directory.GetFiles(codriverPath, supportedFilter));
-            }
-
-            // _logger.Debug("found {0} sounds from files directly", filePaths.Count);
-
-            foreach (var f in filePaths)
-            {
-                // Detail pages need source paths even when playback uses preloaded audio.
-                package.tokensPath[Path.GetFileNameWithoutExtension(f)] =
-                    new ConcurrentBag<string>() { f };
-                if (Config.Instance.PreloadSounds)
-                {
-                    _logger.Trace("preloading sound from file {0}", f);
-                    package.tokens[Path.GetFileNameWithoutExtension(f)] =
-                        new ConcurrentBag<AutoResampledCachedSound>() { new AutoResampledCachedSound(f) };
-                }
-            }
-            // _logger.Debug("loaded {0} sounds from files directly", filePaths.Count);
-
-            // not found, try folders
-            var soundFilePaths = Directory.GetDirectories(codriverPath);
-            // _logger.Debug("found {0} subfolders", soundFilePaths.Length);
-            foreach (var soundFilePath in soundFilePaths)
-            {
-                filePaths.Clear();
-                //var soundFilePath = string.Format("{0}/{1}", codriverPath, keyword);
-                if (Directory.Exists(soundFilePath))
-                {
-                    package.tokensPath[Path.GetFileName(soundFilePath)] = new ConcurrentBag<string>();
-                    if (Config.Instance.PreloadSounds)
-                    {
-                        package.tokens[Path.GetFileName(soundFilePath)] = new ConcurrentBag<AutoResampledCachedSound>();
-                    }
-                    // load all files
-                    foreach (var supportedFilter in Constants.SupportedAudioTypes)
-                    {
-                        filePaths.AddRange(Directory.GetFiles(soundFilePath, supportedFilter));
-                    }
-
-                    foreach (var filePath in filePaths)
-                    {
-                        package.tokensPath[Path.GetFileName(soundFilePath)].Add(filePath);
-                        if (Config.Instance.PreloadSounds)
-                        {
-                            package.tokens[Path.GetFileName(soundFilePath)].Add(new AutoResampledCachedSound(filePath));
-                        }
-                    }
-                }
-            }
-            _logger.Debug("loaded {0} sounds for {1}", Config.Instance.PreloadSounds ?
-                package.tokens.Count :
-                package.tokensPath.Count, package.Info);
-
-            // append tokens & tokensPath to id2tokens & id2tokensPath
-            foreach (var id in Script.ScriptResource.Instance.PacenoteDict.Keys)
-            {
-                var filenames = Script.ScriptResource.Instance.FilenameDict[id];
-                foreach (var filename in filenames) {
-                    if (Config.Instance.PreloadSounds && package.tokens.ContainsKey(filename))
-                    {
-                        if (package.id2tokens.ContainsKey(id)) {
-                            var tmpList = package.tokens[filename].ToList();
-                            for (int i = 0; i < package.tokens[filename].Count; i++) {
-                                package.id2tokens[id].Add(tmpList[i]);
-                            }
-                        }
-                        else {
-                            package.id2tokens[id] = package.tokens[filename];
-                        }
-                    }
-                    if (package.tokensPath.ContainsKey(filename))
-                    {
-                        if (package.id2tokensPath.ContainsKey(id)) {
-                            var tmpList = package.tokensPath[filename].ToList();
-                            for (int i = 0; i < package.tokensPath[filename].Count; i++) {
-                                package.id2tokensPath[id].Add(tmpList[i]);
-                            }
-                        }
-                        else {
-                            package.id2tokensPath[id] = package.tokensPath[filename];
-                        }
-                    }
-                }
-            }
-            _logger.Debug("loaded {0} sounds for {1} on id2tokens", Config.Instance.PreloadSounds ?
-                package.id2tokens.Count :
-                package.id2tokensPath.Count, package.Info);
-
-            await CalculateIntegrities(package);
-
+            package.Info.UpdateCoverage(package.id2tokensPath.Keys);
             return package;
         }
 
-        public static async Task CalculateIntegrities(CoDriverPackage package) {
-            var simpleTokensCount = Script.ScriptResource.Instance.SimpleTokensCount;
-            var normalTokensCount = Script.ScriptResource.Instance.NormalTokensCount;
-            var complexTokensCount = Script.ScriptResource.Instance.ComplexTokensCount;
-            var totalTokensCount = simpleTokensCount + normalTokensCount + complexTokensCount;
-            var pkgSimpleTokensCount = 0;
-            var pkgNormalTokensCount = 0;
-            var pkgComplexTokensCount = 0;
-            if (Config.Instance.PreloadSounds) {
-                pkgSimpleTokensCount = package.id2tokens.Count(x => Script.ScriptResource.Instance.ComplexityDict[Script.ScriptResource.Instance.PacenoteDict[x.Key].complexity].id == (int)Script.ScriptResourceComplexities.SIMPLE);
-                pkgNormalTokensCount = package.id2tokens.Count(x => Script.ScriptResource.Instance.ComplexityDict[Script.ScriptResource.Instance.PacenoteDict[x.Key].complexity].id == (int)Script.ScriptResourceComplexities.NORMAL);
-                pkgComplexTokensCount = package.id2tokens.Count(x => Script.ScriptResource.Instance.ComplexityDict[Script.ScriptResource.Instance.PacenoteDict[x.Key].complexity].id == (int)Script.ScriptResourceComplexities.COMPLEX);
-            } else {
-                pkgSimpleTokensCount = package.id2tokensPath.Count(x => Script.ScriptResource.Instance.ComplexityDict[Script.ScriptResource.Instance.PacenoteDict[x.Key].complexity].id == (int)Script.ScriptResourceComplexities.SIMPLE);
-                pkgNormalTokensCount = package.id2tokensPath.Count(x => Script.ScriptResource.Instance.ComplexityDict[Script.ScriptResource.Instance.PacenoteDict[x.Key].complexity].id == (int)Script.ScriptResourceComplexities.NORMAL);
-                pkgComplexTokensCount = package.id2tokensPath.Count(x => Script.ScriptResource.Instance.ComplexityDict[Script.ScriptResource.Instance.PacenoteDict[x.Key].complexity].id == (int)Script.ScriptResourceComplexities.COMPLEX);
+        private static async Task<CoDriverPackageInfo> ReadMetadataAsync(string path)
+        {
+            try
+            {
+                return System.Text.Json.JsonSerializer.Deserialize(
+                    await File.ReadAllTextAsync(path), PackageJsonContext.Default.CoDriverPackageInfo)
+                    ?? throw new InvalidDataException(path);
             }
-
-            package.Info.integrity_simple = (float)pkgSimpleTokensCount / simpleTokensCount;
-            package.Info.integrity_normal = (float)(pkgSimpleTokensCount + pkgNormalTokensCount) / (simpleTokensCount + normalTokensCount);
-            package.Info.integrity_complex = (float)(pkgSimpleTokensCount + pkgNormalTokensCount + pkgComplexTokensCount) / totalTokensCount;
-
-            _logger.Info($"calculated integrity for pkg: {package.Info.name} - simple {package.Info.integrity_simple}, normal {package.Info.integrity_normal}, complex {package.Info.integrity_complex}");
+            catch (System.Text.Json.JsonException ex) { throw new InvalidDataException(path, ex); }
         }
 
 #region Import&Export
 
         public async Task Export(string zipPath)
         {
-            // 7zip the folder and save it to the path
-            if (!Directory.Exists(Info.Path)) {
-                return;
-            }
-
-            if (File.Exists(zipPath)) {
-                await Task.Run(() => File.Delete(zipPath));
-            }
-
-            var sevenZipCompressor = new SharpSevenZipCompressor() { CompressionLevel = SharpSevenZip.CompressionLevel.Ultra, PreserveDirectoryRoot = true };
-            await sevenZipCompressor.CompressDirectoryAsync(Info.Path, zipPath);
-        }
-
-        public static string ProbePkgFolderName(string pkgPath) {
-            if (!File.Exists(pkgPath)) {
-                return null;
-            }
-
-            var sevenZipExtractor = new SharpSevenZipExtractor(pkgPath) { PreserveDirectoryStructure = true };
-            var fileNamesInside = sevenZipExtractor.ArchiveFileNames;
-
-            // get the first folder
-            var firstPath = fileNamesInside.First();
-            while (true)
+            if (!Directory.Exists(Info.Path)) throw new DirectoryNotFoundException(Info.Path);
+            var relative = Path.GetRelativePath(Info.Path, zipPath);
+            if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                throw new IOException(I18NLoader.Instance["studio.outside"]);
+            var archive = zipPath + "." + Guid.NewGuid().ToString("N") + ".zpak";
+            try
             {
-                string temp = Path.GetDirectoryName(firstPath);
-                if (string.IsNullOrEmpty(temp))
-                    break;
-                firstPath = temp;
+                var compressor = new SharpSevenZipCompressor
+                    { CompressionLevel = SharpSevenZip.CompressionLevel.Ultra, PreserveDirectoryRoot = true };
+                await compressor.CompressDirectoryAsync(Info.Path, archive);
+                File.Move(archive, zipPath, true);
             }
-            return firstPath;
-        }
-        
-        public async static Task<CoDriverPackage> Import(string path)
-        {
-            return await Import(
-                path,
-                AppLevelVariables.Instance.GetPath(Constants.PATH_CODRIVERS));
+            finally { File.Delete(archive); }
         }
 
-        public async static Task<CoDriverPackage> Import(string path, string coDriversRoot)
+        public static string ProbePkgFolderName(string pkgPath)
         {
-            // import a codriver package from a 7zip file
-            if (!File.Exists(path)) {
-                return null;
+            using var extractor = new SharpSevenZipExtractor(pkgPath);
+            return PackageRoot(extractor);
+        }
+
+        private static string PackageRoot(SharpSevenZipExtractor extractor)
+        {
+            string root = null;
+            foreach (var entry in extractor.ArchiveFileNames)
+            {
+                var parts = entry.Replace('\\', '/').TrimEnd('/').Split('/');
+                if (parts.Any(p => string.IsNullOrWhiteSpace(p) || p.EndsWith('.') ||
+                    p.EndsWith(' ') || p.Contains(':')) || (root != null && root != parts[0]))
+                    throw new InvalidDataException(entry);
+                root = parts[0];
             }
+            return root ?? throw new InvalidDataException("Empty voice package.");
+        }
 
-            var zipPath = path;
-            var extractFolderName = ProbePkgFolderName(path);
-            var extractPath = Path.Combine(coDriversRoot, extractFolderName);
-            if (Directory.Exists(extractPath)) {
-                await Task.Run(() => Directory.Delete(extractPath, true));
+        public static Task<CoDriverPackage> Import(string path) =>
+            Import(path, AppLevelVariables.Instance.GetPath(Constants.PATH_CODRIVERS));
+
+        public static async Task<CoDriverPackage> Import(string path, string coDriversRoot)
+        {
+            Directory.CreateDirectory(coDriversRoot);
+            using var extractor = new SharpSevenZipExtractor(path) { PreserveDirectoryStructure = true };
+            var name = PackageRoot(extractor);
+            var destination = VoiceProjects.Child(coDriversRoot, name);
+            // Stage beside the catalog so discovery cannot pick up an incomplete package.
+            var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(coDriversRoot))!.FullName;
+            var stage = Path.Combine(parent, ".import-" + Guid.NewGuid().ToString("N"));
+            var backup = stage + ".old";
+            var stagedPackage = Path.Combine(stage, name);
+            Directory.CreateDirectory(stage);
+            try
+            {
+                await extractor.ExtractArchiveAsync(stage);
+                if (!Directory.Exists(stagedPackage)) throw new InvalidDataException(name);
+                var metadata = VoiceProjects.Child(stagedPackage, Constants.CODRIVER_PACKAGE_INFO_FILENAME);
+                if (File.Exists(metadata)) await ReadMetadataAsync(metadata);
+                else if (!VoiceProjects.AudioFiles(stagedPackage).Any())
+                    throw new InvalidDataException(name);
+                if (Directory.Exists(destination)) Directory.Move(destination, backup);
+                CoDriverPackage package;
+                try
+                {
+                    Directory.Move(stagedPackage, destination);
+                    package = await Load(destination);
+                }
+                catch
+                {
+                    if (!Directory.Exists(stagedPackage)) Directory.Move(destination, stagedPackage);
+                    if (Directory.Exists(backup)) Directory.Move(backup, destination);
+                    throw;
+                }
+                if (Directory.Exists(backup)) CleanUpDirectory(backup);
+                return package;
             }
+            finally { CleanUpDirectory(stage); }
+        }
 
-            var sevenZipExtractor = new SharpSevenZipExtractor(zipPath) { PreserveDirectoryStructure = true };
-
-            await sevenZipExtractor.ExtractArchiveAsync(coDriversRoot);
-            
-            return await Load(extractPath);
+        private static void CleanUpDirectory(string path)
+        {
+            try { Directory.Delete(path, true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger.Warn(ex, "Could not clean up voice package folder {0}", path);
+            }
         }
     }
-
 #endregion
 }

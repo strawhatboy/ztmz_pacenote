@@ -278,18 +278,14 @@ namespace ZTMZ.PacenoteTool.Core
         private async Task initCodriverSounds()
         {
             var packages = await _profileCatalog.LoadCoDriversAsync();
-            foreach (var package in packages)
-            {
-                this.CoDriverPackages[package.Key] = package.Value;
-            }
+            CoDriverPackages = new ConcurrentDictionary<string, CoDriverPackage>(packages);
         }
 
         public async Task RefreshCodriverSounds()
         {
-            this.CoDriverPackages.Clear();
+            await this.initCodriverSounds();
             this.soundCache.Clear();
             this.exampleAudioCache.Clear();
-            await this.initCodriverSounds();
         }
 
         public async Task AddCodriverSounds(string path)
@@ -683,13 +679,9 @@ namespace ZTMZ.PacenoteTool.Core
                 return new AutoResampledCachedSound();
             }
 
-            // ugly, if we have into, onto, and, we should remove them when flag is set
-            if (Config.Instance.RemoveIntoAndOnto)
+            if (Config.Instance.RemoveIntoAndOnto && Constants.IsPacenoteConnector(id))
             {
-                if (id == Constants.PACENOTE_INTO || id == Constants.PACENOTE_ONTO || id == Constants.PACENOTE_AND)
-                {
-                    return new AutoResampledCachedSound();
-                }
+                return new AutoResampledCachedSound();
             }
 
             if (Config.Instance.PreloadSounds && package.id2tokens.ContainsKey(id))

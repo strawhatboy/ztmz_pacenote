@@ -164,6 +164,7 @@ public partial class App : Application
             services.AddScoped<Views.GeneralPage>();
             services.AddScoped<ViewModels.GeneralPageVM>();
             services.AddScoped<Views.VoicePage>();
+            services.AddScoped<Views.VoiceEditorPage>();
             services.AddScoped<ViewModels.VoicePageVM>();
             services.AddScoped<Views.VoiceSettingsPage>();
             services.AddScoped<ViewModels.VoiceSettingsPageVM>();

@@ -308,7 +308,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
     {
         var content = new StackPanel { MaxWidth = 560, Spacing = 6 };
         AddHeading(content, "staff.specialThanks");
-        AddNames(content, ["李总(KyoLee)", "7颗豆子(Meeke777)", "小贤少少(xxss)"]);
+        AddNames(content, ["李总(KyoLee)", "7颗豆子(Meeke777)", "小贤少少(xxss)", "年轮"]);
         AddHeading(content, "staff.audioPkg");
         AddNames(content,
         [
@@ -320,7 +320,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
         AddNames(content,
         [
             "含蓄", "Hippopo", "回家的誘いをかける", "栗悟饭とカメハメ波", "Meeke777", "O.Z.(Gliese-436b)",
-            "Silenig", "smoke(DR2略略略)", "Zexx", "花腩居士(年轮)", "DR2车手老王", "沧竹烽", "Panda2Bad",
+            "Silenig", "smoke(DR2略略略)", "Zexx", "花腩居士", "DR2车手老王", "沧竹烽", "Panda2Bad",
             "李昕珂", "Xhown", "Yang", "凌绝", "冰彻天空", "Nekuz", "Sebastian", "Erwachsene", "米酷二二三",
             "牛爷爷", "毅杨千秋（千年老妖）"
         ]);
@@ -331,10 +331,11 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
             ("staff.rnd_staff.uiDesigner", "无状态选手、SamLIU"),
             ("staff.rnd_staff.vrSupport", "子夜(Lw_Ziye)"),
             ("staff.rnd_staff.pluginDeveloper", "北欧之尘(AaronFangArt)"),
-            ("staff.rnd_staff.gameLocalization", "沧竹烽、DR2车手老王、RRLBTXHHH、花腩居士(年轮)"),
+            ("staff.rnd_staff.gameLocalization", "沧竹烽、DR2车手老王、RRLBTXHHH、花腩居士"),
+            ("staff.rnd_staff.aiHardware", "DR2车手老王"),
             ("staff.rnd_staff.initialIdea", "7颗豆子(Meeke777)、幻想最初(Greened U)"),
             ("staff.rnd_staff.ideaProvider", "Bigboxx"),
-            ("staff.rnd_staff.tester", "Bigboxx、DR2车手老王、含蓄\n沧竹烽、花腩居士(年轮)")
+            ("staff.rnd_staff.tester", "Bigboxx、DR2车手老王、含蓄\n沧竹烽、花腩居士")
         ]);
         AddHeading(content, "staff.club");
         AddCreditGrid(content,
@@ -342,6 +343,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
             ("staff.club_staff.clubLeader", "李总(KyoLee)"),
             ("staff.club_staff.eventOrganizer", "小贤少少(xxss)"),
             ("staff.club_staff.resultsCoordinator", "三两切粉"),
+            ("staff.club_staff.videoProduction", "花腩居士"),
             ("staff.club_staff.toolOrganizer", "无状态选手、DR2车手老王"),
             ("staff.club_staff.specialGuest", "钣金霍、无状态选手")
         ]);

@@ -53,6 +53,9 @@ namespace ZTMZ.PacenoteTool.Base
         public const int PACENOTE_ONTO = 327;
         public const int PACENOTE_AND = 29;
 
+        public static bool IsPacenoteConnector(int id) =>
+            id is PACENOTE_AND or PACENOTE_INTO or PACENOTE_ONTO;
+
         public const string HUD_WINDOW_NAME = "ZTMZ Club Hud - main";
 
         public static Dictionary<string, string> SYSTEM_SOUND = new Dictionary<string, string>()

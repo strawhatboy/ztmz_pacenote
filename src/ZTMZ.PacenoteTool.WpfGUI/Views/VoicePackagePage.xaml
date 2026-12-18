@@ -48,6 +48,11 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="{DynamicResource studio.copy}" Click="OnCopy" Margin="0,0,8,0"/>
+            <Button Content="{DynamicResource studio.move}" Click="OnMove"/>
+            <TextBlock Text="{Binding ViewModel.CodriverPackage.Info.author}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+        </StackPanel>
         <Grid Grid.Row="1">
         <DataGrid
                      x:Name="lv_Content"

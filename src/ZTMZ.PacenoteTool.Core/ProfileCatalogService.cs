@@ -40,6 +40,7 @@ public sealed class ProfileCatalogService
                 Config.Instance.AdditionalCoDriverPackagesSearchPath));
         }
 
+        directories.AddRange(new VoiceProjects(_paths).Directories());
         return directories
             .Distinct(PathComparer)
             .ToList();
@@ -52,12 +53,18 @@ public sealed class ProfileCatalogService
         var packages = await Task.WhenAll(directories.Select(async directory =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return new KeyValuePair<string, CoDriverPackage>(
-                directory,
-                await CoDriverPackage.Load(directory));
+            try
+            {
+                return new KeyValuePair<string, CoDriverPackage>(directory, await CoDriverPackage.Load(directory));
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                NLog.LogManager.GetCurrentClassLogger().Warn(ex, "Skipping unreadable voice package {0}", directory);
+                return default;
+            }
         }));
 
-        return packages.ToDictionary(pair => pair.Key, pair => pair.Value, PathComparer);
+        return packages.Where(pair => pair.Value != null).ToDictionary(pair => pair.Key, pair => pair.Value, PathComparer);
     }
 
     private static StringComparer PathComparer => OperatingSystem.IsWindows()

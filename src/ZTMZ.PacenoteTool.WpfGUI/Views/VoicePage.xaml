@@ -83,6 +83,7 @@
             </Grid>
         </ui:CardAction>
         
+        <StackPanel x:Name="VoiceProjectsPanel" />
         <DockPanel Margin="0 8 0 5">
             <Button DockPanel.Dock="Right" Command="{Binding ViewModel.RefreshCatalogCommand}"
                     Content="{DynamicResource voiceCatalog.refresh}" />

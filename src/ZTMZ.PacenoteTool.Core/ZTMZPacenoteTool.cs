@@ -213,8 +213,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 continue;
             }
 
-            var pkg = this._profileManager.CoDriverPackages[codriver];
-            this._codriverPackages.Add(pkg);
+            if (this._profileManager.CoDriverPackages.TryGetValue(codriver, out var pkg))
+                this._codriverPackages.Add(pkg);
         }
         _logger.Info($"{this._codriverPackages.Count} codrivers loaded.");
         this.onStatusReport?.Invoke($"{this._codriverPackages.Count} codrivers loaded.");
@@ -225,8 +225,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     }
 
     public async Task RefreshCodriversAsync() {
-        this._codriverPackages.Clear();
         await this._profileManager.RefreshCodriverSounds();
+        this._codriverPackages.Clear();
         this.loadCodrivers();
         this.ApplyConfiguredCodriver();
         this.onCodriversRefreshed?.Invoke();

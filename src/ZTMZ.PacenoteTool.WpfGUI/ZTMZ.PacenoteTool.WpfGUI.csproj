@@ -107,4 +107,7 @@
   <Import Project="..\..\build\KT.GameProvider.targets" />
   <Import Project="..\..\build\ACR.GameProvider.targets" />
   <Import Project="..\..\build\StartupLauncher.targets" />
+  <ItemGroup>
+    <Compile Include="../VoiceEditing/*.cs" Link="Views/VoiceEditing/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

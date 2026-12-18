@@ -78,7 +78,7 @@ public partial class VoicePageVM : ObservableObject {
             // Local packages remain usable while the repository is unavailable.
             if (VoicePackages.Count == 0)
             {
-                foreach (var package in tool.CoDriverPackages)
+                foreach (var package in tool.CoDriverPackages.Where(p => !VoiceProjects.IsProject(p.Info.Path)))
                     VoicePackages.Add(new CodriverPackageUpdateFile(package.Info)
                     {
                         NeedUpdate = false, NeedDownload = false,
@@ -102,7 +102,7 @@ public partial class VoicePageVM : ObservableObject {
                 .Where(status => status.NeedsUpdate || status.NeedsDownload)
                 .Select(CodriverPackageUpdateFile.FromStatus).ToList();
             packages.AddRange(tool.CoDriverPackages
-                .Where(package => !packages.Any(item => item.Id == package.Info.id))
+                .Where(package => !VoiceProjects.IsProject(package.Info.Path) && !packages.Any(item => item.Id == package.Info.id))
                 .Select(package => new CodriverPackageUpdateFile(package.Info)
                 {
                     NeedUpdate = false, NeedDownload = false,
@@ -199,6 +199,18 @@ public partial class VoicePageVM : ObservableObject {
         }
     }
 
+    internal void Preview(string path) => tool.PlaySound(path);
+
+    internal async Task ProjectsChangedAsync()
+    {
+        _installedPackagesRevision++;
+        await tool.RefreshCodriversAsync();
+        _installedPackagesRevision++;
+        foreach (var item in VoicePackages.Where(p => !string.IsNullOrEmpty(p.Path) &&
+                     !System.IO.Directory.Exists(p.Path)).ToArray())
+            VoicePackages.Remove(item);
+    }
+
     private async Task RefreshCodriversWhenUpdatesCompleteAsync() {
         var shouldRefresh = false;
         lock (_updateLock) {
@@ -238,8 +250,8 @@ public partial class VoicePageVM : ObservableObject {
 
         if (saveFileDialog.ShowDialog() == true) {
             pkg.IsExporting = true;
-            await packageCatalog.ExportAsync(pkgLocal, saveFileDialog.FileName);
-            pkg.IsExporting = false;
+            try { await packageCatalog.ExportAsync(pkgLocal, saveFileDialog.FileName); }
+            finally { pkg.IsExporting = false; }
         }
     }
 

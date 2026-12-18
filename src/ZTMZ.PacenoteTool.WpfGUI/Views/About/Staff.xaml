@@ -5,11 +5,11 @@
     <about:AboutDocumentViewer MaxWidth="800">
         <FlowDocument PagePadding="4">
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.specialThanks}" /></Paragraph>
-            <Paragraph TextAlignment="Center">李总(KyoLee)　7颗豆子(Meeke777)　小贤少少(xxss)</Paragraph>
+            <Paragraph TextAlignment="Center">李总(KyoLee)　7颗豆子(Meeke777)　小贤少少(xxss)　年轮</Paragraph>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.audioPkg}" /></Paragraph>
             <Paragraph TextAlignment="Left" Margin="48,2">Bigboxx　圣沙蒙VK　紫藤林沫　DR2车手老王　权威Authority　wha1ing　Hippopo　大李子小妖　mesa　沧竹烽-南沢いずみ(天津话)　左衛門　Chester117　Kiko(萝莉音)　Nooblesone泡面君　古轩言　图图　简哲　Jeffery　吉米(山东寿光话)</Paragraph>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.script}" /></Paragraph>
-            <Paragraph TextAlignment="Left" Margin="48,2">含蓄　Hippopo　回家的誘いをかける　栗悟饭とカメハメ波　Meeke777　O.Z.(Gliese-436b)　Silenig　smoke(DR2略略略)　Zexx　花腩居士(年轮)　DR2车手老王　沧竹烽　Panda2Bad　李昕珂　Xhown　Yang　凌绝　冰彻天空　Nekuz　Sebastian　Erwachsene　米酷二二三　牛爷爷　毅杨千秋（千年老妖）</Paragraph>
+            <Paragraph TextAlignment="Left" Margin="48,2">含蓄　Hippopo　回家的誘いをかける　栗悟饭とカメハメ波　Meeke777　O.Z.(Gliese-436b)　Silenig　smoke(DR2略略略)　Zexx　花腩居士　DR2车手老王　沧竹烽　Panda2Bad　李昕珂　Xhown　Yang　凌绝　冰彻天空　Nekuz　Sebastian　Erwachsene　米酷二二三　牛爷爷　毅杨千秋（千年老妖）</Paragraph>
             <Paragraph Style="{StaticResource AboutHeading}"><Run Text="{DynamicResource staff.rnd}" /></Paragraph>
             <Table CellSpacing="0">
                 <Table.Columns>
@@ -54,7 +54,15 @@
                             <Paragraph><Run Text="{DynamicResource staff.rnd_staff.gameLocalization}" /></Paragraph>
                         </TableCell>
                         <TableCell Padding="8,2,0,2">
-                            <Paragraph>沧竹烽　DR2车手老王　RRLBTXHHH　花腩居士(年轮)</Paragraph>
+                            <Paragraph>沧竹烽　DR2车手老王　RRLBTXHHH　花腩居士</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.rnd_staff.aiHardware}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>DR2车手老王</Paragraph>
                         </TableCell>
                     </TableRow>
                     <TableRow>
@@ -78,7 +86,7 @@
                             <Paragraph><Run Text="{DynamicResource staff.rnd_staff.tester}" /></Paragraph>
                         </TableCell>
                         <TableCell Padding="8,2,0,2">
-                            <Paragraph>Bigboxx　DR2车手老王　含蓄　沧竹烽　花腩居士(年轮)</Paragraph>
+                            <Paragraph>Bigboxx　DR2车手老王　含蓄　沧竹烽　花腩居士</Paragraph>
                         </TableCell>
                     </TableRow>
                 </TableRowGroup>
@@ -112,6 +120,14 @@
                         </TableCell>
                         <TableCell Padding="8,2,0,2">
                             <Paragraph>三两切粉</Paragraph>
+                        </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell Padding="0,2,8,2" TextAlignment="Right" FontWeight="SemiBold">
+                            <Paragraph><Run Text="{DynamicResource staff.club_staff.videoProduction}" /></Paragraph>
+                        </TableCell>
+                        <TableCell Padding="8,2,0,2">
+                            <Paragraph>花腩居士</Paragraph>
                         </TableCell>
                     </TableRow>
                     <TableRow>

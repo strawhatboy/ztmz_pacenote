@@ -79,7 +79,9 @@ public sealed class CoDriverPackageUpdateService
         var definitions = await RepositoryHttpReader.GetJsonAsync<List<CoDriverPackageUpdateDefinition>>(
             _httpClient, catalogUrl, CoDriverCatalogJsonContext.Default.ListCoDriverPackageUpdateDefinition, cancellationToken) ?? [];
 
-        var statuses = definitions.Select(definition =>
+        var protectedIds = installedPackages.Where(p => VoiceProjects.IsProject(p.Path))
+            .Select(p => p.id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var statuses = definitions.Where(d => !protectedIds.Contains(d.id)).Select(definition =>
         {
             var installed = installedPackages.FirstOrDefault(package =>
                 string.Equals(package.id, definition.id, StringComparison.Ordinal));

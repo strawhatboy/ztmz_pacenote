@@ -122,3 +122,14 @@ The pacenote tool from ZTMZ Club, can be used to customize the pacenotes in the 
   * Silenig
   * smoke (DR2略略略)
   * [Zexx](https://space.bilibili.com/147075875)
+
+
+## Trademark and copyright notice
+
+ZTMZ Pacenote Tool is a free, open-source application developed independently by rally game enthusiasts.
+
+All game names, trademarks, logos and related images belong to their respective owners. They appear here solely to identify supported games and indicate compatibility.
+
+The developers, publishers and licensors of the supported games have no affiliation with ZTMZ Pacenote Tool and do not endorse it.
+
+This project is not endorsed by or affiliated with EA or its licensors.

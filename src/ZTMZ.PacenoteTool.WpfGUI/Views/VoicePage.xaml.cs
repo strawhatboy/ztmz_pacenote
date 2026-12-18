@@ -1,4 +1,5 @@
 using Wpf.Ui.Controls;
+using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.WpfGUI.ViewModels;
 
 namespace ZTMZ.PacenoteTool.WpfGUI.Views;
@@ -13,6 +14,16 @@ public partial class VoicePage : INavigableView<VoicePageVM>
         DataContext = this;
 
         InitializeComponent();
+        Projects = new VoiceProjectList(this, VoiceProjectsPanel, OpenEditor);
+        Loaded += (_, _) => Projects.Refresh();
+    }
+
+    internal VoiceProjectList Projects { get; }
+
+    private void OpenEditor(VoiceProject project)
+    {
+        App.GetService<VoiceEditorPage>().Open(project, ViewModel);
+        App.GetService<INavigationService>().NavigateWithHierarchy(typeof(VoiceEditorPage));
     }
 }
 

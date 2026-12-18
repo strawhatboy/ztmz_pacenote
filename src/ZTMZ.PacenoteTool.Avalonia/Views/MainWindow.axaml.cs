@@ -198,6 +198,9 @@ public sealed partial class MainWindow : FAAppWindow
             _pageHost.Children.Add(page);
         }
 
+        if (pageKey != "codriver" && _viewModel?.EditingVoiceProject == true &&
+            _pages["codriver"] is CoDriverView voices)
+            voices.CloseEditor();
         if (pageKey != "championship" && _pages["championship"] is ChampionshipView { Model.IsDetail: true } previous)
             previous.Model.BackCommand.Execute(null);
         page.IsVisible = true;
@@ -319,7 +322,9 @@ public sealed partial class MainWindow : FAAppWindow
             return;
         }
 
-        if (_viewModel.IsVoiceSettingsOpen)
+        if (_viewModel.EditingVoiceProject && _pages["codriver"] is CoDriverView voices)
+            voices.CloseEditor();
+        else if (_viewModel.IsVoiceSettingsOpen)
             _viewModel.CloseVoiceSettingsCommand.Execute(null);
         else if (_viewModel.IsVoicePackageDetailsOpen)
             _viewModel.CloseVoicePackageDetailsCommand.Execute(null);

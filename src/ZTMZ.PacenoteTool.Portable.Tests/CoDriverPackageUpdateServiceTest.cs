@@ -16,6 +16,7 @@ public sealed class CoDriverPackageUpdateServiceTest
     {
         const string catalog = """
             [
+              { "id": "mine", "name": "Published", "version": "3.0", "url": "https://packages/mine" },
               { "id": "old", "name": "Old", "version": "2.0", "url": "https://packages/old" },
               { "id": "current", "name": "Current", "version": "2.0", "url": "https://packages/current" },
               { "id": "new", "name": "New", "version": "1.0", "url": "https://packages/new" }
@@ -27,6 +28,7 @@ public sealed class CoDriverPackageUpdateServiceTest
         var service = new CoDriverPackageUpdateService(client, downloads, packages);
         var installed = new List<CoDriverPackageInfo>
         {
+            new() { id = "mine", version = "1.0", Path = Path.Combine("root", VoiceProjects.Folder, "my-pack") },
             new() { id = "old", version = "1.0", Path = "old-path" },
             new() { id = "current", version = "2.0", Path = "current-path" }
         };
@@ -35,6 +37,7 @@ public sealed class CoDriverPackageUpdateServiceTest
             "https://packages/catalog",
             installed);
 
+        Assert.DoesNotContain(statuses, status => status.Definition.id == "mine");
         var oldPackage = Assert.Single(statuses, status => status.Definition.id == "old");
         Assert.True(oldPackage.NeedsUpdate);
         Assert.False(oldPackage.NeedsDownload);

@@ -3,6 +3,7 @@
 using System;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
+using ScriptResource = ZTMZ.PacenoteTool.Base.Script.ScriptResource;
 using ZTMZ.PacenoteTool.Core;
 
 namespace ZTMZ.PacenoteTool.WebDashboard;
@@ -128,7 +129,8 @@ public sealed class DashboardGameSessionContext : IDisposable
 
     private void OnPacenoteDispatched(PacenotePlaybackSnapshot snapshot)
     {
-        if (_tool.CurrentGame is { } game && _accepts(game)) Context.CurrentPacenote = snapshot;
+        if (_tool.CurrentGame is { } game && _accepts(game))
+            Context.DispatchPacenote(snapshot, Config.Instance.RemoveIntoAndOnto, ScriptResource.LoadedInstance?.FilenameToIdDict);
     }
 
     private void OnRaceBegined(IGame game)
