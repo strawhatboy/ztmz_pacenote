@@ -11,7 +11,7 @@
         "dashboards.settings.showHybrid": "dashboards.settings.tooltip.showHybrid"
     },
     "PropertyValue": [
-        true,
+        false,
         0,
         1,
         0.2,

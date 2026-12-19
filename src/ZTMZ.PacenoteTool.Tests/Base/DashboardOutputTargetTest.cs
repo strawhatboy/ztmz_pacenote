@@ -1,9 +1,36 @@
+using Newtonsoft.Json.Linq;
 using ZTMZ.PacenoteTool.Base;
 
 namespace ZTMZ.PacenoteTool.Tests.Base;
 
 public class DashboardOutputTargetTest
 {
+    [Fact]
+    public void FreshInstallEnablesOnlyTheThreeDefaultDashboards()
+    {
+        var root = Path.Combine(AppContext.BaseDirectory, "dashboards");
+        var enabled = new List<string>();
+        foreach (var folder in Directory.EnumerateDirectories(root))
+        {
+            var infoPath = Path.Combine(folder, "info.json");
+            if (!File.Exists(infoPath))
+                continue;
+
+            // Read package defaults directly so a developer's saved preferences cannot affect the test.
+            var info = JObject.Parse(File.ReadAllText(infoPath));
+            var settings = JObject.Parse(File.ReadAllText(Path.Combine(folder, "settings.json")));
+            var keys = ((JObject)settings["PropertyName"]!).Properties().Select(p => p.Name).ToList();
+            var index = keys.IndexOf("dashboards.settings.enabled");
+            Assert.True(index >= 0, $"Missing enabled setting in {folder}");
+            var isEnabled = settings["PropertyValue"]![index]!.Value<bool>();
+            Assert.True(info.Value<bool>("IsEnabled") == isEnabled, $"Inconsistent defaults in {folder}");
+            if (isEnabled)
+                enabled.Add(Path.GetFileName(folder));
+        }
+
+        Assert.Equal(new[] { "modern_fiesta2", "modern_progress", "pedals_statistics" }, enabled.Order());
+    }
+
     [Theory]
     [InlineData(true, DashboardOutputTarget.Both)]
     [InlineData(false, DashboardOutputTarget.None)]

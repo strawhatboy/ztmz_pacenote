@@ -7,5 +7,5 @@
     "PreviewImagePath": "preview.png",
     "ImageResources": {},
     "ImageResourcesInDirectory": {},
-    "IsEnabled": true,
+    "IsEnabled": false,
 }

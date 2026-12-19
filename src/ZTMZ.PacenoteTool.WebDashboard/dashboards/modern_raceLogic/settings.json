@@ -10,7 +10,7 @@
       "dashboards.settings.showDeltaTime": "dashboards.settings.tooltip.showDeltaTime"
     },
     "PropertyValue": [
-      true,
+      false,
       0,
       1,
       0.36,
