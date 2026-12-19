@@ -76,12 +76,31 @@ public sealed class CoDriverPackageUpdateService
         ArgumentNullException.ThrowIfNull(installedPackages);
         var revision = Notifications.Revision;
 
-        var definitions = await RepositoryHttpReader.GetJsonAsync<List<CoDriverPackageUpdateDefinition>>(
-            _httpClient, catalogUrl, CoDriverCatalogJsonContext.Default.ListCoDriverPackageUpdateDefinition, cancellationToken) ?? [];
+        var definitions = catalogUrl == Config.DefaultAudioPackageUrl
+            ? await CoDriverCatalogReader.FetchAsync(_httpClient, _packages.CatalogCachePath, cancellationToken)
+            : await RepositoryHttpReader.GetJsonAsync<List<CoDriverPackageUpdateDefinition>>(
+                _httpClient, catalogUrl, CoDriverCatalogJsonContext.Default.ListCoDriverPackageUpdateDefinition, cancellationToken) ?? [];
 
+        var statuses = Classify(definitions, installedPackages);
+        Notifications.Replace(statuses, revision);
+        return statuses;
+    }
+
+    // Cached listings are for browsing only. They must not announce stale updates at startup.
+    public async Task<IReadOnlyList<CoDriverPackageUpdateStatus>?> GetCachedCatalogAsync(
+        string catalogUrl, IReadOnlyCollection<CoDriverPackageInfo> installedPackages)
+    {
+        if (catalogUrl != Config.DefaultAudioPackageUrl) return null;
+        var cached = await CoDriverCatalogReader.ReadCacheAsync(_packages.CatalogCachePath);
+        return cached == null ? null : Classify(cached, installedPackages);
+    }
+
+    private static IReadOnlyList<CoDriverPackageUpdateStatus> Classify(
+        List<CoDriverPackageUpdateDefinition> definitions, IReadOnlyCollection<CoDriverPackageInfo> installedPackages)
+    {
         var protectedIds = installedPackages.Where(p => VoiceProjects.IsProject(p.Path))
             .Select(p => p.id).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var statuses = definitions.Where(d => !protectedIds.Contains(d.id)).Select(definition =>
+        return definitions.Where(d => !protectedIds.Contains(d.id)).Select(definition =>
         {
             var installed = installedPackages.FirstOrDefault(package =>
                 string.Equals(package.id, definition.id, StringComparison.Ordinal));
@@ -104,8 +123,6 @@ public sealed class CoDriverPackageUpdateService
                 installed.Path ?? string.Empty,
                 installed.version ?? string.Empty);
         }).ToList();
-        Notifications.Replace(statuses, revision);
-        return statuses;
     }
 
     public async Task<CoDriverPackage> DownloadAndInstallAsync(

@@ -1226,6 +1226,7 @@
     "waitingForRenderer": "等待游戏渲染器；图形接口自动识别。"
   },
   "voiceCatalog": {
+    "cached": "暂时无法刷新，当前显示上次加载的语音包列表。",
     "refresh": "刷新语音包",
     "loading": "正在加载在线领航员语音包...",
     "failureTitle": "无法加载在线语音包",

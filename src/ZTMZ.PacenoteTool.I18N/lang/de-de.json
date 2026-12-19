@@ -1171,6 +1171,7 @@
     "warningKeepWindow": "Separates Overlay-Fenster beibehalten"
   },
   "voiceCatalog": {
+    "cached": "Aktualisierung fehlgeschlagen. Die zuletzt gespeicherte Liste wird angezeigt.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
     "failureTitle": "Could not load online packages",

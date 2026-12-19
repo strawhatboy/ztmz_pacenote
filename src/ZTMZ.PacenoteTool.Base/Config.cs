@@ -1033,7 +1033,8 @@ namespace ZTMZ.PacenoteTool.Base
             get => this._UpdateDefinitionUrl_Beta;
         }
 
-        private string _UpdateDefinitionUrl_AudioPkg = "https://gitee.com/ztmz/ztmz_audio_pkgs/raw/master/repo.json";
+        public const string DefaultAudioPackageUrl = "https://gitee.com/ztmz/ztmz_audio_pkgs/raw/master/repo.json";
+        private string _UpdateDefinitionUrl_AudioPkg = DefaultAudioPackageUrl;
         public string UpdateDefinitionUrl_AudioPkg
         {
             set { this._UpdateDefinitionUrl_AudioPkg = value; this._userconfig["UpdateDefinitionUrl_AudioPkg"] = value; }

@@ -1171,6 +1171,7 @@
     "warningKeepWindow": "Оставить отдельное окно оверлея"
   },
   "voiceCatalog": {
+    "cached": "Не удалось обновить список голосов. Показан последний сохранённый список.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
     "failureTitle": "Could not load online packages",

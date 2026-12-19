@@ -62,6 +62,11 @@ public partial class VoicePageVM : ObservableObject {
     [ObservableProperty]
     private string _catalogError = string.Empty;
 
+    [ObservableProperty]
+    private bool _showCachedCatalogNotice;
+
+    private string _displayedCatalogUrl;
+
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
     [RelayCommand]
@@ -72,6 +77,7 @@ public partial class VoicePageVM : ObservableObject {
 
         IsCatalogLoading = true;
         HasCatalogError = false;
+        ShowCachedCatalogNotice = false;
         CatalogError = string.Empty;
         try
         {
@@ -87,49 +93,65 @@ public partial class VoicePageVM : ObservableObject {
             }
 
             CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            var installedPackagesRevision = _installedPackagesRevision;
-            var statuses = await packageUpdates.CheckForUpdatesAsync(
-                Config.Instance.UpdateDefinitionUrl_AudioPkg,
-                tool.CoDriverPackages.Select(package => package.Info).ToList(),
-                timeout.Token);
-            // The core catalog can also lag behind an installation until all queued
-            // installations finish and RefreshCodriversAsync publishes the new list.
-            if (installedPackagesRevision != _installedPackagesRevision ||
-                _updateQueue.Count > 0 || _localCatalogRefreshes > 0)
-                return;
-            var packages = statuses
-                .Where(status => status.NeedsUpdate || status.NeedsDownload)
-                .Select(CodriverPackageUpdateFile.FromStatus).ToList();
-            packages.AddRange(tool.CoDriverPackages
-                .Where(package => !VoiceProjects.IsProject(package.Info.Path) && !packages.Any(item => item.Id == package.Info.id))
-                .Select(package => new CodriverPackageUpdateFile(package.Info)
-                {
-                    NeedUpdate = false, NeedDownload = false,
-                    IsAvailable = true, Version = package.Info.version
-                }).ToList());
+            var url = Config.Instance.UpdateDefinitionUrl_AudioPkg;
+            var revision = _installedPackagesRevision;
+            var installed = tool.CoDriverPackages.Select(package => package.Info).ToList();
 
-            // Keep active installation/export models so refresh does not lose their progress.
-            var active = VoicePackages.Where(package => package.IsDownloading || package.IsInstalling || package.IsExporting).ToList();
-            VoicePackages.Clear();
-            foreach (var package in packages)
-                VoicePackages.Add(active.FirstOrDefault(item => item.Id == package.Id) ?? package);
-            foreach (var package in active.Where(item => !packages.Any(candidate => candidate.Id == item.Id)))
-                VoicePackages.Add(package);
-            CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
+            // Show the last successful list while the network request is pending.
+            if (_displayedCatalogUrl == null)
+            {
+                var cached = await packageUpdates.GetCachedCatalogAsync(url, installed);
+                if (cached != null)
+                    ApplyCatalog(cached, url, revision);
+            }
+
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            var statuses = await packageUpdates.CheckForUpdatesAsync(url, installed, timeout.Token);
+            ApplyCatalog(statuses, url, revision);
         }
         catch (Exception exception)
         {
-            Logger.Error(exception, "Failed to load the co-driver package catalog.");
-            CatalogError = string.Format(I18NLoader.Instance["voiceCatalog.failed"],
-                exception is OperationCanceledException
-                    ? I18NLoader.Instance["voiceCatalog.timeout"] : exception.Message);
-            HasCatalogError = true;
+            Logger.Warn(exception, "Failed to load the co-driver package catalog.");
+            if (_displayedCatalogUrl != null && _displayedCatalogUrl == Config.Instance.UpdateDefinitionUrl_AudioPkg)
+                ShowCachedCatalogNotice = true;
+            else
+            {
+                CatalogError = string.Format(I18NLoader.Instance["voiceCatalog.failed"], string.Empty).Trim();
+                HasCatalogError = true;
+            }
         }
         finally
         {
             IsCatalogLoading = false;
         }
+    }
+
+    private void ApplyCatalog(IReadOnlyList<CoDriverPackageUpdateStatus> statuses, string url, long revision)
+    {
+        if (revision != _installedPackagesRevision || _updateQueue.Count > 0 || _localCatalogRefreshes > 0 ||
+            url != Config.Instance.UpdateDefinitionUrl_AudioPkg)
+            return;
+
+        var packages = statuses
+            .Where(status => status.NeedsUpdate || status.NeedsDownload)
+            .Select(CodriverPackageUpdateFile.FromStatus).ToList();
+        packages.AddRange(tool.CoDriverPackages
+            .Where(package => !VoiceProjects.IsProject(package.Info.Path) && !packages.Any(item => item.Id == package.Info.id))
+            .Select(package => new CodriverPackageUpdateFile(package.Info)
+            {
+                NeedUpdate = false, NeedDownload = false,
+                IsAvailable = true, Version = package.Info.version
+            }).ToList());
+
+        // Keep active installation/export models so refresh does not lose their progress.
+        var active = VoicePackages.Where(package => package.IsDownloading || package.IsInstalling || package.IsExporting).ToList();
+        VoicePackages.Clear();
+        foreach (var package in packages)
+            VoicePackages.Add(active.FirstOrDefault(item => item.Id == package.Id) ?? package);
+        foreach (var package in active.Where(item => !packages.Any(candidate => candidate.Id == item.Id)))
+            VoicePackages.Add(package);
+        CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
+        _displayedCatalogUrl = url;
     }
 
     [RelayCommand]

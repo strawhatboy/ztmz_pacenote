@@ -1171,6 +1171,7 @@
     "warningKeepWindow": "独立したオーバーレイウィンドウを維持"
   },
   "voiceCatalog": {
+    "cached": "更新できないため、前回保存した音声リストを表示しています。",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
     "failureTitle": "Could not load online packages",

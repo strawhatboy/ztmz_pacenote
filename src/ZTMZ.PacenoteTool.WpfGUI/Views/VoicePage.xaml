@@ -93,8 +93,10 @@
             <ui:TextBlock Text="{DynamicResource voiceCatalog.loading}" Margin="0 0 0 4" />
             <ProgressBar IsIndeterminate="True" Height="3" Margin="0 0 0 8" />
         </StackPanel>
+        <ui:TextBlock Text="{DynamicResource voiceCatalog.cached}" Margin="0 0 0 8" TextWrapping="Wrap"
+                      Visibility="{Binding ViewModel.ShowCachedCatalogNotice, Converter={StaticResource BooleanToVisibilityConverter}}" />
         <ui:InfoBar IsOpen="{Binding ViewModel.HasCatalogError, Mode=OneWay}"
-                    IsClosable="False" Severity="Error"
+                    IsClosable="False" Severity="Warning"
                     Title="{DynamicResource voiceCatalog.failureTitle}"
                     Message="{Binding ViewModel.CatalogError}" Margin="0 0 0 8" />
 

@@ -110,7 +110,7 @@ public static class RepositoryHttpReader
         error is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } &&
         error.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionReset };
 
-    private static bool IsTransient(Exception error) => error switch
+    public static bool IsTransient(Exception error) => error switch
     {
         HttpRequestException { StatusCode: { } status } => status is HttpStatusCode.RequestTimeout or
             HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or

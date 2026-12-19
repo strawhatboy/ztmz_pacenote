@@ -1228,6 +1228,7 @@
     "waitingForRenderer": "Waiting for the game's renderer; graphics API selection is automatic."
   },
   "voiceCatalog": {
+    "cached": "Couldn’t refresh. Showing the last saved voice list.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
     "failureTitle": "Could not load online packages",

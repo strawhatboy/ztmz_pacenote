@@ -21,6 +21,8 @@ public sealed class CoDriverPackageCatalogService
         _paths = paths ?? throw new ArgumentNullException(nameof(paths));
     }
 
+    internal string CatalogCachePath => _paths.GetPath(Path.Combine("cache", "voice-packages.json"));
+
     public CoDriverPackageImportPlan InspectImport(string archivePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(archivePath);

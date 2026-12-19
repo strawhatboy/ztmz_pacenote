@@ -1171,6 +1171,7 @@
     "warningKeepWindow": "Manter a janela de sobreposição separada"
   },
   "voiceCatalog": {
+    "cached": "Não foi possível atualizar. Exibindo a última lista de vozes salva.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
     "failureTitle": "Could not load online packages",

@@ -1171,6 +1171,7 @@
     "warningKeepWindow": "별도 오버레이 창 유지"
   },
   "voiceCatalog": {
+    "cached": "새로 고칠 수 없어 마지막으로 저장된 음성 목록을 표시합니다.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
     "failureTitle": "Could not load online packages",

@@ -1171,6 +1171,7 @@
     "warningKeepWindow": "Mantener la ventana de superposición independiente"
   },
   "voiceCatalog": {
+    "cached": "No se pudo actualizar. Se muestra la última lista de voces guardada.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
     "failureTitle": "Could not load online packages",
