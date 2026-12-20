@@ -35,11 +35,6 @@ internal sealed class VoiceProjectList(StudioOwner owner, StackPanel panel, Acti
     public void Refresh()
     {
         panel.Children.Clear();
-        var create = ActionButton("+  " + T("new"), () => CreateAsync(null));
-        create.HorizontalAlignment = HorizontalAlignment.Stretch;
-        create.HorizontalContentAlignment = HorizontalAlignment.Left;
-        create.Padding = new Thickness(16, 10, 16, 10);
-        panel.Children.Add(create);
         try
         {
             var directories = _projects.Directories().Order().ToArray();

@@ -83,6 +83,12 @@
             </Grid>
         </ui:CardAction>
         
+        <ui:CardAction x:Name="NewVoicePackage" Margin="0 0 0 3">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <ui:SymbolIcon Symbol="Add20" FontSize="26" Margin="0 0 10 0" />
+                <ui:TextBlock Text="{DynamicResource studio.new}" VerticalAlignment="Center" />
+            </StackPanel>
+        </ui:CardAction>
         <StackPanel x:Name="VoiceProjectsPanel" />
         <DockPanel Margin="0 8 0 5">
             <Button DockPanel.Dock="Right" Command="{Binding ViewModel.RefreshCatalogCommand}"
@@ -99,10 +105,6 @@
                     IsClosable="False" Severity="Warning"
                     Title="{DynamicResource voiceCatalog.failureTitle}"
                     Message="{Binding ViewModel.CatalogError}" Margin="0 0 0 8" />
-
-        <!-- Create new -->
-
-
 
         <!-- existing -->
         <ItemsControl ItemsSource="{Binding ViewModel.VoicePackages}">

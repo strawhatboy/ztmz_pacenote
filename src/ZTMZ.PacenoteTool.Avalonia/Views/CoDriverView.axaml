@@ -29,7 +29,7 @@
             </StackPanel>
           </Grid>
         </Button>
-        <Button Margin="0,3,0,8" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+        <Button Margin="0,3,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                 Click="OnImportVoicePackageClick">
           <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
             <materialIcons:MaterialIcon Kind="Import" Width="24" Height="24" />
@@ -43,6 +43,12 @@
           </Grid>
         </Button>
 
+        <Button x:Name="NewVoicePackage" Margin="0,3,0,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+            <materialIcons:MaterialIcon Kind="Plus" Width="24" Height="24" />
+            <TextBlock Text="{DynamicResource studio.new}" VerticalAlignment="Center" />
+          </Grid>
+        </Button>
         <StackPanel x:Name="VoiceProjectsPanel" />
         <Grid Margin="0,14,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
           <TextBlock Text="{DynamicResource tabs.voices}" FontSize="{DynamicResource AppSectionFontSize}" FontWeight="SemiBold" />

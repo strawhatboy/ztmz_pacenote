@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
 #if AVALONIA_UI
 using Avalonia;
+using ActionControl = Avalonia.Controls.Button;
 using StudioOwner = Avalonia.Controls.Control;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -20,9 +21,13 @@ using static ZTMZ.PacenoteTool.Avalonia.Views.StudioUI;
 namespace ZTMZ.PacenoteTool.Avalonia.Views;
 #else
 using System.Windows;
+using ActionControl = System.Windows.Controls.Primitives.ButtonBase;
 using StudioOwner = System.Windows.FrameworkElement;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Wpf.Ui.Extensions;
+using ContentDialog = Wpf.Ui.Controls.ContentDialog;
+using ContentDialogResult = Wpf.Ui.Controls.ContentDialogResult;
 using static ZTMZ.PacenoteTool.WpfGUI.Views.StudioUI;
 namespace ZTMZ.PacenoteTool.WpfGUI.Views;
 #endif
@@ -34,6 +39,12 @@ internal static class StudioUI
     public static Button ActionButton(string label, Func<Task> action)
     {
         var button = new Button { Content = label, Margin = new Thickness(0, 0, 6, 4) };
+        BindAction(button, action);
+        return button;
+    }
+
+    public static void BindAction(ActionControl button, Func<Task> action)
+    {
         button.Click += async (_, _) =>
         {
             button.IsEnabled = false;
@@ -41,7 +52,6 @@ internal static class StudioUI
             catch (Exception error) { await Prompt(button, error.Message, false); }
             finally { button.IsEnabled = true; }
         };
-        return button;
     }
 
     public static async Task<bool> Prompt(StudioOwner owner, string message, bool confirm = true)
@@ -55,9 +65,13 @@ internal static class StudioUI
         });
         return await dialog.ShowAsync(TopLevel.GetTopLevel(owner)) == FAContentDialogResult.Primary;
 #else
-        return await Task.FromResult(MessageBox.Show(message, T("editor"), confirm ?
-            MessageBoxButton.OKCancel : MessageBoxButton.OK, confirm ? MessageBoxImage.Question :
-            MessageBoxImage.Information) == MessageBoxResult.OK);
+        return await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions
+        {
+            Title = T("editor"), Content = message,
+            PrimaryButtonText = confirm ? T("confirm") : "",
+            CloseButtonText = confirm ? T("cancel") : T("close"),
+            DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Close
+        }) == ContentDialogResult.Primary;
 #endif
     }
 
@@ -94,7 +108,7 @@ internal static class StudioUI
     }
 }
 
-public partial class VoiceForm : Window
+public partial class VoiceForm : UserControl
 {
     private CoDriverPackageInfo? _result;
 
@@ -108,7 +122,7 @@ public partial class VoiceForm : Window
     internal static async Task<CoDriverPackageInfo?> ShowForm(StudioOwner owner, CoDriverPackageInfo? original = null, bool copy = false)
     {
         bool editing = original != null && !copy;
-        var form = new VoiceForm { Title = T(editing ? "info" : "new") };
+        var form = new VoiceForm();
         form.PackName.Text = copy ? original!.name + " " + T("copyName") : original?.name ?? "";
         form.Author.Text = original?.author ?? "";
         form.Gender.SelectedIndex = original?.gender switch { "M" => 1, "F" => 2, _ => 0 };
@@ -116,20 +130,37 @@ public partial class VoiceForm : Window
         form.VersionBox.Text = editing ? original!.version : "1.0.0";
         form.Homepage.Text = original?.homepage ?? "";
         form.DescriptionBox.Text = original?.description ?? "";
-        form.Submit.Content = T(editing ? "save" : "create");
 #if AVALONIA_UI
-        await form.ShowDialog((Window)TopLevel.GetTopLevel(owner)!);
+        var dialog = FaContentDialogFactory.Create();
+        dialog.Width = 520;
+        dialog.DefaultButton = FAContentDialogButton.Primary;
+        dialog.PrimaryButtonClick += (_, args) => args.Cancel = !form.TrySubmit();
 #else
-        form.Owner = Window.GetWindow(owner) ?? Application.Current?.MainWindow;
-        form.ShowDialog();
-        await Task.CompletedTask;
+        var dialog = new ContentDialog(App.GetService<IContentDialogService>().GetDialogHostEx()!)
+        {
+            DialogMaxWidth = 600,
+            DialogMaxHeight = 700,
+            DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Primary
+        };
+        dialog.Closing += (_, args) =>
+        {
+            if (args.Result == ContentDialogResult.Primary)
+                args.Cancel = !form.TrySubmit();
+        };
 #endif
-        return form._result;
+        dialog.Title = T(editing ? "info" : "new");
+        dialog.Content = form;
+        dialog.PrimaryButtonText = T(editing ? "save" : "create");
+        dialog.CloseButtonText = T("cancel");
+#if AVALONIA_UI
+        var accepted = await dialog.ShowAsync(TopLevel.GetTopLevel(owner)) == FAContentDialogResult.Primary;
+#else
+        var accepted = await dialog.ShowAsync() == ContentDialogResult.Primary;
+#endif
+        return accepted ? form._result : null;
     }
 
-    private void OnCancel(object? sender, RoutedEventArgs e) => Close();
-
-    private void OnSave(object? sender, RoutedEventArgs e)
+    private bool TrySubmit()
     {
         var info = new CoDriverPackageInfo
         {
@@ -142,8 +173,13 @@ public partial class VoiceForm : Window
         {
             VoiceProjects.Validate(info);
             _result = info;
-            Close();
+            return true;
         }
-        catch (Exception ex) { Validation.Text = ex.Message; }
+        catch (InvalidDataException ex)
+        {
+            Validation.Text = ex.Message;
+            Validation.BringIntoView();
+            return false;
+        }
     }
 }

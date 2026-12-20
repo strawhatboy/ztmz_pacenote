@@ -5,6 +5,7 @@ using System.Windows.Data;
 using System.Threading.Tasks;
 using System.Threading;
 using Wpf.Ui.Controls;
+using Wpf.Ui.Extensions;
 using System.Linq;
 using Microsoft.Win32;
 using ZTMZ.PacenoteTool.WpfGUI.Services;
@@ -292,14 +293,15 @@ public partial class VoicePageVM : ObservableObject {
             var importPlan = packageCatalog.InspectImport(path);
             if (importPlan.DestinationExists) {
                 // already exists, try asking if overwrite or cancel
-                var result = await new Wpf.Ui.Controls.MessageBox {
+                var result = await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions {
                     Title = I18NLoader.Instance["dialog.voicePkgExist.title"],
                     Content = string.Format(I18NLoader.Instance["dialog.voicePkgExist.content"], importPlan.DestinationPath),
                     PrimaryButtonText = I18NLoader.Instance["dialog.voicePkgExist.ok"],
-                    CloseButtonText = I18NLoader.Instance["dialog.voicePkgExist.cancel"]
-                }.ShowDialogAsync();
+                    CloseButtonText = I18NLoader.Instance["dialog.voicePkgExist.cancel"],
+                    DefaultButton = ContentDialogButton.Close
+                });
 
-                if (result != Wpf.Ui.Controls.MessageBoxResult.Primary) {
+                if (result != ContentDialogResult.Primary) {
                     return;
                 }
             }
