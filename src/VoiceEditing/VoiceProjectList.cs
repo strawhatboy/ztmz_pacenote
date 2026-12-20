@@ -40,21 +40,16 @@ internal sealed class VoiceProjectList(StudioOwner owner, StackPanel panel, Acti
             var directories = _projects.Directories().Order().ToArray();
             if (directories.Length == 0) return;
             panel.Children.Add(new TextBlock { Text = T("mine"), FontWeight = FontWeights.SemiBold,
-                FontSize = 18, Margin = new Thickness(0, 12, 0, 8) });
+                FontSize = 20, Margin = new Thickness(0, 16, 0, 10) });
             foreach (var dir in directories)
             {
                 try
                 {
                     var info = VoiceProjects.Read(dir);
-                    var row = new DockPanel { Margin = new Thickness(0, 4, 0, 4) };
-                    var export = ActionButton(I18NLoader.Instance["misc.export"], () => ExportProject(owner, _projects.Open(dir)));
-                    var edit = ActionButton(T("edit"), () => { open(_projects.Open(dir)); return Task.CompletedTask; });
-                    DockPanel.SetDock(export, Dock.Right);
-                    DockPanel.SetDock(edit, Dock.Right);
-                    row.Children.Add(export);
-                    row.Children.Add(edit);
-                    row.Children.Add(new TextBlock { Text = $"{info.name}    {info.language}    {info.version}    {info.author}",
-                        TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+                    var row = new VoiceProjectCard();
+                    row.ShowProject(info);
+                    BindAction(row.EditProject, () => { open(_projects.Open(dir)); return Task.CompletedTask; });
+                    BindAction(row.ExportPackage, () => ExportProject(owner, _projects.Open(dir)));
                     panel.Children.Add(row);
                 }
                 catch (Exception ex) { panel.Children.Add(new TextBlock { Text = ex.Message }); }
@@ -78,5 +73,33 @@ internal sealed class VoiceProjectList(StudioOwner owner, StackPanel panel, Acti
         var project = _projects.ConvertInstalled(source);
         Refresh();
         open(project);
+    }
+}
+
+public partial class VoiceProjectCard : UserControl
+{
+    public VoiceProjectCard() => InitializeComponent();
+
+    internal void ShowProject(CoDriverPackageInfo info)
+    {
+        ProjectTitle.Text = info.name;
+        Details.Text = string.Join("  ·  ", new[] { info.language, "v" + info.version, info.author }
+            .Where(value => !string.IsNullOrWhiteSpace(value)));
+        SetCoverage(SimpleBar, SimplePercent, info.integrity_simple);
+        SetCoverage(NormalBar, NormalPercent, info.integrity_normal);
+        SetCoverage(ComplexBar, ComplexPercent, info.integrity_complex);
+#if AVALONIA_UI
+        ToolTip.SetTip(ProjectTitle, info.name);
+        ToolTip.SetTip(Details, Details.Text);
+#else
+        ProjectTitle.ToolTip = info.name;
+        Details.ToolTip = Details.Text;
+#endif
+    }
+
+    private static void SetCoverage(ProgressBar bar, TextBlock percent, float value)
+    {
+        bar.Value = Math.Clamp(value, 0, 1);
+        percent.Text = bar.Value.ToString("P0");
     }
 }

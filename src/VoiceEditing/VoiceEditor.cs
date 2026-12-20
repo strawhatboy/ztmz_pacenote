@@ -10,6 +10,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -46,13 +47,23 @@ public partial class VoiceEditor : UserControl
 #if AVALONIA_UI
         Query.PlaceholderText = T("search");
         DragDrop.SetAllowDrop(CueList, true);
-        CueList.AddHandler(DragDrop.DragOverEvent, OnDrag);
-        CueList.AddHandler(DragDrop.DropEvent, OnDrop);
+        DragDrop.SetAllowDrop(AudioPanel, true);
+        foreach (var target in new Control[] { CueList, AudioPanel })
+        {
+            target.AddHandler(DragDrop.DragOverEvent, OnDrag, RoutingStrategies.Bubble, handledEventsToo: true);
+            target.AddHandler(DragDrop.DragLeaveEvent, OnLeave, RoutingStrategies.Bubble, handledEventsToo: true);
+            target.AddHandler(DragDrop.DropEvent, OnDrop, RoutingStrategies.Bubble, handledEventsToo: true);
+        }
 #else
         Query.ToolTip = T("search");
         CueList.AllowDrop = true;
-        CueList.PreviewDragOver += OnDrag;
-        CueList.PreviewDrop += OnDrop;
+        AudioPanel.AllowDrop = true;
+        foreach (var target in new UIElement[] { CueList, AudioPanel })
+        {
+            target.PreviewDragOver += OnDrag;
+            target.PreviewDragLeave += OnLeave;
+            target.PreviewDrop += OnDrop;
+        }
 #endif
     }
 
@@ -93,6 +104,11 @@ public partial class VoiceEditor : UserControl
         Token.Text = cue?.Token ?? "";
         AddFiles.IsEnabled = cue != null;
         Takes.Children.Clear();
+#if AVALONIA_UI
+        EmptyHint.IsVisible = cue?.Takes.Count == 0;
+#else
+        EmptyHint.Visibility = cue?.Takes.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+#endif
         if (cue == null) return;
         foreach (var take in cue.Takes)
         {
@@ -177,29 +193,73 @@ public partial class VoiceEditor : UserControl
     });
 
 #if AVALONIA_UI
-    private static VoiceCue? Target(DragEventArgs e) => (e.Source as Control)?.DataContext as VoiceCue;
+    private static VoiceCue? Row(DragEventArgs e) => (e.Source as Control)?.DataContext as VoiceCue;
+    private static bool HasFiles(DragEventArgs e) => e.DataTransfer.Contains(DataFormat.File);
     private static string[] Files(DragEventArgs e) => e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath()).OfType<string>().ToArray() ?? [];
 #else
-    private static VoiceCue? Target(DragEventArgs e) => (e.OriginalSource as FrameworkElement)?.DataContext as VoiceCue;
+    private static VoiceCue? Row(DragEventArgs e) => (e.OriginalSource as FrameworkElement)?.DataContext as VoiceCue;
+    private static bool HasFiles(DragEventArgs e) => e.Data.GetDataPresent(DataFormats.FileDrop);
     private static string[] Files(DragEventArgs e) => e.Data.GetData(DataFormats.FileDrop) as string[] ?? [];
 #endif
 
+    // Moving across the list on the way to the details pane must not retarget the drop.
+    private VoiceCue? DropTarget(object? sender, DragEventArgs e) => sender == AudioPanel ? Selected : Row(e);
+
+    private Border? _highlightedRow;
+    private static readonly SolidColorBrush DropBrush = new(Color.FromArgb(255, 54, 136, 207));
+
+    private void HighlightRow(Border? row)
+    {
+        if (_highlightedRow == row) return;
+        if (_highlightedRow != null) _highlightedRow.BorderBrush = Brushes.Transparent;
+        _highlightedRow = row;
+        if (row != null) row.BorderBrush = DropBrush;
+    }
+
+    private static Border? RowSurface(DragEventArgs e)
+    {
+#if AVALONIA_UI
+        for (var node = e.Source as Visual; node != null; node = node.GetVisualParent())
+#else
+        for (var node = e.OriginalSource as Visual; node != null; node = VisualTreeHelper.GetParent(node) as Visual)
+#endif
+        {
+            if (node is Border { Name: "CueSurface" } surface) return surface;
+            if (node is ListBoxItem) break;
+        }
+        return null;
+    }
+
     private void OnDrag(object? sender, DragEventArgs e)
     {
-        var cue = Target(e);
-        if (!_busy && cue != null) CueList.SelectedItem = cue;
+        var accept = !_busy && HasFiles(e) && (sender != AudioPanel || Selected != null);
+        HighlightRow(accept && sender == CueList ? RowSurface(e) : null);
+        DropHighlight.Opacity = accept && sender == AudioPanel ? 1 : 0;
 #if AVALONIA_UI
-        e.DragEffects = _busy ? DragDropEffects.None : DragDropEffects.Copy;
+        e.DragEffects = accept ? DragDropEffects.Copy : DragDropEffects.None;
 #else
-        e.Effects = _busy ? DragDropEffects.None : DragDropEffects.Copy;
+        e.Effects = accept ? DragDropEffects.Copy : DragDropEffects.None;
 #endif
         e.Handled = true;
+    }
+
+    private void OnLeave(object? sender, DragEventArgs e)
+    {
+        HighlightRow(null);
+        DropHighlight.Opacity = 0;
     }
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
-        var cue = Target(e);
+        OnLeave(sender, e);
+        var cue = DropTarget(sender, e);
+        if (_busy || !HasFiles(e) || (sender == AudioPanel && cue == null)) return;
+#if AVALONIA_UI
+        e.DragEffects = DragDropEffects.Copy;
+#else
+        e.Effects = DragDropEffects.Copy;
+#endif
         await Run(async () =>
         {
             var files = Files(e);
@@ -208,7 +268,11 @@ public partial class VoiceEditor : UserControl
             {
                 await Batch(files.SelectMany(path => Directory.Exists(path) ? Directory.GetFiles(path) : new[] { path }).ToArray());
             }
-            else if (cue != null) await Add(cue, files);
+            else if (cue != null)
+            {
+                CueList.SelectedItem = cue;
+                await Add(cue, files);
+            }
             else await Batch(files);
         });
     }

@@ -20,7 +20,7 @@ public sealed record VoiceCue(int Id, string Token, string Label, int Level, str
     public List<VoiceTake> Takes { get; } = [];
     public string Complexity => Level is >= 0 and <= 2
         ? I18NLoader.Instance["integrityLevel." + new[] { "simple", "normal", "complex" }[Level]] : "—";
-    public string Count => Takes.Count == 0 ? I18NLoader.Instance["studio.drop"] : Takes.Count.ToString();
+    public string Count => Takes.Count == 0 ? "—" : Takes.Count.ToString();
     public bool Matches(string query, int filter, bool missing) =>
         (filter <= 0 || Level == filter - 1) && (!missing || Takes.Count == 0) &&
         (Label.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||

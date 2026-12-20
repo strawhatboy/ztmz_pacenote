@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
@@ -53,6 +54,72 @@ public sealed class VoiceStudioTest
             owner.Close();
             app.Styles.Remove(theme);
         }
+    }
+
+    [AvaloniaFact]
+    public async Task DragAcrossRowsKeepsTheSelectedCallAndAcceptsFilesAcrossTheDetailsPanel()
+    {
+        var app = global::Avalonia.Application.Current!;
+        var theme = new FluentAvaloniaTheme();
+        app.Styles.Add(theme);
+        var editor = new VoiceEditor();
+        var window = new Window { Width = 920, Height = 550, Content = editor };
+        try
+        {
+            window.Show();
+            var list = editor.FindControl<ListBox>("CueList")!;
+            var first = new VoiceCue(1, "1_left", "Left", 0, ["1_left"]);
+            var second = new VoiceCue(2, "1_right", "Right", 0, ["1_right"]);
+            Assert.Equal("—", first.Count);
+            second.Takes.Add(new VoiceTake("right.ogg"));
+            Assert.Equal("1", second.Count);
+            list.ItemsSource = new[] { first, second };
+            list.SelectedIndex = 0;
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            window.UpdateLayout();
+            var halo = editor.FindControl<Border>("DropHighlight")!;
+            var add = editor.FindControl<Button>("AddFiles")!;
+            var panel = editor.FindControl<Border>("AudioPanel")!;
+            Assert.True(DragDrop.GetAllowDrop(panel));
+            Assert.True(editor.FindControl<StackPanel>("EmptyHint")!.IsVisible);
+            using var files = new DataTransfer();
+            files.Add(DataTransferItem.Create(DataFormat.File, () => throw new InvalidOperationException("Hover must not read files.")));
+            DragDropEffects Hover(Control target)
+            {
+                var args = new DragEventArgs(DragDrop.DragOverEvent, files, target, default, KeyModifiers.None);
+                target.RaiseEvent(args);
+                return args.DragEffects;
+            }
+
+            Assert.Equal(DragDropEffects.Copy, Hover((Control)list.ContainerFromIndex(1)!));
+            Assert.Same(first, list.SelectedItem);
+            Assert.Equal(DragDropEffects.Copy, Hover(add));
+            Assert.Equal(1d, halo.Opacity);
+            Assert.Equal(DragDropEffects.Copy, Hover(panel));
+            Assert.Same(first, list.SelectedItem);
+            list.SelectedIndex = 1;
+            Assert.False(editor.FindControl<StackPanel>("EmptyHint")!.IsVisible);
+            Assert.Equal(DragDropEffects.Copy, Hover(editor.FindControl<StackPanel>("Takes")!));
+            list.SelectedIndex = -1;
+            Assert.Equal(DragDropEffects.None, Hover(panel));
+            Assert.Equal(0d, halo.Opacity);
+        }
+        finally
+        {
+            window.Close();
+            app.Styles.Remove(theme);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ProjectCardShowsIdentityAndCoverageWithOptionalAuthor()
+    {
+        var card = new VoiceProjectCard();
+        card.ShowProject(new CoDriverPackageInfo { name = "Sample", language = "English", version = "1.0", integrity_simple = .75f });
+        Assert.Equal("Sample", card.FindControl<TextBlock>("ProjectTitle")!.Text);
+        Assert.Equal("English  ·  v1.0", card.FindControl<TextBlock>("Details")!.Text);
+        Assert.Equal(.75, card.FindControl<ProgressBar>("SimpleBar")!.Value);
+        Assert.Equal(0d, card.FindControl<ProgressBar>("ComplexBar")!.Value);
     }
 
     [AvaloniaFact]

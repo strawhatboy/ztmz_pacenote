@@ -25,7 +25,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
       <DockPanel Margin="0,0,12,0">
         <Grid DockPanel.Dock="Top" Margin="12,0,22,6">
-          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="90"/><ColumnDefinition Width="124"/></Grid.ColumnDefinitions>
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="90"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
           <TextBlock Text="{DynamicResource studio.cue}" FontWeight="SemiBold"/>
           <TextBlock Grid.Column="1" Text="{DynamicResource studio.complexity}" FontWeight="SemiBold"/>
           <TextBlock Grid.Column="2" Text="{DynamicResource studio.audio}" FontWeight="SemiBold"/>
@@ -33,30 +33,43 @@
         <ListBox ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="CueList" HorizontalContentAlignment="Stretch">
           <ListBox.ItemTemplate>
             <DataTemplate >
-              <Border Background="Transparent" Padding="4,6" AllowDrop="True">
+              <Border x:Name="CueSurface" Background="Transparent" BorderBrush="Transparent" BorderThickness="2" CornerRadius="4" Padding="2,3" AllowDrop="True">
                 <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="90"/><ColumnDefinition Width="124"/></Grid.ColumnDefinitions>
+                  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="90"/><ColumnDefinition Width="90"/></Grid.ColumnDefinitions>
                   <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"/>
                   <TextBlock Grid.Column="1" Text="{Binding Complexity}" Opacity="0.8"/>
-                  <TextBlock Grid.Column="2" Text="{Binding Count}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="2" Text="{Binding Count}" TextTrimming="CharacterEllipsis" Opacity="0.8"/>
                 </Grid>
               </Border>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
       </DockPanel>
-      <Border Grid.Column="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="14">
+      <Border x:Name="AudioPanel" Grid.Column="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="14">
         <DockPanel>
-          <StackPanel DockPanel.Dock="Top">
-            <TextBlock x:Name="CueTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock x:Name="Token" Opacity="0.75" TextWrapping="Wrap" Margin="0,3,0,10"/>
-            <Button x:Name="AddFiles" Content="{DynamicResource studio.add}" Click="OnAdd" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,0,0,10"/>
-          </StackPanel>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel x:Name="Takes"/>
-          </ScrollViewer>
+          <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button DockPanel.Dock="Right" x:Name="AddFiles" Content="{DynamicResource studio.add}" Click="OnAdd"
+                    VerticalAlignment="Center" Margin="10,0,0,0"/>
+            <StackPanel VerticalAlignment="Center">
+              <TextBlock x:Name="CueTitle" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+              <TextBlock x:Name="Token" FontSize="12" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+            </StackPanel>
+          </DockPanel>
+          <Grid>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+              <StackPanel x:Name="Takes"/>
+            </ScrollViewer>
+            <StackPanel x:Name="EmptyHint" IsHitTestVisible="False" VerticalAlignment="Center" Margin="0,0,0,24">
+              <Path Data="M12,1 V16 M5,9 L12,16 L19,9 M2,15 V21 H22 V15" Width="28" Height="28"
+                    HorizontalAlignment="Center" Stretch="Uniform" StrokeThickness="1.5" Stroke="{DynamicResource TextFillColorSecondaryBrush}"/>
+              <TextBlock Text="{DynamicResource studio.drop}" TextWrapping="Wrap" TextAlignment="Center"
+                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,10,0,0"/>
+            </StackPanel>
+          </Grid>
         </DockPanel>
       </Border>
+      <Border Grid.Column="1" x:Name="DropHighlight" Opacity="0" IsHitTestVisible="False"
+              CornerRadius="6" BorderThickness="2" BorderBrush="#3688CF" Background="#153688CF"/>
     </Grid>
   </DockPanel>
 </UserControl>
