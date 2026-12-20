@@ -30,7 +30,37 @@ public static class RepositoryHttpReader
 
     public static Task<T> GetAsync<T>(HttpClient client, string url,
         Func<HttpContent, CancellationToken, Task<T>> read, CancellationToken token) =>
-        GetAsync(client, url, read, token, Tls12Client);
+        GetDocumentAsync(client, url, read, 1024 * 1024, token);
+
+    public static bool IsOfficialRawFile(Uri uri) => GiteeRepositoryFile.FromRawUri(uri) != null;
+
+    // Keep streaming downloads on their original transport. For repository documents, feed
+    // the decoded contents to the same parser, with one timeout covering both routes.
+    private static async Task<T> GetDocumentAsync<T>(HttpClient client, string url,
+        Func<HttpContent, CancellationToken, Task<T>> read, int maximum, CancellationToken token)
+    {
+        var uri = client.BaseAddress == null ? new Uri(url, UriKind.Absolute) : new Uri(client.BaseAddress, url);
+        var file = GiteeRepositoryFile.FromRawUri(uri);
+        if (file == null)
+            return await GetAsync(client, url, read, token, Tls12Client).ConfigureAwait(false);
+
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(client.Timeout);
+        try
+        {
+            return await GetAsync(client, url, read, deadline.Token, Tls12Client).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!deadline.IsCancellationRequested && IsTransient(ex))
+        {
+            Logger.Info(ex, "Raw repository file unavailable. Trying the Gitee contents API for {Path}.", file.Path);
+            // Allow for base64 expansion and JSON metadata. The decoded file retains its original limit.
+            int envelopeLimit = (int)Math.Min(int.MaxValue, 2L * maximum + 8192);
+            var response = await GetAsync(client, file.ContentsUri.AbsoluteUri,
+                (content, ct) => ReadLimitedAsync(content, envelopeLimit, ct), deadline.Token, Tls12Client).ConfigureAwait(false);
+            using var content = new ByteArrayContent(file.Decode(response, maximum));
+            return await read(content, deadline.Token).ConfigureAwait(false);
+        }
+    }
 
     internal static Task<T> GetAsync<T>(HttpClient client, string url,
         Func<HttpContent, CancellationToken, Task<T>> read, CancellationToken token, HttpClient tls12Client) =>
@@ -89,7 +119,7 @@ public static class RepositoryHttpReader
     }
 
     public static Task<byte[]> GetBytesAsync(HttpClient client, Uri uri, int maximum, CancellationToken token) =>
-        GetAsync(client, uri.AbsoluteUri, (content, ct) => ReadLimitedAsync(content, maximum, ct), token);
+        GetDocumentAsync(client, uri.AbsoluteUri, (content, ct) => ReadLimitedAsync(content, maximum, ct), maximum, token);
 
     private static async Task<byte[]> ReadLimitedAsync(HttpContent content, int maximum, CancellationToken token)
     {
@@ -110,7 +140,7 @@ public static class RepositoryHttpReader
         error is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } &&
         error.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionReset };
 
-    public static bool IsTransient(Exception error) => error switch
+    private static bool IsTransient(Exception error) => error switch
     {
         HttpRequestException { StatusCode: { } status } => status is HttpStatusCode.RequestTimeout or
             HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or
@@ -125,13 +155,9 @@ public static class RepositoryHttpReader
 
     private static bool IsOfficialGiteeRequest(Uri uri) =>
         uri.Scheme == Uri.UriSchemeHttps && uri.IsDefaultPort && uri.Host == "gitee.com" &&
-        (uri.AbsolutePath is "/ztmz/ztmz_audio_pkgs/raw/master/repo.json" or
-            "/ztmz/game-mods/raw/master/repo.json" or "/ztmz/fonts/raw/master/repo.json" or
-            "/ztmz/ztmz_pacenote/raw/master/autoupdate.json" or "/ztmz/ztmz_pacenote/raw/master/autoupdate_beta.json" ||
+        (IsOfficialRawFile(uri) ||
          uri.AbsolutePath.StartsWith("/ztmz/eawrc-cn-pak/releases/download/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/ztmz/ea_wrc_chinese_codrivers/releases/download/", StringComparison.Ordinal) ||
-         uri.AbsolutePath.StartsWith("/ztmz/avalonia_release/raw/master/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/ztmz/avalonia_release/releases/download/", StringComparison.Ordinal) ||
-         uri.AbsolutePath.StartsWith("/ztmz/ztmz_championship/raw/", StringComparison.Ordinal) ||
          uri.AbsolutePath.StartsWith("/api/v5/repos/ztmz/ztmz_championship/", StringComparison.Ordinal));
 }

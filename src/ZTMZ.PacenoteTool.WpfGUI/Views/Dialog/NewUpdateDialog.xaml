@@ -39,6 +39,8 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock x:Name="tb_content" TextWrapping="Wrap" />
+        <TextBox x:Name="ReleaseNotes" Grid.Row="1" Margin="0,12" IsReadOnly="True"
+                 Visibility="Collapsed" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="…" />
         <WebBrowser x:Name="wb_Changelog" Grid.Row="1" Margin="0,12,0,12" />
         <CheckBox x:Name="chkbox_skip" Grid.Row="2" HorizontalAlignment="Right"
                   Content="{DynamicResource ResourceKey=dialog.newUpdate.chkbox_skip}" Click="chkbox_skip_Click" />
