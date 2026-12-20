@@ -12,94 +12,254 @@
     FontFamily="{DynamicResource AppFontFamily}"
       xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-      mc:Ignorable="d"    
+      mc:Ignorable="d"
       ui:NavigationView.HeaderContent="{DynamicResource ResourceKey=settings.subsection.replay}">
     <Page.Resources>
-        <!-- <Style TargetType="ui:Card">
-            <Setter Property="Padding" Value="16"></Setter>
-            <Setter Property="Margin" Value="0 0 0 5"></Setter>
-        </Style> -->
         <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+        <Style x:Key="SectionHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="{DynamicResource AppSubtitleFontSize}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,18,0,10"/>
+        </Style>
+        <Style x:Key="SetupBadge" TargetType="Border">
+            <Setter Property="Background" Value="#30CA9137"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="7,2"/>
+            <Setter Property="Margin" Value="10,0,0,0"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+                    <Setter Property="Background" Value="#2C319573"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="SetupHint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="Margin" Value="0,4,10,0"/>
+            <Setter Property="FontSize" Value="{DynamicResource AppFontSize}"/>
+        </Style>
     </Page.Resources>
-    <StackPanel Orientation="Vertical">
-              
-        <!-- _replayFFmpegPath -->
-        <ui:Card search:SettingsSearch.Anchor="settings.replayFFmpegPath" Margin="0 0 0 3"
-            Padding="16">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition />
-                    <ColumnDefinition Width="300" />
-                    <ColumnDefinition Width="40" />
-                    <ColumnDefinition Width="40" />
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal"
-                    VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="GlobeVideo20"
-                        FontSize="26"
-                        Margin="0 0 10 0" />
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition />
-                            <RowDefinition />
-                        </Grid.RowDefinitions>
-                        <ui:TextBlock
-                            Text="{DynamicResource ResourceKey=settings.replayFFmpegPath}" />
-                        <ui:TextBlock Grid.Row="1"
-                            Text="{DynamicResource ResourceKey=settings.tooltip.replayFFmpegPath}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                            FontTypography="Caption" />
-                    </Grid>
+    <StackPanel>
+        <TextBlock Text="{DynamicResource replaySetup.playback}" Style="{StaticResource SectionHeading}" Margin="0,0,0,10"/>
+        <ui:Card search:SettingsSearch.Anchor="settings.replaySave" Margin="0,0,0,3" Padding="16">
+            <DockPanel>
+                <ui:ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Center" IsChecked="{Binding ViewModel.ReplaySave, Mode=TwoWay}"/>
+                <ui:SymbolIcon Symbol="Replay20" FontSize="26" Margin="0,0,10,0"/>
+                <StackPanel VerticalAlignment="Center">
+                    <WrapPanel>
+                        <TextBlock Text="{DynamicResource settings.replaySave}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource SetupBadge}" Tag="{Binding ViewModel.ReplaySave}">
+                            <TextBlock FontSize="{DynamicResource AppFontSize}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{DynamicResource replaySetup.enable}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ViewModel.ReplaySave}" Value="True">
+                                                <Setter Property="Text" Value="{DynamicResource replaySetup.enabled}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock>
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SetupHint}">
+                                <Setter Property="Text" Value="{DynamicResource replaySetup.saveHint}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ViewModel.ReplaySave}" Value="True">
+                                        <Setter Property="Text" Value="{DynamicResource replaySetup.saving}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
-                <ui:TextBox Grid.Column="1" VerticalAlignment="Center"
-                    Text="{Binding Path=ViewModel.ReplayFFmpegPath, Mode=TwoWay}" />
-                <ui:Button
-                    HorizontalAlignment="Right"
-                    Grid.Column="2"
-                    Icon="{ui:SymbolIcon Folder20}"
-                    Command="{Binding ViewModel.LocateFFmpegCommand}"
-                />
-                <ui:Button
-                    HorizontalAlignment="Right"
-                    Grid.Column="3"
-                    Foreground="Green"
-                    Icon="{ui:SymbolIcon ArrowDownload20}"
-                    Command="{Binding ViewModel.DownloadFFmpegCommand}"
-                    ToolTip="{DynamicResource settings.tooltip.replayDownloadFFmpeg}"
-                    ToolTipService.InitialShowDelay="100"
-                />
-            </Grid>
+            </DockPanel>
         </ui:Card>
 
-        <!-- _replaySave -->
-        <ui:Card search:SettingsSearch.Anchor="settings.replaySave" Margin="0 0 0 3"
-                 Padding="16">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="160"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="Replay20"
-                                   FontSize="26"
-                                   Margin="0 0 10 0"/>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/>
-                            <RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replaySave}"/>
-                        <ui:TextBlock Grid.Row="1"
-                                      Text="{DynamicResource ResourceKey=settings.tooltip.replaySave}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                      FontTypography="Caption"/>
-                    </Grid>
+        <ui:Card search:SettingsSearch.Anchor="settings.replayFFmpegPath" Margin="0,0,0,3" Padding="16">
+            <DockPanel>
+                <ui:SymbolIcon Symbol="GlobeVideo20" FontSize="26" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                <StackPanel>
+                    <WrapPanel>
+                        <TextBlock Text="{DynamicResource settings.replayFFmpegPath}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <Border Style="{StaticResource SetupBadge}" Tag="{Binding ViewModel.IsFFmpegConfigured}">
+                            <TextBlock FontSize="{DynamicResource AppFontSize}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="{DynamicResource replaySetup.missing}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ViewModel.IsFFmpegConfigured}" Value="True">
+                                                <Setter Property="Text" Value="{DynamicResource replaySetup.configured}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock Text="{DynamicResource replaySetup.ffmpegHint}" Style="{StaticResource SetupHint}"/>
+                    <DockPanel Margin="0,10,0,0">
+                        <ui:Button DockPanel.Dock="Right" VerticalAlignment="Center" Icon="{ui:SymbolIcon ArrowDownload20}"
+                                   Content="{DynamicResource replaySetup.download}" Command="{Binding ViewModel.DownloadFFmpegCommand}"
+                                   ToolTip="{DynamicResource settings.tooltip.replayDownloadFFmpeg}">
+                            <ui:Button.Style>
+                                <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                    <Setter Property="Appearance" Value="Primary"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ViewModel.IsFFmpegConfigured}" Value="True">
+                                            <Setter Property="Appearance" Value="Secondary"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ui:Button.Style>
+                        </ui:Button>
+                        <ui:Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0" Icon="{ui:SymbolIcon Folder20}"
+                                   Command="{Binding ViewModel.LocateFFmpegCommand}" ToolTip="{DynamicResource settings.tooltip.replayFFmpegPath}"/>
+                        <ui:TextBox Text="{Binding ViewModel.ReplayFFmpegPath, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                                    PlaceholderText="{DynamicResource settings.tooltip.replayFFmpegPath}" VerticalAlignment="Center"/>
+                    </DockPanel>
                 </StackPanel>
-                <ui:ToggleSwitch Grid.Column="1"
-                                 HorizontalAlignment="Right"
-                                 IsChecked="{Binding Path=ViewModel.ReplaySave, Mode=TwoWay}"/>
-            </Grid>
+            </DockPanel>
         </ui:Card>
 
+        <TextBlock Text="{DynamicResource replaySetup.video}" Style="{StaticResource SectionHeading}"/>
+        <ui:Card search:SettingsSearch.Anchor="settings.replayOBSSave" Margin="0,0,0,3" Padding="16">
+            <DockPanel>
+                <ui:SymbolIcon Symbol="VideoRecording20" FontSize="26" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                <StackPanel>
+                    <DockPanel>
+                        <ui:ToggleSwitch DockPanel.Dock="Right" VerticalAlignment="Center"
+                                         IsChecked="{Binding ViewModel.ReplayOBSSave, Mode=TwoWay}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource settings.replayOBSSave}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                            <TextBlock Text="{DynamicResource replaySetup.videoHint}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SetupHint}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ViewModel.ReplayOBSSave}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </DockPanel>
+                    <StackPanel Visibility="{Binding ViewModel.ReplayOBSSave, Converter={StaticResource BooleanToVisibilityConverter}}">
+                        <DockPanel Margin="0,10,0,0">
+                            <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon ArrowClockwise20}"
+                                       Content="{DynamicResource replaySetup.test}" ToolTip="{DynamicResource settings.obsConnectionRetry}"
+                                       Command="{Binding ViewModel.RefreshObsConnectionCommand}"
+                                       IsEnabled="{Binding ViewModel.CanRefreshObsConnection}" Margin="12,0,0,0"/>
+                            <TextBlock Text="{DynamicResource settings.obsConnectionStatus}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding ViewModel.ObsConnectionStatus}" Foreground="{Binding ViewModel.ObsConnectionStatusBrush}"
+                                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <TextBlock Text="{DynamicResource replaySetup.obsHelp}" Style="{StaticResource SetupHint}"
+                                   Visibility="{Binding ViewModel.ShowObsHelp, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                    </StackPanel>
+                </StackPanel>
+            </DockPanel>
+        </ui:Card>
+        <Expander Header="{DynamicResource settings.obsConnectionStatus}" Margin="0,4,0,0"
+                  IsExpanded="{Binding ViewModel.ReplayOBSSave, Mode=OneWay}">
+            <StackPanel Margin="0,4,0,0">
+                <ui:Card search:SettingsSearch.Anchor="settings.replayOBSWebsocketUrl" Margin="0 0 0 3"
+                         Padding="16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="320"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Link20"
+                                           FontSize="26"
+                                           Margin="0 0 10 0"/>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replayOBSWebsocketUrl}"/>
+                                <ui:TextBlock Grid.Row="1"
+                                              Text="{DynamicResource ResourceKey=settings.tooltip.replayOBSWebsocketUrl}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              FontTypography="Caption"/>
+                            </Grid>
+                        </StackPanel>
+                        <ui:TextBox Grid.Column="1"
+                                         HorizontalAlignment="Stretch"
+                                         Text="{Binding Path=ViewModel.ReplayOBSWebsocketUrl, Mode=TwoWay}"/>
+                    </Grid>
+                </ui:Card>
+
+                <!-- ReplayOBSWebsocketPassword -->
+                <ui:Card search:SettingsSearch.Anchor="settings.replayOBSWebsocketPassword" Margin="0 0 0 3"
+                         Padding="16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="320"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Password20"
+                                           FontSize="26"
+                                           Margin="0 0 10 0"/>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replayOBSWebsocketPassword}"/>
+                                <ui:TextBlock Grid.Row="1"
+                                              Text="{DynamicResource ResourceKey=settings.tooltip.replayOBSWebsocketPassword}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              FontTypography="Caption"/>
+                            </Grid>
+                        </StackPanel>
+                        <ui:PasswordBox Grid.Column="1"
+                                         HorizontalAlignment="Stretch"
+                                         Password="{Binding Path=ViewModel.ReplayOBSWebsocketPassword, Mode=TwoWay}"/>
+                    </Grid>
+                </ui:Card>
+
+                <!-- ReplayOBSWebsocketTimeout -->
+                <ui:Card search:SettingsSearch.Anchor="settings.replayOBSWebsocketTimeout" Margin="0 0 0 3"
+                         Padding="16">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="160"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Timeroff20"
+                                           FontSize="26"
+                                           Margin="0 0 10 0"/>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition/>
+                                    <RowDefinition/>
+                                </Grid.RowDefinitions>
+                                <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replayOBSWebsocketTimeout}"/>
+                                <ui:TextBlock Grid.Row="1"
+                                              Text="{DynamicResource ResourceKey=settings.tooltip.replayOBSWebsocketTimeout}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                              FontTypography="Caption"/>
+                            </Grid>
+                        </StackPanel>
+                        <ui:NumberBox Grid.Column="1"
+                                         HorizontalAlignment="Right"
+                                         Value="{Binding Path=ViewModel.ReplayOBSWebsocketTimeout, Mode=TwoWay}"/>
+                    </Grid>
+                </ui:Card>
+
+            </StackPanel>
+        </Expander>
+
+        <TextBlock Text="{DynamicResource replaySetup.other}" Style="{StaticResource SectionHeading}"/>
         <!-- _replayPreferredFilter -->
         <ui:Card search:SettingsSearch.Anchor="settings.replayPreferredFilter" Margin="0 0 0 3"
                  Padding="16">
@@ -140,7 +300,7 @@
                 </ComboBox>
             </Grid>
         </ui:Card>
-        
+
         <!-- _replayStoredCountLimit -->
         <ui:Card search:SettingsSearch.Anchor="settings.replayStoredCountLimit" Margin="0 0 0 3"
                  Padding="16">
@@ -166,7 +326,7 @@
                                       FontTypography="Caption"/>
                     </Grid>
                 </StackPanel>
-                
+
                 <ui:TextBlock
                 Text="{Binding Path=ViewModel.ReplayStoredCountLimit, Mode=OneWay, StringFormat=N0}"
                 Grid.Column="1" VerticalAlignment="Center" />
@@ -210,7 +370,7 @@
                                  IsChecked="{Binding Path=ViewModel.ReplaySaveWithoutInterval, Mode=TwoWay}"/>
             </Grid>
         </ui:Card>
-        
+
         <!-- _replaySaveInterval -->
         <ui:Card search:SettingsSearch.Anchor="settings.replaySaveInterval" Margin="0 0 0 3" Visibility="{Binding Path=ViewModel.ReplaySaveIntervalVisibility}"
                  Padding="16">
@@ -240,7 +400,7 @@
                                  Value="{Binding Path=ViewModel.ReplaySaveInterval, Mode=TwoWay}"/>
             </Grid>
         </ui:Card>
-        
+
         <!-- _onlineRivalsEnabled -->
         <ui:Card search:SettingsSearch.Anchor="settings.onlineRivalsEnabled" Margin="0 0 0 3" Visibility="Collapsed"
                  Padding="16">
@@ -270,161 +430,7 @@
                                  IsChecked="{Binding Path=ViewModel.OnlineRivalsEnabled, Mode=TwoWay}"/>
             </Grid>
         </ui:Card>
-        
-        <!-- _ReplayOBSSave -->
-        <ui:Card search:SettingsSearch.Anchor="settings.replayOBSSave" Margin="0 0 0 3"
-                 Padding="16">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="160"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Grid.Row="0"
-                            Orientation="Horizontal"
-                            VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="VideoRecording20"
-                                   FontSize="26"
-                                   Margin="0 0 10 0"/>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/>
-                            <RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replayOBSSave}"/>
-                        <ui:TextBlock Grid.Row="1"
-                                      Text="{DynamicResource ResourceKey=settings.tooltip.replayOBSSave}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                      FontTypography="Caption"/>
-                    </Grid>
-                </StackPanel>
-                <ui:ToggleSwitch Grid.Row="0"
-                                 Grid.Column="1"
-                                 HorizontalAlignment="Right"
-                                 IsChecked="{Binding Path=ViewModel.ReplayOBSSave, Mode=TwoWay}"/>
-                <Grid Grid.Row="1"
-                      Grid.ColumnSpan="2"
-                      Margin="36,10,0,0">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <ui:SymbolIcon Symbol="Link20"
-                                   Foreground="{Binding Path=ViewModel.ObsConnectionStatusBrush, Mode=OneWay}"
-                                   VerticalAlignment="Center"/>
-                    <ui:TextBlock Grid.Column="1"
-                                  Text="{DynamicResource ResourceKey=settings.obsConnectionStatus}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                  Margin="8,0,8,0"
-                                  VerticalAlignment="Center"/>
-                    <ui:TextBlock Grid.Column="2"
-                                  Text="{Binding Path=ViewModel.ObsConnectionStatus, Mode=OneWay}"
-                                  Foreground="{Binding Path=ViewModel.ObsConnectionStatusBrush, Mode=OneWay}"
-                                  TextWrapping="Wrap"
-                                  VerticalAlignment="Center"/>
-                    <ui:Button Grid.Column="3"
-                               Icon="{ui:SymbolIcon ArrowClockwise20}"
-                               ToolTip="{DynamicResource ResourceKey=settings.obsConnectionRetry}"
-                               Command="{Binding Path=ViewModel.RefreshObsConnectionCommand}"
-                               IsEnabled="{Binding Path=ViewModel.CanRefreshObsConnection, Mode=OneWay}"
-                               Margin="12,0,0,0"/>
-                </Grid>
-            </Grid>
-        </ui:Card>
 
-        <!-- _ReplayOBSWebsocketUrl -->
-        <ui:Card search:SettingsSearch.Anchor="settings.replayOBSWebsocketUrl" Margin="0 0 0 3"
-                 Padding="16">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="320"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="Link20"
-                                   FontSize="26"
-                                   Margin="0 0 10 0"/>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/>
-                            <RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replayOBSWebsocketUrl}"/>
-                        <ui:TextBlock Grid.Row="1"
-                                      Text="{DynamicResource ResourceKey=settings.tooltip.replayOBSWebsocketUrl}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                      FontTypography="Caption"/>
-                    </Grid>
-                </StackPanel>
-                <ui:TextBox Grid.Column="1"
-                                 HorizontalAlignment="Stretch"
-                                 Text="{Binding Path=ViewModel.ReplayOBSWebsocketUrl, Mode=TwoWay}"/>
-            </Grid>
-        </ui:Card>
-        
-        <!-- ReplayOBSWebsocketPassword -->
-        <ui:Card search:SettingsSearch.Anchor="settings.replayOBSWebsocketPassword" Margin="0 0 0 3"
-                 Padding="16">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="320"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="Password20"
-                                   FontSize="26"
-                                   Margin="0 0 10 0"/>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/>
-                            <RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replayOBSWebsocketPassword}"/>
-                        <ui:TextBlock Grid.Row="1"
-                                      Text="{DynamicResource ResourceKey=settings.tooltip.replayOBSWebsocketPassword}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                      FontTypography="Caption"/>
-                    </Grid>
-                </StackPanel>
-                <ui:PasswordBox Grid.Column="1"
-                                 HorizontalAlignment="Stretch"
-                                 Password="{Binding Path=ViewModel.ReplayOBSWebsocketPassword, Mode=TwoWay}"/>
-            </Grid>
-        </ui:Card>
-
-        <!-- ReplayOBSWebsocketTimeout -->
-        <ui:Card search:SettingsSearch.Anchor="settings.replayOBSWebsocketTimeout" Margin="0 0 0 3"
-                 Padding="16">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition/>
-                    <ColumnDefinition Width="160"/>
-                </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal"
-                            VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="Timeroff20"
-                                   FontSize="26"
-                                   Margin="0 0 10 0"/>
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition/>
-                            <RowDefinition/>
-                        </Grid.RowDefinitions>
-                        <ui:TextBlock Text="{DynamicResource ResourceKey=settings.replayOBSWebsocketTimeout}"/>
-                        <ui:TextBlock Grid.Row="1"
-                                      Text="{DynamicResource ResourceKey=settings.tooltip.replayOBSWebsocketTimeout}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                      FontTypography="Caption"/>
-                    </Grid>
-                </StackPanel>
-                <ui:NumberBox Grid.Column="1"
-                                 HorizontalAlignment="Right"
-                                 Value="{Binding Path=ViewModel.ReplayOBSWebsocketTimeout, Mode=TwoWay}"/>
-            </Grid>
-        </ui:Card>
-        
         <!-- ReplayDeleteRelatedVideo -->
         <ui:Card search:SettingsSearch.Anchor="settings.replayDeleteRelatedVideo" Margin="0 0 0 3"
                  Padding="16">

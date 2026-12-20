@@ -153,7 +153,13 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFFmpegConfigured))]
     private string _replayFFmpegPath = Config.Instance.ReplayFFmpegPath;
+    public bool IsFFmpegConfigured => ReplayFFmpegInstaller.IsConfigured(ReplayFFmpegPath);
+
+    [ObservableProperty]
+    private bool _showObsHelp;
+
     partial void OnReplayFFmpegPathChanged(string value)
     {
         Config.Instance.ReplayFFmpegPath = value;
@@ -175,6 +181,7 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
 
     public Task OnNavigatedToAsync()
     {
+        OnPropertyChanged(nameof(IsFFmpegConfigured));
         ApplyObsConnectionStatus(_obsManager.ConnectionStatus);
         if (ReplayOBSSave)
         {
@@ -223,6 +230,7 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
 
     private void ApplyObsConnectionStatus(ObsConnectionStatus status)
     {
+        ShowObsHelp = ReplayOBSSave && status.State is ObsConnectionState.Failed or ObsConnectionState.Disconnected;
         ObsConnectionStatus = status.State switch
         {
             ObsConnectionState.Disabled => I18NLoader.Instance["settings.obsConnectionDisabled"],
@@ -247,13 +255,20 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
         CanRefreshObsConnection = ReplayOBSSave && !IsRefreshingObsConnection;
     }
 
+    private void SetFFmpegFolder(string folder)
+    {
+        // A repair can restore the executable without changing the saved path.
+        if (folder == ReplayFFmpegPath) OnPropertyChanged(nameof(IsFFmpegConfigured));
+        else ReplayFFmpegPath = folder;
+    }
+
     [RelayCommand]
     private void LocateFFmpeg() {
         OpenFileDialog openFileDialog = new OpenFileDialog();
         openFileDialog.Filter = "FFmpeg|ffmpeg.exe";
-        if (openFileDialog.ShowDialog() == true)
+        if (openFileDialog.ShowDialog() == true && Path.GetDirectoryName(openFileDialog.FileName) is { } folder)
         {
-            ReplayFFmpegPath = Path.GetDirectoryName(openFileDialog.FileName);
+            SetFFmpegFolder(folder);
         }
     }
 
@@ -282,7 +297,7 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
                 var folder = _paths.GetPath("tools");
                 var bin = await Task.Run(() => ReplayFFmpegInstaller.Install(archive, folder, cancellation.Token));
                 cancellation.Token.ThrowIfCancellationRequested();
-                ReplayFFmpegPath = bin;
+                SetFFmpegFolder(bin);
                 dialog.ShowResult(strings["dialog.ffmpeg.ready"], bin, true);
             }
             finally

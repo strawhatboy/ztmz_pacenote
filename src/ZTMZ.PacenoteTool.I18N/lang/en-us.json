@@ -122,6 +122,22 @@
     "user": "User",
     "about": "About"
   },
+  "replaySetup": {
+    "playback": "Saving and playback",
+    "enable": "Turn on",
+    "enabled": "On",
+    "saving": "Replay data is saved automatically when you finish a stage.",
+    "saveHint": "Turn this on to save replay data when you finish a stage.",
+    "missing": "Setup needed",
+    "configured": "Configured",
+    "ffmpegHint": "FFmpeg lets you play replays without video and export audio.",
+    "download": "Download and set up",
+    "video": "Video recording (optional)",
+    "videoHint": "To record gameplay, open OBS and turn this on.",
+    "test": "Test connection",
+    "obsHelp": "Enable the WebSocket server under Tools in OBS. Check the address and password below, then click Test connection.",
+    "other": "Other settings"
+  },
   "replay": {
     "motecExported": "Exported: {0}\nSample rate: {1} Hz (resampled from recorded intervals).\nOn first use, verify the timeline and units in MoTeC i2.",
     "title": "Replays",

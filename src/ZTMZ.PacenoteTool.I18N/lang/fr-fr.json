@@ -122,6 +122,22 @@
     "user": "Utilisateur",
     "about": "À propos"
   },
+  "replaySetup": {
+    "playback": "Sauvegarde et lecture",
+    "enable": "À activer",
+    "enabled": "Activé",
+    "saving": "Les données sont sauvegardées automatiquement à l’arrivée de chaque spéciale.",
+    "saveHint": "Activez cette option pour sauvegarder les données à l’arrivée de chaque spéciale.",
+    "missing": "À configurer",
+    "configured": "Configuré",
+    "ffmpegHint": "FFmpeg permet de lire les replays sans vidéo et d’exporter le son.",
+    "download": "Télécharger et configurer",
+    "video": "Capture vidéo (facultative)",
+    "videoHint": "Pour filmer le jeu, ouvrez OBS et activez cette option.",
+    "test": "Tester la connexion",
+    "obsHelp": "Activez le serveur WebSocket dans le menu Outils d’OBS. Vérifiez l’adresse et le mot de passe, puis cliquez sur Tester la connexion.",
+    "other": "Autres paramètres"
+  },
   "replay": {
     "motecExported": "Exporté : {0}\nFréquence : {1} Hz (rééchantillonnage des données enregistrées).\nVérifiez les temps et unités dans MoTeC i2.",
     "title": "Replays",

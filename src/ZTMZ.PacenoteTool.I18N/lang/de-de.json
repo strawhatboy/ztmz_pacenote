@@ -122,6 +122,22 @@
     "user": "Benutzer",
     "about": "Info"
   },
+  "replaySetup": {
+    "playback": "Speichern und Wiedergabe",
+    "enable": "Bitte aktivieren",
+    "enabled": "Aktiv",
+    "saving": "Die Wiederholungsdaten werden nach dem Ziel automatisch gespeichert.",
+    "saveHint": "Aktivieren, um nach dem Ziel automatisch Wiederholungsdaten zu speichern.",
+    "missing": "Einrichtung nötig",
+    "configured": "Eingerichtet",
+    "ffmpegHint": "FFmpeg ermöglicht die Wiedergabe ohne Video und den Audioexport.",
+    "download": "Herunterladen und einrichten",
+    "video": "Videoaufnahme (optional)",
+    "videoHint": "Öffne OBS und aktiviere diese Option, um das Spiel aufzunehmen.",
+    "test": "Verbindung testen",
+    "obsHelp": "Aktiviere den WebSocket-Server in OBS unter Werkzeuge. Prüfe Adresse und Passwort und klicke auf Verbindung testen.",
+    "other": "Weitere Einstellungen"
+  },
   "replay": {
     "motecExported": "Exportiert: {0}\nAbtastrate: {1} Hz (aus aufgezeichneten Intervallen).\nZeitachse und Einheiten in MoTeC i2 prüfen.",
     "title": "Aufzeichnungen",

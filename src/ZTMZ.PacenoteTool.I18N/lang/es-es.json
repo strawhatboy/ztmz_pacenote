@@ -122,6 +122,22 @@
     "user": "Usuario",
     "about": "Acerca de"
   },
+  "replaySetup": {
+    "playback": "Guardado y reproducción",
+    "enable": "Activar",
+    "enabled": "Activado",
+    "saving": "La repetición se guarda automáticamente al terminar el tramo.",
+    "saveHint": "Activa esta opción para guardar la repetición al terminar un tramo.",
+    "missing": "Por configurar",
+    "configured": "Configurado",
+    "ffmpegHint": "FFmpeg permite reproducir repeticiones sin vídeo y exportar audio.",
+    "download": "Descargar y configurar",
+    "video": "Grabación de vídeo (opcional)",
+    "videoHint": "Para grabar la partida, abre OBS y activa esta opción.",
+    "test": "Probar conexión",
+    "obsHelp": "Activa el servidor WebSocket en Herramientas de OBS. Comprueba la dirección y la contraseña y pulsa Probar conexión.",
+    "other": "Otros ajustes"
+  },
   "replay": {
     "motecExported": "Exportado: {0}\nFrecuencia: {1} Hz (remuestreo de los registros).\nVerifica tiempos y unidades en MoTeC i2.",
     "title": "Repeticiones",

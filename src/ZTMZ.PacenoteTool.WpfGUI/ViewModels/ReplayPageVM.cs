@@ -12,6 +12,7 @@ using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.UI.Windows;
 using ZTMZ.PacenoteTool.Core;
 using ZTMZ.PacenoteTool.WpfGUI.Models;
+using ZTMZ.PacenoteTool.WpfGUI.Services;
 using ZTMZ.PacenoteTool.WpfGUI.Views;
 
 namespace ZTMZ.PacenoteTool.WpfGUI.ViewModels;
@@ -256,7 +257,7 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
 
     private async Task<bool> CheckFfmpegAsync()
     {
-        if (File.Exists(Path.Combine(Config.Instance.ReplayFFmpegPath, "ffmpeg.exe")))
+        if (ReplayFFmpegInstaller.IsConfigured(Config.Instance.ReplayFFmpegPath))
         {
             return true;
         }

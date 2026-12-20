@@ -122,6 +122,22 @@
     "user": "Usuário",
     "about": "Sobre"
   },
+  "replaySetup": {
+    "playback": "Salvar e reproduzir",
+    "enable": "Ativar",
+    "enabled": "Ativado",
+    "saving": "Os dados do replay são salvos automaticamente ao concluir a etapa.",
+    "saveHint": "Ative para salvar os dados do replay ao concluir a etapa.",
+    "missing": "Configurar",
+    "configured": "Configurado",
+    "ffmpegHint": "O FFmpeg permite reproduzir replays sem vídeo e exportar áudio.",
+    "download": "Baixar e configurar",
+    "video": "Gravação de vídeo (opcional)",
+    "videoHint": "Para gravar o jogo, abra o OBS e ative esta opção.",
+    "test": "Testar conexão",
+    "obsHelp": "Ative o servidor WebSocket no menu Ferramentas do OBS. Confira o endereço e a senha abaixo e clique em Testar conexão.",
+    "other": "Outras configurações"
+  },
   "replay": {
     "motecExported": "Exportado: {0}\nFrequência: {1} Hz (reamostragem dos registros).\nConfira tempos e unidades no MoTeC i2.",
     "title": "Replays",

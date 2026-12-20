@@ -122,6 +122,22 @@
     "user": "사용자",
     "about": "정보"
   },
+  "replaySetup": {
+    "playback": "저장 및 재생",
+    "enable": "켜기 필요",
+    "enabled": "켜짐",
+    "saving": "완주 시 리플레이 데이터가 자동으로 저장됩니다.",
+    "saveHint": "이 옵션을 켜면 완주 시 리플레이 데이터가 자동으로 저장됩니다.",
+    "missing": "설정 필요",
+    "configured": "설정 완료",
+    "ffmpegHint": "영상 없는 리플레이를 재생하거나 오디오를 내보내려면 FFmpeg가 필요합니다.",
+    "download": "다운로드 및 설정",
+    "video": "동영상 녹화(선택 사항)",
+    "videoHint": "게임 화면을 녹화하려면 OBS를 열고 이 옵션을 켜세요.",
+    "test": "연결 테스트",
+    "obsHelp": "OBS 도구 메뉴에서 WebSocket 서버를 켜세요. 아래 주소와 암호를 확인한 다음 연결 테스트를 클릭하세요.",
+    "other": "기타 설정"
+  },
   "replay": {
     "motecExported": "내보냄: {0}\n샘플 레이트: {1} Hz (기록 간격에서 재샘플링).\nMoTeC i2에서 시간축과 단위를 확인하세요.",
     "title": "리플레이",
