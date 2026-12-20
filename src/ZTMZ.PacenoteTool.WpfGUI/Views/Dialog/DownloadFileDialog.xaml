@@ -19,14 +19,11 @@
             Text="{DynamicResource ResourceKey=dialog.downloadFile.title}" />
         </DataTemplate>
     </ui:ContentDialog.TitleTemplate>
-    <DockPanel>
-        <TextBlock x:Name="tb_file" DockPanel.Dock="Top" Text="{DynamicResource ResourceKey=dialog.downloadFile.file}" TextWrapping="WrapWithOverflow" />
+    <DockPanel Width="448" MinHeight="86">
+        <TextBlock x:Name="tb_file" DockPanel.Dock="Top" Text="{DynamicResource ResourceKey=dialog.downloadFile.file}" TextWrapping="Wrap" />
         <StackPanel DockPanel.Dock="Top" Margin="0 10 0 0" >
             <ProgressBar x:Name="pb" Height="10" Value="0" />
-            <ui:TextBlock x:Name="tb_speed" HorizontalAlignment="Right" />
+            <ui:TextBlock x:Name="tb_speed" HorizontalAlignment="Right" TextWrapping="Wrap" Margin="0,6,0,0" />
         </StackPanel>
-        <!--<StackPanel Margin="20 10 20 20" HorizontalAlignment="Right" DockPanel.Dock="Bottom">
-            <Button Content="{DynamicResource ResourceKey=dialog.downloadFile.cancel}" Background="Crimson" Click="Button_Click"/>
-        </StackPanel>-->
     </DockPanel>
 </ui:ContentDialog>

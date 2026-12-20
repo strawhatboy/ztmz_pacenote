@@ -405,8 +405,8 @@
       "replayGotoLapDistance": "Distanza di salto al giro, in metri",
       "replayExport": "Esporta replay, video e telemetria in una cartella",
       "replayExportAudio": "Esporta replay, audio e telemetria. ffmpeg deve essere installato e aggiunto al PATH.",
-      "replayFFmpegPath": "Percorso dell’eseguibile ffmpeg, necessario per la pagina dei replay",
-      "replayDownloadFFmpeg": "Scarica ffmpeg da gitee.com o autonomamente",
+      "replayFFmpegPath": "Configura FFmpeg automaticamente o seleziona ffmpeg.exe.",
+      "replayDownloadFFmpeg": "Scarica e configura FFmpeg automaticamente",
       "replayShowDiagrams": "Mostra i grafici statistici durante la riproduzione.",
       "replayCleanUpAbnormalVideo": "Rimuovi video anomali di sessioni incomplete, ritiri, riavvii e così via",
       "replayLock": "Blocca il replay per impedirne l’eliminazione automatica",
@@ -609,7 +609,12 @@
       "file_not_found": "File non trovato"
     },
     "ffmpeg": {
-      "no_ffmpeg": "ffmpeg non trovato. Scarica e installa ffmpeg, quindi configuralo nella pagina delle impostazioni replay."
+      "no_ffmpeg": "Fai clic su Scarica nelle impostazioni replay per configurare FFmpeg.",
+      "downloading": "Download di FFmpeg in corso…",
+      "configuring": "Estrazione e configurazione di FFmpeg…",
+      "ready": "FFmpeg è pronto",
+      "failed": "Configurazione di FFmpeg non riuscita",
+      "retry": "Riprova o usa il pulsante della cartella per selezionare ffmpeg.exe."
     },
     "portNotOpen": {
       "title": "Porta non aperta",
@@ -1076,7 +1081,8 @@
     "copy": "Crea copia",
     "copyName": "copia",
     "move": "Sposta nei progetti",
-    "hint": "Trascina le registrazioni su una nota o una cartella per associare i file per nome. Formato consigliato OGG.",
+    "hint": "Trascina le registrazioni su una nota o una cartella per associare i file per nome.",
+    "ogg": "Formato consigliato OGG",
     "moveAsk": "Assicurati di aver creato questo pacchetto vocale o di avere il permesso dell’autore originale per modificarlo. Se intendi condividere la versione modificata, verifica di avere anche il permesso di distribuirla.\n\nSpostare il pacchetto nei progetti mantenendo lo stesso ID? Gli aggiornamenti online verranno disattivati.",
     "replaceAsk": "Sostituire “{0}” nel progetto?",
     "removeAsk": "Eliminare “{0}” dal progetto?",
@@ -1171,6 +1177,7 @@
     "warningKeepWindow": "Mantieni la finestra overlay separata"
   },
   "voiceCatalog": {
+    "title": "Pacchetti vocali",
     "cached": "Aggiornamento non riuscito. È visualizzato l’ultimo elenco di voci salvato.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",

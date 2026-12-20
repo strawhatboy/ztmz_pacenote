@@ -5,11 +5,6 @@ using System.Windows.Media;
 
 namespace ZTMZ.PacenoteTool.WpfGUI.Helpers;
 
-/// <summary>
-/// Converts a percentage to a color, linearly
-/// 0% = Red
-/// 100% = Green
-/// </summary>
 internal class PercentageToColorConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
@@ -17,16 +12,23 @@ internal class PercentageToColorConverter : IValueConverter
         if (value is not float percentage)
             return null;
 
-        if (percentage < 0)
-            percentage = 0;
-        if (percentage > 1)
-            percentage = 1;
+        // Blend muted rose, amber and sage over the current card background.
+        var fraction = Math.Clamp(percentage, 0f, 1f);
+        var low = Color.FromArgb(44, 193, 98, 106);
+        var middle = Color.FromArgb(44, 202, 145, 55);
+        var high = Color.FromArgb(44, 49, 149, 115);
+        var color = fraction < .5f
+            ? Blend(low, middle, fraction * 2)
+            : Blend(middle, high, fraction * 2 - 1);
 
-        var red = percentage < 0.5 ? (byte)255 : (byte)(256 - (percentage - 0.5) * 512);
-        var green = percentage > 0.5 ? (byte)255 : (byte)(percentage * 512);
-
-        return new SolidColorBrush(Color.FromArgb(255, red, green, 0));
+        return new SolidColorBrush(color);
     }
+
+    private static Color Blend(Color from, Color to, float t) => Color.FromArgb(
+        from.A,
+        (byte)(from.R + (to.R - from.R) * t),
+        (byte)(from.G + (to.G - from.G) * t),
+        (byte)(from.B + (to.B - from.B) * t));
 
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
     {

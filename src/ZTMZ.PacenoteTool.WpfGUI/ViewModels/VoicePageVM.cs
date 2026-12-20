@@ -162,10 +162,12 @@ public partial class VoicePageVM : ObservableObject {
     }
 
     [RelayCommand]
-    private void NavigateToVoicePackagePage(string voicePkgPath)
+    private void NavigateToVoicePackagePage(CodriverPackageUpdateFile package)
     {
-        // set the voice package path in the view model and then navigate to the next page
-        voicePackagePageVM.VoicePackagePath = voicePkgPath;
+        if (package is not { IsAvailable: true, IsInstalling: false, IsDownloading: false } ||
+            !System.IO.Directory.Exists(package.Path)) return;
+
+        voicePackagePageVM.VoicePackagePath = package.Path;
         _ = navigationService.NavigateWithHierarchy(typeof(ZTMZ.PacenoteTool.WpfGUI.Views.VoicePackagePage));
     }
 

@@ -420,8 +420,8 @@
       "replayGotoLapDistance": "The distance to jump to the lap, in meters",
       "replayExport": "Export the replay with the video and telemetry data in a folder",
       "replayExportAudio": "Export the replay with the audio and telemetry data in a folder\nNeed ffmpeg installed and added to the system PATH",
-      "replayFFmpegPath": "The path of the ffmpeg executable, very important for the replay page to work correctly",
-      "replayDownloadFFmpeg": "Go to gitee.com to download the ffmpeg executable, or you can download it by yourself",
+      "replayFFmpegPath": "Download and set up FFmpeg automatically, or select an existing ffmpeg.exe.",
+      "replayDownloadFFmpeg": "Download and set up FFmpeg automatically",
       "replayShowDiagrams": "Show the statistical diagrams in the replay playing page.",
       "replayCleanUpAbnormalVideo": "Clean up the abnormal video files, such as unfinished race session (restart, retired, etc.)",
       "replayLock": "Click to lock the replay to prevent the replay from being automatically deleted",
@@ -559,7 +559,7 @@
     "replayGotoLapDistance": "Goto Lap Distance (m)",
     "replayExport": "Export Replay",
     "replayExportAudio": "Export Replay (Audio)",
-    "replayFFmpegPath": "ffmpeg Path",
+    "replayFFmpegPath": "FFmpeg folder",
     "replayDownloadFFmpeg": "Download ffmpeg",
     "replayShowBestReplay": "Show Best Replay Comparison",
     "replayShowDiagrams": "Show Statistical Diagrams",
@@ -621,7 +621,12 @@
       "file_not_found": "File Not Found"
     },
     "ffmpeg": {
-      "no_ffmpeg": "ffmpeg not found, please download and install ffmpeg, then configure it in Replay Settings page."
+      "no_ffmpeg": "Click Download in Replay Settings to set up FFmpeg.",
+      "downloading": "Downloading FFmpeg…",
+      "configuring": "Extracting and configuring FFmpeg…",
+      "ready": "FFmpeg is ready",
+      "failed": "FFmpeg setup failed",
+      "retry": "Try again or use the folder button to select an existing ffmpeg.exe."
     },
     "portNotOpen": {
       "title": "Port Not Open",
@@ -1124,7 +1129,8 @@
     "copy": "Create copy",
     "copyName": "copy",
     "move": "Move to projects",
-    "hint": "Drop audio on a row or in the panel for the selected call. Drop a folder to match files by name. OGG is recommended.",
+    "hint": "Drop audio on a row or in the panel for the selected call. Drop a folder to match files by name.",
+    "ogg": "OGG is recommended",
     "moveAsk": "Before continuing, make sure you created this voice pack or have the original author’s permission to modify it. If you plan to share your changes, make sure you also have permission to redistribute the pack.\n\nMove the original pack to My projects and keep its ID? Online updates will stop for this pack.",
     "replaceAsk": "Replace “{0}” in this project?",
     "removeAsk": "Delete “{0}” from this project?",
@@ -1228,6 +1234,7 @@
     "waitingForRenderer": "Waiting for the game's renderer; graphics API selection is automatic."
   },
   "voiceCatalog": {
+    "title": "Voice library",
     "cached": "Couldn’t refresh. Showing the last saved voice list.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",

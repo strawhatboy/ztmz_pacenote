@@ -80,9 +80,9 @@ internal sealed partial class VoicePackageChoice : ObservableObject
     public IBrush SimpleCoverageBrush => CoverageBrush(IntegritySimple);
     public IBrush NormalCoverageBrush => CoverageBrush(IntegrityNormal);
     public IBrush ComplexCoverageBrush => CoverageBrush(IntegrityComplex);
-    private static readonly IBrush FullCoverage = Brush.Parse("#136543");
-    private static readonly IBrush PartialCoverage = Brush.Parse("#805200");
-    private static readonly IBrush LowCoverage = Brush.Parse("#9B3942");
+    private static readonly IBrush FullCoverage = Brush.Parse("#2C319573");
+    private static readonly IBrush PartialCoverage = Brush.Parse("#2CCA9137");
+    private static readonly IBrush LowCoverage = Brush.Parse("#2CC1626A");
     private static IBrush CoverageBrush(float value) => value >= 1 ? FullCoverage : value >= .5f ? PartialCoverage : LowCoverage;
 
     public string GenderSymbol => Gender switch { "M" => "♂", "F" => "♀", _ => "?" };
@@ -1537,7 +1537,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     [RelayCommand]
     private async Task OpenVoicePackageDetailsAsync(VoicePackageChoice? package)
     {
-        if (package == null || !package.IsInstalled)
+        if (package == null || !package.IsInstalled || package.IsDownloading || package.IsInstalling)
             return;
 
         var loadVersion = Interlocked.Increment(ref _voicePackageDetailsLoadVersion);

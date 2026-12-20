@@ -133,6 +133,7 @@ public partial class VoiceForm : UserControl
 #if AVALONIA_UI
         var dialog = FaContentDialogFactory.Create();
         dialog.Width = 520;
+        form.Width = 448;
         dialog.DefaultButton = FAContentDialogButton.Primary;
         dialog.PrimaryButtonClick += (_, args) => args.Cancel = !form.TrySubmit();
 #else

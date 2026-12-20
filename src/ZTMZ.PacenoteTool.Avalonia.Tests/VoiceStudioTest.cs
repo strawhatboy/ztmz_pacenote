@@ -115,11 +115,21 @@ public sealed class VoiceStudioTest
     public void ProjectCardShowsIdentityAndCoverageWithOptionalAuthor()
     {
         var card = new VoiceProjectCard();
-        card.ShowProject(new CoDriverPackageInfo { name = "Sample", language = "English", version = "1.0", integrity_simple = .75f });
-        Assert.Equal("Sample", card.FindControl<TextBlock>("ProjectTitle")!.Text);
-        Assert.Equal("English  ·  v1.0", card.FindControl<TextBlock>("Details")!.Text);
-        Assert.Equal(.75, card.FindControl<ProgressBar>("SimpleBar")!.Value);
-        Assert.Equal(0d, card.FindControl<ProgressBar>("ComplexBar")!.Value);
+        var info = new CoDriverPackageInfo
+        {
+            name = "Sample", language = "English", version = "1.0", description = "Stage notes",
+            integrity_simple = .75f, integrity_normal = .5f
+        };
+        card.ShowProject(info);
+        var summary = card.FindControl<VoiceCardSummary>("Summary")!;
+        Assert.Equal("Sample", summary.FindControl<TextBlock>("ProjectTitle")!.Text);
+        Assert.Equal("Stage notes", summary.FindControl<TextBlock>("Details")!.Text);
+        Assert.Equal("75%", summary.FindControl<TextBlock>("SimplePercent")!.Text);
+        Assert.Equal("50%", summary.FindControl<TextBlock>("NormalPercent")!.Text);
+        Assert.Equal("0%", summary.FindControl<TextBlock>("ComplexPercent")!.Text);
+        info.author = "Sam";
+        card.ShowProject(info);
+        Assert.Equal("Sam  ·  Stage notes", summary.FindControl<TextBlock>("Details")!.Text);
     }
 
     [AvaloniaFact]

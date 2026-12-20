@@ -19,7 +19,10 @@ public partial class VoicePackagePageVM : ObservableObject, INavigationAware
     private string _voicePackagePath = "";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCreateProject))]
     private CoDriverPackage _codriverPackage;
+
+    public bool CanCreateProject => System.IO.Directory.Exists(CodriverPackage?.Info.Path);
 
     partial void OnVoicePackagePathChanged(string value)
     {

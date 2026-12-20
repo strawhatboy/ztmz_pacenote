@@ -10,6 +10,7 @@ public partial class VoicePackagePage : INavigableView<VoicePackagePageVM>
 
     private async System.Threading.Tasks.Task StartProject(bool move)
     {
+        if (!ViewModel.CanCreateProject) return;
         try
         {
             var projects = App.GetService<VoicePage>().Projects;

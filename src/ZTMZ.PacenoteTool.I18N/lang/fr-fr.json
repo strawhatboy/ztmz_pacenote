@@ -405,8 +405,8 @@
       "replayGotoLapDistance": "Distance de saut vers le tour, en mètres",
       "replayExport": "Exporter le replay avec la vidéo et la télémétrie dans un dossier",
       "replayExportAudio": "Exporter le replay avec l’audio et la télémétrie. ffmpeg doit être installé et ajouté au PATH.",
-      "replayFFmpegPath": "Chemin de l’exécutable ffmpeg, nécessaire au fonctionnement de la page des replays",
-      "replayDownloadFFmpeg": "Télécharger ffmpeg depuis gitee.com ou par vos propres moyens",
+      "replayFFmpegPath": "Configurez FFmpeg automatiquement ou sélectionnez ffmpeg.exe.",
+      "replayDownloadFFmpeg": "Télécharger et configurer FFmpeg automatiquement",
       "replayShowDiagrams": "Afficher les graphiques statistiques pendant la lecture.",
       "replayCleanUpAbnormalVideo": "Nettoyer les vidéos anormales de sessions inachevées, abandons, redémarrages, etc.",
       "replayLock": "Verrouiller le replay pour empêcher sa suppression automatique",
@@ -609,7 +609,12 @@
       "file_not_found": "Fichier introuvable"
     },
     "ffmpeg": {
-      "no_ffmpeg": "ffmpeg est introuvable. Téléchargez et installez ffmpeg, puis configurez-le dans les paramètres de relecture."
+      "no_ffmpeg": "Cliquez sur Télécharger dans les paramètres de replay pour configurer FFmpeg.",
+      "downloading": "Téléchargement de FFmpeg…",
+      "configuring": "Extraction et configuration de FFmpeg…",
+      "ready": "FFmpeg est prêt",
+      "failed": "Échec de la configuration de FFmpeg",
+      "retry": "Réessayez ou cliquez sur le dossier pour sélectionner ffmpeg.exe."
     },
     "portNotOpen": {
       "title": "Port non ouvert",
@@ -1076,7 +1081,8 @@
     "copy": "Créer une copie",
     "copyName": "copie",
     "move": "Déplacer vers mes créations",
-    "hint": "Déposez des prises sur une note ou un dossier pour associer les fichiers par nom. Format OGG recommandé.",
+    "hint": "Déposez des prises sur une note ou un dossier pour associer les fichiers par nom.",
+    "ogg": "Format OGG recommandé",
     "moveAsk": "Vérifiez que vous avez créé ce pack vocal ou que son auteur vous a autorisé à le modifier. Si vous souhaitez partager la version modifiée, vérifiez que vous y êtes également autorisé.\n\nDéplacer le pack dans Mes créations en gardant son identifiant ? Les mises à jour en ligne seront désactivées.",
     "replaceAsk": "Remplacer « {0} » dans le projet ?",
     "removeAsk": "Supprimer « {0} » du projet ?",
@@ -1171,6 +1177,7 @@
     "warningKeepWindow": "Garder la fenêtre de superposition séparée"
   },
   "voiceCatalog": {
+    "title": "Packs de voix",
     "cached": "Actualisation impossible. La dernière liste de voix enregistrée est affichée.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",

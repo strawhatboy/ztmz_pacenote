@@ -405,8 +405,8 @@
       "replayGotoLapDistance": "랩으로 이동할 거리(미터)입니다.",
       "replayExport": "리플레이를 영상 및 텔레메트리 데이터와 함께 폴더로 내보냅니다.",
       "replayExportAudio": "리플레이를 오디오 및 텔레메트리 데이터와 함께 폴더로 내보냅니다.\nffmpeg를 설치하고 시스템 PATH에 추가해야 합니다.",
-      "replayFFmpegPath": "ffmpeg 실행 파일 경로입니다. 리플레이 페이지가 올바르게 작동하는 데 중요합니다.",
-      "replayDownloadFFmpeg": "gitee.com에서 ffmpeg 실행 파일을 다운로드하거나 직접 다운로드합니다.",
+      "replayFFmpegPath": "FFmpeg를 자동 설정하거나 기존 ffmpeg.exe를 선택하세요.",
+      "replayDownloadFFmpeg": "FFmpeg 다운로드 및 자동 설정",
       "replayShowDiagrams": "리플레이 재생 페이지에 통계 차트를 표시합니다.",
       "replayCleanUpAbnormalVideo": "완주하지 않은 세션(재시작, 리타이어 등)의 비정상 영상 파일을 정리합니다.",
       "replayLock": "리플레이가 자동 삭제되지 않도록 잠급니다.",
@@ -609,7 +609,12 @@
       "file_not_found": "파일을 찾을 수 없음"
     },
     "ffmpeg": {
-      "no_ffmpeg": "ffmpeg를 찾을 수 없습니다. ffmpeg를 다운로드하고 설치한 다음 리플레이 설정 페이지에서 구성하세요."
+      "no_ffmpeg": "리플레이 설정에서 다운로드 버튼을 눌러 FFmpeg를 설정하세요.",
+      "downloading": "FFmpeg 다운로드 중…",
+      "configuring": "FFmpeg 압축 해제 및 자동 설정 중…",
+      "ready": "FFmpeg 설정 완료",
+      "failed": "FFmpeg 설정 실패",
+      "retry": "다시 시도하거나 폴더 버튼으로 기존 ffmpeg.exe를 선택하세요."
     },
     "portNotOpen": {
       "title": "포트가 열려 있지 않음",
@@ -1076,7 +1081,8 @@
     "copy": "복사본 만들기",
     "copyName": "복사본",
     "move": "프로젝트로 이동",
-    "hint": "녹음 파일을 해당 항목에 놓으세요. 폴더를 놓으면 파일 이름으로 연결합니다. OGG 형식을 권장합니다.",
+    "hint": "녹음 파일을 해당 항목에 놓으세요. 폴더를 놓으면 파일 이름으로 연결합니다.",
+    "ogg": "OGG 형식을 권장합니다",
     "moveAsk": "직접 만든 음성 팩이거나 원작자에게 수정 허가를 받았는지 확인하세요. 수정한 버전을 공유하려면 재배포 허가도 확인하세요.\n\nID를 유지하고 내 프로젝트로 이동할까요? 온라인 업데이트가 중지됩니다.",
     "replaceAsk": "프로젝트의 “{0}” 파일을 교체할까요?",
     "removeAsk": "프로젝트에서 “{0}” 파일을 삭제할까요?",
@@ -1171,6 +1177,7 @@
     "warningKeepWindow": "별도 오버레이 창 유지"
   },
   "voiceCatalog": {
+    "title": "음성 팩 목록",
     "cached": "새로 고칠 수 없어 마지막으로 저장된 음성 목록을 표시합니다.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",

@@ -19,7 +19,8 @@ public sealed partial class CoDriverView : UserControl
 
     private async Task StartProject(bool move)
     {
-        if (DataContext is not MainWindowViewModel { SelectedVoicePackage: { } package }) return;
+        if (DataContext is not MainWindowViewModel { SelectedVoicePackage: { IsInstalled: true } package } ||
+            !System.IO.Directory.Exists(package.PackagePath)) return;
         try
         {
             if (move) await _projects.ConvertAsync(package.PackagePath);

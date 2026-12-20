@@ -419,8 +419,8 @@
       "replayGotoLapDistance": "跳转到指定里程，单位为米",
       "replayExport": "导出回放视频和遥测数据到文件夹中",
       "replayExportAudio": "导出回放音频和遥测数据到文件夹中\n需要在回放设置中定位ffmpeg的路径",
-      "replayFFmpegPath": "ffmpeg的路径，对于正常使用回放页面非常重要，推荐安装并配置",
-      "replayDownloadFFmpeg": "前往gitee.com下载绿色版ffmpeg，或者自行前往官网下载",
+      "replayFFmpegPath": "下载并自动配置 FFmpeg，或选择已有的 ffmpeg.exe。",
+      "replayDownloadFFmpeg": "下载并自动配置 FFmpeg",
       "replayShowDiagrams": "在回放的播放页面显示各种遥测的图表，可能会影响工具性能",
       "replayCleanUpAbnormalVideo": "开启此选项删除异常录制的视频，一般是未完整完成的一场赛道\n例如中途退赛、计时赛重置、强行关掉游戏（血压拉爆）时\n此选项关闭时，保留异常录制的视频",
       "replayLock": "点击来锁定回放，以防止回放被自动删除",
@@ -558,7 +558,7 @@
     "replayGotoLapDistance": "跳转到指定里程",
     "replayExport": "导出回放",
     "replayExportAudio": "导出回放（音频）",
-    "replayFFmpegPath": "ffmpeg 路径",
+    "replayFFmpegPath": "FFmpeg 路径",
     "replayDownloadFFmpeg": "下载ffmpeg",
     "replayShowBestReplay": "显示与最佳成绩的对比",
     "replayShowDiagrams": "显示遥测图表",
@@ -620,7 +620,12 @@
       "file_not_found": "文件不存在"
     },
     "ffmpeg": {
-      "no_ffmpeg": "未找到ffmpeg，请下载ffmpeg并在回放设置页面配置ffmpeg的路径"
+      "no_ffmpeg": "请在「回放设置」中点击下载按钮，自动配置 FFmpeg。",
+      "downloading": "正在下载 FFmpeg…",
+      "configuring": "正在解压并自动配置 FFmpeg…",
+      "ready": "FFmpeg 已配置完成",
+      "failed": "FFmpeg 配置失败",
+      "retry": "请重试，或点击文件夹按钮选择已有的 ffmpeg.exe。"
     },
     "portNotOpen": {
       "title": "端口未打开",
@@ -1122,7 +1127,8 @@
     "copy": "创建副本",
     "copyName": "副本",
     "move": "转为创作项目",
-    "hint": "把音频拖到左侧对应行，或选中路书标记后拖到右侧。支持多个文件，拖入文件夹可按文件名匹配。推荐 OGG 格式。",
+    "hint": "把音频拖到左侧对应行，或选中路书标记后拖到右侧。支持多个文件，拖入文件夹可按文件名匹配。",
+    "ogg": "推荐 OGG 格式",
     "moveAsk": "请确认您是该语音包的原作者，或已获得原作者的修改授权。如需分享修改后的版本，请确认授权范围包含再发布。\n\n将原语音包移至“我的创作”并保留原 ID？移动后将停止在线更新。",
     "replaceAsk": "替换项目中的“{0}”？",
     "removeAsk": "从项目中删除“{0}”？",
@@ -1226,6 +1232,7 @@
     "waitingForRenderer": "等待游戏渲染器；图形接口自动识别。"
   },
   "voiceCatalog": {
+    "title": "语音包库",
     "cached": "暂时无法刷新，当前显示上次加载的语音包列表。",
     "refresh": "刷新语音包",
     "loading": "正在加载在线领航员语音包...",

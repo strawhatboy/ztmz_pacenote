@@ -18,7 +18,13 @@
         <Button Content="{DynamicResource studio.folder}" Click="OnFolder" Margin="0,0,6,4"/>
         <Button Content="{DynamicResource studio.refresh}" Click="OnRefresh" Margin="0,0,0,4"/>
       </WrapPanel>
-      <TextBlock Text="{DynamicResource studio.hint}" TextWrapping="Wrap" Opacity="0.8" Margin="0,5,0,10"/>
+      <DockPanel Margin="0,5,0,10">
+        <Border DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" CornerRadius="4"
+                Padding="8,3" Background="#203688CF">
+          <TextBlock Text="{DynamicResource studio.ogg}" FontWeight="SemiBold"/>
+        </Border>
+        <TextBlock Text="{DynamicResource studio.hint}" TextWrapping="Wrap" VerticalAlignment="Center" Opacity="0.8"/>
+      </DockPanel>
     </StackPanel>
     <TextBlock DockPanel.Dock="Bottom" x:Name="StatusLine" TextWrapping="Wrap" Margin="0,6,0,0"/>
     <Grid>

@@ -3,6 +3,7 @@
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:dataGrid="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.DataGrid"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
+             xmlns:local="using:ZTMZ.PacenoteTool.Avalonia.Views"
              xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
              x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.CoDriverView">
@@ -50,8 +51,8 @@
           </Grid>
         </Button>
         <StackPanel x:Name="VoiceProjectsPanel" />
-        <Grid Margin="0,14,0,0" ColumnDefinitions="*,Auto" ColumnSpacing="8">
-          <TextBlock Text="{DynamicResource tabs.voices}" FontSize="{DynamicResource AppSectionFontSize}" FontWeight="SemiBold" />
+        <Grid Margin="0,12,0,0" MinHeight="32" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+          <TextBlock Text="{DynamicResource voiceCatalog.title}" Classes="section-heading" VerticalAlignment="Center" />
           <Button Grid.Column="1" Command="{Binding RefreshVoicePackagesCommand}"
                   IsEnabled="{Binding !IsVoicePackageCatalogLoading}" Content="{DynamicResource voiceCatalog.refresh}" />
         </Grid>
@@ -63,53 +64,13 @@
         <ItemsControl ItemsSource="{Binding VoicePackages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:VoicePackageChoice">
-              <Border Margin="0,0,0,3" Padding="0" Cursor="Hand"
+              <Border Margin="0,0,0,3" Padding="0"
                       Tag="{Binding}" PointerPressed="OnVoicePackageCardPressed"
                       Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                       BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                       BorderThickness="1" CornerRadius="4">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                  <Border Padding="14,10">
-                    <Grid ColumnDefinitions="40,*" ColumnSpacing="12">
-                      <TextBlock Text="{Binding GenderSymbol}" Foreground="{Binding GenderBrush}"
-                                 FontSize="26" VerticalAlignment="Center" HorizontalAlignment="Center" />
-                      <StackPanel Grid.Column="1" Spacing="3">
-                        <WrapPanel ItemSpacing="8" LineSpacing="3">
-                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                          <Ellipse Width="8" Height="8" Fill="#D13438" IsVisible="{Binding NeedsUpdate}"
-                                   ToolTip.Tip="{DynamicResource voiceStartup.review}" />
-                          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Language}"
-                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Version}"
-                                     Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding OriginalVersion}"
-                                     IsVisible="{Binding NeedsUpdate}"
-                                     TextDecorations="Strikethrough"
-                                     Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
-                          <Border Padding="5,1" CornerRadius="3" Background="{Binding SimpleCoverageBrush}">
-                            <StackPanel Orientation="Horizontal" Spacing="3">
-                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.simple}" />
-                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{Binding IntegritySimple, StringFormat={}{0:P0}}" />
-                            </StackPanel>
-                          </Border>
-                          <Border Padding="5,1" CornerRadius="3" Background="{Binding NormalCoverageBrush}">
-                            <StackPanel Orientation="Horizontal" Spacing="3">
-                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.normal}" />
-                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{Binding IntegrityNormal, StringFormat={}{0:P0}}" />
-                            </StackPanel>
-                          </Border>
-                          <Border Padding="5,1" CornerRadius="3" Background="{Binding ComplexCoverageBrush}">
-                            <StackPanel Orientation="Horizontal" Spacing="3">
-                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.complex}" />
-                              <TextBlock Foreground="White" FontSize="{DynamicResource AppSmallFontSize}" Text="{Binding IntegrityComplex, StringFormat={}{0:P0}}" />
-                            </StackPanel>
-                          </Border>
-                        </WrapPanel>
-                        <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Description}" MaxLines="2" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                      </StackPanel>
-                    </Grid>
-                  </Border>
+                  <local:VoiceCardSummary/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
                               Margin="0,0,12,0" VerticalAlignment="Center">
                     <ProgressBar Width="72" Height="4" Maximum="1"
@@ -213,7 +174,7 @@
       </StackPanel>
 
       <StackPanel IsVisible="{Binding IsVoicePackageDetailsOpen}" Spacing="10">
-        <StackPanel Orientation="Horizontal" Spacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding SelectedVoicePackage.IsInstalled, FallbackValue=False}">
           <Button Content="{DynamicResource studio.copy}" Click="OnCopy"/>
           <Button Content="{DynamicResource studio.move}" Click="OnMove"/>
         </StackPanel>

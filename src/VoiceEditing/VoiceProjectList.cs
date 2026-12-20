@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
 #if AVALONIA_UI
 using Avalonia;
-using FontWeights = Avalonia.Media.FontWeight;
 using StudioOwner = Avalonia.Controls.Control;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -39,8 +38,13 @@ internal sealed class VoiceProjectList(StudioOwner owner, StackPanel panel, Acti
         {
             var directories = _projects.Directories().Order().ToArray();
             if (directories.Length == 0) return;
-            panel.Children.Add(new TextBlock { Text = T("mine"), FontWeight = FontWeights.SemiBold,
-                FontSize = 20, Margin = new Thickness(0, 16, 0, 10) });
+            var heading = new TextBlock { Text = T("mine"), VerticalAlignment = VerticalAlignment.Center };
+#if AVALONIA_UI
+            heading.Classes.Add("section-heading");
+#else
+            heading.SetResourceReference(FrameworkElement.StyleProperty, "VoiceSectionHeading");
+#endif
+            panel.Children.Add(new Border { Child = heading, MinHeight = 32, Margin = new Thickness(0, 12, 0, 8) });
             foreach (var dir in directories)
             {
                 try
@@ -82,24 +86,24 @@ public partial class VoiceProjectCard : UserControl
 
     internal void ShowProject(CoDriverPackageInfo info)
     {
-        ProjectTitle.Text = info.name;
-        Details.Text = string.Join("  ·  ", new[] { info.language, "v" + info.version, info.author }
+        var description = string.Join("  ·  ", new[] { info.author, info.description }
             .Where(value => !string.IsNullOrWhiteSpace(value)));
-        SetCoverage(SimpleBar, SimplePercent, info.integrity_simple);
-        SetCoverage(NormalBar, NormalPercent, info.integrity_normal);
-        SetCoverage(ComplexBar, ComplexPercent, info.integrity_complex);
 #if AVALONIA_UI
-        ToolTip.SetTip(ProjectTitle, info.name);
-        ToolTip.SetTip(Details, Details.Text);
+        Summary.DataContext = new ViewModels.VoicePackageChoice(new VoicePackageSnapshot(
+            info.id, info.name, description, info.gender, info.language, info.homepage,
+            info.version, info.version, info.Path, "", false, false, false,
+            info.integrity_simple, info.integrity_normal, info.integrity_complex));
 #else
-        ProjectTitle.ToolTip = info.name;
-        Details.ToolTip = Details.Text;
+        Summary.DataContext = new Models.CodriverPackageUpdateFile(info)
+        {
+            Version = info.version,
+            Description = description
+        };
 #endif
     }
+}
 
-    private static void SetCoverage(ProgressBar bar, TextBlock percent, float value)
-    {
-        bar.Value = Math.Clamp(value, 0, 1);
-        percent.Text = bar.Value.ToString("P0");
-    }
+public partial class VoiceCardSummary : UserControl
+{
+    public VoiceCardSummary() => InitializeComponent();
 }

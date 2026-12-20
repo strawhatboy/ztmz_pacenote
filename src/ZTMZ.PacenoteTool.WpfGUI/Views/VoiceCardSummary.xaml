@@ -1,0 +1,70 @@
+<UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:helpers="clr-namespace:ZTMZ.PacenoteTool.WpfGUI.Helpers"
+             x:Class="ZTMZ.PacenoteTool.WpfGUI.Views.VoiceCardSummary">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
+    <helpers:PercentageToColorConverter x:Key="CoverageColor"/>
+    <Style x:Key="CoverageBadge" TargetType="Border">
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Padding" Value="5,1"/>
+      <Setter Property="Margin" Value="10,0,0,0"/>
+    </Style>
+  </UserControl.Resources>
+  <DockPanel Margin="10" VerticalAlignment="Center">
+    <TextBlock VerticalAlignment="Center" FontSize="24" Margin="0,0,10,0" FontFamily="Segoe UI Symbol">
+      <TextBlock.Style>
+        <Style TargetType="TextBlock">
+          <Setter Property="Text" Value="?"/>
+          <Setter Property="Foreground" Value="Gray"/>
+          <Style.Triggers>
+            <DataTrigger Binding="{Binding Gender}" Value="M">
+              <Setter Property="Text" Value="♂"/>
+              <Setter Property="Foreground" Value="RoyalBlue"/>
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Gender}" Value="F">
+              <Setter Property="Text" Value="♀"/>
+              <Setter Property="Foreground" Value="DeepPink"/>
+            </DataTrigger>
+          </Style.Triggers>
+        </Style>
+      </TextBlock.Style>
+    </TextBlock>
+    <StackPanel VerticalAlignment="Center">
+      <WrapPanel>
+        <ui:TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+        <ui:InfoBadge Severity="Critical" Style="{DynamicResource DotInfoBadgeStyle}" Margin="8,0,0,0"
+                      ToolTip="{DynamicResource voiceStartup.review}"
+                      Visibility="{Binding NeedUpdate, Converter={StaticResource BoolVisibility}}"/>
+        <ui:TextBlock Margin="5,0,0,0" FontTypography="Caption" VerticalAlignment="Center"
+                      Text="{Binding Language}" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+        <ui:TextBlock Margin="5,0,0,0" FontTypography="Caption" VerticalAlignment="Center"
+                      Text="{Binding OriginalVersion}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                      TextDecorations="Strikethrough" Visibility="{Binding NeedUpdate, Converter={StaticResource BoolVisibility}}"/>
+        <ui:TextBlock Margin="5,0,0,0" FontTypography="Caption" VerticalAlignment="Center"
+                      Text="{Binding Version}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+        <Border Style="{StaticResource CoverageBadge}" Background="{Binding Integrity_simple, Converter={StaticResource CoverageColor}}">
+          <StackPanel Orientation="Horizontal">
+            <ui:TextBlock Text="{DynamicResource integrityLevel.simple}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <ui:TextBlock Margin="3,0,0,0" Text="{Binding Integrity_simple, StringFormat={}{0:P2}}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CoverageBadge}" Background="{Binding Integrity_normal, Converter={StaticResource CoverageColor}}">
+          <StackPanel Orientation="Horizontal">
+            <ui:TextBlock Text="{DynamicResource integrityLevel.normal}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <ui:TextBlock Margin="3,0,0,0" Text="{Binding Integrity_normal, StringFormat={}{0:P2}}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource CoverageBadge}" Background="{Binding Integrity_complex, Converter={StaticResource CoverageColor}}">
+          <StackPanel Orientation="Horizontal">
+            <ui:TextBlock Text="{DynamicResource integrityLevel.complex}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <ui:TextBlock Margin="3,0,0,0" Text="{Binding Integrity_complex, StringFormat={}{0:P2}}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+          </StackPanel>
+        </Border>
+      </WrapPanel>
+      <ui:TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" FontTypography="Caption"
+                    TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+    </StackPanel>
+  </DockPanel>
+</UserControl>

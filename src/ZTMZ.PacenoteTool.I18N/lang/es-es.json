@@ -405,8 +405,8 @@
       "replayGotoLapDistance": "Distancia de salto a la vuelta, en metros",
       "replayExport": "Exportar la repetición con vídeo y telemetría a una carpeta",
       "replayExportAudio": "Exportar la repetición con audio y telemetría. Requiere ffmpeg instalado y añadido a PATH.",
-      "replayFFmpegPath": "Ruta del ejecutable ffmpeg, necesaria para la página de repeticiones",
-      "replayDownloadFFmpeg": "Descargar ffmpeg desde gitee.com o por tu cuenta",
+      "replayFFmpegPath": "Configura FFmpeg automáticamente o selecciona ffmpeg.exe.",
+      "replayDownloadFFmpeg": "Descargar y configurar FFmpeg automáticamente",
       "replayShowDiagrams": "Mostrar gráficos estadísticos durante la reproducción.",
       "replayCleanUpAbnormalVideo": "Limpiar vídeos anómalos de sesiones sin terminar, abandonos, reinicios, etc.",
       "replayLock": "Bloquear la repetición para impedir su eliminación automática",
@@ -609,7 +609,12 @@
       "file_not_found": "Archivo no encontrado"
     },
     "ffmpeg": {
-      "no_ffmpeg": "No se encontró ffmpeg. Descarga e instala ffmpeg y luego configúralo en la página de ajustes de repetición."
+      "no_ffmpeg": "Pulsa Descargar en los ajustes de repetición para configurar FFmpeg.",
+      "downloading": "Descargando FFmpeg…",
+      "configuring": "Extrayendo y configurando FFmpeg…",
+      "ready": "FFmpeg está listo",
+      "failed": "No se pudo configurar FFmpeg",
+      "retry": "Vuelve a intentarlo o usa el botón de carpeta para seleccionar ffmpeg.exe."
     },
     "portNotOpen": {
       "title": "Puerto no abierto",
@@ -1076,7 +1081,8 @@
     "copy": "Crear copia",
     "copyName": "copia",
     "move": "Mover a proyectos",
-    "hint": "Arrastra grabaciones a una nota o una carpeta para asignar archivos por nombre. Se recomienda OGG.",
+    "hint": "Arrastra grabaciones a una nota o una carpeta para asignar archivos por nombre.",
+    "ogg": "Se recomienda OGG",
     "moveAsk": "Asegúrate de haber creado este paquete de voz o de tener permiso del autor original para modificarlo. Si vas a compartir la versión modificada, comprueba que también tienes permiso para distribuirla.\n\n¿Mover el paquete a Mis proyectos conservando su ID? Dejará de recibir actualizaciones en línea.",
     "replaceAsk": "¿Reemplazar «{0}» en el proyecto?",
     "removeAsk": "¿Eliminar «{0}» del proyecto?",
@@ -1171,6 +1177,7 @@
     "warningKeepWindow": "Mantener la ventana de superposición independiente"
   },
   "voiceCatalog": {
+    "title": "Paquetes de voz",
     "cached": "No se pudo actualizar. Se muestra la última lista de voces guardada.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",

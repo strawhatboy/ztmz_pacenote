@@ -1,0 +1,46 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
+             x:CompileBindings="True" x:DataType="vm:VoicePackageChoice"
+             x:Class="ZTMZ.PacenoteTool.Avalonia.Views.VoiceCardSummary">
+  <Border Padding="14,10">
+    <Grid ColumnDefinitions="40,*" ColumnSpacing="12">
+      <TextBlock Text="{Binding GenderSymbol}" Foreground="{Binding GenderBrush}"
+                 FontSize="26" VerticalAlignment="Center" HorizontalAlignment="Center" />
+      <StackPanel Grid.Column="1" Spacing="3">
+        <WrapPanel ItemSpacing="8" LineSpacing="3">
+          <TextBlock x:Name="ProjectTitle" Text="{Binding Name}" FontWeight="SemiBold" />
+          <Ellipse Width="8" Height="8" Fill="#D13438" IsVisible="{Binding NeedsUpdate}"
+                   ToolTip.Tip="{DynamicResource voiceStartup.review}" />
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Language}"
+                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding Version}"
+                     Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+          <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding OriginalVersion}"
+                     IsVisible="{Binding NeedsUpdate}"
+                     TextDecorations="Strikethrough"
+                     Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+          <Border Padding="5,1" CornerRadius="3" Background="{Binding SimpleCoverageBrush}">
+            <StackPanel Orientation="Horizontal" Spacing="3">
+              <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.simple}" />
+              <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="{DynamicResource AppSmallFontSize}" x:Name="SimplePercent" Text="{Binding IntegritySimple, StringFormat={}{0:0.##%}}" />
+            </StackPanel>
+          </Border>
+          <Border Padding="5,1" CornerRadius="3" Background="{Binding NormalCoverageBrush}">
+            <StackPanel Orientation="Horizontal" Spacing="3">
+              <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.normal}" />
+              <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="{DynamicResource AppSmallFontSize}" x:Name="NormalPercent" Text="{Binding IntegrityNormal, StringFormat={}{0:0.##%}}" />
+            </StackPanel>
+          </Border>
+          <Border Padding="5,1" CornerRadius="3" Background="{Binding ComplexCoverageBrush}">
+            <StackPanel Orientation="Horizontal" Spacing="3">
+              <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="{DynamicResource AppSmallFontSize}" Text="{DynamicResource integrityLevel.complex}" />
+              <TextBlock Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="{DynamicResource AppSmallFontSize}" x:Name="ComplexPercent" Text="{Binding IntegrityComplex, StringFormat={}{0:0.##%}}" />
+            </StackPanel>
+          </Border>
+        </WrapPanel>
+        <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" x:Name="Details" Text="{Binding Description}" MaxLines="2" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

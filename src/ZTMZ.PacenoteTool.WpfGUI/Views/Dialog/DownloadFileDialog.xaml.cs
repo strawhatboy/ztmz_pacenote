@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Wpf.Ui.Controls;
 using ZTMZ.PacenoteTool.Base;
@@ -19,12 +20,16 @@ public partial class DownloadFileDialog : ContentDialog
         _downloadService = downloadService;
     }
 
-    public async Task<string> DownloadAsync(string url)
+    public Task<string> DownloadAsync(string url) =>
+        DownloadAsync(url, "ztmz-update", ".exe",
+            string.Format(I18NLoader.Instance["dialog.downloadFile.file"], "(1/1)", url),
+            CancellationToken.None);
+
+    public async Task<string> DownloadAsync(string url, string prefix, string extension,
+        string label, CancellationToken cancellationToken)
     {
-        tb_file.Text = string.Format(
-            I18NLoader.Instance["dialog.downloadFile.file"],
-            "(1/1)",
-            url);
+        tb_file.Text = label;
+        pb.IsIndeterminate = true;
 
         var progress = new Progress<FileDownloadProgress>(value =>
         {
@@ -45,11 +50,25 @@ public partial class DownloadFileDialog : ContentDialog
                 total);
         });
 
-        return await _downloadService.DownloadAsync(
-            url,
-            "ztmz-update",
-            ".exe",
-            progress);
+        return await _downloadService.DownloadAsync(url, prefix, extension, progress, cancellationToken);
+    }
+
+    public void ShowSetup(string label)
+    {
+        tb_file.Text = label;
+        tb_speed.Text = "";
+        pb.IsIndeterminate = true;
+    }
+
+    public void ShowResult(string label, string detail, bool success)
+    {
+        tb_file.Text = label;
+        tb_speed.Text = detail;
+        pb.IsIndeterminate = false;
+        pb.Value = success ? 100 : 0;
+        pb.Visibility = success ? Visibility.Visible : Visibility.Collapsed;
+        CloseButtonText = I18NLoader.Instance["studio.close"];
+        IsFooterVisible = true;
     }
 
     public void CloseAfterDownload()

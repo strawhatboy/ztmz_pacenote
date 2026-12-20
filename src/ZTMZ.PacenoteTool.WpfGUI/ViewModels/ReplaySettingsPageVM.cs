@@ -1,5 +1,7 @@
 using System.Collections.Generic;
-using System.Diagnostics;
+using System.Threading;
+using ZTMZ.PacenoteTool.Core;
+using ZTMZ.PacenoteTool.WpfGUI.Views.Dialog;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,8 +17,16 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
 {
     private readonly ObsManager _obsManager;
 
-    public ReplaySettingsPageVM()
+    private readonly IContentDialogService _dialogs;
+    private readonly TemporaryFileDownloadService _downloads;
+    private readonly IApplicationPaths _paths;
+
+    public ReplaySettingsPageVM(IContentDialogService dialogs, TemporaryFileDownloadService downloads,
+        IApplicationPaths paths)
     {
+        _dialogs = dialogs;
+        _downloads = downloads;
+        _paths = paths;
         _obsManager = ObsManager.Instance;
         _obsManager.ConnectionStatusChanged += OnObsConnectionStatusChanged;
         ApplyObsConnectionStatus(_obsManager.ConnectionStatus);
@@ -238,7 +248,7 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private async void LocateFFmpeg() {
+    private void LocateFFmpeg() {
         OpenFileDialog openFileDialog = new OpenFileDialog();
         openFileDialog.Filter = "FFmpeg|ffmpeg.exe";
         if (openFileDialog.ShowDialog() == true)
@@ -248,9 +258,44 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private async void DownloadFFmpeg() {
-        // download ffmpeg
-        var url = "https://gitee.com/ztmz/opensource_tools/releases/tag/ffmpeg";
-        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+    private async Task DownloadFFmpeg()
+    {
+        var strings = I18NLoader.Instance;
+        using var cancellation = new CancellationTokenSource();
+        var dialog = new DownloadFileDialog(_dialogs.GetDialogHostEx()!, _downloads)
+        {
+            TitleTemplate = null,
+            Title = "FFmpeg",
+            CloseButtonText = strings["dialog.downloadFile.btn_cancel"],
+            IsFooterVisible = true
+        };
+        dialog.Closing += (_, _) => cancellation.Cancel();
+        var shown = dialog.ShowAsync();
+        try
+        {
+            var archive = await dialog.DownloadAsync(ReplayFFmpegInstaller.Url, "ztmz-ffmpeg", ".7z",
+                strings["dialog.ffmpeg.downloading"], cancellation.Token);
+            try
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                dialog.ShowSetup(strings["dialog.ffmpeg.configuring"]);
+                var folder = _paths.GetPath("tools");
+                var bin = await Task.Run(() => ReplayFFmpegInstaller.Install(archive, folder, cancellation.Token));
+                cancellation.Token.ThrowIfCancellationRequested();
+                ReplayFFmpegPath = bin;
+                dialog.ShowResult(strings["dialog.ffmpeg.ready"], bin, true);
+            }
+            finally
+            {
+                TemporaryFileDownloadService.TryDelete(archive);
+            }
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            NLog.LogManager.GetCurrentClassLogger().Error(ex, "FFmpeg setup failed");
+            dialog.ShowResult(strings["dialog.ffmpeg.failed"], strings["dialog.ffmpeg.retry"], false);
+        }
+        await shown;
     }
 }

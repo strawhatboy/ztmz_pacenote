@@ -405,8 +405,8 @@
       "replayGotoLapDistance": "Sprungdistanz zur Runde in Metern",
       "replayExport": "Aufzeichnung mit Video und Telemetriedaten in einen Ordner exportieren",
       "replayExportAudio": "Aufzeichnung mit Audio und Telemetriedaten in einen Ordner exportieren. ffmpeg muss installiert und im System-PATH enthalten sein.",
-      "replayFFmpegPath": "Pfad zur ausführbaren ffmpeg-Datei; für die korrekte Funktion der Aufzeichnungsseite erforderlich",
-      "replayDownloadFFmpeg": "ffmpeg von gitee.com oder selbstständig herunterladen",
+      "replayFFmpegPath": "FFmpeg automatisch einrichten oder ffmpeg.exe auswählen.",
+      "replayDownloadFFmpeg": "FFmpeg herunterladen und automatisch einrichten",
       "replayShowDiagrams": "Statistikdiagramme auf der Wiedergabeseite anzeigen.",
       "replayCleanUpAbnormalVideo": "Fehlerhafte Videodateien unvollständiger Sitzungen nach Neustart, Ausfall usw. bereinigen",
       "replayLock": "Aufzeichnung sperren, damit sie nicht automatisch gelöscht wird",
@@ -609,7 +609,12 @@
       "file_not_found": "Datei nicht gefunden"
     },
     "ffmpeg": {
-      "no_ffmpeg": "ffmpeg wurde nicht gefunden. Bitte installiere ffmpeg und konfiguriere es auf der Seite Wiederholungseinstellungen."
+      "no_ffmpeg": "Klicke in den Wiedergabeeinstellungen auf Herunterladen, um FFmpeg einzurichten.",
+      "downloading": "FFmpeg wird heruntergeladen…",
+      "configuring": "FFmpeg wird entpackt und eingerichtet…",
+      "ready": "FFmpeg ist einsatzbereit",
+      "failed": "Einrichtung von FFmpeg fehlgeschlagen",
+      "retry": "Versuche es erneut oder wähle über das Ordnersymbol eine vorhandene ffmpeg.exe aus."
     },
     "portNotOpen": {
       "title": "Port nicht geöffnet",
@@ -1076,7 +1081,8 @@
     "copy": "Kopie erstellen",
     "copyName": "Kopie",
     "move": "In Projekte verschieben",
-    "hint": "Eine oder mehrere Aufnahmen auf eine Ansage ziehen. Ordner werden nach Dateinamen zugeordnet. OGG empfohlen.",
+    "hint": "Eine oder mehrere Aufnahmen auf eine Ansage ziehen. Ordner werden nach Dateinamen zugeordnet.",
+    "ogg": "OGG empfohlen",
     "moveAsk": "Vergewissern Sie sich, dass Sie dieses Sprachpaket selbst erstellt haben oder die Erlaubnis des ursprünglichen Autors zur Bearbeitung haben. Prüfen Sie vor der Weitergabe, ob die Erlaubnis auch dafür gilt.\n\nOriginal mit gleicher ID nach „Meine Projekte“ verschieben? Online-Updates für dieses Paket werden deaktiviert.",
     "replaceAsk": "„{0}“ im Projekt ersetzen?",
     "removeAsk": "„{0}“ aus dem Projekt löschen?",
@@ -1171,6 +1177,7 @@
     "warningKeepWindow": "Separates Overlay-Fenster beibehalten"
   },
   "voiceCatalog": {
+    "title": "Sprachpakete",
     "cached": "Aktualisierung fehlgeschlagen. Die zuletzt gespeicherte Liste wird angezeigt.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",

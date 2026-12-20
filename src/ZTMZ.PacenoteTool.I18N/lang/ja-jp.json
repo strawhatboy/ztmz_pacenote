@@ -405,8 +405,8 @@
       "replayGotoLapDistance": "ラップへ移動する距離（メートル）",
       "replayExport": "リプレイ、動画、テレメトリーをフォルダーへ書き出します",
       "replayExportAudio": "リプレイ、音声、テレメトリーを書き出します。ffmpegをインストールしてPATHへ追加する必要があります。",
-      "replayFFmpegPath": "リプレイページに必要なffmpeg実行ファイルのパス",
-      "replayDownloadFFmpeg": "gitee.comからffmpegをダウンロードするか、手動で入手します",
+      "replayFFmpegPath": "FFmpeg を自動設定するか、既存の ffmpeg.exe を選択します。",
+      "replayDownloadFFmpeg": "FFmpeg をダウンロードして自動設定",
       "replayShowDiagrams": "リプレイ再生ページに統計グラフを表示します。",
       "replayCleanUpAbnormalVideo": "再起動やリタイアなど、未完了の走行で生成された異常な動画を削除します",
       "replayLock": "リプレイをロックし、自動削除を防ぎます",
@@ -609,7 +609,12 @@
       "file_not_found": "ファイルが見つかりません"
     },
     "ffmpeg": {
-      "no_ffmpeg": "ffmpeg が見つかりません。ffmpeg をダウンロードしてインストールし、リプレイ設定ページで構成してください。"
+      "no_ffmpeg": "リプレイ設定でダウンロードボタンをクリックして FFmpeg を設定してください。",
+      "downloading": "FFmpeg をダウンロード中…",
+      "configuring": "FFmpeg を展開して自動設定中…",
+      "ready": "FFmpeg の設定が完了しました",
+      "failed": "FFmpeg の設定に失敗しました",
+      "retry": "再試行するか、フォルダーボタンから既存の ffmpeg.exe を選択してください。"
     },
     "portNotOpen": {
       "title": "ポートが開いていません",
@@ -1076,7 +1081,8 @@
     "copy": "コピーを作成",
     "copyName": "コピー",
     "move": "プロジェクトへ移動",
-    "hint": "各項目に音声を複数ドロップできます。フォルダーはファイル名で照合します。OGG 形式を推奨します。",
+    "hint": "各項目に音声を複数ドロップできます。フォルダーはファイル名で照合します。",
+    "ogg": "OGG 形式を推奨します",
     "moveAsk": "ご自身で作成した音声パックか、原作者から改変の許可を得ていることをご確認ください。改変版を共有する場合は、再配布の許可もご確認ください。\n\nID を保持してマイプロジェクトへ移動しますか？オンライン更新は停止します。",
     "replaceAsk": "「{0}」を置き換えますか？",
     "removeAsk": "「{0}」をプロジェクトから削除しますか？",
@@ -1171,6 +1177,7 @@
     "warningKeepWindow": "独立したオーバーレイウィンドウを維持"
   },
   "voiceCatalog": {
+    "title": "音声パック一覧",
     "cached": "更新できないため、前回保存した音声リストを表示しています。",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",

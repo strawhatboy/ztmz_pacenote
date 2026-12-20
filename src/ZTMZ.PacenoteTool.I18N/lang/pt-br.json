@@ -405,8 +405,8 @@
       "replayGotoLapDistance": "Distância para avançar no replay, em metros",
       "replayExport": "Exporta o replay com o vídeo e os dados de telemetria para uma pasta",
       "replayExportAudio": "Exporta o replay com o áudio e os dados de telemetria para uma pasta.\nÉ necessário instalar o ffmpeg e adicioná-lo ao PATH do sistema.",
-      "replayFFmpegPath": "Caminho do executável do ffmpeg, essencial para o funcionamento correto da página de replays",
-      "replayDownloadFFmpeg": "Abre o gitee.com para baixar o executável do ffmpeg; também é possível baixá-lo manualmente",
+      "replayFFmpegPath": "Configure o FFmpeg automaticamente ou selecione ffmpeg.exe.",
+      "replayDownloadFFmpeg": "Baixar e configurar o FFmpeg automaticamente",
       "replayShowDiagrams": "Mostra gráficos estatísticos na página de reprodução do replay.",
       "replayCleanUpAbnormalVideo": "Remove arquivos de vídeo anormais, como os de sessões não concluídas (reinício, abandono etc.)",
       "replayLock": "Bloqueia o replay para impedir a exclusão automática",
@@ -609,7 +609,12 @@
       "file_not_found": "Arquivo não encontrado"
     },
     "ffmpeg": {
-      "no_ffmpeg": "ffmpeg não encontrado. Baixe e instale o ffmpeg e depois configure-o na página de configurações de repetição."
+      "no_ffmpeg": "Clique em Baixar nas configurações de replay para configurar o FFmpeg.",
+      "downloading": "Baixando o FFmpeg…",
+      "configuring": "Extraindo e configurando o FFmpeg…",
+      "ready": "FFmpeg pronto para uso",
+      "failed": "Falha ao configurar o FFmpeg",
+      "retry": "Tente novamente ou use o botão da pasta para selecionar ffmpeg.exe."
     },
     "portNotOpen": {
       "title": "Porta não aberta",
@@ -1076,7 +1081,8 @@
     "copy": "Criar cópia",
     "copyName": "cópia",
     "move": "Mover para projetos",
-    "hint": "Arraste gravações para uma nota ou solte uma pasta para associar os arquivos pelo nome. Recomendamos OGG.",
+    "hint": "Arraste gravações para uma nota ou solte uma pasta para associar os arquivos pelo nome.",
+    "ogg": "Recomendamos OGG",
     "moveAsk": "Confirme que você criou este pacote de voz ou tem autorização do autor original para modificá-lo. Se quiser compartilhar a versão modificada, verifique se também tem permissão para redistribuí-la.\n\nMover para Meus projetos mantendo o ID? As atualizações online serão desativadas.",
     "replaceAsk": "Substituir “{0}” no projeto?",
     "removeAsk": "Excluir “{0}” do projeto?",
@@ -1171,6 +1177,7 @@
     "warningKeepWindow": "Manter a janela de sobreposição separada"
   },
   "voiceCatalog": {
+    "title": "Pacotes de voz",
     "cached": "Não foi possível atualizar. Exibindo a última lista de vozes salva.",
     "refresh": "Refresh packages",
     "loading": "Loading online co-driver packages...",
