@@ -42,7 +42,8 @@ namespace ZTMZ.PacenoteTool.Base
         {
 
         }
-        private static Config _instance;
+        private static readonly object InstanceLock = new();
+        private static volatile Config _instance;
 
         private ConcurrentDictionary<string, dynamic> _userconfig = new();
         public IList<string> SupportedAudioTypes { set; get; }
@@ -692,9 +693,14 @@ namespace ZTMZ.PacenoteTool.Base
             {
                 lock (_lock)
                 {
-                    _dashboardOutputTargets = value == null
-                        ? new Dictionary<string, DashboardOutputTarget>(StringComparer.OrdinalIgnoreCase)
-                        : new Dictionary<string, DashboardOutputTarget>(value, StringComparer.OrdinalIgnoreCase);
+                    var targets = new Dictionary<string, DashboardOutputTarget>(StringComparer.OrdinalIgnoreCase);
+                    if (value != null)
+                    {
+                        // Older files can contain the same dashboard under differently cased IDs.
+                        foreach (var entry in value)
+                            targets[entry.Key] = entry.Value;
+                    }
+                    _dashboardOutputTargets = targets;
                     _userconfig[nameof(DashboardOutputTargets)] = _dashboardOutputTargets;
                 }
             }
@@ -1195,17 +1201,37 @@ namespace ZTMZ.PacenoteTool.Base
 
 #endregion
 
+        private static void WriteSettings(string path, string json)
+        {
+            // Stage beside the destination so a failed write leaves the last complete file in place.
+            var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+                if (!OperatingSystem.IsWindows())
+                    options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+                using (var stream = new FileStream(temporary, options))
+                using (var writer = new StreamWriter(stream))
+                    writer.Write(json);
+                File.Move(temporary, path, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
+        }
+
         public void Save(string path)
         {
             lock(_lock) {
-                File.WriteAllText(path, System.Text.Json.JsonSerializer.Serialize(this, IndentedConfigJson.Config));
+                WriteSettings(path, System.Text.Json.JsonSerializer.Serialize(this, IndentedConfigJson.Config));
             }
         }
 
         public void SaveUserConfig()
         {
             lock(_lock) {
-                File.WriteAllText(USER_CONFIG_FILE, SerializeUserConfigSnapshot());
+                WriteSettings(USER_CONFIG_FILE, SerializeUserConfigSnapshot());
             }
         }
 
@@ -1218,7 +1244,8 @@ namespace ZTMZ.PacenoteTool.Base
         private static ConfigJsonContext IndentedConfigJson { get; } = new(
             new JsonSerializerOptions(ConfigJsonContext.Default.Options) { WriteIndented = true });
 
-        private static string SerializeGameConfig(Dictionary<string, IGameConfig> configs)
+        private static string SerializeGameConfig(
+            IGame game, Dictionary<string, IGameConfig> configs, JsonDocument previous = null)
         {
             using var buffer = new MemoryStream();
             using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
@@ -1236,6 +1263,13 @@ namespace ZTMZ.PacenoteTool.Base
                     else
                         throw new NotSupportedException($"Game setting '{key}' has no generated JSON contract.");
                 }
+                // Keep sections belonging to plugins that are unavailable in this build.
+                if (previous != null)
+                {
+                    foreach (var section in previous.RootElement.EnumerateObject())
+                        if (!configs.ContainsKey(section.Name) && !game.IsObsoleteConfiguration(section.Name))
+                            section.WriteTo(writer);
+                }
                 writer.WriteEndObject();
             }
             return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
@@ -1244,16 +1278,39 @@ namespace ZTMZ.PacenoteTool.Base
         public void SaveGameConfig(IGame game)
         {
             var gameConfigPath = AppLevelVariables.Instance.GetPath(Path.Join(Constants.PATH_GAMES, string.Format("{0}.json", game.Name)));
-            var configContent = SerializeGameConfig(game.GameConfigurations);
-            lock(_lock) {
-                File.WriteAllText(gameConfigPath, configContent);
+            lock (_lock)
+                SaveGameConfigToPath(game, gameConfigPath);
+        }
+
+        internal static void SaveGameConfigToPath(IGame game, string path)
+        {
+            using var previous = ReadGameConfigDocument(path);
+            WriteSettings(path, SerializeGameConfig(game, game.GameConfigurations, previous));
+        }
+
+        private static JsonDocument ReadGameConfigDocument(string path)
+        {
+            if (!File.Exists(path)) return null;
+            try
+            {
+                var document = JsonDocument.Parse(File.ReadAllText(path),
+                    new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+                if (document.RootElement.ValueKind == JsonValueKind.Object) return document;
+                document.Dispose();
+                throw new System.Text.Json.JsonException("Expected a JSON object.");
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                PreserveInvalidSettings(path);
+                return null;
             }
         }
 
         public Dictionary<string, IGameConfig> LoadGameConfig(IGame game)
         {
             var gameConfigPath = AppLevelVariables.Instance.GetPath(Path.Join(Constants.PATH_GAMES, string.Format("{0}.json", game.Name)));
-            return LoadGameConfigCore(game, gameConfigPath, _logger, _lock, File.WriteAllText);
+            lock (_lock)
+                return LoadGameConfigCore(game, gameConfigPath, _logger, WriteSettings);
         }
 
         internal static Dictionary<string, IGameConfig> LoadGameConfigFromPath(
@@ -1265,33 +1322,24 @@ namespace ZTMZ.PacenoteTool.Base
                 game,
                 gameConfigPath,
                 NLog.LogManager.GetCurrentClassLogger(),
-                new object(),
-                writeAllText ?? File.WriteAllText);
+                writeAllText ?? WriteSettings);
         }
 
         private static Dictionary<string, IGameConfig> LoadGameConfigCore(
             IGame game,
             string gameConfigPath,
             NLog.Logger logger,
-            object fileLock,
             Action<string, string> writeAllText)
         {
-            if (!File.Exists(gameConfigPath)) 
+            using var json = ReadGameConfigDocument(gameConfigPath);
+            if (json == null)
             {
-                var defaultContent = SerializeGameConfig(game.GameConfigurations);
-                lock (fileLock)
-                {
-                    writeAllText(gameConfigPath, defaultContent);
-                }
+                writeAllText(gameConfigPath, SerializeGameConfig(game, game.GameConfigurations));
                 return game.GameConfigurations;
             }
 
-            var content = File.ReadAllText(gameConfigPath);
-            
             var gameConfig = new Dictionary<string, IGameConfig>();
             var repairedGameConfig = false;
-            using var json = JsonDocument.Parse(content,
-                new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             foreach (var property in json.RootElement.EnumerateObject())
             {
                 if (game.IsObsoleteConfiguration(property.Name))
@@ -1339,11 +1387,7 @@ namespace ZTMZ.PacenoteTool.Base
             {
                 try
                 {
-                    var repairedContent = SerializeGameConfig(gameConfig);
-                    lock (fileLock)
-                    {
-                        writeAllText(gameConfigPath, repairedContent);
-                    }
+                    writeAllText(gameConfigPath, SerializeGameConfig(game, gameConfig, json));
                     logger.Info("Repaired stale game config for {0}.", game.Name);
                 }
                 catch (Exception exception)
@@ -1355,7 +1399,7 @@ namespace ZTMZ.PacenoteTool.Base
                 }
             }
 
-            logger.Debug($"Loaded game config for {game.Name}, content: {content}");
+            logger.Debug("Loaded game config for {0}.", game.Name);
             return gameConfig;
         }
 
@@ -1372,50 +1416,63 @@ namespace ZTMZ.PacenoteTool.Base
 
         public static Config Load(bool returnDefault = false)
         {
-            Config config = null;
-            Config userconfig = null;
-            // 1. create config if not exist
-            if (!File.Exists(CONFIG_FILE))
+            lock (InstanceLock)
             {
-                config = new Config();
-                config.SupportedAudioTypes = new List<string>()
+                var config = ReadSettings(CONFIG_FILE, ConfigJsonContext.Default.Config);
+                if (config == null)
                 {
-                    "*.wav", "*.mp3", "*.aiff", "*.wma", "*.aac", "*.mp4", "*.m4a", "*.ogg"
-                };
-                config.Save(CONFIG_FILE);
-            }
-            else
-            {
-                config = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(CONFIG_FILE), ConfigJsonContext.Default.Config);
-            }
+                    config = new Config
+                    {
+                        SupportedAudioTypes = new List<string>
+                        {
+                            "*.wav", "*.mp3", "*.aiff", "*.wma", "*.aac", "*.mp4", "*.m4a", "*.ogg"
+                        }
+                    };
+                    config.Save(CONFIG_FILE);
+                }
+                if (returnDefault) return config;
 
-            userconfig = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(CONFIG_FILE), ConfigJsonContext.Default.Config);
-            if (!File.Exists(USER_CONFIG_FILE))
-            {
-                //File.Copy(CONFIG_FILE, USER_CONFIG_FILE);
-                File.WriteAllText(USER_CONFIG_FILE, "{ }");
+                var overrides = ReadSettings(USER_CONFIG_FILE, ConfigJsonContext.Default.UserSettings);
+                if (overrides == null)
+                {
+                    overrides = new();
+                    WriteSettings(USER_CONFIG_FILE, "{}");
+                }
+                config.MergeFromUserConfig(overrides);
+                return config;
             }
-            else
+        }
+
+        private static T ReadSettings<T>(string path, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> contract)
+            where T : class
+        {
+            if (!File.Exists(path)) return null;
+            try
             {
-                var rawUserConfig = System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(USER_CONFIG_FILE), ConfigJsonContext.Default.UserSettings);
-                userconfig.MergeFromUserConfig(rawUserConfig);
+                return System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(path), contract)
+                    ?? throw new System.Text.Json.JsonException("Expected a JSON object.");
             }
+            catch (System.Text.Json.JsonException)
+            {
+                PreserveInvalidSettings(path);
+                return null;
+            }
+        }
 
-            // 2. merge userconfig with config
-
-            return returnDefault ? config : userconfig;
+        private static void PreserveInvalidSettings(string path)
+        {
+            var backup = path + "." + Guid.NewGuid().ToString("N") + ".invalid";
+            File.Move(path, backup);
+            NLog.LogManager.GetCurrentClassLogger().Warn("Invalid settings preserved at {0}", backup);
         }
 
         public static Config Instance
         {
             get
             {
-                if (_instance == null)
-                {
-                    _instance = Config.Load();
-                }
-
-                return _instance;
+                var instance = _instance;
+                if (instance != null) return instance;
+                lock (InstanceLock) return _instance ??= Load();
             }
         }
 
@@ -1429,7 +1486,15 @@ namespace ZTMZ.PacenoteTool.Base
                 { //  && p.GetValue(this) != userConfig[p.Name]
                     if (userConfig[p.Name] is System.Text.Json.JsonElement element)
                     {
-                        p.Set?.Invoke(this, System.Text.Json.JsonSerializer.Deserialize(element, p.PropertyType, ConfigJsonContext.Default));
+                        try
+                        {
+                            p.Set?.Invoke(this, System.Text.Json.JsonSerializer.Deserialize(element, p.PropertyType, ConfigJsonContext.Default));
+                        }
+                        catch (System.Text.Json.JsonException)
+                        {
+                            // Keep the raw override on disk and use the default for this setting only.
+                            _logger.Warn("Ignoring invalid user setting {0}.", p.Name);
+                        }
                     }
                 }
             }

@@ -55,6 +55,13 @@ public sealed class TemporaryFileDownloadService
             response.EnsureSuccessStatusCode();
 
             var totalBytes = response.Content.Headers.ContentLength;
+            if (response.StatusCode != System.Net.HttpStatusCode.OK ||
+                string.Equals(response.Content.Headers.ContentType?.MediaType, "text/html", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("The server did not return a complete download.");
+
+            // ResponseHeadersRead ends HttpClient's timeout at the headers. Bound idle reads
+            // without imposing a fixed total time on a large, slowly progressing download.
+            using var idle = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
             await using var destination = new FileStream(
                 destinationPath,
@@ -69,7 +76,17 @@ public sealed class TemporaryFileDownloadService
             var stopwatch = Stopwatch.StartNew();
             while (true)
             {
-                var read = await source.ReadAsync(buffer, cancellationToken);
+                idle.CancelAfter(_httpClient.Timeout);
+                int read;
+                try
+                {
+                    read = await source.ReadAsync(buffer, idle.Token);
+                }
+                catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested && idle.IsCancellationRequested)
+                {
+                    throw new TimeoutException("The download stopped receiving data.", ex);
+                }
+                idle.CancelAfter(Timeout.InfiniteTimeSpan);
                 if (read == 0)
                 {
                     break;
@@ -82,6 +99,9 @@ public sealed class TemporaryFileDownloadService
                     totalBytes,
                     bytesReceived / Math.Max(stopwatch.Elapsed.TotalSeconds, 0.001)));
             }
+
+            if (bytesReceived == 0 || (totalBytes.HasValue && bytesReceived != totalBytes.Value))
+                throw new InvalidDataException("The downloaded file is empty or incomplete.");
 
             return destinationPath;
         }

@@ -1193,6 +1193,7 @@
     "warningKeepWindow": "独立したオーバーレイウィンドウを維持"
   },
   "voiceCatalog": {
+    "installFailed": "音声パックをインストールできませんでした。ネット接続とディスクの空き容量を確認し、もう一度お試しください。",
     "title": "音声パック一覧",
     "cached": "更新できないため、前回保存した音声リストを表示しています。",
     "refresh": "Refresh packages",

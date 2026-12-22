@@ -31,7 +31,15 @@ public class ObsManager : IDisposable {
     private readonly SemaphoreSlim _connectGate = new(1, 1);
     private readonly object _connectionStateLock = new();
 
+    private readonly ObsRecordingSession _recording = new();
     private OBSWebsocket _obs;
+    private string _connectedUrl;
+    private string _connectedPassword;
+
+    private bool MatchesSettings() =>
+        _connectedUrl == Config.Instance.ReplayOBSWebsocketUrl &&
+        _connectedPassword == Config.Instance.ReplayOBSWebsocketPassword;
+
     private ObsConnectionStatus _connectionStatus = new(ObsConnectionState.Disabled, string.Empty);
 
     private ObsManager() { }
@@ -70,7 +78,7 @@ public class ObsManager : IDisposable {
             return;
         }
 
-        if (_obs?.IsConnected == true)
+        if (_obs?.IsConnected == true && MatchesSettings())
         {
             SetConnectionStatus(ObsConnectionState.Connected);
             return;
@@ -98,18 +106,25 @@ public class ObsManager : IDisposable {
                 return false;
             }
 
-            if (_obs?.IsConnected == true) {
+            if (_obs?.IsConnected == true && MatchesSettings()) {
                 SetConnectionStatus(ObsConnectionState.Connected);
                 return true;
             }
 
+            // Keep the recording connection alive until its stage finishes.
+            if (_recording.IsRecording)
+            {
+                SetConnectionStatus(ObsConnectionState.Disconnected);
+                return false;
+            }
+
+            var url = Config.Instance.ReplayOBSWebsocketUrl;
+            var password = Config.Instance.ReplayOBSWebsocketPassword;
             _logger.Info("Connecting to OBS");
             SetConnectionStatus(ObsConnectionState.Connecting);
 
             var timeout = Math.Max(1, Config.Instance.ReplayOBSWebsocketTimeout);
-            var endpointFailure = await ProbeWebSocketEndpointAsync(
-                Config.Instance.ReplayOBSWebsocketUrl,
-                timeout).ConfigureAwait(false);
+            var endpointFailure = await ProbeWebSocketEndpointAsync(url, timeout).ConfigureAwait(false);
             if (endpointFailure != null)
             {
                 _logger.Error("Failed to connect to OBS: {0}", endpointFailure);
@@ -127,7 +142,6 @@ public class ObsManager : IDisposable {
                 }
 
                 _logger.Info("OBS connected!");
-                SetConnectionStatus(ObsConnectionState.Connected);
                 connected.TrySetResult(true);
             };
             connection.Disconnected += (_, _) => {
@@ -136,16 +150,22 @@ public class ObsManager : IDisposable {
                     return;
                 }
 
+                _recording.Release();
                 SetConnectionStatus(
                     Config.Instance.ReplayOBSSave
                         ? ObsConnectionState.Disconnected
                         : ObsConnectionState.Disabled);
             };
-            connection.RecordStateChanged += RecordStateChanged;
+            connection.RecordStateChanged += (_, args) =>
+            {
+                if (ReferenceEquals(_obs, connection)) RecordStateChanged(connection, args);
+            };
             _obs = connection;
+            _connectedUrl = url;
+            _connectedPassword = password;
             DisconnectQuietly(previousConnection);
 
-            connection.ConnectAsync(Config.Instance.ReplayOBSWebsocketUrl, Config.Instance.ReplayOBSWebsocketPassword);
+            connection.ConnectAsync(url, password);
             var didConnect = await Task.WhenAny(connected.Task, Task.Delay(timeout)).ConfigureAwait(false) == connected.Task;
             if (!didConnect) {
                 if (ReferenceEquals(_obs, connection))
@@ -160,7 +180,8 @@ public class ObsManager : IDisposable {
                 return false;
             }
 
-            if (!connection.IsConnected)
+            if (!connection.IsConnected || !ReferenceEquals(_obs, connection) ||
+                !Config.Instance.ReplayOBSSave || !MatchesSettings())
             {
                 if (ReferenceEquals(_obs, connection))
                 {
@@ -168,7 +189,8 @@ public class ObsManager : IDisposable {
                 }
 
                 DisconnectQuietly(connection);
-                SetConnectionStatus(ObsConnectionState.Disconnected);
+                SetConnectionStatus(Config.Instance.ReplayOBSSave
+                    ? ObsConnectionState.Disconnected : ObsConnectionState.Disabled);
                 return false;
             }
 
@@ -197,6 +219,7 @@ public class ObsManager : IDisposable {
         if (e.OutputState.State == OutputState.OBS_WEBSOCKET_OUTPUT_STARTED) {
             RecordStarted?.Invoke();
         } else if (e.OutputState.State == OutputState.OBS_WEBSOCKET_OUTPUT_STOPPED) {
+            _recording.Release();
             RecordStopped?.Invoke();
         }
     }
@@ -207,26 +230,19 @@ public class ObsManager : IDisposable {
             return;
         }
 
-        _logger.Info("Start recording video with OBS");
-        // Start recording video
-        if (await Connect()) {
+        var request = _recording.Begin();
+        try
+        {
+            if (!await Connect()) return;
             var connection = _obs;
-            if (connection?.IsConnected != true)
-            {
-                SetConnectionStatus(ObsConnectionState.Disconnected);
-                _logger.Error("OBS disconnected before recording could start.");
-                return;
-            }
+            if (connection?.IsConnected != true || !Config.Instance.ReplayOBSSave || !MatchesSettings()) return;
 
-            _logger.Info("OBS connected. start recording video with OBS");
-            try {
-                connection.StartRecord();
-                _logger.Info("Recording video with OBS started");
-            } catch (Exception ex) {
-                _logger.Error($"Failed to start recording video with OBS because of \n{ex.ToString()}");
-            }
-        } else {
-            _logger.Error("Failed to connect to OBS");
+            _recording.TryStart(request, () => connection.GetRecordStatus().IsRecording,
+                connection.StartRecord, connection.StopRecord);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Could not start OBS recording.");
         }
     }
 
@@ -243,36 +259,20 @@ public class ObsManager : IDisposable {
         return video_path;
     }
 
-    public string StopRecording() {
-        if (!Config.Instance.ReplayOBSSave) {
-            _logger.Info("OBS recording is disabled wont start recording video with OBS");
-            return "";
-        }
-        
-        _logger.Info("Stop recording video with OBS");
-        var connection = _obs;
-        if (connection?.IsConnected == true) {
-            _logger.Info("OBS connected. stop recording video with OBS");
-            try {
-                var output_path = connection.StopRecord();
-                _logger.Info($"Video saved at {output_path}");
-                return output_path;
-            } catch (Exception ex) {
-                _logger.Error($"Failed to stop recording video with OBS because of \n{ex.ToString()}");
-                return "";
-            }
-        } else {
-            SetConnectionStatus(
-                Config.Instance.ReplayOBSSave
-                    ? ObsConnectionState.Disconnected
-                    : ObsConnectionState.Disabled);
-            _logger.Error("OBS not connected!");
-            return "";
+    public string StopRecording()
+    {
+        // The user may have turned the switch off since we started the recording.
+        try { return _recording.Stop(); }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "Could not stop OBS recording.");
+            return string.Empty;
         }
     }
 
     public void Dispose()
     {
+        StopRecording();
         var connection = _obs;
         _obs = null;
         DisconnectQuietly(connection);

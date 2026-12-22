@@ -1248,6 +1248,7 @@
     "waitingForRenderer": "等待游戏渲染器；图形接口自动识别。"
   },
   "voiceCatalog": {
+    "installFailed": "语音包安装失败。请检查网络连接和可用磁盘空间，然后重试。",
     "title": "语音包库",
     "cached": "暂时无法刷新，当前显示上次加载的语音包列表。",
     "refresh": "刷新语音包",

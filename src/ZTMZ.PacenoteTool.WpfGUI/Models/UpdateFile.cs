@@ -53,6 +53,7 @@ public partial class CodriverPackageUpdateFile: ObservableObject {
         this.Gender = info.gender;
         this.Language = info.language;
         this.Homepage = info.homepage;
+        this.Version = info.version;
         this.OriginalVersion = info.version;
         this.Path = info.Path;
         this.Integrity_simple = info.integrity_simple;

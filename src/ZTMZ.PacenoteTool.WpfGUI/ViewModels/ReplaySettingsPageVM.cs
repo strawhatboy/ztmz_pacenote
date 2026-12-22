@@ -117,6 +117,7 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
     {
         Config.Instance.ReplayOBSWebsocketUrl = value;
         Config.Instance.SaveUserConfig();
+        _obsManager.RefreshConnectionStatus();
     }
 
     [ObservableProperty]
@@ -125,6 +126,7 @@ public partial class ReplaySettingsPageVM : ObservableObject, INavigationAware
     {
         Config.Instance.ReplayOBSWebsocketPassword = value;
         Config.Instance.SaveUserConfig();
+        _obsManager.RefreshConnectionStatus();
     }
 
     [ObservableProperty]

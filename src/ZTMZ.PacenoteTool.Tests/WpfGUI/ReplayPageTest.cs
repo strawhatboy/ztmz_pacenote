@@ -2,6 +2,7 @@ using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Controls;
 using ZTMZ.PacenoteTool.WpfGUI.Models;
+using ZTMZ.PacenoteTool.WpfGUI.Services;
 using ZTMZ.PacenoteTool.WpfGUI.ViewModels;
 using ZTMZ.PacenoteTool.WpfGUI.Views;
 
@@ -9,6 +10,24 @@ namespace ZTMZ.PacenoteTool.Tests.WpfGUI;
 
 public sealed class ReplayPageTest
 {
+    [Fact]
+    public void SetupRejectsMissingOrEmptyFFmpegAndDetectsRepairInPlace()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            Assert.False(ReplayFFmpegInstaller.IsConfigured(""));
+            Assert.False(ReplayFFmpegInstaller.IsConfigured("invalid\\path\0"));
+            Assert.False(ReplayFFmpegInstaller.IsConfigured(folder.FullName));
+            var file = Path.Combine(folder.FullName, "ffmpeg.exe");
+            File.WriteAllBytes(file, []);
+            Assert.False(ReplayFFmpegInstaller.IsConfigured(folder.FullName));
+            File.Copy(Environment.ProcessPath!, file, true);
+            Assert.True(ReplayFFmpegInstaller.IsConfigured(folder.FullName));
+        }
+        finally { folder.Delete(true); }
+    }
+
     [Fact]
     public void ReplayListRejectsCellEditingAndRowDeletion()
     {

@@ -1193,6 +1193,7 @@
     "warningKeepWindow": "Manter a janela de sobreposição separada"
   },
   "voiceCatalog": {
+    "installFailed": "Não foi possível instalar o pacote de voz. Verifique a conexão e o espaço livre em disco e tente novamente.",
     "title": "Pacotes de voz",
     "cached": "Não foi possível atualizar. Exibindo a última lista de vozes salva.",
     "refresh": "Refresh packages",

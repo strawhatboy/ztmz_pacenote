@@ -15,8 +15,7 @@ public partial class VoicePackagePageVM : ObservableObject, INavigationAware
     private static NLog.Logger _logger = NLog.LogManager.GetCurrentClassLogger();
     private readonly ZTMZPacenoteTool tool;
 
-    [ObservableProperty]
-    private string _voicePackagePath = "";
+    public string VoicePackagePath { get; private set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanCreateProject))]
@@ -24,9 +23,12 @@ public partial class VoicePackagePageVM : ObservableObject, INavigationAware
 
     public bool CanCreateProject => System.IO.Directory.Exists(CodriverPackage?.Info.Path);
 
-    partial void OnVoicePackagePathChanged(string value)
+    internal void SelectPackage(string path)
     {
-        CodriverPackage = tool.CoDriverPackages.FirstOrDefault(p => p.Info.Path == VoicePackagePath);
+        // Installing an update replaces the package instance at the same path.
+        VoicePackagePath = path;
+        CodriverPackage = tool.CoDriverPackages.FirstOrDefault(p =>
+            string.Equals(p.Info.Path, path, StringComparison.OrdinalIgnoreCase));
         HeaderContent = CodriverPackage?.Info.DisplayText ?? string.Empty;
     }
 

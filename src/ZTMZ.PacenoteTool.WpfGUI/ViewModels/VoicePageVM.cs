@@ -89,7 +89,7 @@ public partial class VoicePageVM : ObservableObject {
                     VoicePackages.Add(new CodriverPackageUpdateFile(package.Info)
                     {
                         NeedUpdate = false, NeedDownload = false,
-                        IsAvailable = true, Version = package.Info.version
+                        IsAvailable = true
                     });
             }
 
@@ -141,7 +141,7 @@ public partial class VoicePageVM : ObservableObject {
             .Select(package => new CodriverPackageUpdateFile(package.Info)
             {
                 NeedUpdate = false, NeedDownload = false,
-                IsAvailable = true, Version = package.Info.version
+                IsAvailable = true
             }).ToList());
 
         // Keep active installation/export models so refresh does not lose their progress.
@@ -167,7 +167,7 @@ public partial class VoicePageVM : ObservableObject {
         if (package is not { IsAvailable: true, IsInstalling: false, IsDownloading: false } ||
             !System.IO.Directory.Exists(package.Path)) return;
 
-        voicePackagePageVM.VoicePackagePath = package.Path;
+        voicePackagePageVM.SelectPackage(package.Path);
         _ = navigationService.NavigateWithHierarchy(typeof(ZTMZ.PacenoteTool.WpfGUI.Views.VoicePackagePage));
     }
 
@@ -180,13 +180,11 @@ public partial class VoicePageVM : ObservableObject {
     [RelayCommand]
     private async Task UpdateCodriverPkg(string id)
     {
-        // download and install the voice package
-        // show progress bar
-        // show success or failure message
         var pkg = VoicePackages.FirstOrDefault(p => p.id == id);
         if (pkg != null) {
             var neededUpdate = pkg.NeedUpdate;
             var neededDownload = pkg.NeedDownload;
+            pkg.DownloadProgress = 0;
             pkg.IsDownloading = true;
             pkg.NeedUpdate = false;
             pkg.NeedDownload = false;
@@ -194,6 +192,7 @@ public partial class VoicePageVM : ObservableObject {
                 _updateQueue.Enqueue(pkg);
             }
             var progress = new Progress<CoDriverPackageUpdateProgress>(p => {
+                if (!pkg.IsDownloading) return;
                 if (p.Phase == CoDriverPackageUpdatePhase.Installing) {
                     pkg.IsDownloading = false;
                     pkg.IsInstalling = true;
@@ -212,10 +211,15 @@ public partial class VoicePageVM : ObservableObject {
                 pkg.Version = installedPackage.Info.version;
                 pkg.IsAvailable = true;
                 _installedPackagesRevision++;
-            } catch {
+            } catch (Exception ex) {
                 pkg.NeedUpdate = neededUpdate;
                 pkg.NeedDownload = neededDownload;
-                throw;
+                Logger.Warn(ex, "Could not install voice package {0}", id);
+                await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions {
+                    Title = pkg.Name,
+                    Content = I18NLoader.Instance["voiceCatalog.installFailed"],
+                    CloseButtonText = I18NLoader.Instance["studio.close"]
+                });
             } finally {
                 pkg.IsDownloading = false;
                 pkg.IsInstalling = false;

@@ -11,8 +11,19 @@ internal static class ReplayFFmpegInstaller
     public const string Url = $"https://gitee.com/ztmz/opensource_tools/releases/download/ffmpeg/ffmpeg-{Version}.7z";
     private const string ArchiveHash = "2108CBCA7BE30ECDB0CAA08D8A8DDDACA8D26E47280543E42FE3F96C139D59B3";
 
-    public static bool IsConfigured(string folder) =>
-        File.Exists(Path.Combine(folder ?? string.Empty, "ffmpeg.exe"));
+    public static bool IsConfigured(string folder)
+    {
+        if (string.IsNullOrWhiteSpace(folder)) return false;
+        try
+        {
+            var binary = new FileInfo(Path.Combine(folder, "ffmpeg.exe"));
+            return binary.Exists && binary.Length > 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
+    }
 
     public static string Install(string archive, string toolsFolder, CancellationToken cancellationToken)
     {

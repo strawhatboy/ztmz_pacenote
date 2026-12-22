@@ -1193,6 +1193,7 @@
     "warningKeepWindow": "Garder la fenêtre de superposition séparée"
   },
   "voiceCatalog": {
+    "installFailed": "Impossible d’installer le pack vocal. Vérifiez votre connexion et l’espace disque disponible, puis réessayez.",
     "title": "Packs de voix",
     "cached": "Actualisation impossible. La dernière liste de voix enregistrée est affichée.",
     "refresh": "Refresh packages",

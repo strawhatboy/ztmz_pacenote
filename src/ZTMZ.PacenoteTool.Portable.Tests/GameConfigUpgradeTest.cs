@@ -166,6 +166,40 @@ public sealed class GameConfigUpgradeTest
     }
 
     [Fact]
+    public void UnavailablePluginSettingsSurviveBothUpgradeAndSave()
+    {
+        WithTemporaryConfig("""{"third_party":{"options":[42]}}""", (game, path) =>
+        {
+            game.GameConfigurations = Config.LoadGameConfigFromPath(game, path);
+            Assert.False(game.GameConfigurations.ContainsKey("third_party"));
+            var repaired = JsonNode.Parse(File.ReadAllText(path))!;
+            Assert.NotNull(repaired[CommonGameConfigs.Name]);
+            Assert.Equal(42, repaired["third_party"]!["options"]![0]!.GetValue<int>());
+
+            Assert.IsType<MemoryGameConfig>(game.GameConfigurations[MemoryGameConfig.Name]).RefreshRate = 75;
+            Config.SaveGameConfigToPath(game, path);
+            var saved = JsonNode.Parse(File.ReadAllText(path))!;
+            Assert.True(JsonNode.DeepEquals(repaired["third_party"], saved["third_party"]));
+            Assert.Equal(75, Assert.IsType<MemoryGameConfig>(Config.LoadGameConfigFromPath(game, path)[MemoryGameConfig.Name]).RefreshRate);
+        });
+    }
+
+    [Theory]
+    [InlineData("{")]
+    [InlineData("null")]
+    public void BrokenGameSettingsAreBackedUpBeforeWritingDefaults(string broken)
+    {
+        WithTemporaryConfig(broken, (game, path) =>
+        {
+            var loaded = Config.LoadGameConfigFromPath(game, path);
+            Assert.Same(game.GameConfigurations, loaded);
+            var backup = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!, "*.invalid"));
+            Assert.Equal(broken, File.ReadAllText(backup));
+            Assert.NotNull(JsonNode.Parse(File.ReadAllText(path))![CommonGameConfigs.Name]);
+        });
+    }
+
+    [Fact]
     public void RepairStillReturnsUsableConfigurationWhenPersistenceFails()
     {
         WithTemporaryConfig(HistoricalRbrConfig, (game, path) =>

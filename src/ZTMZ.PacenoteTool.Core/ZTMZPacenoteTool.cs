@@ -486,7 +486,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             _profileManager.ClearActiveGameAudioProvider(game);
             if (_enableObsIntegration)
             {
-                _logger.Info("Stop OBS recording when game uninitialized no matter if it is recording.");
+                _logger.Info("Stop the stage recording when the game is uninitialized.");
                 try
                 {
                     ObsManager.Instance.AbnormallyStopRecording();
@@ -543,6 +543,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                     {
                         saveReplay(evt);
                     }
+                    else if (_enableObsIntegration)
+                    {
+                        ObsManager.Instance.StopRecording();
+                    }
                 }
 
                 // disable telemetry hud, show statistics?
@@ -556,7 +560,6 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 if (_enableObsIntegration && lastState != GameState.Paused)
                 {
                     // GoogleAnalyticsHelper.Instance.TrackRaceEvent("race_begin", this._currentGame.Name + " - " + this._profileManager.CurrentCoDriverSoundPackageInfo.DisplayText);
-                    // no matter if OBS is recording, we stop recording here.
                     _logger.Info("Stop recording video with OBS at racebegin in case of the last session ended abnormally.");
                     ObsManager.Instance.AbnormallyStopRecording();
                 }
@@ -1280,6 +1283,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
     private void saveReplay(GameStateChangeEvent evt) {
         if (RaceEndPlaybackPolicy.TryGetReplayFinishTime(evt, out var finishTime)) {
+            // Video recording can be enabled independently of telemetry saving.
+            var videoPath = _enableObsIntegration ? ObsManager.Instance.StopRecording() : string.Empty;
             if (Config.Instance.ReplaySave) {
                 var replay = new Replay();
                 replay.car = this._carName;
@@ -1292,10 +1297,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 replay.retired = false;
                 replay.car_class = this._carClass;
                 replay.comment = "";
-                replay.video_path = _enableObsIntegration
-                    ? ObsManager.Instance.StopRecording()
-                    : string.Empty;
-                replay.video_begin_timestamp = _enableObsIntegration && Config.Instance.ReplayOBSSave
+                replay.video_path = videoPath;
+                replay.video_begin_timestamp = !string.IsNullOrEmpty(videoPath)
                     ? this._obsStartTimestamp
                     : 0;
                 _ = ReplayManager.Instance.SaveReplayAsync(CurrentGame, replay, this.ReplayDetailsPerTimes, this.ReplayDetailsPerCheckpoints);
