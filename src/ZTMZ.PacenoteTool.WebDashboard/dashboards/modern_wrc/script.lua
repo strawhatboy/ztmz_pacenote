@@ -310,7 +310,7 @@ function drawSpeed(gfx, data, conf, helper, x, y, radius, padding, switchGearNSp
     local maxGear = math.floor(data.MaxGears);
     if (switchGearNSpeed) then
         speed = math.floor(data.Gear);
-        speedText = getGear(speed);
+        speedText = getGear(speed, data.MaxGears);
     else
         speedText = tostring(speed);
     end
@@ -344,7 +344,7 @@ function drawGear(gfx, data, conf, helper, x, y, radius, padding, switchGearNSpe
     local telemetryRadius = radius - padding - radius * 0.03;
     local gearWeight = (radius - padding) * 0.35;
     local gear = math.floor(data.Gear);
-    local gearText = getGear(gear);
+    local gearText = getGear(gear, data.MaxGears);
     local maxGear = math.floor(data.MaxGears);
     if (switchGearNSpeed) then
         gear = math.floor(data.Speed);

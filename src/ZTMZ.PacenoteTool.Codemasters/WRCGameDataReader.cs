@@ -15,7 +15,7 @@ public class WRCGameDataReader : UdpGameDataReader
     
     // private GameData CurrentGameData;
 
-    private WRCDataStructure _lastPacket;
+    private static readonly int PacketSize = System.Runtime.InteropServices.Marshal.SizeOf<WRCDataStructure>();
 
     private WRCDataStructure _currentPacket;
     public override string TrackName => 
@@ -96,26 +96,18 @@ public class WRCGameDataReader : UdpGameDataReader
 
     public override void onNewUdpMessage(byte[] lastMsg, byte[] newMsg)
     {
-        // this is stupid
+        // Decode only this datagram. A short previous packet cannot invalidate it.
+        if (newMsg == null || newMsg.Length < PacketSize) return;
         this._timerCount = 0;
-
-        if (newMsg.Length == 0)
-        {
-            return;
-        }
-
-        var oldPacket = lastMsg.CastToStruct<WRCDataStructure>();
         var packet = newMsg.CastToStruct<WRCDataStructure>();
-        _lastPacket = oldPacket;
         _currentPacket = packet;
 
         var newGameData = this.RawData2GameData(packet);
         _onNewGameData?.Invoke(LastGameData, newGameData);
         CurrentGameData = newGameData;
 
-        if (!packet.Equals(oldPacket))
+        if (!newMsg.AsSpan().SequenceEqual(lastMsg))
         {
-            var spdDiff = LastGameData.Speed - CurrentGameData.Speed;
             if (Config.Instance.PlayCollisionSound && CurrentGameData.Speed != 0)
             {
                 CollisionSeverity severity = CarEventDetector.DetectCollision(LastGameData, CurrentGameData);
@@ -202,7 +194,14 @@ public class WRCGameDataReader : UdpGameDataReader
         message.HandBrakeValid = true;
 
         message.Steering = wrcData.vehicle_steering;
-        message.Gear = wrcData.vehicle_gear_index == 10 ? -1 : wrcData.vehicle_gear_index;
+        var gear = wrcData.vehicle_gear_index;
+        var neutral = wrcData.vehicle_gear_index_neutral;
+        var reverse = wrcData.vehicle_gear_index_reverse;
+        // Older senders can omit both indices. Preserve the legacy reverse code
+        // only when the packet does not identify it or report a tenth gear.
+        message.Gear = neutral != reverse
+            ? (gear == reverse ? -1 : gear == neutral ? 0 : gear)
+            : (gear == 10 && wrcData.vehicle_gear_maximum < 10 ? -1 : gear);
         message.MaxGears = wrcData.vehicle_gear_maximum;
         message.RPM = wrcData.vehicle_engine_rpm_current;
         message.MaxRPM = wrcData.vehicle_engine_rpm_max;

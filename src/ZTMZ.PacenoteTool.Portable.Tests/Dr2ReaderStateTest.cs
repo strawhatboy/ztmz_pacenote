@@ -315,6 +315,28 @@ public sealed class Dr2ReaderStateTest
     public static IEnumerable<object[]> SupportedRoutes() =>
         DRHelper.Instance.RouteNames_DR2.Select(route => new object[] { route.Key, route.Value });
 
+    [Fact]
+    public void TrackLengthOnlyRequiresAStableFirstSegment()
+    {
+        const ulong image = 0x140000000;
+        uint count = 4097;
+        byte[] Read(ulong address, int size) => address switch
+        {
+            image + 0x1588800 => BitConverter.GetBytes(0x20000UL),
+            0x20280 or 0x30010 => BitConverter.GetBytes(1U),
+            0x200c8 => BitConverter.GetBytes(0x30000UL),
+            0x30018 => BitConverter.GetBytes(0x40000UL),
+            0x40030 => BitConverter.GetBytes(count),
+            0x40020 => BitConverter.GetBytes(0x50000UL),
+            0x50000 => BitConverter.GetBytes(0x60000UL),
+            0x600c8 => BitConverter.GetBytes(7300f),
+            _ => throw new IOException()
+        };
+        Assert.Equal(7300f, Dr2StageIdentityMemory.Read(Read, image).TrackLength);
+        count = 0;
+        Assert.Null(Dr2StageIdentityMemory.Read(Read, image).TrackLength);
+    }
+
     [Theory]
     [MemberData(nameof(SupportedRoutes))]
     public void EverySupportedRouteDecodesAndPublishesAtMidStage(string key, string expected)

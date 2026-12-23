@@ -8,6 +8,8 @@ namespace ZTMZ.PacenoteTool.Core;
 
 public sealed record GameSetupPrompt(string Title, string Message, string? ActionLabel = null, bool IsPortMismatch = false)
 {
+    public bool IsFailure { get; init; }
+
     public static bool CanRepair(PrerequisitesCheckResult result) => result.RepairAvailable ?? result.Code is
         PrerequisitesCheckResultCode.PORT_NOT_OPEN or PrerequisitesCheckResultCode.PORT_NOT_MATCH or
         PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL or PrerequisitesCheckResultCode.SETUP_REQUIRED;
@@ -32,6 +34,16 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
 
     public static GameSetupPrompt Create(IGame game, PrerequisitesCheckResult result, Func<string, string> text)
     {
+        if (result.Code == PrerequisitesCheckResultCode.GAME_NOT_INSTALLED &&
+            result.Params is ["game.rbr.installation.status.missing"])
+            return new(game.Name, text("game.rbr.installation.status.missing")) { IsFailure = true };
+
+        if (result.Code == PrerequisitesCheckResultCode.CONFIG_FILE_CORRUPTED &&
+            result.Params is [_, string file, string messageKey, int line])
+        {
+            return new(game.Name, string.Format(text(messageKey), file, line)) { IsFailure = true };
+        }
+
         var udp = game.GameConfigurations.Values.OfType<UdpGameConfig>().FirstOrDefault();
         var endpoint = udp is null ? game.Name : $"{udp.IPAddress}:{udp.Port}";
         if (result.Code is PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE or PrerequisitesCheckResultCode.PORT_ACCESS_DENIED &&
@@ -51,6 +63,8 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
             _ => "unknown"
         };
         var message = string.Format(text("dialog.gameSetup." + key), game.Name, endpoint);
+        if (result.Code == PrerequisitesCheckResultCode.CONFIG_FILE_CORRUPTED &&
+            result.Params is [_, string path]) message += "\n" + path;
         var reason = result.Params?.FirstOrDefault()?.ToString();
         if (reason == "missing-user-folder") message = text("game.beamng.bridge.setupUserFolderRequired");
         else if (reason == "missing-rally-bridge") message = text("game.beamng.bridge.setupBridgeRequired");
@@ -70,6 +84,9 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
         return new(title, message,
             repair ? text(game.IsRunning ? "dialog.gameSetup.configureOnExit"
                 : safePort ? "exception.portAccessDenied.btn_useSafePort" : "dialog.gameSetup.configure") : null,
-            result.Code == PrerequisitesCheckResultCode.PORT_NOT_MATCH);
+            result.Code == PrerequisitesCheckResultCode.PORT_NOT_MATCH)
+        {
+            IsFailure = result.Code != PrerequisitesCheckResultCode.OK
+        };
     }
 }

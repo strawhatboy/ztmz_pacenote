@@ -617,8 +617,8 @@
       "ready": "{0} configuration checks passed. Start a stage to verify incoming telemetry.",
       "udpRequired": "Enable telemetry for {0} and send it to {1}? ZTMZ will update the game’s settings.",
       "setupRequired": "{0} needs additional setup. Review its game settings before continuing.",
-      "abnormal": "{0} has ambiguous game settings. Review or repair the configuration before continuing.",
-      "corrupted": "{0} has an unreadable or corrupt settings file. Restore it or let the game recreate it, then check setup again.",
+      "abnormal": "The game sends telemetry to {1} more than once. Remove the duplicate entries and keep one?",
+      "corrupted": "Could not read the settings file for {0}.",
       "missingSettings": "Settings for {0} were not found. If the game is installed, start it once, exit normally, then check setup again. For a custom installation, check its game-folder settings.",
       "portInUse": "The telemetry port for {0} ({1}) is already in use. Close the other listener or choose another port, then check setup again.",
       "portDenied": "The system denied access to the telemetry port for {0} ({1}). Choose an available port in game settings, then check setup again.",
@@ -893,7 +893,7 @@
       "fixed": "PacenoteTool was configured to use UDP port {0}. Restart the game."
     },
     "configFileCorrupted": {
-      "title": "Configuration file corrupted.",
+      "title": "Could not read configuration file",
       "msg": "Configuration file {1} for game {0} is currently corrupted\nIf it's DirtRally1.0/2.0, please try removing that file and restart the game to reset it to default;\nIf it's RBR, please try a minimum reinstall of the game."
     },
     "unknown": {
@@ -901,7 +901,7 @@
     },
     "forceFixError": {
       "title": "Force Fix Error",
-      "msg": "Error occurs when trying to fix the issue, please check the log file for more details."
+      "msg": "Setup could not finish. Exit the game and check the game setup again."
     },
     "configFileAbnormal": {
       "title": "Configuration file abnormal",
@@ -1036,6 +1036,10 @@
     "application": "Application",
     "game": "Game and configuration",
     "prerequisite": "Prerequisite check",
+    "setupRequired": "Setup Required",
+    "gameSettingsMissing": "Game Settings Not Found",
+    "portAccessDenied": "Port Access Denied",
+    "setupCheckFailed": "Setup Check Failed",
     "udp": "UDP telemetry",
     "audio": "Audio playback",
     "webDashboard": "Web Dashboard",

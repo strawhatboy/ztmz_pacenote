@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -101,8 +102,8 @@ namespace ZTMZ.PacenoteTool.Base
             }
 
             var result = new PacenoteRecord();
-            float dis;
-            if (float.TryParse(parts[0].Trim(), out dis))
+            // Commas separate tokens in a script. The decimal point is always a dot.
+            if (float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var dis) && float.IsFinite(dis))
             {
                 result.Distance = dis;
             }
@@ -127,7 +128,7 @@ namespace ZTMZ.PacenoteTool.Base
             StringBuilder sb = new StringBuilder();
             if (this.Distance.HasValue)
             {
-                sb.Append(((int)this.Distance).ToString());
+                sb.Append(this.Distance.Value.ToString("R", CultureInfo.InvariantCulture));
             }
 
             foreach (var pacenote in Pacenotes)

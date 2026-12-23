@@ -30,6 +30,9 @@ public partial class DiagnosticsViewVM : ObservableObject
     private string _applicationStatus = string.Empty;
 
     [ObservableProperty]
+    private string _gameName = string.Empty;
+
+    [ObservableProperty]
     private string _gameStatus = string.Empty;
 
     [ObservableProperty]
@@ -178,23 +181,23 @@ public partial class DiagnosticsViewVM : ObservableObject
             snapshot.Application.Runtime,
             snapshot.Application.OperatingSystem);
 
-        var gameName = string.IsNullOrWhiteSpace(snapshot.Game.Name)
-            ? I18NLoader.Instance["diagnostics.notSelected"]
-            : snapshot.Game.Name;
-        GameStatus = string.Join(
-            " | ",
-            gameName,
-            GetGameTransportLabel(snapshot.Game.Transport),
-            GetGameReaderLabel(snapshot.Game.ReaderType),
-            GetGameStateLabel(snapshot.Game.State));
-        if (includePrerequisiteStatus)
+        var game = snapshot.Game;
+        var selected = !string.IsNullOrWhiteSpace(game.Name);
+        var gameChanged = GameName != game.Name;
+        GameName = selected ? game.Name : I18NLoader.Instance["diagnostics.notSelected"];
+        GameStatus = selected
+            ? string.Join(" | ", GameName, GetGameTransportLabel(game.Transport), GetGameStateLabel(game.State))
+            : GameName;
+        if (includePrerequisiteStatus || gameChanged)
         {
-            PrerequisiteStatus = string.IsNullOrWhiteSpace(snapshot.Game.Prerequisite.Detail)
-                ? snapshot.Game.Prerequisite.Code
-                : $"{snapshot.Game.Prerequisite.Code} | {snapshot.Game.Prerequisite.Detail}";
-            GameStatusBrush = string.IsNullOrWhiteSpace(snapshot.Game.Name)
+            // Runtime-only snapshots skip the check. Never carry a previous game's result across a switch.
+            PrerequisiteStatus = selected && includePrerequisiteStatus
+                ? I18NLoader.Instance[PrerequisiteLabelKey(game.Prerequisite.Code)]
+                : string.Empty;
+            GameStatusBrush = !selected || !includePrerequisiteStatus
                 ? Brushes.Gray
-                : snapshot.Game.Prerequisite.IsHealthy ? Brushes.ForestGreen : Brushes.IndianRed;
+                : game.Prerequisite.IsHealthy && game.Prerequisite.Code == nameof(PrerequisitesCheckResultCode.OK)
+                    ? Brushes.ForestGreen : Brushes.IndianRed;
         }
 
         TransportStatusLabel = "UDP";
@@ -355,7 +358,7 @@ public partial class DiagnosticsViewVM : ObservableObject
 
         WebDashboardStatus = string.Join(
             " | ",
-            snapshot.WebDashboard.State,
+            I18NLoader.Instance[DashboardLabelKey(snapshot.WebDashboard.State)],
             snapshot.WebDashboard.Url,
             $"{snapshot.WebDashboard.Port}");
         WebDashboardActivity = $"{snapshot.WebDashboard.ConnectedClientCount} | {snapshot.WebDashboard.TargetFrameRate} FPS | {snapshot.WebDashboard.RenderedFrameCount} | {FormatTime(snapshot.WebDashboard.LastRenderedFrameUtc)}";
@@ -384,12 +387,30 @@ public partial class DiagnosticsViewVM : ObservableObject
             : transport;
     }
 
-    private static string GetGameReaderLabel(string readerType)
+    internal static string PrerequisiteLabelKey(string code) => code switch
     {
-        return string.Equals(readerType, "ACRGameDataReader", StringComparison.Ordinal)
-            ? I18NLoader.Instance["game.acr.diagnostics.reader"]
-            : readerType;
-    }
+        nameof(PrerequisitesCheckResultCode.OK) => "runtime.ready",
+        nameof(PrerequisitesCheckResultCode.SETUP_REQUIRED) => "diagnostics.setupRequired",
+        nameof(PrerequisitesCheckResultCode.GAME_NOT_INSTALLED) => "diagnostics.gameSettingsMissing",
+        nameof(PrerequisitesCheckResultCode.PORT_NOT_OPEN) => "dialog.portNotOpen.title",
+        nameof(PrerequisitesCheckResultCode.PORT_NOT_MATCH) => "dialog.portMismatch.title",
+        nameof(PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE) => "exception.portAlreadyInUse.title",
+        nameof(PrerequisitesCheckResultCode.PORT_ACCESS_DENIED) => "diagnostics.portAccessDenied",
+        nameof(PrerequisitesCheckResultCode.CONFIG_FILE_CORRUPTED) => "exception.configFileCorrupted.title",
+        nameof(PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL) => "exception.configFileAbnormal.title",
+        nameof(PrerequisitesCheckResultCode.UNKNOWN) => "exception.unknown.title",
+        "NotSelected" => "diagnostics.notSelected",
+        _ => "diagnostics.setupCheckFailed"
+    };
+
+    internal static string DashboardLabelKey(string state) => state switch
+    {
+        "Running" => "dashboardStatus.running",
+        "Stopped" => "dashboardStatus.stopped",
+        "PortUnavailable" => "dashboardStatus.portUnavailable",
+        "Error" => "dashboardStatus.error",
+        _ => "diagnostics.gameStateUnknown"
+    };
 
     private static string GetGameStateLabel(string state)
     {
@@ -402,7 +423,7 @@ public partial class DiagnosticsViewVM : ObservableObject
             nameof(GameState.Paused) => I18NLoader.Instance["diagnostics.gameStatePaused"],
             nameof(GameState.RaceEnd) => I18NLoader.Instance["diagnostics.gameStateRaceEnd"],
             nameof(GameState.AdHocRaceBegin) => I18NLoader.Instance["diagnostics.gameStateAdHocRaceBegin"],
-            _ => state
+            _ => I18NLoader.Instance["diagnostics.gameStateUnknown"]
         };
     }
 

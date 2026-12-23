@@ -43,7 +43,9 @@ internal static class ACRStageMemory
             var array = BitConverter.ToUInt64(header);
             var count = BitConverter.ToInt32(header, 8);
             var capacity = BitConverter.ToInt32(header, 12);
-            if (count < 0 || capacity < count || capacity > 1024 ||
+            // Bound the number of reads. Spare allocation does not add any work.
+            const int maxComponentsToScan = 1024;
+            if (count < 0 || capacity < count || count > maxComponentsToScan ||
                 (count > 0 && (array < 0x10000 || array > 0x7fffffffffff || (array & 7) != 0)))
                 throw new IOException("Invalid ACR controller components.");
             for (var i = 0; i < count; i++)

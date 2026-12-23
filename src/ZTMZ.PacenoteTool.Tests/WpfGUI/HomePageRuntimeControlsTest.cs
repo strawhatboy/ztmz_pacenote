@@ -12,6 +12,27 @@ namespace ZTMZ.PacenoteTool.Tests.WpfGUI;
 
 public class HomePageRuntimeControlsTest
 {
+    [Fact]
+    public void StageMessageNeverBecomesTheSetupFailureTooltipOrClearsUnrelatedWarnings()
+    {
+        var home = (HomePageVM)RuntimeHelpers.GetUninitializedObject(typeof(HomePageVM));
+        var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(HomePageVM).GetField("_logger", flags)!.SetValue(home, NLog.LogManager.GetCurrentClassLogger());
+        var post = typeof(HomePageVM).GetMethod("_gameCustomMessage", flags)!;
+        var clear = typeof(HomePageVM).GetMethod("ClearStageMessage", flags)!;
+        home.GameInitializeFailureMessage = "Setup failed";
+        post.Invoke(home, [0, "Odry"]);
+        Assert.Equal("Setup failed", home.GameInitializeFailureMessage);
+        Assert.Equal("Odry", home.InfoBarMessage);
+        clear.Invoke(home, null);
+        Assert.False(home.InfoBarIsOpen);
+        post.Invoke(home, [2, "Old stage"]);
+        home.InfoBarMessage = "Restart required";
+        clear.Invoke(home, null);
+        Assert.True(home.InfoBarIsOpen);
+        Assert.Equal("Restart required", home.InfoBarMessage);
+    }
+
     [Theory]
     [InlineData("overlayBackend.componentMissing")]
     [InlineData("overlayBackend.componentBlocked")]

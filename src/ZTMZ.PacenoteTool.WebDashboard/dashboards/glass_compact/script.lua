@@ -128,7 +128,7 @@ function onUpdate(args)
         gfx.drawTextWithBackgroundCentered(font,size*s,brush,b.clear,tx(px),ty(py),value);
     end
     local gear=finite(data.Gear);
-    local gearText=gear ~= nil and getGear(gear) or "";
+    local gearText=gear ~= nil and getGear(gear, data.MaxGears) or "";
     local speed=finite(data.Speed);
     text(gearText ~= "" and gearText or "—",69,79,70,resources.numbers,b.white);
     gfx.DrawLine(b.line,tx(124),ty(60),tx(115),ty(103),s*.8);

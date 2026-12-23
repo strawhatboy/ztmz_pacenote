@@ -31,6 +31,95 @@ public sealed class WrcGenerationsDamageMemoryTests
         internal CarDamageSnapshot? Damage(Func<ulong, int, byte[]>? read = null) => WrcGenerationsSessionMemory.ReadDamage(read ?? Read, Image, Timer);
     }
 
+    private const ulong Leaks = Memory.Vehicle + 0x1b8c;
+    private const ulong Bursts = Memory.Vehicle + 0x1b9c;
+
+    [Theory]
+    [InlineData(0, "front-left", "system_puncture_front_left")]
+    [InlineData(1, "front-right", "system_puncture_front_right")]
+    [InlineData(2, "rear-left", "system_puncture_rear_left")]
+    [InlineData(3, "rear-right", "system_puncture_rear_right")]
+    public void PunctureAndBurstUseTheSameCornerAndOnlyWarnOnceUntilRepair(int index, string corner, string token)
+    {
+        var m = new Memory();
+        m.Put(Leaks, new byte[20]);
+        var healthy = m.Damage()!;
+        Assert.True(healthy.Groups.Single(g => g.Id == CarDamageIds.Tyre).IsComplete);
+        Assert.Equal(4, healthy.Components.Count(c => c.Kind == CarDamageIds.Tyre && c.IsAvailable && !c.IsActive));
+        m.Float(Leaks + (ulong)index * 4, .00001f);
+        var puncture = m.Damage()!;
+        var tyre = Assert.Single(puncture.Components, c => c.Kind == CarDamageIds.Tyre && c.IsActive);
+        Assert.Equal(corner, tyre.Location);
+        Assert.Equal(3, tyre.Severity);
+        Assert.Equal(3, puncture.Groups.Single(g => g.Id == corner).Severity);
+        m.Put(Bursts + (ulong)index, [1]);
+        var burst = m.Damage()!;
+        Assert.Equal(4, burst.Components.Single(c => c.Id == tyre.Id).Severity);
+        m.Put(Leaks, new byte[20]);
+        var repaired = m.Damage()!;
+        Assert.Equal(0, repaired.Components.Single(c => c.Id == tyre.Id).Severity);
+        m.Put(Bursts + (ulong)index, [1]);
+        var directBurst = m.Damage()!;
+
+        var events = new KtMechanicalDamageEvents();
+        var time = 10f;
+        IReadOnlyList<CarDamageEvent> Update(CarDamageSnapshot? damage) =>
+            events.Update(damage, "race", time += .05f, GameState.Racing, false);
+        void AssertCall(CarDamageSnapshot damage)
+        {
+            var e = Assert.Single(Update(damage));
+            Assert.Equal(CarDamage.Wheel, e.DamageType);
+            Assert.True(CarDamageSystemSoundResolver.TryResolve(e, out var sound));
+            Assert.Equal(token, sound.Token);
+        }
+        Assert.Empty(Update(healthy));
+        AssertCall(puncture);
+        Assert.Empty(Update(puncture));
+        Assert.Empty(Update(burst));
+        Assert.Empty(Update(repaired));
+        AssertCall(directBurst);
+        Assert.Empty(Update(null));
+        Assert.Empty(Update(puncture));
+        Assert.Empty(Update(repaired));
+        Assert.Empty(Update(KtMechanicalDamage.Create([], "wrcg")));
+        Assert.Empty(Update(puncture));
+    }
+
+    [Fact]
+    public void DashboardSeparatesPunctureBurstAndInvalidTyreData()
+    {
+        var m = new Memory();
+        m.Put(Leaks, new byte[20]);
+        m.Float(Leaks, .001f);
+        m.Put(Bursts + 1, [1]);
+        m.Float(Leaks + 8, float.NaN);
+        m.Put(Bursts + 3, [2]);
+        var damage = m.Damage()!;
+        Assert.Equal(3, damage.Dashboard.FrontLeftTyreSeverity);
+        Assert.Equal(4, damage.Dashboard.FrontRightTyreSeverity);
+        Assert.False(damage.Dashboard.FrontLeftWheelAvailable);
+        Assert.False(damage.Dashboard.RearLeftTyreAvailable);
+        Assert.False(damage.Dashboard.RearRightTyreAvailable);
+        Assert.False(damage.Groups.Single(g => g.Id == CarDamageIds.Tyre).IsComplete);
+        Assert.Contains(damage.Components, c => c.Kind == CarDamageIds.Engine);
+        m.Float(Leaks, -1);
+        Assert.False(m.Damage()!.Dashboard.FrontLeftTyreAvailable);
+        var truncated = m.Damage((a, n) => a == Leaks ? new byte[n - 1] : m.Read(a, n));
+        Assert.Equal(CarDamageIds.Engine, Assert.Single(truncated!.Components).Kind);
+    }
+
+    [Fact]
+    public void TyresUseTheVerifiedVehicleIndependentlyOfTheWearTable()
+    {
+        var m = new Memory();
+        m.Put(Leaks, new byte[20]);
+        m.Pointer(Memory.Participant + 0x9b0, 0);
+        Assert.True(m.Damage()!.Dashboard.RearRightTyreAvailable);
+        var reads = 0;
+        Assert.Null(m.Damage((a, n) => a == Memory.Participant + 0x70 && ++reads == 2
+            ? BitConverter.GetBytes(0UL) : m.Read(a, n)));
+    }
+
     [Fact]
     public void VerifiedTableUsesNativeThresholdsAndCapsAtFullDamage()
     {

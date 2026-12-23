@@ -9,6 +9,7 @@ public sealed class Dr1PhaseMemoryTest
         Cutscenes = 0x220000, Lights = 0x230000;
     private readonly Dictionary<ulong, byte[]> memory = new()
     {
+        [Image + 0xefb13c] = BitConverter.GetBytes(21),
         [Image + 0xdc6038] = BitConverter.GetBytes(Registry), [Registry + 4] = BitConverter.GetBytes(Table),
         [Image + 0xdc5e98] = BitConverter.GetBytes(10), [Table + 40] = BitConverter.GetBytes(Cutscenes),
         [Image + 0xdc5e0c] = BitConverter.GetBytes(20), [Table + 80] = BitConverter.GetBytes(Lights)
@@ -28,6 +29,15 @@ public sealed class Dr1PhaseMemoryTest
     private byte[] Read(ulong address, int count) => address >= Lights && address < Lights + (uint)sequence.Length
         ? sequence.AsSpan((int)(address - Lights), count).ToArray()
         : memory.TryGetValue(address, out var value) ? value : throw new IOException();
+
+    [Fact]
+    public void OutOfRangeLightServiceDoesNotSuppressPause()
+    {
+        memory[Image + 0xefb13c] = BitConverter.GetBytes(20);
+        var sample = Dr1PhaseMemory.Read(Read, Image);
+        Assert.False(sample.Paused);
+        Assert.Null(sample.StartLightPhase);
+    }
 
     [Theory]
     [InlineData(0)]

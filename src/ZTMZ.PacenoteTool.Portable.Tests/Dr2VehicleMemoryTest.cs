@@ -25,6 +25,17 @@ public sealed class Dr2VehicleMemoryTest
     }
 
     [Fact]
+    public void RegistrationAllowsTwentyFourVehiclesAndRejectsAnExtraSlot()
+    {
+        Put(Image + 0x201b7b0, new byte[25 * 8]);
+        Put(Image + 0x201b7b0 + 23 * 8, BitConverter.GetBytes(Vehicle));
+        Put(Image + 0x201b930, BitConverter.GetBytes(24));
+        Assert.Equal(Vehicle, Dr2VehicleMemory.FindLocalVehicle(Read, Image));
+        Put(Image + 0x201b930, BitConverter.GetBytes(25));
+        Assert.Equal(0UL, Dr2VehicleMemory.FindLocalVehicle(Read, Image));
+    }
+
+    [Fact]
     public void ReadsNativeHandbrakeAndShiftWarning()
     {
         var result = Dr2VehicleMemory.Read(Read, Image);

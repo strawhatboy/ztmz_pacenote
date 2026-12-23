@@ -1946,7 +1946,9 @@ namespace ZTMZ.PacenoteTool.UI.Windows
             // var font = gfx.CreateFont("consolas", width);
             // var actualSize = MathF.Min(width, height);
             // gfx.DrawText(_fonts["consolas"], actualSize, _brushes["white"], x, y, getGearText(Convert.ToInt32(UdpMessage.Gear)));
-            var columns = Convert.ToInt32(MathF.Ceiling(GameData.MaxGears * 0.5f)) + 1;
+            // A missing gear count should only hide the shift pattern.
+            int maxGears = GameData.MaxGears is >= 1 and <= 20 ? (int)GameData.MaxGears : 0;
+            var columns = (maxGears + 1) / 2 + 1;
 
             var barWidth = width / (columns + (columns-1) * Config.Instance.HudSectorThicknessRatio);
             var spacingH = Config.Instance.HudSectorThicknessRatio * barWidth;
@@ -1959,7 +1961,7 @@ namespace ZTMZ.PacenoteTool.UI.Windows
                 new Rectangle(x, y, x + barWidth, y + barHeight),
             };
 
-            for (var i = 1; i <= GameData.MaxGears; i++)
+            for (var i = 1; i <= maxGears; i++)
             {
                 var row = (i + 1) % 2;
                 var column = (i + 1) / 2;
@@ -1977,29 +1979,15 @@ namespace ZTMZ.PacenoteTool.UI.Windows
                 gfx.DrawRectangle(_brushes["black"], r, 1);
             }
 
+            if (!float.IsFinite(GameData.Gear) || GameData.Gear < -1 || GameData.Gear >= int.MaxValue) return;
             int gear = Convert.ToInt32(GameData.Gear);
             string gearText = "";
-            bool isNGear = false;
-            Rectangle rect;
-            switch (gear) 
+            var reverse = gear == -1 || (gear == 10 && GameData.MaxGears < 10);
+            gearText = reverse ? "R" : gear == 0 ? "N" : gear.ToString();
+            int index = reverse ? 0 : gear;
+            if (gear != 0 && index >= 0 && index < rectangles.Count)
             {
-                case -1:
-                case 10:
-                    rect = rectangles[0];
-                    gearText = "R";
-                    break;
-                case 0:
-                    rect = rectangles[0];
-                    isNGear = true;
-                    gearText = "N";
-                    break;
-                default:
-                    rect = rectangles[gear];
-                    gearText = gear.ToString();
-                    break;
-            }
-            if (!isNGear)
-            {
+                var rect = rectangles[index];
                 gfx.FillRectangle(_brushes["red"], rect.Left + 1, rect.Top + 1, rect.Right - 1, rect.Bottom - 1);
             }
             gfx.drawTextWithBackgroundCentered(_fonts["consolas"],

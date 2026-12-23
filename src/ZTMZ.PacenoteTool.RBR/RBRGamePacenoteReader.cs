@@ -12,6 +12,7 @@ using ZTMZ.PacenoteTool.Base.Game;
 using IniParser;
 using IniParser.Model;
 using System.IO;
+using System.Globalization;
 using System.Collections.Generic;
 using System.Linq;
 using System;
@@ -204,17 +205,20 @@ public class RBRGamePacenoteReader : BasePacenoteReader
             // *.pacenote
             return base.ReadPacenoteRecord(profile, game, track);
         } else {
-            // should read pacenote from memory, even custom pacenote is loaded in memory.
+            // Match raw records before translating them with the selected definition.
+            var notes = rbrMemReader.ReadRawPacenotes();
+            selection = RBRPacenoteSelectionResolver.MatchTiedFiles(selection, notes);
+            if (selection.FilePath.Length != 0) fileName = selection.FilePath;
             _logger.Info("Reading pacenote from memory for track {0}", track);
             _logger.Info("RBR pacenote selection for {0}: {1}, file: {2}, loaded title: {3}", track, selection.Status, selection.FilePath, selection.LoadedTitle);
             if (selection.ShowMessage)
-                game.OnCustomMessage(selection.MessageLevel, string.Format(I18NLoader.Instance[selection.MessageKey], track, selection.LoadedTitle));
+                game.OnCustomMessage(selection.MessageLevel, string.Format(I18NLoader.Instance[selection.MessageKey], track, selection.LoadedTitle, selection.DirectoryPath));
             var pacenoteDef = selection.UseCustomDefinition
                 ? Convert.ToString(((CommonGameConfigs)game.GameConfigurations[CommonGameConfigs.Name])["game.rbr.additional_settings.additional_pacenote_def"])
                 : AppLevelVariables.Instance.GetPath(Path.Combine(Constants.PATH_GAMES, "default.zdb"));
             if (!EnsurePacenoteDefinition(game, pacenoteDef))
                 return null;
-            var sr = rbrMemReader.ReadPacenotesFromMemory();
+            var sr = RBRMemDataReader.Translate(notes);
             if (sr?.PacenoteRecords.Count > 0)
             {
                 _logger.Info("Pacenotes from memory found for track {0}, {1} records", track, sr.PacenoteRecords.Count);
@@ -257,7 +261,26 @@ public class RBRGamePacenoteReader : BasePacenoteReader
         return new Tuple<int, string>(trackNo, trackName);
     }
 
-    public ScriptReader ReadPacenoteRecordFromIniFile(string iniFile) 
+    // An INI field contains a single number. Accept decimal commas in localized
+    // files without ever interpreting a decimal point as a thousands separator.
+    internal static bool TryReadIniDistance(string? text, out float distance) =>
+        float.TryParse(text?.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out distance)
+        && float.IsFinite(distance);
+
+    internal static bool TryReadIniNote(SectionData section, out RBRRawPacenote note)
+    {
+        note = default;
+        int flag = 0;
+        if (!int.TryParse(section.Keys["type"], NumberStyles.Integer, CultureInfo.InvariantCulture, out var type) ||
+            !TryReadIniDistance(section.Keys["distance"], out var distance) ||
+            (section.Keys.ContainsKey("flag") &&
+             !int.TryParse(section.Keys["flag"], NumberStyles.Integer, CultureInfo.InvariantCulture, out flag)))
+            return false;
+        note = new(type, flag, distance);
+        return true;
+    }
+
+    public ScriptReader ReadPacenoteRecordFromIniFile(string iniFile)
     {
         if (!File.Exists(iniFile))
         {
@@ -272,25 +295,13 @@ public class RBRGamePacenoteReader : BasePacenoteReader
         {
             if (Regex.IsMatch(section.SectionName, "^P[0-9]+$"))
             {
-                int type = -1;
-                float distance = 0;
-                int flag = 0;
-                if (section.Keys.ContainsKey("type"))
+                if (!TryReadIniNote(section, out var note))
                 {
-                    type = int.Parse(section.Keys["type"]);
+                    _logger.Warn("Skipping invalid RBR pacenote section {0}", section.SectionName);
+                    continue;
                 }
 
-                if (section.Keys.ContainsKey("distance"))
-                {
-                    distance = float.Parse(section.Keys["distance"]);
-                }
-
-                if (section.Keys.ContainsKey("flag"))
-                {
-                    flag = int.Parse(section.Keys["flag"]);
-                }
-
-                var record = GetDynamicPacenoteRecord(type, flag, distance);
+                var record = GetDynamicPacenoteRecord(note.Type, note.Flag, note.Distance);
 
                 if (record != null && !string.IsNullOrEmpty(record.Pacenote))
                 {

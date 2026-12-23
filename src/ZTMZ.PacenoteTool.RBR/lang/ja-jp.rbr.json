@@ -3,14 +3,21 @@
         "rbr": {
             "description": "定番ラリーシミュレーターの Rally Sim Fans 版です。",
             "installation": {
+                "fileMissing": "ファイルが見つかりません\n{0}\n\nRBR を別の場所にインストールした場合は「ゲーム設定」のロックを解除し、「RBR ゲーム実行ファイル」で正しい RichardBurnsRally_SSE.exe を選択してください。フォルダーが正しい場合は RSF インストーラーでファイルを復元してください。",
+                "accessDenied": "アクセスが拒否されました\n{0}\n\n「プロパティ」→「セキュリティ」でアカウントの読み取り権限を確認してください。",
+                "fileBusy": "ファイルが使用中です\n{0}\n\nRBR とエディターを閉じてゲーム設定を再確認してください。",
+                "invalidLine": "ZTMZ が {1} 行目を読み取れません\n{0}\n\nメモ帳で該当行に重複や入力ミスがないか確認するか、バックアップから復元してください。",
+                "noSections": "設定セクションが見つかりません\n{0}\n\nバックアップまたは RSF インストーラーでファイルを復元してください。",
+                "readFailed": "ファイルを読み取れません\n{0}\n\nメモ帳で開けることを確認して再試行してください。",
                 "executable": "RBR ゲーム実行ファイル",
                 "tooltip": {
-                    "executable": "ポータブル版 RBR を使用するには RichardBurnsRally_SSE.exe（または RichardBurnsRally.exe）を選択してください。この項目が空の場合のみレジストリを使用します。"
+                    "executable": "空欄にすると起動中のゲームまたは RSF Launcher を検出します。手動で指定する場合は RSFLauncher.exe または RichardBurnsRally_SSE.exe を選択してください。"
                 },
                 "status": {
                     "configured": "設定された RBR インストール先を使用しています: {0}",
                     "registry": "レジストリで検出した RBR インストール先を使用しています: {0}",
-                    "missing": "ポータブル版を使用するには RBR の実行ファイルを選択してください。"
+                    "detected": "検出した RBR フォルダー {0}",
+                    "missing": "RSF Launcher を起動してゲーム設定を再確認してください。「ゲーム設定」のロックを解除し、RSFLauncher.exe または RichardBurnsRally_SSE.exe を選択することもできます。"
                 }
             },
             "additional_settings": {
@@ -26,17 +33,12 @@
                 }
             },
             "message": {
-                "selection_NotConfigured": "ステージ {0}：NGPCarMenu のカスタムノートのパスが未設定です。標準マッピングを使用します。Luppis 未導入とは限りません。",
-                "selection_Disabled": "ステージ {0}：NGPCarMenu のカスタムノートが無効です。標準マッピングを使用します。",
-                "selection_DirectoryMissing": "ステージ {0}：設定されたノートフォルダーが見つかりません。MyPacenotesPath を確認してください。標準マッピングを使用します。",
-                "selection_StageMissing": "ステージ {0}：カスタムノート内にこのステージのフォルダーがありません。未収録の可能性があります。標準マッピングを使用します。",
-                "selection_DefaultSelected": "ステージ {0}：NGPCarMenu で標準ノートが選択されています。必要に応じてゲーム内で変更してください。",
-                "selection_Unknown": "ステージ {0}：ノートの選択を確認できません。マーカー、ファイル、同一更新日時とゲーム内の選択を確認してください。Luppis 未導入とは判断しません。",
-                "custom_pacenote_not_used": "現在のコース {0} では標準ペースノートが使用されています。そのままでも利用できますが、Luppis V3 ペースノートを推奨します。Luppis V3 に現在のコース用ペースノートスクリプトが含まれていない可能性もあります。",
                 "pacenote_definition_unavailable": "RBR ペースノート定義を読み込めません：{0}。ファイルを復元するか、RBR 設定で有効な定義を選択してください。この定義を必要とするコールは利用できませんが、ZTMZ は動作を継続できます。",
-                "selection_LoadedLuppis": "ステージ {0}：ゲームが Luppis ペースノート「{1}」を読み込んだことを確認しました。",
-                "selection_LoadedDefault": "ステージ {0}：ゲームは標準ペースノート「{1}」を読み込んでいます。必要に応じてゲーム内で Luppis ペースノートを選択してください。",
-                "selection_LoadedOther": "ステージ {0}：ゲームは「{1}」を読み込んでいますが、名前からは Luppis と判別できません。Luppis が未インストールという意味ではありません。"
+                "selection_LoadedLuppis": "{0} · 「{1}」を読み込みました",
+                "selection_LoadedDefault": "{0} · 標準のペースノート「{1}」を読み込みました",
+                "selection_LoadedOther": "{0} · 「{1}」を読み込みました",
+                "selection_DirectoryMissing": "{0} · フォルダー {2} を開けません。Plugins\\NGPCarMenu.ini の MyPacenotesPath に現在のペースノートフォルダーを指定してください。",
+                "selection_Unknown": "{0} · 選択を確認できないため標準の定義を使用します。読み上げが違う場合はゲーム内でペースノートを選び直してください。"
             }
         }
     }

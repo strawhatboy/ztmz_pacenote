@@ -19,6 +19,7 @@ public sealed class Dr1RaceMemoryTest
         U32(World + 5108, Manager); U32(World + 5136, Track);
         U32(Manager + 196, List); U32(Manager + 200, List + 4); U32(List, Entity);
         U32(Entity + 64, Vehicle); U32(Entity + 60, Registry); U32(Registry + 4, Components);
+        U32(Image + 0xeb01a0, 6);
         U32(Image + 0xeb0258, 5); U32(Components + 20, Info); U32(Info, Image + 0xcf0b68);
         U32(Track + 240, Entries); U32(Track + 244, Entries + 4); U32(Entries, Entry);
         U32(Entry + 256, Entity); U32(Entry + 20, Origin); U32(Entry + 108, Shape); U32(Origin + 52, Shape);
@@ -31,6 +32,17 @@ public sealed class Dr1RaceMemoryTest
         Clock(48, 14000000); Clock(56, 2000000); Clock(112, 0);
         memory[Info + 1400 + 220] = 1;
         Clock(1400 + 16, 1000000);
+    }
+
+    [Fact]
+    public void ComponentMustBeWithinRegisteredCountEvenWhenItsPointerIsReadable()
+    {
+        U32(Image + 0xeb0258, 4096);
+        U32(Components + 4096 * 4, Info);
+        U32(Image + 0xeb01a0, 4096);
+        Assert.Null(Dr1RaceMemory.Read(Read, Image));
+        U32(Image + 0xeb01a0, 4097);
+        Assert.NotNull(Dr1RaceMemory.Read(Read, Image));
     }
 
     [Theory]

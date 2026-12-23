@@ -89,20 +89,21 @@ end
 
 -- input: gear: float
 -- output: string
-function getGear(gear)
+-- Legacy packets used 10 for reverse. A reported ten-speed gearbox can use 10 as a forward gear.
+function getGear(gear, maxGear)
     if (gear >= 0) then
         gear = math.floor(gear + 0.5);
     else
         gear = math.ceil(gear - 0.5);
     end
 
-    if (gear == -1 or gear == 10) then
+    if (gear == -1 or (gear == 10 and (tonumber(maxGear) or 0) < 10)) then
         return "R";
     end
     if (gear == 0) then
         return "N";
     end
-    if (gear > 0 and gear < 10) then
+    if (gear > 0 and (gear < 10 or gear <= (tonumber(maxGear) or 0))) then
         return string.format("%.0f", gear);
     end
     return "";

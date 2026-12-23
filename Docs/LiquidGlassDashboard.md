@@ -93,9 +93,14 @@ to its surroundings, which two fixed sliders cannot reproduce. See Apple's
 Saved dashboard preferences still take precedence; existing users can set
 refraction to 8 and diffusion to 4 to try this preset.
 
-The footer includes engine, radiator/cooling, gearbox and individual tyres only
-when the game reports that component. Healthy icons are muted, damage is amber,
-and severe damage is red. Missing telemetry is never depicted as healthy.
+The damage strip stays on one line. Each reported component gets its own
+column, including separate engine and turbo indicators. The dashboard widens
+when the strip needs more room than the instruments above it.
+Tyre sidewalls, spoked wheels, brake discs and angled springs show each corner's
+condition, with the front pair above the rear pair. One steering wheel shows
+left and right damage on the corresponding sides of its rim. The label uses
+the most severe reported condition in its group. Healthy icons are muted,
+damage is amber, and severe damage is red. Unreported corners stay blank.
 Coolant temperature is separate from radiator damage; its warning color uses a
 reported overtemperature warning rather than a universal temperature threshold.
 Temperature and pressure snapshots are optional, like the existing hybrid data.

@@ -15,7 +15,15 @@ internal sealed record KtMechanicalDamagePart(string Name, float Maximum, float 
 internal static class KtMechanicalDamage
 {
     internal static CarDamageSnapshot? Read(Func<ulong, int, byte[]> read, ulong image, ulong participant, ulong vehicle,
-        ulong ownerOffset, ulong ownerVtable, string source)
+        ulong ownerOffset, ulong ownerVtable, string source, IReadOnlyList<KtTyreDamage>? tyres = null)
+    {
+        var parts = ReadParts(read, image, participant, vehicle, ownerOffset, ownerVtable);
+        if (parts is null && tyres is not { Count: > 0 }) return null;
+        return Create(parts ?? [], source, tyres);
+    }
+
+    private static List<KtMechanicalDamagePart>? ReadParts(Func<ulong, int, byte[]> read, ulong image,
+        ulong participant, ulong vehicle, ulong ownerOffset, ulong ownerVtable)
     {
         try
         {
@@ -50,13 +58,14 @@ internal static class KtMechanicalDamage
             }
             if ((ulong)seen.Count != count || Pointer(participant + ownerOffset) != owner || Pointer(owner + 0xd0) != head ||
                 Pointer(owner + 0xd8) != count || Pointer(owner + 0x40) != vehicle || Pointer(owner + 0xf8) != participant) return null;
-            return Create(parts, source);
+            return parts;
         }
         catch (IOException) { return null; }
         catch (OverflowException) { return null; }
     }
 
-    internal static CarDamageSnapshot Create(IReadOnlyList<KtMechanicalDamagePart> parts, string source)
+    internal static CarDamageSnapshot Create(IReadOnlyList<KtMechanicalDamagePart> parts, string source,
+        IReadOnlyList<KtTyreDamage>? tyres = null)
     {
         var components = new List<CarDamageComponentSnapshot>();
         foreach (var part in parts)
@@ -66,17 +75,17 @@ internal static class KtMechanicalDamage
             components.Add(new(CarDamageIds.ComponentId(kind, location), kind, location, true,
                 part.Severity > 0, part.Severity, part.Magnitude));
         }
+        var raw = parts.Select(p => new CarDamageRawComponentSnapshot(p.Name, source, p.Name, true, p.Severity > 0,
+            p.Severity, p.Magnitude, p.Lost, null, [p.Maximum, p.Lost, p.WarningHealth, p.CriticalHealth], [], string.Empty)).ToList();
+        KtTyreDamage.AppendComponents(tyres, source, components, raw);
         var groups = components.GroupBy(c => c.Kind).Select(g => new CarDamageGroupSnapshot(g.Key, true,
-            g.Count() == (g.Key is CarDamageIds.Brake or CarDamageIds.Suspension ? 4 : g.Key == "steering" ? 2 : 1),
+            g.Count() == (g.Key is CarDamageIds.Brake or CarDamageIds.Suspension or CarDamageIds.Tyre ? 4 : g.Key == "steering" ? 2 : 1),
             g.Max(c => c.Severity), g.Where(c => c.IsActive).Select(c => c.Id).ToArray())).ToList();
-        // Corner summaries include the available mechanical parts; tyre/wheel
-        // condition is not established by the mechanical damage table.
+        // Even with puncture data, wheel condition is still unknown.
         groups.AddRange(components.Where(c => c.Location.Length > 0).GroupBy(c => c.Location)
             .Select(g => new CarDamageGroupSnapshot(g.Key, true, false, g.Max(c => c.Severity),
                 g.Where(c => c.IsActive).Select(c => c.Id).ToArray())));
-        return CarDamageSnapshot.Create(source, DateTimeOffset.UtcNow, groups, components,
-            parts.Select(p => new CarDamageRawComponentSnapshot(p.Name, source, p.Name, true, p.Severity > 0,
-                p.Severity, p.Magnitude, p.Lost, null, [p.Maximum, p.Lost, p.WarningHealth, p.CriticalHealth], [], string.Empty)));
+        return CarDamageSnapshot.Create(source, DateTimeOffset.UtcNow, groups, components, raw);
     }
 
     private static (string? Kind, string Location) Describe(string name)
@@ -131,6 +140,7 @@ internal sealed class KtMechanicalDamageEvents
                     [CarDamageConstants.PREVIOUS_VALUE] = p0.Magnitude!.Value
                 } });
         }
+        KtTyreDamage.AppendEvents(before, current, events);
         return events;
     }
 }

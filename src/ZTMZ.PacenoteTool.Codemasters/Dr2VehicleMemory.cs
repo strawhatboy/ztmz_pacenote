@@ -48,7 +48,9 @@ public static class Dr2VehicleMemory
     internal static ulong FindLocalVehicle(Func<ulong, int, byte[]> read, ulong imageBase)
     {
         var count = BitConverter.ToInt32(read(imageBase + 0x201b930, 4));
-        if (count is < 1 or > 32) return 0;
+        // 0xda7410 stops registration at 0x18 vehicles.
+        const int registryCapacity = 24;
+        if (count is < 1 or > registryCapacity) return 0;
         var entries = read(imageBase + 0x201b7b0, count * 8);
         ulong vehicle = 0;
         for (var i = 0; i < count; i++)

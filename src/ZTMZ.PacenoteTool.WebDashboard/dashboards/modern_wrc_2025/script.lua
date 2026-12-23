@@ -267,13 +267,13 @@ function drawSpeed(gfx, self, data, conf, helper, x, y, width, height, switchGea
     
     if (switchGearNSpeed) then
         -- 在速度位置显示档位
-        speedText = getGear(gear);
+        speedText = getGear(gear, data.MaxGears);
         
         -- 计算前后档位的位置
         local prevX = centerX - speedWeight * 0.8;
         local nextX = centerX + speedWeight * 0.8;
         
-        if gear == 10 then
+        if gear == 10 and maxGear < 10 then
             gear = -1;
         end
         -- 显示前一档（修改逻辑）
@@ -287,13 +287,13 @@ function drawSpeed(gfx, self, data, conf, helper, x, y, width, height, switchGea
             gfx.drawTextWithBackgroundCentered(_fonts["wrc"], smallSpeedWeight, _brushes["white_transparent"], _brushes["transparent"], prevX, centerY, "R");
         elseif gear > 1 then
             -- 其他情况显示数字档位
-            local prevGearText = getGear(gear - 1);
+            local prevGearText = getGear(gear - 1, data.MaxGears);
             gfx.drawTextWithBackgroundCentered(_fonts["wrc"], smallSpeedWeight, _brushes["white_transparent"], _brushes["transparent"], prevX, centerY, prevGearText);
         end
         
         -- 显示后一档
         if gear < maxGear then
-            local nextGearText = getGear(gear + 1);
+            local nextGearText = getGear(gear + 1, data.MaxGears);
             gfx.drawTextWithBackgroundCentered(_fonts["wrc"], smallSpeedWeight, _brushes["white_transparent"], _brushes["transparent"], nextX, centerY, nextGearText);
         end
     else
@@ -335,7 +335,7 @@ function drawGear(gfx, self, data, conf, helper, x, y, width, height, switchGear
         -- 在档位位置显示速度
         gearText = tostring(speed);
     else
-        gearText = getGear(gear);
+        gearText = getGear(gear, data.MaxGears);
     end
 
     local gearX = x + width * 0.785;
@@ -351,7 +351,7 @@ function drawGear(gfx, self, data, conf, helper, x, y, width, height, switchGear
         local nextGearX = gearX + gearWeight * 0.65;
         local nextGearY = gearY;
 
-        if gear == 10 then
+        if gear == 10 and maxGear < 10 then
             gear = -1;
         end
         -- 显示前一档（修改逻辑）
@@ -366,13 +366,13 @@ function drawGear(gfx, self, data, conf, helper, x, y, width, height, switchGear
             gfx.drawTextWithBackgroundCentered(_fonts["wrcGear"], smallGearWeight, _brushes["white_transparent"], _brushes["transparent"], prevGearX, prevGearY, "R");
         elseif gear > 1 then
             -- 其他情况显示数字档位
-            local prevGearText = getGear(gear - 1);
+            local prevGearText = getGear(gear - 1, data.MaxGears);
             gfx.drawTextWithBackgroundCentered(_fonts["wrcGear"], smallGearWeight, _brushes["white_transparent"], _brushes["transparent"], prevGearX, prevGearY, prevGearText);
         end
 
         -- 显示后一档
         if gear < maxGear then
-            local nextGearText = getGear(gear + 1);
+            local nextGearText = getGear(gear + 1, data.MaxGears);
             gfx.drawTextWithBackgroundCentered(_fonts["wrcGear"], smallGearWeight, _brushes["white_transparent"], _brushes["transparent"], nextGearX, nextGearY, nextGearText);
         end
     end

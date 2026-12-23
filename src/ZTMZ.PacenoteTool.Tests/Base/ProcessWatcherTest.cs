@@ -91,7 +91,7 @@ public class ProcessWatcherTest
                 }
             }
 
-            File.Delete(processPath);
+            await DeleteTestExecutableAsync(processPath);
         }
     }
 
@@ -133,7 +133,7 @@ public class ProcessWatcherTest
         {
             watcher.StopWatching();
             await StopProcessAsync(process);
-            File.Delete(processPath);
+            await DeleteTestExecutableAsync(processPath);
         }
     }
 
@@ -190,7 +190,7 @@ public class ProcessWatcherTest
             watcher.StopWatching();
             await StopProcessAsync(secondProcess);
             await StopProcessAsync(firstProcess);
-            File.Delete(processPath);
+            await DeleteTestExecutableAsync(processPath);
         }
     }
 
@@ -203,6 +203,25 @@ public class ProcessWatcherTest
             UseShellExecute = false,
             CreateNoWindow = true
         })!;
+    }
+
+    private static async Task DeleteTestExecutableAsync(string path)
+    {
+        // Windows can briefly retain the image after the process has exited.
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                File.Delete(path);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException &&
+                                       elapsed.Elapsed < TimeSpan.FromSeconds(2))
+            {
+                await Task.Delay(25);
+            }
+        }
     }
 
     private static async Task StopProcessAsync(Process? process)

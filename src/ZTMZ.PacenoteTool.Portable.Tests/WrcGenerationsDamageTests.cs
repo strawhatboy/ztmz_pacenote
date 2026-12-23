@@ -32,6 +32,30 @@ public sealed class WrcGenerationsDamageTests
     }
 
     [Fact]
+    public void ReaderPublishesTyreStateAndOnlyAnnouncesNewPunctures()
+    {
+        var source = new Source();
+        using var reader = new WrcGenerationsGameDataReader(source, () => 0);
+        var events = new List<CarDamageEvent>();
+        reader.onCarDamaged += events.Add;
+        void Frame(float time, float leak)
+        {
+            source.Damage = KtMechanicalDamage.Create([], "wrcg", [new(CarDamageIds.RearRight, leak, 0)]);
+            Send(reader, source, time);
+        }
+        Frame(10, .001f);
+        Frame(10.05f, .001f);
+        Assert.Empty(events);
+        Frame(10.1f, 0);
+        Assert.Equal(0, reader.CurrentGameData.CarDamage.Dashboard.RearRightTyreSeverity);
+        Frame(10.15f, .001f);
+        Frame(10.2f, .001f);
+        Assert.Equal(3, reader.CurrentGameData.CarDamage.Dashboard.RearRightTyreSeverity);
+        Assert.True(CarDamageSystemSoundResolver.TryResolve(Assert.Single(events), out var sound));
+        Assert.Equal("system_puncture_rear_right", sound.Token);
+    }
+
+    [Fact]
     public void DamageIsFreshPerPacketWithNativeEngineThresholdsAndHybridPreserved()
     {
         var source = new Source();

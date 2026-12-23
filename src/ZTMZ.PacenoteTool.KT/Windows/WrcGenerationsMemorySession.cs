@@ -85,6 +85,8 @@ internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource
 /// <summary>Bounded portable decoder, separately testable without Win32 or a game.</summary>
 internal static class WrcGenerationsSessionMemory
 {
+    private const int TimerSlotCount = 50; // 0x817718 rejects slot >= 0x32.
+
     internal static WrcGenerationsMemoryFrame? ReadTelemetry(Func<ulong, int, byte[]> read, ulong imageBase,
         WrcGenerationsSessionSnapshot session)
     {
@@ -107,15 +109,7 @@ internal static class WrcGenerationsSessionMemory
             var dynamics = BinaryPrimitives.ReadUInt64LittleEndian(inputs.AsSpan(0x60));
             if (configuration == 0 || dynamics == 0) return null;
 
-            var positionOwner = Pointer(participant + 0x28);
-            if (positionOwner == 0) return null;
-            var positionHandle = Pointer(positionOwner + 0x58);
-            var positionTable = Pointer(imageBase + 0x1cf62e0);
-            if (positionHandle == 0 || positionTable == 0) return null;
-            int ReadPositionIndex() => BinaryPrimitives.ReadInt32LittleEndian(read(positionHandle + 0x48, 4));
-            var positionIndex = ReadPositionIndex();
-            if (positionIndex is < 0 or >= 4096) return null;
-            var position = read(checked(positionTable + (ulong)positionIndex * 0x30), 0x30);
+            var position = ReadPosition(read, imageBase, participant);
 
             var length = BinaryPrimitives.ReadSingleLittleEndian(read(session.StageAddress + 0x98, 4));
             if (length == 0) length = BinaryPrimitives.ReadSingleLittleEndian(read(session.StageAddress + 0x29c, 4));
@@ -146,18 +140,57 @@ internal static class WrcGenerationsSessionMemory
 
             if (Pointer(manager + 0xd50) != session.StageAddress || Pointer(vehicle + 0xa0) != drive ||
                 Pointer(vehicle + 0xa8) != wheels || Pointer(drive + 0x30) != configuration ||
-                Pointer(drive + 0x60) != dynamics || Pointer(imageBase + 0x1cf62e0) != positionTable ||
-                Pointer(participant + 0x28) != positionOwner || Pointer(positionOwner + 0x58) != positionHandle ||
-                ReadPositionIndex() != positionIndex || !read(timer + 0x9c, 4).AsSpan().SequenceEqual(flags)) return null;
+                Pointer(drive + 0x60) != dynamics || !read(timer + 0x9c, 4).AsSpan().SequenceEqual(flags)) return null;
             float? finish = flags[1] == 1 && freshTiming is { LapEnded: true } && frame.LapTime > 0 ? frame.LapTime : null;
             return new(frame, finish);
         });
     }
 
+    // World position is optional. Losing its transform must not drop the vehicle
+    // frame that drives the stage clock and live pacenote playback.
+    private static byte[] ReadPosition(Func<ulong, int, byte[]> read, ulong imageBase, ulong participant)
+    {
+        try
+        {
+            ulong Pointer(ulong address) => BinaryPrimitives.ReadUInt64LittleEndian(read(address, 8));
+            var owner = Pointer(participant + 0x28);
+            if (owner == 0) return [];
+            var handle = Pointer(owner + 0x58);
+            if (handle == 0) return [];
+
+            int Index() => BinaryPrimitives.ReadInt32LittleEndian(read(handle + 0x48, 4));
+            var index = Index();
+            if (index < 0) return []; // WRCG clears the index to -1 on release.
+
+            // The transform allocator grows in groups of 128. Check both its logical
+            // capacity and the backing buffer, whose committed bytes include padding.
+            const int stride = 0x30;
+            ulong PositionTable()
+            {
+                var pool = read(imageBase + 0x1cf62d0, 0xc8);
+                var table = BinaryPrimitives.ReadUInt64LittleEndian(pool.AsSpan(0x10));
+                var buffer = BinaryPrimitives.ReadUInt64LittleEndian(pool.AsSpan(0x40));
+                var committedBytes = BinaryPrimitives.ReadInt32LittleEndian(pool.AsSpan(0x48));
+                var groups = BinaryPrimitives.ReadInt32LittleEndian(pool.AsSpan(0xc4));
+                return table == buffer && index / 128 < groups && index < committedBytes / stride ? table : 0;
+            }
+
+            var table = PositionTable();
+            if (table == 0) return [];
+            var position = read(checked(table + (ulong)index * stride), stride);
+            if (Pointer(participant + 0x28) != owner || Pointer(owner + 0x58) != handle ||
+                Index() != index || PositionTable() != table) return [];
+            return position;
+        }
+        catch (IOException) { return []; }
+        catch (OverflowException) { return []; }
+    }
+
     internal static ZTMZ.PacenoteTool.Base.Game.CarDamageSnapshot? ReadDamage(
         Func<ulong, int, byte[]> read, ulong imageBase, ulong expectedTimer) =>
         ReadVehicleOptional(read, imageBase, expectedTimer,
-            (participant, vehicle) => KtMechanicalDamage.Read(read, imageBase, participant, vehicle, 0x9b0, 0x1747968, "wrcg"));
+            (participant, vehicle) => KtMechanicalDamage.Read(read, imageBase, participant, vehicle, 0x9b0, 0x1747968, "wrcg",
+                KtTyreDamage.Read(read, vehicle, 0x1b8c)));
 
     internal static ZTMZ.PacenoteTool.Base.Game.HybridTelemetrySnapshot? ReadHybrid(
         Func<ulong, int, byte[]> read, ulong imageBase, ulong expectedTimer) =>
@@ -178,7 +211,7 @@ internal static class WrcGenerationsSessionMemory
             var mode = Integer(manager + 0x12d0);
             var submode = Integer(manager + 0x12e0);
             var index = mode == 7 && submode != 5 ? read(manager + 0x1380, 1)[0] : 0;
-            if (index >= 50) return null;
+            if (index >= TimerSlotCount) return null;
             var slot = race + 0x4e8 + (ulong)index * 8;
             var timer = Pointer(slot);
             if (timer != expectedTimer || read(timer + 0x9f, 1)[0] != 0) return null;
@@ -212,7 +245,7 @@ internal static class WrcGenerationsSessionMemory
             var mode = Integer(manager + 0x12d0);
             var submode = Integer(manager + 0x12e0);
             var index = mode == 7 && submode != 5 ? read(manager + 0x1380, 1)[0] : 0;
-            if (index >= 50) return null;
+            if (index >= TimerSlotCount) return null;
             var slot = race + 0x4e8 + (ulong)index * 8;
             var timer = Pointer(slot);
             if (timer == 0 || read(timer + 0x9f, 1)[0] != 0) return null;
@@ -253,7 +286,8 @@ internal static class WrcGenerationsSessionMemory
         var profiles = Pointer(race, 0x1378);
         var count = Integer(race, 0x1374);
         var index = race[0x1380]; // The game's player-0 -> profile-index mapping, not first loaded car.
-        if (stageAddress == 0 || rallyAddress == 0 || profiles == 0 || count is < 1 or > 64 || index >= count) return null;
+        // 0x837140 checks the mapped byte against the live signed profile count.
+        if (stageAddress == 0 || rallyAddress == 0 || profiles == 0 || index >= count) return null;
         var profileAddress = checked(profiles + (ulong)index * 0x210);
         var profile = read(profileAddress, 0x210);
         var carAddress = Pointer(profile, 0x30);
@@ -279,14 +313,16 @@ internal static class WrcGenerationsSessionMemory
         var trackName = catalog.Name(Integer(stage, 0xc));
         var rallyName = catalog.Name(Integer(rally, 0x10));
         var carName = catalog.Name(carNameId);
-        if (stageIndex is < 0 or > 128 || rallyIndex is < 0 or > 128 ||
+        // These IDs form the session identity. Neither indexes an array here.
+        if (stageIndex < 0 || rallyIndex < 0 ||
             trackName.Length == 0 || rallyName.Length == 0 || carName.Length == 0) return null;
         var timing = ReadTiming(read, imageBase, manager, race);
         var nativeResult = ReadNativeResult(read, imageBase, manager, profileAddress, profile);
         // Reject mixed snapshots while the game replaces scene/profile objects.
         if (Pointer(read(imageBase + 0x1c61660, 8)) != manager ||
             Pointer(read(manager + 0xd50, 8)) != stageAddress || Pointer(read(manager + 0xd58, 8)) != rallyAddress ||
-            Pointer(read(manager + 0x1378, 8)) != profiles || read(manager + 0x1380, 1)[0] != index ||
+            Integer(read(manager + 0x1374, 4), 0) != count || Pointer(read(manager + 0x1378, 8)) != profiles ||
+            read(manager + 0x1380, 1)[0] != index ||
             Pointer(read(profileAddress + 0x30, 8)) != carAddress) return null;
         var raw = Integer(profile, 0x19c);
         var total = Integer(profile, 0x1a0);
@@ -311,7 +347,7 @@ internal static class WrcGenerationsSessionMemory
             // that mapping is verified, never classify that mode's failure.
             if (mode == 5) return null;
             var index = mode == 7 && submode != 5 ? read(manager + 0x1380, 1)[0] : 0;
-            if (index >= 50) return null;
+            if (index >= TimerSlotCount) return null;
             var slot = race + 0x4e8 + (ulong)index * 8;
             var timer = Pointer(slot);
             if (timer == 0) return null;
@@ -349,7 +385,7 @@ internal static class WrcGenerationsSessionMemory
             var mode = BinaryPrimitives.ReadInt32LittleEndian(managerData.AsSpan(0x12d0, 4));
             var submode = BinaryPrimitives.ReadInt32LittleEndian(managerData.AsSpan(0x12e0, 4));
             var index = mode == 7 && submode != 5 ? managerData[0x1380] : 0;
-            if (index >= 50) return null;
+            if (index >= TimerSlotCount) return null;
             var slot = race + 0x4e8 + (ulong)index * 8;
             var timer = Pointer(slot);
             if (timer == 0) return null;
@@ -357,8 +393,10 @@ internal static class WrcGenerationsSessionMemory
             if (timerData[0x9f] != 0) return null;
             var count = BinaryPrimitives.ReadInt32LittleEndian(timerData.AsSpan(0x3c, 4));
             var laps = BinaryPrimitives.ReadUInt64LittleEndian(timerData.AsSpan(0x40, 8));
-            if (count is < 1 or > 128 || laps == 0) return null;
+            // 0x9121E1 selects count - 1 when positive. 0x1160AF0 uses a 0x250 stride.
+            if (count < 1 || laps == 0) return null;
             var lap = checked(laps + (ulong)(count - 1) * 0x250);
+            if (lap > ulong.MaxValue - (0x250 - 1)) return null;
             var start = ReadProtectedInteger(read, imageBase, lap + 0x10);
             var end = ReadProtectedInteger(read, imageBase, lap + 0x20);
             var clock = Pointer(race + 0x898);

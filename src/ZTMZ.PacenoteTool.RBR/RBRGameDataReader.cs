@@ -342,6 +342,13 @@ public class RBRGameDataReader : UdpGameDataReader, IGameRuntimeDiagnosticsProvi
         _gameState = GameState.Unknown;
         System.Threading.Interlocked.Exchange(ref _isUninitializing, 0);
 
+        // Settings may have loaded before the game or launcher was running.
+        if (game.GamePacenoteReader is RBRGamePacenoteReader pacenoteReader)
+        {
+            game.GameConfigurations.TryGetValue(RBRGameInstallationConfig.Name, out var installation);
+            pacenoteReader.Configure(installation as RBRGameInstallationConfig);
+        }
+
         // We use udp data for RBR, but only optional.
         try
         {

@@ -612,8 +612,8 @@
       "portInUse": "Der Telemetrieport für {0} ({1}) ist belegt. Beende die andere Anwendung oder wähle einen anderen Port und prüfe die Einstellungen erneut.",
       "portDenied": "Zugriff auf den Telemetrieport für {0} ({1}) verweigert. Wähle einen freien Port in den Spieleinstellungen und prüfe sie erneut.",
       "missingSettings": "Einstellungen für {0} nicht gefunden. Starte das installierte Spiel einmal, beende es normal und prüfe erneut. Prüfe bei einer eigenen Installation den Spielordner.",
-      "corrupted": "Die Einstellungen für {0} sind unlesbar oder beschädigt. Stelle die Datei wieder her oder lass das Spiel sie neu erstellen und prüfe erneut.",
-      "abnormal": "Die Einstellungen für {0} sind nicht eindeutig. Prüfe oder repariere sie vor dem Fortfahren.",
+      "corrupted": "Die Konfigurationsdatei für {0} konnte nicht gelesen werden.",
+      "abnormal": "Das Spiel sendet Telemetriedaten mehrfach an {1}. Doppelte Einträge entfernen und einen behalten?",
       "setupRequired": "Für {0} sind weitere Einstellungen nötig. Prüfe die Spieleinstellungen, bevor du fortfährst.",
       "unknown": "ZTMZ konnte die Einstellungen für {0} nicht prüfen. Prüfe die Spieleinstellungen und das Protokoll und versuche es erneut."
     },
@@ -864,7 +864,7 @@
       "fixed": "PacenoteTool wurde für UDP-Port {0} konfiguriert. Starte das Spiel neu."
     },
     "configFileCorrupted": {
-      "title": "Konfigurationsdatei beschädigt.",
+      "title": "Konfigurationsdatei nicht lesbar",
       "msg": "Die Konfigurationsdatei {1} des Spiels {0} ist beschädigt.\nBei Dirt Rally 1.0/2.0 löschen Sie die Datei und starten das Spiel neu, um die Standardwerte wiederherzustellen.\nBei RBR versuchen Sie eine minimale Neuinstallation des Spiels."
     },
     "unknown": {
@@ -872,7 +872,7 @@
     },
     "forceFixError": {
       "title": "Fehler bei erzwungener Reparatur",
-      "msg": "Beim Beheben des Problems ist ein Fehler aufgetreten. Weitere Details stehen in der Protokolldatei."
+      "msg": "Die Einrichtung ist fehlgeschlagen. Beende das Spiel und prüfe die Einstellungen erneut."
     },
     "configFileAbnormal": {
       "title": "Konfigurationsdatei auffällig",
@@ -988,6 +988,10 @@
     "application": "Anwendung",
     "game": "Spiel und Konfiguration",
     "prerequisite": "Voraussetzungsprüfung",
+    "setupRequired": "Einrichtung erforderlich",
+    "gameSettingsMissing": "Spieleinstellungen nicht gefunden",
+    "portAccessDenied": "Portzugriff verweigert",
+    "setupCheckFailed": "Prüfung fehlgeschlagen",
     "udp": "UDP-Telemetrie",
     "audio": "Audiowiedergabe",
     "webDashboard": "Web-Dashboard",

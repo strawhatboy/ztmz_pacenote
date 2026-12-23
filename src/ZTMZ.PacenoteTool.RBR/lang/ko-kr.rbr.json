@@ -3,14 +3,21 @@
         "rbr": {
             "description": "대표적인 랠리 시뮬레이션 게임의 Rally Sim Fans 버전입니다.",
             "installation": {
+                "fileMissing": "파일을 찾을 수 없습니다\n{0}\n\nRBR을 다른 폴더에 설치했다면 게임 설정 잠금을 해제하고 ‘RBR 게임 실행 파일’에서 올바른 RichardBurnsRally_SSE.exe를 선택하세요. 폴더가 맞다면 RSF 설치 프로그램으로 파일을 복원하세요.",
+                "accessDenied": "접근이 거부되었습니다\n{0}\n\n속성 → 보안에서 계정에 읽기 권한이 있는지 확인하세요.",
+                "fileBusy": "파일 사용 중\n{0}\n\nRBR과 편집기를 닫고 게임 설정을 다시 확인하세요.",
+                "invalidLine": "ZTMZ가 {1}번째 줄을 읽을 수 없습니다\n{0}\n\n메모장으로 열어 해당 줄의 중복 설정이나 오타를 확인하거나 백업에서 복원하세요.",
+                "noSections": "설정 섹션이 없습니다\n{0}\n\n백업 또는 RSF 설치 프로그램으로 파일을 복원하세요.",
+                "readFailed": "파일을 읽을 수 없습니다\n{0}\n\n메모장에서 파일을 열 수 있는지 확인하고 다시 시도하세요.",
                 "executable": "RBR 게임 실행 파일",
                 "tooltip": {
-                    "executable": "포터블 RBR 설치를 사용하려면 RichardBurnsRally_SSE.exe(또는 RichardBurnsRally.exe)를 선택하세요. 이 항목이 비어 있을 때만 레지스트리를 사용합니다."
+                    "executable": "비워 두면 실행 중인 게임 또는 RSF Launcher를 감지합니다. 직접 지정하려면 RSFLauncher.exe 또는 RichardBurnsRally_SSE.exe를 선택하세요."
                 },
                 "status": {
                     "configured": "설정된 RBR 설치 경로 사용 중: {0}",
                     "registry": "레지스트리에서 찾은 RBR 설치 경로 사용 중: {0}",
-                    "missing": "포터블 설치를 사용하려면 RBR 실행 파일을 선택하세요."
+                    "detected": "감지된 RBR 폴더 {0}",
+                    "missing": "RSF Launcher를 실행하고 게임 설정을 다시 확인하세요. 게임 설정 잠금을 해제하고 RSFLauncher.exe 또는 RichardBurnsRally_SSE.exe를 선택할 수도 있습니다."
                 }
             },
             "additional_settings": {
@@ -26,17 +33,12 @@
                 }
             },
             "message": {
-                "selection_NotConfigured": "스테이지 {0}: NGPCarMenu의 사용자 노트 경로가 설정되지 않았습니다. 기본 매핑을 사용하며, Luppis 미설치를 뜻하지는 않습니다.",
-                "selection_Disabled": "스테이지 {0}: NGPCarMenu에서 사용자 노트가 비활성화되었습니다. 기본 매핑을 사용합니다.",
-                "selection_DirectoryMissing": "스테이지 {0}: 설정된 노트 폴더가 없습니다. MyPacenotesPath를 확인하세요. 기본 매핑을 사용합니다.",
-                "selection_StageMissing": "스테이지 {0}: 사용자 노트 폴더에 이 스테이지의 폴더가 없습니다. 미포함 스테이지일 수 있습니다. 기본 매핑을 사용합니다.",
-                "selection_DefaultSelected": "스테이지 {0}: NGPCarMenu에서 기본 노트가 선택되었습니다. 필요하면 게임에서 변경하세요.",
-                "selection_Unknown": "스테이지 {0}: 노트 선택을 확인할 수 없습니다. 마커, 파일, 동일한 수정 시간과 게임 내 선택을 확인하세요. Luppis 미설치를 뜻하지는 않습니다.",
-                "custom_pacenote_not_used": "현재 트랙 {0}에 기본 페이스노트가 사용됩니다. 그대로 사용할 수 있지만 Luppis V3 페이스노트를 권장합니다. Luppis V3에 현재 트랙의 페이스노트 스크립트가 없을 수도 있습니다.",
                 "pacenote_definition_unavailable": "RBR 페이스노트 정의를 로드할 수 없습니다: {0}. 파일을 복원하거나 RBR 설정에서 유효한 정의를 선택하세요. 이 정의가 필요한 콜은 사용할 수 없지만 ZTMZ는 계속 실행할 수 있습니다.",
-                "selection_LoadedLuppis": "스테이지 {0}: 게임이 Luppis 페이스노트 \"{1}\"을(를) 로드한 것을 확인했습니다.",
-                "selection_LoadedDefault": "스테이지 {0}: 게임이 기본 페이스노트 \"{1}\"을(를) 로드했습니다. 원한다면 게임에서 Luppis 페이스노트를 선택하세요.",
-                "selection_LoadedOther": "스테이지 {0}: 게임이 \"{1}\"을(를) 로드했지만 이름으로는 Luppis인지 확인할 수 없습니다. Luppis가 설치되지 않았다는 의미는 아닙니다."
+                "selection_LoadedLuppis": "{0} · ‘{1}’ 불러옴",
+                "selection_LoadedDefault": "{0} · 기본 페이스노트 ‘{1}’ 불러옴",
+                "selection_LoadedOther": "{0} · ‘{1}’ 불러옴",
+                "selection_DirectoryMissing": "{0} · {2} 폴더를 열 수 없습니다. Plugins\\NGPCarMenu.ini의 MyPacenotesPath에 현재 페이스노트 폴더를 지정하세요.",
+                "selection_Unknown": "{0} · 선택한 페이스노트를 확인할 수 없어 기본 정의를 사용합니다. 안내가 틀리면 게임에서 페이스노트를 다시 선택하세요."
             }
         }
     }

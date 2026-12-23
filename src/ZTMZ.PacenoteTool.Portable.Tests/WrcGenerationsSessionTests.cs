@@ -6,17 +6,31 @@ using ZTMZ.PacenoteTool.KT;
 
 public sealed class WrcGenerationsSessionTests
 {
-    [Fact]
-    public void MemoryTelemetryUsesNativeDistanceAndMatchesUdpChannelOrder()
+    [Theory]
+    [InlineData(1, 1000, true)]
+    [InlineData(61125, 1000, true)] // Rally Sanremo - Ronde
+    [InlineData(65536, 1000, true)]
+    [InlineData(127999, 1000, true)]
+    [InlineData(128000, 1000, false)] // addressable padding outside the logical table
+    [InlineData(128000, 2000, true)]  // same slot after growth
+    [InlineData(255999, 2000, true)]
+    [InlineData(256000, 2000, false)]
+    [InlineData(1, 0, false)]
+    [InlineData(-1, 1000, false)]
+    [InlineData(61125, 1000, false, 0)] // buffer unavailable
+    [InlineData(61125, 1000, false, 2934047)] // last byte of the slot is uncommitted
+    public void MemoryTelemetryUsesNativeDistanceAndMatchesUdpChannelOrder(
+        int positionIndex, int groups, bool hasPosition, int committedBytes = 12582912)
     {
         const ulong imageBase = 0x10000000;
+        const ulong pool = imageBase + 0x1cf62d0;
         var memory = new Memory();
         foreach (var (address, size) in new (ulong, int)[]
         {
-            (imageBase + 0x1d61938, 8), (imageBase + 0x1cf62e0, 8), (imageBase + 0x1c9df60, 8),
+            (imageBase + 0x1d61938, 8), (pool, 0xc8), (imageBase + 0x1c9df60, 8),
             (0x40000, 0x2a0), (0x70000, 0x900), (0x80000, 0xe0), (0x90000, 0x80),
             (0xa0000, 0x1744), (0xb0000, 0xb28), (0xc0000, 0x284), (0xd0000, 0x2b4),
-            (0xe0000, 0x30), (0xf0000, 0x60), (0x100000, 0x50), (0x110000, 0x60)
+            (0xe0000, 0x30), (0xf0000, 0x60), (0x100000, 0x50)
         })
             memory.Blocks[address] = new byte[size];
 
@@ -29,8 +43,11 @@ public sealed class WrcGenerationsSessionTests
         memory.Put64(0x90000, 0x70, 0xa0000);
         memory.Put64(0x90000, 0x28, 0xf0000);
         memory.Put64(0xf0000, 0x58, 0x100000);
-        memory.Put32(0x100000, 0x48, 1);
-        memory.Put64(imageBase + 0x1cf62e0, 0, 0x110000);
+        memory.Put32(0x100000, 0x48, positionIndex);
+        memory.Put64(pool, 0x10, 0x110000);
+        memory.Put64(pool, 0x40, 0x110000);
+        memory.Put32(pool, 0x48, committedBytes);
+        memory.Put32(pool, 0xc4, groups);
         memory.Put64(0xa0000, 0, imageBase + 0x1744518);
         memory.Put64(0xa0000, 0x80, 0x90000);
         memory.Put64(0xa0000, 0xa0, 0xb0000);
@@ -39,9 +56,13 @@ public sealed class WrcGenerationsSessionTests
         memory.Put64(0xb0000, 0x60, 0xe0000);
         memory.Put32(0xb0000, 0x1b8, 3);
         memory.Put32(0xb0000, 0xb24, 7);
-        Single(0x110000, 0x3c, 830);
-        Single(0x110000, 0x4c, -20);
-        Single(0x110000, 0x5c, 9);
+        // Populate even out-of-range slots so a missing check cannot pass by
+        // accidentally catching an unmapped read in the test fixture.
+        var slot = (ulong)(0x110000L + positionIndex * 0x30L);
+        memory.Blocks[slot] = new byte[0x30];
+        Single(slot, 0xc, 830);
+        Single(slot, 0x1c, -20);
+        Single(slot, 0x2c, 9);
         Single(0xa0000, 0x1398, 890);
         Single(0xa0000, 0x13b8, 80);
         Single(0xb0000, 0x180, 0.5f);
@@ -66,7 +87,11 @@ public sealed class WrcGenerationsSessionTests
         var frame = Assert.IsType<WrcGenerationsMemoryFrame>(WrcGenerationsSessionMemory.ReadTelemetry(memory.Read, imageBase, session));
         Assert.Equal(-5, frame.Data.LapDistance);
         Assert.Equal(2500, frame.Data.TrackLength);
-        Assert.Equal((830f, -20f, 9f), (frame.Data.PosX, frame.Data.PosY, frame.Data.PosZ));
+        Assert.Equal(hasPosition ? (830f, -20f, 9f) : (0f, 0f, 0f), (frame.Data.PosX, frame.Data.PosY, frame.Data.PosZ));
+        using var reader = new WrcGenerationsGameDataReader();
+        reader.ProcessMemoryFrame(session, frame);
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
+        Assert.True(GamePacenoteSourcePolicy.AllowsLivePlayback(new WrcGenerations(), reader.GameState));
         Assert.Equal(14.4f, frame.Data.Speed, 3);
         Assert.Equal(12, frame.Data.SpeedRearLeft);
         Assert.Equal(7, frame.Data.SuspensionRearRight);
@@ -76,8 +101,35 @@ public sealed class WrcGenerationsSessionTests
         Assert.Equal(-0.5f, frame.Data.Steering);
         Assert.Equal(0.75f, frame.Data.HandBrake);
         Assert.Null(frame.FinishTime);
+        if (hasPosition)
+        {
+            memory.Blocks.Remove(slot);
+            var missing = Assert.IsType<WrcGenerationsMemoryFrame>(
+                WrcGenerationsSessionMemory.ReadTelemetry(memory.Read, imageBase, session));
+            Assert.Equal(0f, missing.Data.PosX);
+            Assert.Equal(frame.Data.LapDistance, missing.Data.LapDistance);
+        }
         memory.Put64(0xa0000, 0x80, 0x90008);
         Assert.Null(WrcGenerationsSessionMemory.ReadTelemetry(memory.Read, imageBase, session));
+    }
+
+    [Theory]
+    [InlineData(3, 7, 2, 6)]
+    [InlineData(3, 0, 0, 0)]
+    [InlineData(3, 22, 0, 0)]
+    [InlineData(8, 7, 0, 6)]
+    public void GearDisplayLimitsDoNotRejectStageProgress(int current, int count, int gear, int max)
+    {
+        var drive = new byte[0xb28];
+        BinaryPrimitives.WriteInt32LittleEndian(drive.AsSpan(0x1b8), current);
+        BinaryPrimitives.WriteInt32LittleEndian(drive.AsSpan(0xb24), count);
+        var frame = WrcGenerationsVehicleTelemetry.Decode(new byte[0x1744], drive, new byte[0x284],
+            new byte[0x2b4], new byte[0x30], [], 187.65f, 1001f);
+        Assert.True(frame.HasValue);
+        Assert.Equal(187.65f, frame.Value.LapDistance);
+        Assert.Equal(1001000f, frame.Value.TrackLength);
+        Assert.Equal(gear, frame.Value.Gear);
+        Assert.Equal(max, frame.Value.MaxGears);
     }
 
     [Fact]
@@ -354,28 +406,51 @@ public sealed class WrcGenerationsSessionTests
     }
 
     [Fact]
-    public void DecodesLivePenaltyAndRejectsReplacedRace()
+    public void SessionUsesLiveProfileCountAndTreatsStageAndRallyIdsAsIdentifiers()
+    {
+        var memory = new Memory();
+        memory.Blocks[0x30000] = new byte[65 * 0x210];
+        memory.Put32(0x20000, 0x1374, 65);
+        memory.Blocks[0x20000][0x1380] = 64;
+        memory.Put64(0x30000, 64 * 0x210 + 0x30, 0x60000);
+        memory.Put32(0x40000, 8, 129);
+        memory.Put32(0x50000, 8, 130);
+        var session = WrcGenerationsSessionMemory.Decode(memory.Read, 0x10000000, Catalog());
+        Assert.Equal("Finland - Harju", session?.Track);
+
+        byte[] Shrinking(ulong p, int size) =>
+            p == 0x21374 ? BitConverter.GetBytes(64) : memory.Read(p, size);
+        Assert.Null(WrcGenerationsSessionMemory.Decode(Shrinking, 0x10000000, Catalog()));
+        memory.Put32(0x20000, 0x1374, 64);
+        Assert.Null(WrcGenerationsSessionMemory.Decode(memory.Read, 0x10000000, Catalog()));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(129)]
+    public void DecodesLivePenaltyAndRejectsReplacedRace(int lapCount)
     {
         var memory = new Memory();
         foreach (var (address, size) in new (ulong, int)[] {
             (0x11d61938, 8), (0x11bbf030, 8), (0x70000, 0x900),
-            (0x80000, 0xe0), (0x90000, 0x250), (0xa0000, 0x300), (0xb0000, 128) })
+            (0x80000, 0xe0), (0x190000, 0x250), (0xa0000, 0x300), (0xb0000, 128) })
             memory.Blocks[address] = new byte[size];
         memory.Put64(0x20000, 0x48, 0x70000);
         memory.Put64(0x11d61938, 0, 0x70000);
         memory.Put64(0x11bbf030, 0, 0xb0000);
         memory.Put64(0x70000, 0x4e8, 0x80000);
         memory.Put64(0x70000, 0x898, 0xa0000);
-        memory.Put32(0x80000, 0x3c, 1);
-        memory.Put64(0x80000, 0x40, 0x90000);
+        memory.Put32(0x80000, 0x3c, lapCount);
+        // Only the last lap is mapped in this fixture.
+        memory.Put64(0x80000, 0x40, 0x190000UL - (ulong)(lapCount - 1) * 0x250);
         void Protected(ulong block, int offset, uint index, int value)
         {
             memory.Put32(block, offset + 8, (int)index);
             var mask = unchecked(((uint)(block + (ulong)offset + 8) + index) * 0x159a55e5u + 0x159ae628u);
             memory.Put32(0xb0000, (int)index * 4, unchecked((int)((uint)value ^ (mask == 0 ? 0xb10be924u : mask))));
         }
-        Protected(0x90000, 0x10, 1, 1000);
-        Protected(0x90000, 0x20, 2, 0);
+        Protected(0x190000, 0x10, 1, 1000);
+        Protected(0x190000, 0x20, 2, 0);
         Protected(0xa0000, 0x2f0, 3, 49530);
         Protected(0x80000, 0xc8, 4, 10000);
         var session = WrcGenerationsSessionMemory.Decode(memory.Read, 0x10000000, Catalog());

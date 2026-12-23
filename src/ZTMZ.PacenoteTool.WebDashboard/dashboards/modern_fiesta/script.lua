@@ -113,7 +113,7 @@ function drawGear(gfx, data, conf, helper, x, y, width, height)
     local _brushes = resources["brushes"];
     local _fonts = resources["fonts"];
     local gear = data.Gear;
-    local gearText = getGear(gear);
+    local gearText = getGear(gear, data.MaxGears);
 
     gfx.drawTextWithBackgroundCentered(_fonts["wrcGear"], height * 0.8, _brushes["white"], _brushes["transparent"], x + width / 2, y + height / 2, gearText);
 end

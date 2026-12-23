@@ -150,6 +150,55 @@ public class WrcGenerationsIntegrationTests
         Assert.Equal("game.wrcg.warning", bridge.InjectionWarningKey);
     }
     [Fact]
+    public async Task SanremoStageCallsFollowGoInOrderIncludingTheRepeatedLeftTwo()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var catalog = WrcGenerationsPacenoteCatalog.Parse("""
+            PaceNotes = {
+              m50 = { DetailedSound = "Atom_m50" },
+              caution2 = { DetailedSound = "Atom_caution2" },
+              LEFT_2 = { DetailedSound = "Atom_LEFT_2" },
+              narrows2 = { DetailedSound = "Atom_narrows2" },
+              _and = { DetailedSound = "Atom__and" },
+              LEFT_3 = { DetailedSound = "Atom_LEFT_3" },
+              _into = { DetailedSound = "Atom__into" },
+              RIGHT_2 = { DetailedSound = "Atom_RIGHT_2" },
+            }
+            """, """
+            PaceNoteBlocks = {
+              Block_5414 = { "caution2", "LEFT_2", "narrows2", "_and", "LEFT_2" },
+              Block_5415 = { "_and", "LEFT_3", "_into", "RIGHT_2" },
+            }
+            """);
+        var game = new WrcGenerations();
+        using var reader = (WrcGenerationsGameDataReader)game.GameDataReader;
+        var stage = new WrcGenerationsSessionSnapshot("stage", "Rally Sanremo - Ronde", "Car", "WRC", false, 0, 0);
+        reader.ProcessMemoryFrame(stage, new(new GameData { LapDistance = -5 }, null));
+        var pid = Random.Shared.Next(100000, int.MaxValue);
+        var calls = new List<string>();
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var session = new WrcGenerationsLiveSession(pid, "", evt =>
+        {
+            if (evt.SystemSoundToken == ZTMZ.PacenoteTool.Base.Constants.SYSTEM_GO)
+                reader.ProcessMemoryFrame(stage, new(new GameData { LapTime = 1, LapDistance = 5 }, null));
+            else if (GamePacenoteSourcePolicy.AllowsLivePlayback(game, reader.GameState))
+                calls.Add(string.Join("/", evt.Record.Pacenotes.Select(note => note.Note)));
+            if (evt.SourceResourceName == "MALE/Block_5415") done.TrySetResult();
+        }, () => catalog, new HashSet<string> { "50", "caution", "2_left", "narrows", "and", "3_left", "into", "2_right" });
+        await using var client = new System.IO.Pipes.NamedPipeClientStream(".", $"ZTMZ.WRCG.Live.v1.{pid}",
+            System.IO.Pipes.PipeDirection.Out, System.IO.Pipes.PipeOptions.Asynchronous);
+        await client.ConnectAsync(5000);
+        await using var writer = new StreamWriter(client) { AutoFlush = true };
+        await writer.WriteLineAsync("READY");
+        await session.Ready.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        foreach (var resource in new[] { "ztmz:/countdown/0", "MALE/Atom_m50", "MALE/Block_5414", "MALE/Block_5415" })
+            await writer.WriteLineAsync($"{Environment.TickCount64}\t{resource}");
+        await done.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(GameState.Racing, reader.GameState);
+        Assert.Equal(["50", "caution/2_left/narrows/and/2_left", "and/3_left/into/2_right"], calls);
+    }
+
+    [Fact]
     public async Task PipeHandshakeRejectsStaleCallsAndPublishesMappedCall()
     {
         if (!OperatingSystem.IsWindows()) return;

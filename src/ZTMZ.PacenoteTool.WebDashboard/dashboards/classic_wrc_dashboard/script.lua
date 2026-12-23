@@ -209,7 +209,7 @@ function drawGear(gfx, data, conf, helper, x, y, width, height)
     local _fonts = resources["fonts"];
     local gear = math.floor(data.Gear);
     local maxGear = math.floor(data.MaxGears);
-    local gearText = getGear(gear);
+    local gearText = getGear(gear, data.MaxGears);
 
     local rpmLevel = getRPMLevel(data, conf);
 

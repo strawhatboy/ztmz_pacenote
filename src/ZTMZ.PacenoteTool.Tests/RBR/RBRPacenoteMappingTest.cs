@@ -6,6 +6,28 @@ namespace ZTMZ.PacenoteTool.Tests.RBR;
 
 public class RBRPacenoteMappingTest
 {
+    [Theory]
+    [InlineData("de-DE")]
+    [InlineData("fr-FR")]
+    [InlineData("zh-CN")]
+    [InlineData("en-US")]
+    public void IniDistancesAreIndependentOfWindowsRegion(string region)
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new(region);
+            Assert.True(RBRGamePacenoteReader.TryReadIniDistance("125.500", out var dot));
+            Assert.True(RBRGamePacenoteReader.TryReadIniDistance("125,500", out var comma));
+            Assert.Equal(125.5f, dot);
+            Assert.Equal(dot, comma);
+            Assert.False(RBRGamePacenoteReader.TryReadIniDistance("NaN", out _));
+            Assert.False(RBRGamePacenoteReader.TryReadIniDistance("1,234.5", out _));
+            Assert.False(RBRGamePacenoteReader.TryReadIniDistance(null, out _));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
+    }
+
     [Fact]
     public void MissingConfiguredDefinitionDoesNotAbortGameInitializationAndCanRecover()
     {

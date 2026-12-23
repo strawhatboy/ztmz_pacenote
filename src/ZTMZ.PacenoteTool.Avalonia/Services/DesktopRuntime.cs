@@ -446,6 +446,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             _tool.onGameStateChanged += (_, _) => RaiseSnapshotChanged();
             _tool.onTrackAndCarChanged += (_, track, _, _) =>
             {
+                if (_currentTrack != track) _gameMessage = null;
                 _currentTrack = track ?? string.Empty;
                 RaiseSnapshotChanged();
             };

@@ -270,7 +270,7 @@ function drawSpeed(gfx, self, data, conf, helper, x, y, width, height, switchGea
     local maxGear = math.floor(data.MaxGears);
     if (switchGearNSpeed) then
         speed = math.floor(data.Gear);
-        speedText = getGear(speed);
+        speedText = getGear(speed, data.MaxGears);
     else
         speedText = tostring(speed);
     end
@@ -304,7 +304,7 @@ function drawGear(gfx, self, data, conf, helper, x, y, width, height, switchGear
 
     local gearWeight = height * 0.13;
     local gear = math.floor(data.Gear);
-    local gearText = getGear(gear);
+    local gearText = getGear(gear, data.MaxGears);
     local maxGear = math.floor(data.MaxGears);
     if (switchGearNSpeed) then
         gear = math.floor(data.Speed);

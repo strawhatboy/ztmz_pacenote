@@ -193,15 +193,10 @@ public partial class SettingsVM : ObservableObject, INavigationAware
     [RelayCommand]
     private async void OpenUpdateHistoryDialog()
     {
-        var updateHistoryText = "";
-        if (ToolUtils.GetToolVersion() == ToolVersion.TEST)
-        {
-            updateHistoryText = await File.ReadAllTextAsync(getFilePathAccordingToCurrentExecutionPath("更新记录beta.txt"));
-        }
-        else
-        {
-            updateHistoryText = await File.ReadAllTextAsync(getFilePathAccordingToCurrentExecutionPath("更新记录.txt"));
-        }
+        var path = UpdateHistoryPath(
+            Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!,
+            ToolUtils.GetToolVersion() == ToolVersion.TEST, Config.Instance.Language);
+        var updateHistoryText = await File.ReadAllTextAsync(path);
         await _contentDialogService.ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions()
         {
             Title = I18NLoader.Instance["ui.tb_updates"],
@@ -270,6 +265,15 @@ public partial class SettingsVM : ObservableObject, INavigationAware
             Content = _contactUs,
             CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
         });
+    }
+
+    internal static string UpdateHistoryPath(string directory, bool beta, string? language)
+    {
+        if (!beta) return Path.Join(directory, "更新记录.txt");
+        // The original Chinese file also contains the full archive of older releases.
+        var english = Path.Join(directory, "更新记录beta.en-us.txt");
+        return !string.Equals(language, "zh-cn", StringComparison.OrdinalIgnoreCase) && File.Exists(english)
+            ? english : Path.Join(directory, "更新记录beta.txt");
     }
 
     private string getFilePathAccordingToCurrentExecutionPath(string fileName)

@@ -26,6 +26,32 @@ public sealed class Wrc7DamageMemoryTests
     }
 
     [Fact]
+    public void WheelWearTyreAndCollisionRemainIndependent()
+    {
+        var m = new Memory();
+        m.Put(Memory.Name, Encoding.ASCII.GetBytes("FL_Wheel"));
+        m.Put(Memory.Vehicle + 0xf14, new byte[20]);
+        var events = new Wrc7DamageEvents();
+        IReadOnlyList<CarDamageEvent> Frame(int time, CarDamageSnapshot damage) =>
+            events.Update(new("attempt", "track", "car", "class", time) { Telemetry = new() { CarDamage = damage } },
+                GameState.Racing, false);
+        var initial = m.Damage()!;
+        Assert.Equal(1, initial.Dashboard.FrontLeftWheelSeverity);
+        Assert.Equal(0, initial.Dashboard.FrontLeftTyreSeverity);
+        Assert.Empty(Frame(1000, initial));
+        m.Float(Memory.Vehicle + 0xf14, .001f);
+        var puncture = m.Damage()!;
+        Assert.Equal(3, puncture.Dashboard.FrontLeftTyreSeverity);
+        Assert.Equal(1, puncture.Dashboard.FrontLeftWheelSeverity);
+        Assert.Equal(CarDamage.Wheel, Assert.Single(Frame(1100, puncture)).DamageType);
+        m.Float(Memory.Part + 12, 41);
+        var lost = m.Damage((a, n) => a == Memory.Vehicle + 0xf14 ? throw new IOException() : m.Read(a, n))!;
+        Assert.False(lost.Dashboard.FrontLeftTyreAvailable);
+        Assert.Equal(CarDamage.Collision, Assert.Single(Frame(1200, lost)).DamageType);
+        Assert.Empty(Frame(1300, m.Damage()!));
+    }
+
+    [Fact]
     public void VerifiedTableIncludesImpactAndWearAndCapsAtFullDamage()
     {
         var m = new Memory(); var part = Assert.Single(m.Damage()!.Components);

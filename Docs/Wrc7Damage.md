@@ -22,7 +22,31 @@ The live table has 15 parts: Engine, Gearbox, Brakes, Electronics, Steering,
 FL/FR/RL/RR_Wheel, FL/FR/RL/RR_Susp, FrontSplitter and RearWing. Brakes and
 Steering are aggregate. Splitter/wing keep their own names rather than implying
 full bodywork coverage. Mechanical wheel wear does not establish tyre puncture.
-Unavailable radiator, individual brake, bodywork and tyre fields remain unavailable.
+Radiator, individual brake and overall bodywork fields remain unavailable.
+
+## Tyre state in WRC 7 and WRC 9
+
+The two supported builds have independent tyre state outside the mechanical
+table. Native selectors at 0xdc8e (WRC 7) and 0x21da50 (WRC 9) use front left,
+front right, rear left and rear right in that order. The following offsets
+are relative to the verified physics vehicle. Code addresses are RVAs.
+
+| Game | Physics vehicle | Four float leak rates | Four burst bytes | Add leak | Burst | Repair |
+| --- | --- | --- | --- | --- | --- | --- |
+| WRC 7 | participant + 0x80, dereferenced | +0xf14 | +0xf24 | 0x2f0850 | 0x2f0970 | 0x2f0890 |
+| WRC 9 | participant + 0x70, dereferenced | +0x151c | +0x152c | 0xf99390 | 0xfa0990 | 0xfabb40 |
+
+Both use the [Generations tyre projection](WrcGenerationsDamage.md#tyre-punctures).
+A positive leak sets severity 3. A burst flag sets severity 4 even when the
+leak is zero. Repair clears both. WRC 7 retains its separate wheel wear and
+impact fields. Only a transition from a known healthy tyre to a puncture or
+burst requests a co-driver call for that corner.
+
+The offsets were checked against both supported executables. Synthetic
+memory tests cover every wheel, repair, direct burst, a burst after a
+puncture, restart, invalid readings and voice token selection. A mock
+renderer using the installed Liquid Glass script displayed all four corners
+for both readers. Live puncture and audible playback checks remain open.
 
 ## Live verification and regression coverage
 

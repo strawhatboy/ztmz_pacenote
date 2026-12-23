@@ -75,7 +75,9 @@ internal static class Dr2StageIdentityMemory
         {
             if (U32(node + 16) != activeId) continue;
             var stage = Ptr(node + 24);
-            if (stage == 0 || U32(stage + 48) is 0 or > 4096) return null;
+            if (stage == 0) return null;
+            var segmentCount = U32(stage + 48);
+            if (segmentCount == 0) return null;
             var segments = Ptr(stage + 32);
             if (segments == 0) return null;
             var first = Ptr(segments);
@@ -83,7 +85,7 @@ internal static class Dr2StageIdentityMemory
             var length = BitConverter.ToSingle(read(first + 0xc8, 4));
             if (float.IsFinite(length) && length > 0 && Ptr(imageBase + 0x1588800) == manager &&
                 U32(manager + 0x280) == activeId && Ptr(node + 24) == stage &&
-                Ptr(stage + 32) == segments && Ptr(segments) == first)
+                U32(stage + 48) == segmentCount && Ptr(stage + 32) == segments && Ptr(segments) == first)
             {
                 stageAddress = stage;
                 return length;

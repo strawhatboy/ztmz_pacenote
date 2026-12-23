@@ -12,6 +12,27 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
         Directory.CreateDirectory(Path.Combine(root, "Plugins"));
     }
 
+    [Theory]
+    [InlineData((int)RBRPacenoteSelectionStatus.NotConfigured)]
+    [InlineData((int)RBRPacenoteSelectionStatus.Disabled)]
+    [InlineData((int)RBRPacenoteSelectionStatus.StageMissing)]
+    [InlineData((int)RBRPacenoteSelectionStatus.DefaultSelected)]
+    [InlineData((int)RBRPacenoteSelectionStatus.CustomSelected)]
+    public void RoutineSelectionsStayInTheLog(int status) =>
+        Assert.False(new RBRPacenoteSelection((RBRPacenoteSelectionStatus)status).ShowMessage);
+
+    [Fact]
+    public void MissingConfiguredDirectoryReportsTheExactFolderWithoutUsingItAsANoteFile()
+    {
+        Configure("Notes");
+        var selection = Resolve();
+        Assert.True(selection.ShowMessage);
+        Assert.Equal(2, selection.MessageLevel);
+        Assert.Equal(Path.Combine(root, "Notes"), selection.DirectoryPath);
+        Assert.Empty(selection.FilePath);
+        Assert.False(selection.UseCustomDefinition);
+    }
+
     private void Configure(string path = "Notes") => File.WriteAllText(Path.Combine(root, "Plugins", "NGPCarMenu.ini"),
         "[Default]\nMyPacenotesPath=" + path);
     private RBRPacenoteSelection Resolve() => RBRPacenoteSelectionResolver.Resolve(root, "Stage");
@@ -47,6 +68,33 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
         File.Delete(selected);
         Assert.Equal(RBRPacenoteSelectionStatus.Unknown, Resolve().Status);
         Assert.False(Resolve().UseCustomDefinition);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StandardFolderRequiresAMarkerAndHonoursExplicitSettings(bool commentedPath)
+    {
+        const string stage = "Odry snow Night II";
+        var folder = Path.Combine(root, "Plugins", "NGPCarMenu", "MyPacenotes", stage);
+        Directory.CreateDirectory(folder);
+        if (commentedPath)
+            File.WriteAllText(Path.Combine(root, "Plugins", "NGPCarMenu.ini"),
+                "[Default]\r\n;MyPacenotesPath=Plugins\\NGPCarMenu\\MyPacenotes\r\n");
+        var custom = Path.Combine(folder, stage + " LuppisV3.ini");
+        var standard = Path.Combine(folder, stage + "_default.ini");
+        File.WriteAllText(standard, "");
+        File.WriteAllText(custom, "");
+        File.SetLastWriteTimeUtc(standard, DateTime.UtcNow.AddDays(-1));
+        RBRPacenoteSelection Read() => RBRPacenoteSelectionResolver.Resolve(root, stage);
+        Assert.Equal(RBRPacenoteSelectionStatus.NotConfigured, Read().Status);
+        File.WriteAllText(Path.Combine(folder, "mypacenote_latest.txt"), "");
+        Assert.Equal(custom, Read().FilePath);
+        Assert.True(Read().UseCustomDefinition);
+        Configure("disabled");
+        Assert.Equal(RBRPacenoteSelectionStatus.Disabled, Read().Status);
+        Configure("Notes");
+        Assert.Equal(RBRPacenoteSelectionStatus.DirectoryMissing, Read().Status);
     }
 
     [Fact]
@@ -117,8 +165,40 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
         File.SetLastWriteTimeUtc(custom, time.AddMinutes(2));
         var selection = Resolve();
         Assert.Equal(RBRPacenoteSelectionStatus.Unknown, selection.Status);
-        var legacyFile = Directory.GetFiles(Stage, "*.ini").OrderByDescending(File.GetLastWriteTimeUtc).First();
-        Assert.Equal(legacyFile, selection.FilePath);
+        Assert.Empty(selection.FilePath);
+        Assert.Equal(2, selection.TiedFiles.Length);
+    }
+
+    [Fact]
+    public void TiedTimestampsRequireOneCompleteLiveMatchBeforeChoosingADefinition()
+    {
+        var dir = Path.Combine(root, "Plugins", "NGPCarMenu", "MyPacenotes", "Stage");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "mypacenote_latest.txt"), "");
+        var standard = Path.Combine(dir, "Stage_default.ini");
+        var custom = Path.Combine(dir, "Stage LuppisV3.ini");
+        const string common = "[PACENOTES]\ncount=2\n[P0]\ntype=21\nflag=0\ndistance=1e-05\n[P1]\ntype=22\ndistance=123,5\n";
+        File.WriteAllText(standard, common + "flag=0\n");
+        File.WriteAllText(custom, common + "flag=7\n");
+        File.SetLastWriteTimeUtc(standard, DateTime.UnixEpoch.AddDays(1));
+        File.SetLastWriteTimeUtc(custom, DateTime.UnixEpoch.AddDays(1));
+        var disk = Resolve();
+        Assert.Equal(2, disk.TiedFiles.Length);
+        RBRPacenoteSelection Match(params RBRRawPacenote[] live) =>
+            RBRPacenoteSelectionResolver.MatchTiedFiles(disk, live);
+        var first = new RBRRawPacenote(21, 0, 1e-5f);
+        var second = new RBRRawPacenote(22, 7, 123.5f);
+        var selected = Match(second, first);
+        Assert.Equal(custom, selected.FilePath);
+        Assert.True(selected.UseCustomDefinition);
+        Assert.False(selected.ShowMessage);
+        Assert.Equal(standard, Match(first, second with { Flag = 0 }).FilePath);
+        Assert.Empty(Match().FilePath);
+        Assert.Empty(Match(first, first).FilePath);
+        Assert.Empty(Match(first, second with { Distance = 124 }).FilePath);
+        Assert.Empty(Match(first, second with { Type = 23 }).FilePath);
+        File.WriteAllText(standard, File.ReadAllText(custom));
+        Assert.Empty(Match(first, second).FilePath);
     }
 
     [Fact]

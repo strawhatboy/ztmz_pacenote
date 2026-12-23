@@ -612,8 +612,8 @@
       "portInUse": "La porta di telemetria di {0} ({1}) è occupata. Chiudi l’altra applicazione o cambia porta, poi ripeti la verifica.",
       "portDenied": "Accesso negato alla porta di telemetria di {0} ({1}). Scegli una porta libera nelle impostazioni del gioco e ripeti la verifica.",
       "missingSettings": "Impostazioni di {0} non trovate. Se il gioco è installato, avvialo una volta, esci normalmente e riprova. Per installazioni personalizzate controlla la cartella del gioco.",
-      "corrupted": "Il file delle impostazioni di {0} è illeggibile o danneggiato. Ripristinalo o lascia che il gioco lo ricrei, poi ripeti la verifica.",
-      "abnormal": "Le impostazioni di {0} sono ambigue. Verifica o ripara la configurazione prima di continuare.",
+      "corrupted": "Impossibile leggere il file di configurazione di {0}.",
+      "abnormal": "Il gioco invia più volte la telemetria a {1}. Rimuovere i duplicati e conservare una sola voce?",
       "setupRequired": "La configurazione di {0} è incompleta. Controlla le impostazioni del gioco prima di continuare.",
       "unknown": "ZTMZ non ha potuto verificare la configurazione di {0}. Controlla le impostazioni del gioco e il registro dell’applicazione, poi riprova."
     },
@@ -864,7 +864,7 @@
       "fixed": "PacenoteTool è stato configurato per usare la porta UDP {0}. Riavvia il gioco."
     },
     "configFileCorrupted": {
-      "title": "File di configurazione corrotto.",
+      "title": "Lettura della configurazione non riuscita",
       "msg": "Il file di configurazione {1} del gioco {0} è danneggiato.\nPer Dirt Rally 1.0/2.0, elimina il file e riavvia il gioco per ripristinare i valori predefiniti.\nPer RBR, prova una reinstallazione minima del gioco."
     },
     "unknown": {
@@ -872,7 +872,7 @@
     },
     "forceFixError": {
       "title": "Errore di riparazione forzata",
-      "msg": "Si è verificato un errore durante il tentativo di riparazione. Controlla il file di registro per maggiori dettagli."
+      "msg": "Configurazione non riuscita. Chiudi il gioco e verifica di nuovo le impostazioni."
     },
     "configFileAbnormal": {
       "title": "File di configurazione anomalo",
@@ -988,6 +988,10 @@
     "application": "Applicazione",
     "game": "Gioco e configurazione",
     "prerequisite": "Verifica prerequisiti",
+    "setupRequired": "Configurazione necessaria",
+    "gameSettingsMissing": "Impostazioni di gioco non trovate",
+    "portAccessDenied": "Accesso alla porta negato",
+    "setupCheckFailed": "Verifica della configurazione non riuscita",
     "udp": "Telemetria UDP",
     "audio": "Riproduzione audio",
     "webDashboard": "Dashboard web",

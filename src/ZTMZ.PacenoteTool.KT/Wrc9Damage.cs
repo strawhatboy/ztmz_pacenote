@@ -5,7 +5,8 @@ namespace ZTMZ.PacenoteTool.KT;
 internal static class Wrc9Damage
 {
     internal static CarDamageSnapshot? Read(Func<ulong, int, byte[]> read, ulong image, ulong participant, ulong vehicle) =>
-        KtMechanicalDamage.Read(read, image, participant, vehicle, 0xc78, 0x1401488, "wrc9");
+        KtMechanicalDamage.Read(read, image, participant, vehicle, 0xc78, 0x1401488, "wrc9",
+            KtTyreDamage.Read(read, vehicle, 0x151c));
 
     internal static CarDamageSnapshot Create(IReadOnlyList<KtMechanicalDamagePart> parts) =>
         KtMechanicalDamage.Create(parts, "wrc9");

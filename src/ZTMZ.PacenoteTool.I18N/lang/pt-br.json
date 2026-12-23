@@ -612,8 +612,8 @@
       "portInUse": "A porta de telemetria de {0} ({1}) está ocupada. Feche o outro aplicativo ou escolha outra porta e repita a verificação.",
       "portDenied": "Acesso negado à porta de telemetria de {0} ({1}). Selecione uma porta livre nas configurações do jogo e repita a verificação.",
       "missingSettings": "Configurações de {0} não encontradas. Se o jogo estiver instalado, abra-o uma vez, saia normalmente e tente de novo. Se você personalizou a instalação, verifique a pasta do jogo.",
-      "corrupted": "O arquivo de configurações de {0} está ilegível ou corrompido. Restaure o arquivo ou deixe o jogo recriá-lo e repita a verificação.",
-      "abnormal": "As configurações de {0} são ambíguas. Verifique ou repare a configuração antes de continuar.",
+      "corrupted": "Não foi possível ler o arquivo de configuração de {0}.",
+      "abnormal": "O jogo envia telemetria para {1} mais de uma vez. Remover as duplicatas e manter uma única entrada?",
       "setupRequired": "A configuração de {0} está incompleta. Confira as configurações do jogo antes de continuar.",
       "unknown": "O ZTMZ não conseguiu verificar a configuração de {0}. Confira as configurações do jogo e o registro do aplicativo e tente de novo."
     },
@@ -864,7 +864,7 @@
       "fixed": "PacenoteTool foi configurado para usar a porta UDP {0}. Reinicie o jogo."
     },
     "configFileCorrupted": {
-      "title": "Arquivo de configuração corrompido.",
+      "title": "Falha ao ler o arquivo de configuração",
       "msg": "O arquivo de configuração {1} do jogo {0} está corrompido.\nNo Dirt Rally 1.0/2.0, tente excluir o arquivo e reiniciar o jogo para restaurar o padrão.\nNo RBR, tente fazer uma reinstalação mínima do jogo."
     },
     "unknown": {
@@ -872,7 +872,7 @@
     },
     "forceFixError": {
       "title": "Erro de reparo forçado",
-      "msg": "Ocorreu um erro ao tentar corrigir o problema. Consulte o arquivo de registro para mais detalhes."
+      "msg": "Não foi possível concluir a configuração. Feche o jogo e verifique novamente."
     },
     "configFileAbnormal": {
       "title": "Arquivo de configuração anormal",
@@ -988,6 +988,10 @@
     "application": "Aplicativo",
     "game": "Jogo e configuração",
     "prerequisite": "Verificação de pré-requisitos",
+    "setupRequired": "Configuração necessária",
+    "gameSettingsMissing": "Configurações do jogo não encontradas",
+    "portAccessDenied": "Acesso à porta negado",
+    "setupCheckFailed": "Falha ao verificar a configuração",
     "udp": "Telemetria UDP",
     "audio": "Reprodução de áudio",
     "webDashboard": "Painel web",

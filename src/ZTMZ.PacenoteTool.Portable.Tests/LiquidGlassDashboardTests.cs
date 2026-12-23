@@ -4,6 +4,57 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 public class LiquidGlassDashboardTests
 {
+    [Fact]
+    public void DamageStaysInOneStripWithIndependentEngineTurboAndCornerReadings()
+    {
+        using var lua = new Lua();
+        var env = Load(lua);
+        var data = Sample();
+        data.Engine = null;
+        data.Hybrid = null;
+        data.Turbo = null;
+        var original = RenderBounds(env, data);
+        data.CarDamage = new("test", default, new()
+        {
+            IsAvailable = true, EngineAvailable = true, GearboxAvailable = true, BodyworkAvailable = true,
+            FrontLeftTyreAvailable = true, FrontLeftTyreSeverity = 3,
+            FrontRightWheelAvailable = true, RearRightBrakeAvailable = true, RearLeftSuspensionAvailable = true
+        }, [], [
+            new("turbo", "turbo", "", true, true, 2, .5f),
+            new("steering:front-left", "steering", "front-left", true, false, 0, 0),
+            new("steering:front-right", "steering", "front-right", true, true, 1, .2f)
+        ], []);
+        var text = ((string)env.CallMember("render", data, true)[0]).Split('|');
+        Assert.DoesNotContain("GEAR", text);
+        Assert.Contains("4", text);
+        Assert.Contains("km/h", text);
+        foreach (var corner in new[] { "FL", "FR", "RL", "RR" })
+            Assert.DoesNotContain(corner, text);
+        // Check the actual strokes on each side, including the missing corners.
+        string Icon(string label, string position) => (string)env.CallMember("cornerIconAt", label, position)[0];
+        Assert.Equal("red:ring", Icon("TYRES", "FL"));
+        Assert.Empty(Icon("TYRES", "FR"));
+        Assert.Equal("muted:ring,line", Icon("WHEELS", "FR"));
+        Assert.Equal("muted:ring,dot,pad", Icon("BRAKES", "RR"));
+        Assert.Equal("muted:line", Icon("SUSPENSION", "RL"));
+        Assert.Equal("left:151,169,185|right:255,204,115", env.CallMember("steeringRim")[0]);
+        Assert.Equal("151,169,185", env.CallMember("textColor", "ENGINE")[0]);
+        Assert.Equal("255,204,115", env.CallMember("textColor", "TURBO")[0]);
+        var main = RenderBounds(env, data);
+        Assert.True(main.Width > original.Width);
+        Assert.Equal(original.Height, main.Height, 5);
+        var strip = env.CallMember("stripBounds");
+        Assert.Equal(main.Width, Convert.ToDouble(strip[0]), 5);
+        Assert.Equal(main.Height * 36 / 146, Convert.ToDouble(strip[1]), 5);
+        Assert.Equal(main.Height * 4 / 146, Convert.ToDouble(strip[2]), 5);
+        var baseline = Convert.ToDouble(env.CallMember("textY", "GEARBOX")[0]);
+        foreach (var label in new[] { "ENGINE", "TURBO", "BODY", "TYRES", "WHEELS", "BRAKES", "SUSPENSION", "STEERING" })
+            Assert.Equal(baseline, Convert.ToDouble(env.CallMember("textY", label)[0]), 5);
+        SetSetting(env, "showDamage", false);
+        Assert.Equal(original, RenderBounds(env, data));
+        Assert.Equal(1, Convert.ToInt32(env["glassCalls"]));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -469,6 +520,14 @@ public class LiquidGlassDashboardTests
                 return {x=x1,y=y1,width=x2-x1,height=y2-y1,alpha=brush.Color.A}
             end
             local function color(r,g,b,a) return {R=r,G=g,B=b,A=a} end
+            local function recordShape(kind,brush,x,y)
+                local strip=glassPanels[2]
+                local c=brush.Color
+                if strip and y>strip.y and c.A==255 then
+                    local tint=c.R==151 and 'muted' or (c.G==69 and 'red' or 'amber')
+                    table.insert(shapes,{kind=kind,x=x,y=y,tint=tint})
+                end
+            end
             local gfx={Width=2000,Height=800,FPS=60,CreateFont=function() return disposable end,
                 CreateSolidBrush=function(r,g,b,a)
                     brushCreates=brushCreates+1
@@ -476,26 +535,32 @@ public class LiquidGlassDashboardTests
                 end,
                 CreateGeometry=function() return {BeginFigure=noop,AddPoint=noop,AddCurveWithArcSegmentArgs=noop,
                     EndFigure=noop,Close=noop,Dispose=noop} end,
-                DrawLine=function(brush)
+                DrawLine=function(brush,x1,y1,x2,y2)
+                    recordShape('line',brush,(x1+x2)/2,(y1+y2)/2)
                     local c=brush.Color
                     if c.R==255 and c.G==69 and c.B==86 then redIconLines=redIconLines+1 end
-                end,FillGeometry=noop,FillRectangle=noop,DrawRoundedRectangle=noop,
+                end,FillGeometry=noop,FillRectangle=noop,
+                DrawRoundedRectangle=function(brush,x1,y1,x2,y2)
+                    recordShape('box',brush,(x1+x2)/2,(y1+y2)/2)
+                end,
                 FillRoundedRectangle=function(brush,x1,y1,x2,y2)
+                    recordShape('pad',brush,(x1+x2)/2,(y1+y2)/2)
                     local fill=bounds(brush,x1,y1,x2,y2)
                     fill.color=brush.Color
                     table.insert(roundedFills,fill)
                 end,FillCircle=function(brush,x,y,radius)
+                    recordShape('dot',brush,x,y)
                     local c=brush.Color
                     if c.R==255 and c.G==69 and c.B==86 then steeringMarker={x=x,y=y} end
                 end,
                 DrawGlassPanel=function(brush,x1,y1,x2,y2)
                     glassCalls=glassCalls+1;table.insert(glassPanels,bounds(brush,x1,y1,x2,y2))
                 end,
-                DrawCircle=noop,
+                DrawCircle=function(brush,x,y) recordShape('ring',brush,x,y) end,
                 drawTextWithBackgroundCentered=function(font,size,brush,background,x,y,value)
                     table.insert(texts,value)
-                    textPositions[value]={x=x,y=y}
                     local c=brush.Color
+                    textPositions[value]={x=x,y=y,color=c.R..','..c.G..','..c.B}
                     if value=='P' then handbrakeColor=c.R..','..c.G..','..c.B end
                 end}
             local args={Graphics=gfx,Self={GetConfigByKey=function(key) return settings[key] end},
@@ -506,6 +571,10 @@ public class LiquidGlassDashboardTests
             local originalGeo=drawGeo
             function drawGeo(graphics,helper,cx,cy,first,last,outer,inner,arcSize,brush)
                 local c=brush.Color
+                if glassPanels[2] and cy>glassPanels[2].y then
+                    local side=math.cos((first+last)/2)<0 and 'left' or 'right'
+                    table.insert(rimArcs,{x=cx,y=cy,mark=side..':'..c.R..','..c.G..','..c.B})
+                end
                 if c.R==247 and c.G==251 and c.B==255 then
                     pressureArcAngles={first*180/math.pi,last*180/math.pi}
                 end
@@ -563,6 +632,35 @@ public class LiquidGlassDashboardTests
                     LocalReplayComparison={Valid=true,DeltaAtCurrentProgress=value}}
             end
             function textY(value) return textPositions[value].y end
+            function textColor(value) return textPositions[value].color end
+            function steeringRim()
+                local marks={}
+                for _,arc in ipairs(rimArcs) do
+                    if arc.x~=textPositions.STEERING.x or arc.y~=rimArcs[1].y then return 'separate rims' end
+                    table.insert(marks,arc.mark)
+                end
+                return table.concat(marks,'|')
+            end
+            function cornerIconAt(label,position)
+                local strip=glassPanels[2]
+                local seen,kinds,tint={},{},''
+                for _,shape in ipairs(shapes) do
+                    local dx=shape.x-textPositions[label].x
+                    local side=dx<0 and 'L' or 'R'
+                    local axle=shape.y<strip.y+strip.height/3 and 'F' or 'R'
+                    if math.abs(dx)<strip.height/2 and position==axle..side
+                        and not seen[shape.kind] then
+                        seen[shape.kind]=true
+                        table.insert(kinds,shape.kind)
+                        tint=shape.tint..':'
+                    end
+                end
+                return tint..table.concat(kinds,',')
+            end
+            function stripBounds()
+                local main,strip=glassPanels[1],glassPanels[2]
+                return strip.width,strip.height,strip.y-main.y-main.height
+            end
             function shiftLights()
                 local lights={}
                 -- LED rectangles have a 10:6 aspect ratio; neither the panels nor
@@ -600,6 +698,7 @@ public class LiquidGlassDashboardTests
                 return matches
             end
             function render(data,portable)
+                shapes={};rimArcs={}
                 pressureArcAngles=nil;texts={};glassCalls=0;handbrakeColor='';glassPanels={};roundedFills={};redIconLines=0;textPositions={}
                 forceFeedbackLineCount=0;forceFeedbackMarkerOutput=nil;forceFeedbackColor=nil;forceFeedbackBounds=nil
                 args.GameData=data;args.IsWebDashboard=portable

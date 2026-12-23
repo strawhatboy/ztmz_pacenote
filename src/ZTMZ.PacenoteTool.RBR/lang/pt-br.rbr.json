@@ -3,14 +3,21 @@
         "rbr": {
             "description": "O clássico simulador de rali na versão Rally Sim Fans.",
             "installation": {
+                "fileMissing": "Arquivo não encontrado\n{0}\n\nSe instalou o RBR em outro lugar, desbloqueie as configurações do jogo e selecione o RichardBurnsRally_SSE.exe correto em “Executável do jogo RBR”. Se a pasta estiver correta, restaure o arquivo com o instalador do RSF.",
+                "accessDenied": "Acesso negado\n{0}\n\nEm Propriedades → Segurança, verifique se sua conta tem permissão de leitura.",
+                "fileBusy": "Arquivo em uso\n{0}\n\nFeche o RBR e o editor e verifique as configurações novamente.",
+                "invalidLine": "O ZTMZ não conseguiu ler a linha {1}\n{0}\n\nAbra o arquivo no Bloco de Notas e procure configurações duplicadas ou erros nessa linha. Você também pode restaurar um backup.",
+                "noSections": "Nenhuma seção de configuração encontrada\n{0}\n\nRestaure o arquivo de um backup ou com o instalador do RSF.",
+                "readFailed": "Não foi possível ler o arquivo\n{0}\n\nConfira se consegue abrir o arquivo no Bloco de Notas e tente novamente.",
                 "executable": "Executável do jogo RBR",
                 "tooltip": {
-                    "executable": "Selecione RichardBurnsRally_SSE.exe (ou RichardBurnsRally.exe) para uma instalação portátil do RBR. O registro só é usado quando este campo está vazio."
+                    "executable": "Deixe em branco para detectar o jogo ou o RSF Launcher em execução. Você também pode selecionar RSFLauncher.exe ou RichardBurnsRally_SSE.exe."
                 },
                 "status": {
                     "configured": "Usando a instalação configurada do RBR: {0}",
                     "registry": "Usando a instalação do RBR encontrada no registro: {0}",
-                    "missing": "Selecione o executável do RBR para usar uma instalação portátil."
+                    "detected": "Pasta do RBR detectada {0}",
+                    "missing": "Abra o RSF Launcher e verifique as configurações novamente. Você também pode desbloquear as configurações do jogo e selecionar RSFLauncher.exe ou RichardBurnsRally_SSE.exe."
                 }
             },
             "additional_settings": {
@@ -26,17 +33,12 @@
                 }
             },
             "message": {
-                "selection_NotConfigured": "Especial {0}: caminho de notas personalizadas não configurado no NGPCarMenu. Usando o mapeamento padrão; Luppis pode estar instalado.",
-                "selection_Disabled": "Especial {0}: notas personalizadas desativadas no NGPCarMenu. Usando o mapeamento padrão.",
-                "selection_DirectoryMissing": "Especial {0}: pasta de notas configurada não encontrada. Verifique MyPacenotesPath; usando o mapeamento padrão.",
-                "selection_StageMissing": "Especial {0}: não há pasta para esta especial nas notas personalizadas. Ela pode não estar incluída; usando o mapeamento padrão.",
-                "selection_DefaultSelected": "Especial {0}: notas padrão selecionadas no NGPCarMenu. Altere a seleção no jogo se desejar.",
-                "selection_Unknown": "Especial {0}: seleção de notas incerta. Verifique marcadores, arquivos, datas iguais e a seleção no jogo. Isso não significa que Luppis esteja ausente.",
-                "custom_pacenote_not_used": "As notas padrão estão sendo usadas na pista atual {0}. Isso funciona, mas as notas Luppis V3 são recomendadas. Também é possível que o Luppis V3 não contenha um roteiro de notas para a pista atual.",
                 "pacenote_definition_unavailable": "Não foi possível carregar a definição de notas do RBR: {0}. Restaure o arquivo ou selecione uma definição válida nas configurações do RBR. As chamadas que dependem dela estão indisponíveis; o ZTMZ pode continuar funcionando.",
-                "selection_LoadedLuppis": "Especial {0}: o jogo carregou as notas Luppis \"{1}\".",
-                "selection_LoadedDefault": "Especial {0}: o jogo carregou as notas padrão \"{1}\". Se desejar, selecione as notas Luppis no jogo.",
-                "selection_LoadedOther": "Especial {0}: o jogo carregou \"{1}\", cujo nome não permite identificar as notas como Luppis. Isso não significa que o Luppis não esteja instalado."
+                "selection_LoadedLuppis": "{0} · Notas “{1}” carregadas",
+                "selection_LoadedDefault": "{0} · Notas padrão “{1}” carregadas",
+                "selection_LoadedOther": "{0} · Notas “{1}” carregadas",
+                "selection_DirectoryMissing": "{0} · Não foi possível abrir a pasta {2}. Em Plugins\\NGPCarMenu.ini, defina MyPacenotesPath com a pasta atual das notas.",
+                "selection_Unknown": "{0} · O ZTMZ não conseguiu confirmar a seleção e usa a definição padrão. Se as chamadas estiverem erradas, selecione as notas novamente no jogo."
             }
         }
     }

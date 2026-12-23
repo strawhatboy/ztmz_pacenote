@@ -201,13 +201,15 @@ internal static class Wrc9SessionMemory
             // Only the verified single-lap case is supported.
             if (Pointer(timer) != image + 0x13f6f98 || Integer(race + 0x808) != 1) return data;
             var count = Integer(race + 0x844); var index = Integer(timer + 0x70);
-            if (count is < 1 or > 128 || index < 0 || index >= count) return data;
+            if (index < 0 || index >= count) return data;
             var routes = Pointer(race + 0x848);
-            var reference = Pointer(routes + (ulong)index * 16 + 8);
+            var offset = (ulong)index * 16 + 8;
+            if (routes == 0 || routes > ulong.MaxValue - offset) return data;
+            var reference = Pointer(routes + offset);
             var route = Pointer(reference + 0x38); var shape = Pointer(route + 0x178);
             var length = Single(shape + 0x8c); var distance = Single(timer + 0x88);
             if (Pointer(race + 0x848) != routes || Integer(race + 0x844) != count || Integer(timer + 0x70) != index ||
-                Pointer(routes + (ulong)index * 16 + 8) != reference || Pointer(reference + 0x38) != route || Pointer(route + 0x178) != shape ||
+                Pointer(routes + offset) != reference || Pointer(reference + 0x38) != route || Pointer(route + 0x178) != shape ||
                 Integer(race + 0x808) != 1) return data;
             return Wrc9VehicleTelemetry.DecodeProgress(length, distance, data);
         }

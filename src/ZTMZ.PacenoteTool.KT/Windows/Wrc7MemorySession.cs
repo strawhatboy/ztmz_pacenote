@@ -63,6 +63,10 @@ internal sealed class Wrc7MemorySession : IDisposable
         if (handle.IsInvalid) { handle.Dispose(); throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }
     }
 
+    // The single-player path only dereferences the first entry.
+    internal static bool HasParticipant(ulong begin, ulong end) =>
+        begin != 0 && end > begin && (end - begin) % 8 == 0;
+
     public Wrc7Snapshot? Read()
     {
         try
@@ -75,8 +79,8 @@ internal sealed class Wrc7MemorySession : IDisposable
             var car = Pointer(begin + 0x20);
             var carId = Integer(car + 8);
             var participants = Pointer(manager + 0xb0);
-            var countBytes = Pointer(manager + 0xb8) - participants;
-            if (countBytes is < 8 or > 128 || countBytes % 8 != 0) return null;
+            var participantsEnd = Pointer(manager + 0xb8);
+            if (!HasParticipant(participants, participantsEnd)) return null;
             var vehicle = Pointer(participants);
             var stats = Pointer(vehicle + 0x38);
             if (Pointer(stats + 0x908) != vehicle) return null;
@@ -103,7 +107,8 @@ internal sealed class Wrc7MemorySession : IDisposable
             // Reject mixed owners or a result being updated during this read.
             if (Pointer(imageBase + 0x1091b80) != manager ||
                 Pointer(manager + 0x17798) != begin || Pointer(manager + 0x177a0) != begin + 0x170 ||
-                Pointer(manager + 0xb0) != participants || Pointer(participants) != vehicle ||
+                Pointer(manager + 0xb0) != participants || Pointer(manager + 0xb8) != participantsEnd ||
+                Pointer(participants) != vehicle ||
                 Pointer(vehicle + 0x38) != stats || Pointer(stats + 0x908) != vehicle ||
                 !finish.AsSpan().SequenceEqual(Read(stats + 0x8c8, 3)) ||
                 !result.AsSpan().SequenceEqual(Read(begin + 0x154, 14))) return null;
@@ -128,7 +133,9 @@ internal sealed class Wrc7MemorySession : IDisposable
             // The debug telemetry buffer itself is disabled in an unpatched game.
             var physics = Pointer(vehicle + 0x80);
             if (Pointer(physics) != imageBase + 0xdb8ea0 || Pointer(physics + 0x68) != vehicle) return data;
-            data.CarDamage = Wrc7Damage.Read(Read, imageBase, vehicle, physics);
+            var damage = Wrc7Damage.Read(Read, imageBase, vehicle, physics);
+            if (Pointer(vehicle + 0x80) != physics || Pointer(physics + 0x68) != vehicle) return data;
+            data.CarDamage = damage;
             var engine = Pointer(physics + 0x90);
             var values = Read(engine + 0x118, 0xb0);
             var limits = Read(physics + 0xaa4, 8);

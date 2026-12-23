@@ -612,8 +612,8 @@
       "portInUse": "Le port de télémétrie de {0} ({1}) est occupé. Fermez l’autre application ou changez de port, puis relancez la vérification.",
       "portDenied": "Accès refusé au port de télémétrie de {0} ({1}). Choisissez un port libre dans les paramètres du jeu et relancez la vérification.",
       "missingSettings": "Paramètres de {0} introuvables. Si le jeu est installé, lancez-le une fois, quittez-le normalement et réessayez. Vérifiez le dossier du jeu en cas d’installation personnalisée.",
-      "corrupted": "Le fichier de paramètres de {0} est illisible ou endommagé. Restaurez-le ou laissez le jeu le recréer, puis réessayez.",
-      "abnormal": "Les paramètres de {0} sont ambigus. Vérifiez ou réparez la configuration avant de continuer.",
+      "corrupted": "Impossible de lire le fichier de configuration de {0}.",
+      "abnormal": "Le jeu envoie plusieurs fois les données de télémétrie à {1}. Supprimer les doublons et conserver une seule entrée ?",
       "setupRequired": "La configuration de {0} est incomplète. Vérifiez les paramètres du jeu avant de continuer.",
       "unknown": "ZTMZ n’a pas pu vérifier la configuration de {0}. Consultez les paramètres du jeu et le journal de l’application, puis réessayez."
     },
@@ -864,7 +864,7 @@
       "fixed": "PacenoteTool a été configuré pour utiliser le port UDP {0}. Redémarrez le jeu."
     },
     "configFileCorrupted": {
-      "title": "Fichier de configuration corrompu.",
+      "title": "Fichier de configuration illisible",
       "msg": "Le fichier de configuration {1} du jeu {0} est endommagé.\nPour Dirt Rally 1.0/2.0, supprimez ce fichier et redémarrez le jeu afin de rétablir les valeurs par défaut.\nPour RBR, essayez une réinstallation minimale du jeu."
     },
     "unknown": {
@@ -872,7 +872,7 @@
     },
     "forceFixError": {
       "title": "Erreur de réparation forcée",
-      "msg": "Une erreur est survenue lors de la réparation. Consultez le fichier journal pour plus de détails."
+      "msg": "La configuration a échoué. Quittez le jeu et vérifiez à nouveau les paramètres."
     },
     "configFileAbnormal": {
       "title": "Fichier de configuration anormal",
@@ -988,6 +988,10 @@
     "application": "Application",
     "game": "Jeu et configuration",
     "prerequisite": "Vérification des prérequis",
+    "setupRequired": "Configuration requise",
+    "gameSettingsMissing": "Paramètres du jeu introuvables",
+    "portAccessDenied": "Accès au port refusé",
+    "setupCheckFailed": "Échec de la vérification",
     "udp": "Télémétrie UDP",
     "audio": "Lecture audio",
     "webDashboard": "Tableau de bord web",

@@ -225,6 +225,16 @@ public sealed class AcrStageEntryTests
     }
 
     [Fact]
+    public void OnlyLiveComponentsCountTowardTheScanBudget()
+    {
+        var memory = new Memory();
+        memory.Array(0x60290, 0x80000, 1, 2048);
+        Assert.Equal(Stage(4), ACRStageMemory.Read(memory.Read, Memory.Image, ACRMemoryLayout.September));
+        memory.Array(0x60290, 0x80000, 1025, 2048);
+        Assert.Throws<IOException>(() => ACRStageMemory.Read(memory.Read, Memory.Image, ACRMemoryLayout.September));
+    }
+
+    [Fact]
     public void NativeReaderRejectsInvalidCollectionAndMidReadSceneChange()
     {
         var memory = new Memory();memory.Array(0x60290, 0x80000, 2, 1);

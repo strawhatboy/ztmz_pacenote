@@ -1,5 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
+using System.Security;
 using Microsoft.Win32;
 using ZTMZ.PacenoteTool.Base.Game;
 
@@ -9,13 +13,14 @@ internal enum RBRInstallationPathSource
 {
     None,
     ConfiguredExecutable,
+    Detected,
     Registry
 }
 
 internal static class RBRGameInstallPathResolver
 {
     private const string RegistryPath = @"Software\Wow6432Node\Rallysimfans RBR";
-    private const string RegistryInstallPathValue = "InstallPath";
+    private const string Launcher = "RSFLauncher.exe";
 
     private static readonly string[] SupportedExecutableNames =
     [
@@ -35,6 +40,14 @@ internal static class RBRGameInstallPathResolver
     public static bool TryResolveRoot(
         RBRGameInstallationConfig? configuration,
         out string rootDirectory,
+        out RBRInstallationPathSource source) =>
+        TryResolveRoot(configuration, RunningPaths, RegistryPaths, out rootDirectory, out source);
+
+    internal static bool TryResolveRoot(
+        RBRGameInstallationConfig? configuration,
+        Func<string, IEnumerable<string>> runningPaths,
+        Func<(string? InstallPath, string? InstallDir)> registryPaths,
+        out string rootDirectory,
         out RBRInstallationPathSource source)
     {
         if (TryGetConfiguredRoot(configuration?.ExecutablePath, out rootDirectory))
@@ -43,10 +56,27 @@ internal static class RBRGameInstallPathResolver
             return true;
         }
 
-        if (TryGetRegistryRoot(out rootDirectory))
+        // A moved installation can leave a fully functional older copy in the registry.
+        // Resolve the game before the launcher. Keep this session's discovery for
+        // setup on exit, without changing the player's explicit executable setting.
+        source = RBRInstallationPathSource.Detected;
+        var running = RunningRoot(SupportedExecutableNames, runningPaths) ?? RunningRoot([Launcher], runningPaths);
+        if (!string.IsNullOrEmpty(running))
         {
-            source = RBRInstallationPathSource.Registry;
+            rootDirectory = running;
+            if (configuration != null) configuration.DetectedRoot = running;
             return true;
+        }
+        if (running == null)
+        {
+            if (TryGetInstallDirectory(configuration?.DetectedRoot, out rootDirectory)) return true;
+            var registry = registryPaths();
+            if (TryGetInstallDirectory(registry.InstallPath, out rootDirectory) ||
+                TryGetInstallDirectory(registry.InstallDir, out rootDirectory))
+            {
+                source = RBRInstallationPathSource.Registry;
+                return true;
+            }
         }
 
         rootDirectory = string.Empty;
@@ -65,8 +95,10 @@ internal static class RBRGameInstallPathResolver
         try
         {
             var fullPath = Path.GetFullPath(executablePath.Trim());
-            if (!File.Exists(fullPath) ||
-                !Array.Exists(SupportedExecutableNames, name =>
+            if (!File.Exists(fullPath)) return false;
+            if (string.Equals(Path.GetFileName(fullPath), Launcher, StringComparison.OrdinalIgnoreCase))
+                return TryGetInstallDirectory(Path.GetDirectoryName(fullPath), out rootDirectory);
+            if (!Array.Exists(SupportedExecutableNames, name =>
                     string.Equals(name, Path.GetFileName(fullPath), StringComparison.OrdinalIgnoreCase)))
             {
                 return false;
@@ -81,25 +113,82 @@ internal static class RBRGameInstallPathResolver
         }
     }
 
-    private static bool TryGetRegistryRoot(out string rootDirectory)
+    // null = no matching process, empty = conflicting installations, do not
+    // silently configure one of them or an unrelated registry folder.
+    private static string? RunningRoot(string[] executableNames, Func<string, IEnumerable<string>> runningPaths)
     {
-        rootDirectory = string.Empty;
-        using var key = Registry.LocalMachine.OpenSubKey(RegistryPath);
-        var installPath = key?.GetValue(RegistryInstallPathValue) as string;
-        if (string.IsNullOrWhiteSpace(installPath))
+        string? found = null;
+        foreach (var name in executableNames)
         {
-            return false;
+            foreach (var path in runningPaths(name))
+            {
+                if (!string.Equals(Path.GetFileName(path), name, StringComparison.OrdinalIgnoreCase) ||
+                    !TryGetConfiguredRoot(path, out var root)) continue;
+                if (name != Launcher && !File.Exists(Path.Combine(root, Launcher)) &&
+                    !File.Exists(Path.Combine(root, "RallySimFans.ini")) &&
+                    !File.Exists(Path.Combine(root, "Plugins", "RallySimFans.hu.dll")) &&
+                    !File.Exists(Path.Combine(root, "rsfdata", "RallySimFans.hu.dll"))) continue;
+                if (found != null && !string.Equals(found, root, StringComparison.OrdinalIgnoreCase))
+                    return string.Empty;
+                found = root;
+            }
+        }
+        return found;
+    }
+
+    private static IEnumerable<string> RunningPaths(string name)
+    {
+        Process[] processes;
+        try { processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(name)); }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+        {
+            yield break;
         }
 
         try
         {
-            rootDirectory = Path.GetFullPath(installPath.Trim());
-            return true;
+            foreach (var process in processes)
+            {
+                string? path;
+                try { path = process.MainModule?.FileName; }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+                {
+                    // The process may have exited during detection.
+                    continue;
+                }
+                if (path != null) yield return path;
+            }
         }
-        catch (Exception)
+        finally
         {
-            rootDirectory = string.Empty;
-            return false;
+            foreach (var process in processes) process.Dispose();
+        }
+    }
+
+    private static bool TryGetInstallDirectory(string? candidate, out string rootDirectory)
+    {
+        rootDirectory = string.Empty;
+        if (string.IsNullOrWhiteSpace(candidate)) return false;
+        var path = candidate.Trim().Trim('"');
+        if (!Path.IsPathFullyQualified(path)) return false;
+        foreach (var name in SupportedExecutableNames)
+        {
+            if (TryGetConfiguredRoot(Path.Combine(path, name), out rootDirectory)) return true;
+        }
+        return false;
+    }
+
+    private static (string? InstallPath, string? InstallDir) RegistryPaths()
+    {
+        if (!OperatingSystem.IsWindows()) return default;
+        try
+        {
+            using var key = Registry.LocalMachine.OpenSubKey(RegistryPath);
+            return (key?.GetValue("InstallPath") as string, key?.GetValue("InstallDir") as string);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or SecurityException)
+        {
+            return default;
         }
     }
 }

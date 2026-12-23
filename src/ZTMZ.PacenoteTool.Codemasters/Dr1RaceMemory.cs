@@ -26,16 +26,18 @@ internal static class Dr1RaceMemory
         if (manager == 0) return null;
         var list = Ptr(manager + 196);
         var end = Ptr(manager + 200);
-        if (list == 0 || end <= list || end - list > 256 || (end - list) % 4 != 0) return null;
+        if (list == 0 || end <= list || (end - list) % 4 != 0) return null;
         var entity = Ptr(list);
         if (entity == 0) return null;
         var vehicle = Ptr(entity + 64);
         var registry = Ptr(entity + 60);
         if (vehicle == 0 || registry == 0) return null;
         var components = Ptr(registry + 4);
-        var slot = U32(imageBase + 0xeb0258);
-        if (components == 0 || slot >= 4096) return null;
-        var info = Ptr(components + slot * 4);
+        var slot = BitConverter.ToInt32(read(imageBase + 0xeb0258, 4));
+        if (components == 0 || !DirtRegistry.Contains(read, imageBase, DirtRegistry.Dr1ComponentCount, slot)) return null;
+        var cell = components + (ulong)slot * 4;
+        if (cell > uint.MaxValue - 3) return null;
+        var info = Ptr(cell);
         if (info == 0 || Ptr(info) != imageBase + 0xcf0b68) return null;
         // The stage script's Result condition (0x59dae0) reads this player's status.
         // Its data table at 0x10706fc names the four values. Retired (0x59dca0)
@@ -51,7 +53,7 @@ internal static class Dr1RaceMemory
         bool SamePlayer() => Ptr(imageBase + 0xdc8760) == app && Ptr(app + 160) == world &&
             Ptr(world + 5108) == manager && Ptr(manager + 196) == list && Ptr(list) == entity &&
             Ptr(entity + 64) == vehicle && Ptr(entity + 60) == registry && Ptr(registry + 4) == components &&
-            Ptr(components + slot * 4) == info;
+            Ptr(cell) == info && Ptr(manager + 200) == end;
         if (state != Dr2RaceState.Racing)
         {
             // The results screen can tear down the route before the player result.

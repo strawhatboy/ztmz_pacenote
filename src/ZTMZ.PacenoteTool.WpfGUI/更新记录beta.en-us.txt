@@ -1,3 +1,23 @@
+v2.99.99.58-3.0-rc30
+
+* Make your own co-driver voice pack
+  - Choose “New voice pack” on the co-driver page. You can return to it later under “My projects”.
+  - Select a call such as “Left 1” and drag recordings into the panel on the right. Listen to each clip, replace it or remove it. You can add several takes per call or drag in a whole folder.
+  - If the online catalog is unavailable, you can still browse the last list ZTMZ loaded and use your installed packs.
+
+* Pacenote calls
+  - Fixed skipped distances and linking words in BeamNG.drive. When prompted, update the Rally bridge to 1.1.13. If the game is running, click “Update after game exits”, keep ZTMZ open and quit the game. Wait for the update to finish before restarting BeamNG.drive.
+  - Fixed a WRC Generations issue where the co-driver counted down to the start and then went silent on some stages.
+  - On supported versions of DiRT Rally, DiRT Rally 2.0 and WRC Generations, ZTMZ reads speed, gear and stage progress directly from the game. You can skip telemetry port setup.
+  - Moved your RBR (RSF) installation? Open RSF Launcher or start the game so ZTMZ can find the new folder. If a settings file can’t be read, ZTMZ now shows which file needs attention and what to do next.
+  - RBR now distinguishes default and custom notes more reliably when a stage has several sets. You’ll no longer see repeated notices if you haven’t set up custom notes.
+
+* Game Mods, dashboards and replays
+  - Game Mods has its own page. Downloads continue when you switch pages, so you can come back to check progress.
+  - New installations start with just Modern Fiesta Dashboard 2, Modern Progress and Pedals Statistics enabled. Upgrading keeps your current choices.
+  - In WRC 7, WRC 9 and WRC Generations, the dashboard can show which tyre is punctured or has burst. Your co-driver can also call out the affected tyre if the voice pack includes that clip.
+  - In Replay Settings, click the download button next to the FFmpeg path. ZTMZ downloads FFmpeg and fills in the path for you. Fixed an error when double-clicking a recording date in the replay list.
+
 v2.99.99.57-3.0-rc29
 
 * Championships and game resources

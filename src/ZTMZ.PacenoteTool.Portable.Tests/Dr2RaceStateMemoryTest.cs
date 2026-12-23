@@ -14,6 +14,8 @@ public sealed class Dr2RaceStateMemoryTest
 
     public Dr2RaceStateMemoryTest()
     {
+        I32(Image + 0x1f96110, 9);
+        I32(Image + 0x1f58478, 4);
         U64(Image + 0x16951e8, Players); I32(Players + 0x40, 2); U64(Players + 0x30, PlayerList);
         U64(Image + 0x1695150, Services); I32(Image + 0x16940c4, 7);
         U64(Services + 8, ServiceTable); U64(ServiceTable + 7 * 8, Local);
@@ -31,6 +33,15 @@ public sealed class Dr2RaceStateMemoryTest
         U64(Image + 0x1695220, 0);
         I32(OtherRecord + 0x18, Key ^ (int)Dr2RaceState.Retired);
         I32(Record + 0x18, Key ^ (int)Dr2RaceState.Racing);
+    }
+
+    [Fact]
+    public void LocalServiceOutsideRegistryCannotSupplyRaceState()
+    {
+        I32(Image + 0x1f96110, 7);
+        Assert.Null(Dr2RaceStateMemory.Read(Read, Image));
+        I32(Image + 0x1f96110, 8);
+        Assert.NotNull(Dr2RaceStateMemory.Read(Read, Image));
     }
 
     [Theory]

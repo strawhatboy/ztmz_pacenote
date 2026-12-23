@@ -20,9 +20,10 @@ internal static class Dr1PhaseMemory
             {
                 try
                 {
-                    var slot = Ptr(imageBase + slotRva);
-                    if (slot >= 4096) return null;
-                    var cell = table + 4 * slot;
+                    var slot = BitConverter.ToInt32(read(imageBase + slotRva, 4));
+                    if (!DirtRegistry.Contains(read, imageBase, DirtRegistry.Dr1ServiceCount, slot)) return null;
+                    var cell = table + 4UL * (ulong)slot;
+                    if (cell > uint.MaxValue - 3) return null;
                     var service = Ptr(cell);
                     if (service == 0) return null;
                     var value = decode(service);

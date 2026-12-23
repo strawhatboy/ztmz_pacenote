@@ -331,7 +331,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         if (code == PrerequisitesCheckResultCode.GAME_NOT_INSTALLED)
         {
             // raise Game not install
-            this.onGameInitializeFailed?.Invoke(game, code, null);
+            this.onGameInitializeFailed?.Invoke(game, code, res.Params);
             return;
         }
 
@@ -835,7 +835,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         if (_enableReplayIntegration && isRacing)
         {
             // Keep the current-run lookup in sync before dashboards consume this packet.
-            traceReplay(msg);
+            TraceReplaySample(msg);
         }
 
         // TODO: update UI and Overlay telemetry data
@@ -1138,74 +1138,11 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         InvalidateBestLocalReplayLookup();
         this.onLocalReplayLoaded?.Invoke(false);
     }
-    private void traceReplay(GameData msg) {
-        if (TraceReplaySample(msg)) {
-            return;
-        }
-        
-        if (Config.Instance.ReplaySave)
-        {
-            // save ReplayDetailsPerTimes
-            var index = (int)(msg.LapTime * 1000) / Config.Instance.ReplaySaveInterval;
-            // if save without interval, save all
-            if (Config.Instance.ReplaySaveWithoutInterval || index >= this.ReplayDetailsPerTimes.Count)
-            {   // 妙啊
-                this.ReplayDetailsPerTimes.Add(new ReplayDetailsPerTime()
-                {
-                    time = msg.LapTime,
-                    distance = msg.LapDistance,
-                    timestamp = msg.TimeStamp.Ticks,
-                    speed = msg.Speed,
-                    rpm = msg.RPM,
-                    gear = msg.Gear,
-                    throttle = msg.Throttle,
-                    brake = msg.Brake,
-                    clutch = msg.Clutch,
-                    handbrake = msg.HandBrake,
-                    completion_rate = msg.CompletionRate,
-                    steering = msg.Steering,
-                    max_gears = msg.MaxGears,
-                    max_rpm = msg.MaxRPM,
-                    pos_x = msg.PosX,
-                    pos_y = msg.PosY,
-                    pos_z = msg.PosZ,
-                    g_long = msg.G_long,
-                    g_lat = msg.G_lat,
-                    suspension_rear_left = msg.SuspensionRearLeft,
-                    suspension_rear_right = msg.SuspensionRearRight,
-                    suspension_front_left = msg.SuspensionFrontLeft,
-                    suspension_front_right = msg.SuspensionFrontRight,
-                    suspension_speed_rear_left = msg.SuspensionSpeedRearLeft,
-                    suspension_speed_rear_right = msg.SuspensionSpeedRearRight,
-                    suspension_speed_front_left = msg.SuspensionSpeedFrontLeft,
-                    suspension_speed_front_right = msg.SuspensionSpeedFrontRight,
-                    brake_temp_rear_left = msg.BrakeTempRearLeft,
-                    brake_temp_rear_right = msg.BrakeTempRearRight,
-                    brake_temp_front_left = msg.BrakeTempFrontLeft,
-                    brake_temp_front_right = msg.BrakeTempFrontRight
-                });
-            }
-
-            // save ReplayDetailsPerCheckpoints
-            float splitLength = msg.TrackLength / Config.Instance.ReplaySaveGranularity;
-            var checkpointIndex = (int)(msg.LapDistance / splitLength);
-            if (checkpointIndex >= this.ReplayDetailsPerCheckpoints.Count && checkpointIndex < Config.Instance.ReplaySaveGranularity)
-            {
-                this.ReplayDetailsPerCheckpoints.Add(new ReplayDetailsPerCheckpoint()
-                {
-                    checkpoint = checkpointIndex,
-                    time = msg.LapTime,
-                    distance = msg.LapDistance
-                });
-            }
-        }
-    }
-
     internal static bool IsReplaySampleDue(float time, float? previousTime, int intervalMilliseconds) =>
         previousTime is null || (int)(time * 1000) / Math.Max(1, intervalMilliseconds) >
         (int)(previousTime.Value * 1000) / Math.Max(1, intervalMilliseconds);
 
-    private bool TraceReplaySample(GameData msg) {
+    private void TraceReplaySample(GameData msg) {
         var replaySaveInterval = Math.Max(1, Config.Instance.ReplaySaveInterval);
         var replaySaveGranularity = Math.Max(1, Config.Instance.ReplaySaveGranularity);
 
@@ -1217,25 +1154,20 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         }
 
         if (Config.Instance.ReplaySave)
-        {
-            float splitLength = msg.TrackLength / replaySaveGranularity;
-            if (splitLength <= 0) {
-                return true;
-            }
+            RecordCheckpoint(ReplayDetailsPerCheckpoints, msg, replaySaveGranularity);
+    }
 
-            var checkpointIndex = (int)(msg.LapDistance / splitLength);
-            if (checkpointIndex >= this.ReplayDetailsPerCheckpoints.Count && checkpointIndex < replaySaveGranularity)
-            {
-                this.ReplayDetailsPerCheckpoints.Add(new ReplayDetailsPerCheckpoint()
-                {
-                    checkpoint = checkpointIndex,
-                    time = msg.LapTime,
-                    distance = msg.LapDistance
-                });
-            }
-        }
+    internal static void RecordCheckpoint(List<ReplayDetailsPerCheckpoint> details, GameData msg, int granularity)
+    {
+        if (granularity <= 0 || !float.IsFinite(msg.TrackLength) || msg.TrackLength <= 0 ||
+            !float.IsFinite(msg.LapDistance) || msg.LapDistance < 0 || msg.LapDistance >= msg.TrackLength ||
+            !float.IsFinite(msg.LapTime) || msg.LapTime < 0) return;
 
-        return true;
+        // The first frame can be mid-stage. Gaps and reversing must not create
+        // duplicate or out-of-order checkpoint IDs.
+        int index = (int)((double)msg.LapDistance * granularity / msg.TrackLength);
+        if (details.Count > 0 && index <= details[^1].checkpoint) return;
+        details.Add(new ReplayDetailsPerCheckpoint { checkpoint = index, time = msg.LapTime, distance = msg.LapDistance });
     }
 
     internal static ReplayDetailsPerTime CreateReplayDetailsPerTime(GameData msg, bool includeTelemetry) {
@@ -1321,8 +1253,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     }
 
     public float GetDeltaByCheckpoint(int checkpoint) {
-        float time = getTimeByCheckpoint(this.ReplayDetailsPerCheckpoints, checkpoint);
-        float bestTime = getTimeByCheckpoint(this.BestLocalReplayDetailsPerCheckpoints, checkpoint);
+        if (ReplayDetailsPerCheckpoints.Count == 0 || BestLocalReplayDetailsPerCheckpoints.Count == 0) return 0;
+        float time = GetTimeByCheckpoint(ReplayDetailsPerCheckpoints, checkpoint);
+        float bestTime = GetTimeByCheckpoint(BestLocalReplayDetailsPerCheckpoints, checkpoint);
         return time - bestTime;
     }
 
@@ -1397,33 +1330,21 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         return 0;
     }
 
-    private float getTimeByCheckpoint(List<ReplayDetailsPerCheckpoint> details, int checkpoint) {
-        float time = 0;
-        if (details.Count == 0) {
-            time = 0;
+    internal static float GetTimeByCheckpoint(List<ReplayDetailsPerCheckpoint> details, int checkpoint)
+    {
+        if (details.Count == 0 || checkpoint < details[0].checkpoint) return 0;
+        if (checkpoint >= details[^1].checkpoint) return details[^1].time;
+
+        int lo = 0, hi = details.Count - 1;
+        while (hi - lo > 1)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (details[mid].checkpoint <= checkpoint) lo = mid;
+            else hi = mid;
         }
-        if (checkpoint <= details[0].checkpoint) {
-            time = 0;
-        }
-        if (checkpoint >= details[details.Count - 1].checkpoint) {
-            time = details[details.Count - 1].time;
-        }
-        var times = details.Select(r => r.time).ToList();
-        var checkpoints = details.Select(r => r.checkpoint).ToList();
-        var index = checkpoints.BinarySearch(checkpoint);
-        if (index >= 0) {
-            time = times[index];
-        } else {
-            index = ~index;
-            if (index == 0) {
-                time = 0;
-            } else if (index == checkpoints.Count) {
-                time = times[times.Count - 1];
-            } else {
-                time = times[index - 1] + (times[index] - times[index - 1]) / (checkpoints[index] - checkpoints[index - 1]) * (checkpoint - checkpoints[index - 1]);
-            }
-        }
-        return time;
+        var a = details[lo];
+        var b = details[hi];
+        return a.time + (b.time - a.time) * (checkpoint - a.checkpoint) / (b.checkpoint - a.checkpoint);
     }
 #endregion
 

@@ -755,7 +755,7 @@
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0"
                             Margin="0 0 14 0"
-                            ToolTip="{Binding ViewModel.Diagnostics.PrerequisiteStatus}">
+                            ToolTip="{Binding ViewModel.Diagnostics.GameStatus}">
                     <StackPanel Orientation="Horizontal">
                         <Ellipse Width="7"
                                  Height="7"
@@ -764,7 +764,7 @@
                         <ui:TextBlock Text="{DynamicResource diagnostics.game}"
                                       FontTypography="Caption" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
                     </StackPanel>
-                    <ui:TextBlock Text="{Binding ViewModel.Diagnostics.GameStatus}"
+                    <ui:TextBlock Text="{Binding ViewModel.Diagnostics.GameName}"
                                   TextWrapping="NoWrap"
                                   TextTrimming="CharacterEllipsis" />
                     <ui:TextBlock Text="{Binding ViewModel.Diagnostics.PrerequisiteStatus}"

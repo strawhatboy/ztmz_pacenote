@@ -142,7 +142,7 @@ public sealed class GameSetupCoordinator : IDisposable
     {
         NLog.LogManager.GetCurrentClassLogger().Error(error, "Game setup failed for {0}", game.Name);
         lock (gate) { if (disposed) return; }
-        try { await show(new(text("exception.forceFixError.title"), text("exception.forceFixError.msg") + "\n" + error.Message)); }
+        try { await show(new(text("exception.forceFixError.title"), text("exception.forceFixError.msg") + "\n" + error.Message) { IsFailure = true }); }
         catch (Exception displayError) { NLog.LogManager.GetCurrentClassLogger().Error(displayError, "Could not show game setup failure."); }
     }
     public void Dispose()

@@ -14,9 +14,13 @@ internal static class WrcGenerationsVehicleTelemetry
         var length = lengthKilometres * 1000f;
         var gear = Int32(drive, 0x1b8) - 1;
         var maxGears = Int32(drive, 0xb24) - 1;
-        if (gear is < -1 or > 20 || maxGears is < 1 or > 20 ||
-            !float.IsFinite(distance) || !float.IsFinite(length) || length is <= 0 or > 1_000_000)
-            return null;
+        if (!float.IsFinite(distance) || !float.IsFinite(length) || length <= 0) return null;
+
+        // The overlay builds one element per gear. Keep its safety limit local
+        // to the display data so an invalid gearbox cannot silence pacenotes.
+        const int displayGearLimit = 20;
+        if (maxGears is < 1 or > displayGearLimit) maxGears = 0;
+        if (gear < -1 || gear > maxGears || maxGears == 0) gear = 0;
 
         // Wheel arrays are FL, FR, RL, RR. The UDP writer emits RL, RR, FL, FR.
         Span<float> travel = stackalloc float[4];
@@ -49,11 +53,12 @@ internal static class WrcGenerationsVehicleTelemetry
         var idleRpm = Single(vehicle, 0x13b8) * 10f;
         var lateral = Single(drive, 0x3b8);
         var longitudinal = Single(drive, 0x3bc);
-        var x = Single(position, 0xc);
-        var y = Single(position, 0x1c);
-        var z = Single(position, 0x2c);
+        var (x, y, z) = position.Length >= 0x30
+            ? (Single(position, 0xc), Single(position, 0x1c), Single(position, 0x2c))
+            : (0f, 0f, 0f);
+        if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(z)) x = y = z = 0f;
         foreach (var value in (ReadOnlySpan<float>)
-            [x, y, z, speed, throttle, brake, handbrake, steering, clutch, rpm, maxRpm, idleRpm, lateral, longitudinal])
+            [speed, throttle, brake, handbrake, steering, clutch, rpm, maxRpm, idleRpm, lateral, longitudinal])
             if (!float.IsFinite(value)) return null;
         for (var corner = 0; corner < 4; ++corner)
             if (!float.IsFinite(travel[corner]) || !float.IsFinite(travelSpeed[corner]) || !float.IsFinite(wheelSpeed[corner])) return null;

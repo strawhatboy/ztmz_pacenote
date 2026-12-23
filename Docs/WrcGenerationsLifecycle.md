@@ -31,6 +31,51 @@ finish. The saved captures below cover existing telemetry and lifecycle
 paths. They lack a simultaneous full memory and UDP recording for a live
 comparison of the new reader.
 
+### Transform table bounds
+
+Verified on WRCG.exe SHA-256
+C2D711BE210F4E1EA0E97882D070C359E66703CC6C40D39D9FC0E5FAF7824D2D.
+
+- At RVA 0x911DA4 the exporter sign-extends the 32-bit transform index
+  and scales it by 48 bytes. The destructor at 0xE1D7E1 writes -1.
+- The allocator starts at RVA 0x1CF62D0. The initialization code at
+  0xE20542–0xE2056A copies the second buffer pointer (+0x40) to +0x10
+  and requests 1,000 groups. The growth path at 0xE1F5C6 doubles the
+  group count when allocation runs out.
+- At 0xE21818–0xE21849 the resize routine multiplies the requested groups
+  by 128 slots and 48 bytes per slot. It stores the group count at +0xC4
+  at 0xE219A4. The buffer manager at 0xD9E400 tracks committed bytes at
+  buffer +8 (allocator +0x48).
+- A live Rally Sanremo - Ronde sample had index 61,125, 1,000 groups
+  (128,000 logical slots) and 6,291,456 committed bytes. The padding
+  after the 128,000th slot is outside the logical table. The reader
+  checks both bounds and retains timing and vehicle data if position
+  is unavailable.
+
+### Session bounds and reader policies
+
+- At RVA 0x837140 the game checks the mapped player byte against the
+  signed profile count at manager +0x1374 and uses a 0x210 byte stride.
+  The reader rechecks the count, mapping and pointers after sampling.
+  Stage and rally IDs contribute to the session key. They do not address
+  the profile or timer arrays.
+- At 0x817718 the game rejects timer slots at or above 50. The timer
+  slot limit is independent of the profile count.
+- At 0x9121E1 the exporter selects the last lap when the count is positive.
+  At 0x1160AF0 the getter checks the index against the current count and
+  uses a 0x250 byte stride. The reader checks for overflow and rechecks
+  the lap pointer and count after reading.
+- ZTMZ requires finite distance and positive finite stage length. Its
+  20-gear display limit bounds work in the overlay. Missing gearbox
+  data no longer prevents a frame reaching the pacenote state machine.
+- The 24-hour time sanity check and the 1,000,000-entry cutoff on the
+  timer value table remain unverified as game limits. Both can suppress
+  timing. The 500 ms pause threshold, 500 ms penalty tolerance and
+  2 ms finish comparison are ZTMZ timing policies.
+- The Sanremo check sampled a live frame and verified playback eligibility.
+  The pipe test replays the recorded resource names after Go. These
+  checks do not measure audible output.
+
 ## Archived investigation and capture evidence
 
 The observations below include the earlier UDP implementation used to compare game values.

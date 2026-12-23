@@ -49,6 +49,26 @@ public sealed class WrcRaceResultTests
         Assert.DoesNotContain(events, e => e.NewGameState == GameState.RaceEnd);
     }
 
+    [Theory]
+    [InlineData(9, 8, 9, 6, -1)]
+    [InlineData(8, 8, 9, 6, 0)]
+    [InlineData(10, 0, 11, 10, 10)]
+    [InlineData(10, 0, 0, 6, -1)]
+    [InlineData(10, 0, 0, 10, 10)]
+    public void CurrentPacketIdentifiesGearEvenAfterShortDatagram(byte gear, byte neutral, byte reverse, byte max, int expected)
+    {
+        var reader = new WRCGameDataReader { GameState = GameState.Racing };
+        var packet = Packet(WRCStageResultStatus.NOT_FINISHED, .5f);
+        void Set(string name, byte value) => packet[Marshal.OffsetOf<WRCDataStructure>(name).ToInt32()] = value;
+        Set(nameof(WRCDataStructure.vehicle_gear_index), gear);
+        Set(nameof(WRCDataStructure.vehicle_gear_index_neutral), neutral);
+        Set(nameof(WRCDataStructure.vehicle_gear_index_reverse), reverse);
+        Set(nameof(WRCDataStructure.vehicle_gear_maximum), max);
+        reader.onNewUdpMessage([], [1]);
+        reader.onNewUdpMessage([1], packet);
+        Assert.Equal(expected, reader.CurrentGameData.Gear);
+    }
+
     private static byte[] Packet(WRCStageResultStatus result, float progress)
     {
         var bytes = new byte[Marshal.SizeOf<WRCDataStructure>()];

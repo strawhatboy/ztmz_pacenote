@@ -5,6 +5,19 @@ using ZTMZ.PacenoteTool.KT;
 
 public class Wrc7VehicleTelemetryTests
 {
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(7, false)]
+    [InlineData(8, true)]
+    [InlineData(136, true)]
+    [InlineData(137, false)]
+    public void ParticipantRangeNeedsAtLeastOneCompletePointer(int bytes, bool expected)
+    {
+        Assert.Equal(expected, Wrc7MemorySession.HasParticipant(0x20000, 0x20000UL + (ulong)bytes));
+        Assert.False(Wrc7MemorySession.HasParticipant(0x20000, 0x1fff8));
+        Assert.False(Wrc7MemorySession.HasParticipant(0, 8));
+    }
+
     [Fact]
     public void HandbrakeIsIndependentOfBrakeAndSteeringUsesSharedSign()
     {

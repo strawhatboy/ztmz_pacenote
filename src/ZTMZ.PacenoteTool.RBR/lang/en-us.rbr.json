@@ -3,14 +3,21 @@
         "rbr": {
             "description": "The most classic rally simulation game, Rally Sim Fans version.",
             "installation": {
+                "fileMissing": "File not found\n{0}\n\nIf RBR is installed elsewhere, open Game Settings, click Unlock game settings and select the correct RichardBurnsRally_SSE.exe under RBR game executable.\n\nIf the folder is correct, use the RSF installer to restore this file.",
+                "accessDenied": "Access denied\n{0}\n\nRight-click the file and open Properties → Security. Check that your account has Read permission.",
+                "fileBusy": "File in use\n{0}\n\nExit RBR, close any editor using this file and check the game setup again.",
+                "invalidLine": "ZTMZ could not read line {1} in this file\n{0}\n\nOpen the file in Notepad and check that line for a duplicate or mistyped setting. You can also restore this file from a backup.",
+                "noSections": "No configuration sections found in this file\n{0}\n\nRestore this file from a backup or use the RSF installer.",
+                "readFailed": "Could not read this file\n{0}\n\nCheck that you can open it in Notepad, then check the game setup again.",
                 "executable": "RBR game executable",
                 "tooltip": {
-                    "executable": "Select RichardBurnsRally_SSE.exe (or RichardBurnsRally.exe) for a portable RBR installation. The registry is used only when this field is empty."
+                    "executable": "Leave this empty to detect the running game or RSF Launcher. To choose a specific installation, select its RSFLauncher.exe or RichardBurnsRally_SSE.exe."
                 },
                 "status": {
                     "configured": "Using the configured RBR installation: {0}",
                     "registry": "Using the RBR installation found in the registry: {0}",
-                    "missing": "Select the RBR executable to use a portable installation."
+                    "detected": "Detected RBR folder {0}",
+                    "missing": "Open RSF Launcher and check the game setup again. You can also unlock Game Settings and select RSFLauncher.exe or RichardBurnsRally_SSE.exe under RBR game executable."
                 }
             },
             "additional_settings": {
@@ -27,16 +34,11 @@
             },
             "message": {
                 "pacenote_definition_unavailable": "Cannot load RBR pacenote definition: {0}. Restore the file or select a valid definition in RBR settings. Calls requiring this definition are unavailable; ZTMZ can continue running.",
-                "selection_LoadedLuppis": "Stage {0}: confirmed the game has loaded Luppis pacenotes \"{1}\".",
-                "selection_LoadedDefault": "Stage {0}: the game has loaded default pacenotes \"{1}\". Select Luppis pacenotes in-game if desired.",
-                "selection_LoadedOther": "Stage {0}: the game has loaded \"{1}\", whose name does not identify it as Luppis. This does not mean Luppis is not installed.",
-                "selection_NotConfigured": "Stage {0}: NGPCarMenu's custom pacenote path is not configured. Using the default mapping; this does not mean Luppis is not installed.",
-                "selection_Disabled": "Stage {0}: custom pacenotes are disabled in NGPCarMenu. Using the default mapping.",
-                "selection_DirectoryMissing": "Stage {0}: the configured custom pacenote directory is missing. Check MyPacenotesPath; using the default mapping.",
-                "selection_StageMissing": "Stage {0}: the custom pacenote directory exists but has no folder for this stage. It may not be covered; using the default mapping. Reinstalling the entire pack is not necessary.",
-                "selection_DefaultSelected": "Stage {0}: NGPCarMenu has default pacenotes selected. Select custom pacenotes in the game if desired.",
-                "selection_Unknown": "Stage {0}: custom pacenote selection is uncertain (missing/conflicting markers, missing file or tied timestamps). Check the in-game selection; this does not establish whether Luppis is installed.",
-                "custom_pacenote_not_used": "Default pacenote is used for current track {0}. It's ok, but Luppis V3 pacenote is recommended. It's also possible that Luppis V3 pacenote doesn't contain the pacenote script for the current track."
+                "selection_LoadedLuppis": "{0} · Loaded “{1}”",
+                "selection_LoadedDefault": "{0} · Loaded default pacenotes “{1}”",
+                "selection_LoadedOther": "{0} · Loaded “{1}”",
+                "selection_DirectoryMissing": "{0} · Cannot open the custom pacenote folder {2}. Set MyPacenotesPath in Plugins\\NGPCarMenu.ini to your current pacenote folder.",
+                "selection_Unknown": "{0} · ZTMZ could not confirm your selection and is using the default pacenote definition. If the calls sound wrong, select your notes again in the game."
             }
         }
     }

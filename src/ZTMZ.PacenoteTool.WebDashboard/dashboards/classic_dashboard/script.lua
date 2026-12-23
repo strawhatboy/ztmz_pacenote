@@ -109,7 +109,11 @@ function drawGear(gfx, conf, self, data, helper, x, y, width, height)
     -- var font = gfx.CreateFont("consolas", width);
     -- var actualSize = MathF.Min(width, height);
     -- gfx.DrawText(_fonts["wrc"], actualSize, _brushes["white"], x, y, getGearText(Convert.ToInt32(UdpMessage.Gear)));
-    local columns = math.floor(math.ceil(data.MaxGears * 0.5)) + 1;
+    -- Limit drawing work independently of the number printed for the gear.
+    local reportedMaxGear = tonumber(data.MaxGears) or 0;
+    local maxGear = reportedMaxGear;
+    if not (maxGear >= 1 and maxGear <= 20) then maxGear = 0; end
+    local columns = math.ceil(maxGear * 0.5) + 1;
 
     local hudSectorThicknessRatio = self.GetConfigByKey("dashboards.settings.sectorThicknessRatio");
     local barWidth = width / (columns + (columns-1) * hudSectorThicknessRatio);
@@ -122,7 +126,7 @@ function drawGear(gfx, conf, self, data, helper, x, y, width, height)
         helper.getRectangle(x, y, x + barWidth, y + barHeight),
     };
 
-    for i = 1,data.MaxGears do
+    for i = 1,maxGear do
         local row = math.floor((i + 1) % 2);
         local column = math.floor((i + 1) / 2);
         table.insert(rectangles, helper.getRectangle(
@@ -142,7 +146,7 @@ function drawGear(gfx, conf, self, data, helper, x, y, width, height)
     local gearText = "";
     local isNGear = false;
     local rect;
-    if (gear == -1 or gear == 10) then
+    if (gear == -1 or (gear == 10 and reportedMaxGear < 10)) then
         rect = rectangles[1];
         gearText = "R";
     end
@@ -151,12 +155,12 @@ function drawGear(gfx, conf, self, data, helper, x, y, width, height)
         isNGear = true;
         gearText = "N";
     end
-    if (gear > 0 and gear < 10) then
+    if (gear > 0 and gearText == "") then
         rect = rectangles[gear+1];
         gearText = tostring(gear);
     end
 
-    if (not isNGear) then
+    if (rect and not isNGear) then
         gfx.FillRectangle(_brushes["red"], rect.Left + 1, rect.Top + 1, rect.Right - 1, rect.Bottom - 1);
     end
     gfx.drawTextWithBackgroundCentered(_fonts["wrc"],

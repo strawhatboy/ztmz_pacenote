@@ -83,6 +83,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     [ObservableProperty]
     private string _infoBarMessage;
 
+    private string? _stageMessage;
+
     [ObservableProperty]
     private InfoBarSeverity _infoBarSeverity;
 
@@ -542,6 +544,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             IsGameInitialized = true;
             IsGameInitializeInProgress = false;
             IsGameInitializedFailed = false;
+            GameInitializeFailureMessage = string.Empty;
             game.onCustomMessage += this._gameCustomMessage;
             ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
             ScheduleLocalBridgeInjectionPrompt(game);
@@ -551,6 +554,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             IsGameInitializedFailed = false;
             IsRacing = false; 
             game.onCustomMessage -= this._gameCustomMessage;
+            ClearStageMessage();
+            GameInitializeFailureMessage = string.Empty;
             ScheduleDiagnosticsRefresh(includePrerequisiteCheck: false);
         };
 
@@ -558,6 +563,9 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             IsGameInitialized = false;
             IsGameInitializeInProgress = false;
             IsGameInitializedFailed = code != PrerequisitesCheckResultCode.OK;
+            GameInitializeFailureMessage = IsGameInitializedFailed
+                ? I18NLoader.Instance[DiagnosticsViewVM.PrerequisiteLabelKey(code.ToString())]
+                : string.Empty;
             if (IsGameInitializedFailed) {
                 _logger.Warn($"Game {game.Name} initialize failed. Code: {code}");
             }
@@ -569,6 +577,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             IsRacing = true; 
         };
         _tool.onTrackAndCarChanged += (game, trackName, carName, carClass) => {
+            if (CurrentTrack != trackName) ClearStageMessage();
             CurrentTrack = trackName;
             var selectedCodriver = _runtimeControls.GetSnapshot().SelectedCodriver;
             _azureAppInsightsManager.TrackEvent("RaceTrackChanged", 
@@ -582,6 +591,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
         _tool.onRaceEnd += (game) => { 
             IsRacing = false;
+            ClearStageMessage();
         };
 
         _tool.onGameStateChanged += (game, state) => {
@@ -653,10 +663,20 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
     private void _gameCustomMessage(int level, string message) {
         _logger.Info($"Game custom message: {message}");
-        GameInitializeFailureMessage = message;
-        InfoBarIsOpen = true;
-        InfoBarMessage = message;
+        _stageMessage = message;
         InfoBarSeverity = (InfoBarSeverity)level;
+        InfoBarMessage = message;
+        InfoBarIsOpen = true;
+    }
+
+    private void ClearStageMessage()
+    {
+        if (_stageMessage is not null && InfoBarMessage == _stageMessage)
+        {
+            InfoBarIsOpen = false;
+            InfoBarMessage = string.Empty;
+        }
+        _stageMessage = null;
     }
 
     private void ResetLocalBridgeInjectionPrompt(IGame game) => _bridgePrompts.Reset(game);
@@ -721,8 +741,9 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     private Task ShowGameSetupAsync(ZTMZ.PacenoteTool.Core.GameSetupPrompt prompt)
         => Application.Current.Dispatcher.InvokeAsync(async () =>
         {
-            InfoBarIsOpen = true;
+            InfoBarSeverity = prompt.IsFailure ? InfoBarSeverity.Error : InfoBarSeverity.Success;
             InfoBarMessage = prompt.Message;
+            InfoBarIsOpen = true;
             await new Wpf.Ui.Controls.MessageBox
             {
                 Title = prompt.Title,

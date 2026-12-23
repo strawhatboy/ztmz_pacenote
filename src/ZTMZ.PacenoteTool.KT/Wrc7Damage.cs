@@ -16,6 +16,14 @@ internal static class Wrc7Damage
 {
     internal static CarDamageSnapshot? Read(Func<ulong, int, byte[]> read, ulong image, ulong participant, ulong vehicle)
     {
+        var tyres = KtTyreDamage.Read(read, vehicle, 0xf14);
+        var parts = ReadParts(read, image, participant, vehicle);
+        if (parts is null && tyres.Count == 0) return null;
+        return Create(parts ?? [], tyres);
+    }
+
+    private static List<Wrc7DamagePart>? ReadParts(Func<ulong, int, byte[]> read, ulong image, ulong participant, ulong vehicle)
+    {
         try
         {
             ulong Pointer(ulong p) => BinaryPrimitives.ReadUInt64LittleEndian(read(p, 8));
@@ -52,13 +60,14 @@ internal static class Wrc7Damage
             }
             if ((ulong)seen.Count != count || Pointer(participant + 0xb80) != owner || Pointer(owner + 0x100) != head ||
                 Pointer(owner + 0x108) != count || Pointer(owner + 0x40) != vehicle || Pointer(owner + 0x288) != vehicle || Pointer(owner + 0x280) != participant) return null;
-            return Create(parts);
+            return parts;
         }
         catch (IOException) { return null; }
         catch (OverflowException) { return null; }
     }
 
-    internal static CarDamageSnapshot Create(IReadOnlyList<Wrc7DamagePart> parts)
+    internal static CarDamageSnapshot Create(IReadOnlyList<Wrc7DamagePart> parts,
+        IReadOnlyList<KtTyreDamage>? tyres = null)
     {
         var components = new List<CarDamageComponentSnapshot>();
         foreach (var part in parts)
@@ -68,17 +77,17 @@ internal static class Wrc7Damage
             components.Add(new(CarDamageIds.ComponentId(kind, location), kind, location, true,
                 part.Severity > 0, part.Severity, part.Magnitude));
         }
+        var raw = parts.Select(p => new CarDamageRawComponentSnapshot(p.Name, "wrc7", p.Name, true, p.Severity > 0,
+            p.Severity, p.Magnitude, p.Impact, null, [p.Maximum, p.Impact, p.Wear], [], string.Empty)).ToList();
+        KtTyreDamage.AppendComponents(tyres, "wrc7", components, raw);
         var groups = components.GroupBy(c => c.Kind).Select(g => new CarDamageGroupSnapshot(g.Key, true,
-            g.Count() == (g.Key is CarDamageIds.Wheel or CarDamageIds.Suspension ? 4 : 1),
+            g.Count() == (g.Key is CarDamageIds.Wheel or CarDamageIds.Suspension or CarDamageIds.Tyre ? 4 : 1),
             g.Max(c => c.Severity), g.Where(c => c.IsActive).Select(c => c.Id).ToArray())).ToList();
-        // Brake damage is aggregate. No individual brake or puncture state is
-        // inferred from mechanical wheel wear; corner coverage remains partial.
+        // Brake damage is aggregate, so corner coverage remains partial.
         groups.AddRange(components.Where(c => c.Location.Length > 0).GroupBy(c => c.Location)
             .Select(g => new CarDamageGroupSnapshot(g.Key, true, false, g.Max(c => c.Severity),
                 g.Where(c => c.IsActive).Select(c => c.Id).ToArray())));
-        return CarDamageSnapshot.Create("wrc7", DateTimeOffset.UtcNow, groups, components,
-            parts.Select(p => new CarDamageRawComponentSnapshot(p.Name, "wrc7", p.Name, true, p.Severity > 0,
-                p.Severity, p.Magnitude, p.Impact, null, [p.Maximum, p.Impact, p.Wear], [], string.Empty)));
+        return CarDamageSnapshot.Create("wrc7", DateTimeOffset.UtcNow, groups, components, raw);
     }
 
     private static (string? Kind, string Location) Describe(string name)
@@ -118,16 +127,20 @@ internal sealed class Wrc7DamageEvents
             before is not null && current is not null && elapsed > time && elapsed - time <= 500;
         previous = state == GameState.Racing ? current : null; identity = sample?.Identity; time = elapsed;
         if (!comparable) return [];
-        var old = before!.RawComponents.ToDictionary(p => p.SourceName);
+        // Only mechanical parts have a wear magnitude and three accumulators.
+        // Losing a tyre reading must not suppress an unrelated collision.
+        var events = new List<CarDamageEvent>();
+        KtTyreDamage.AppendEvents(before!, current!, events);
+        var old = before!.RawComponents.Where(p => p.Magnitude.HasValue).ToDictionary(p => p.SourceName);
+        var parts = current!.RawComponents.Where(p => p.Magnitude.HasValue).ToArray();
         // Any repair or table change establishes a fresh baseline. Compare the
         // independent impact accumulator too, including after total damage caps.
-        if (current!.RawComponents.Count != old.Count || current.RawComponents.Any(p =>
+        if (parts.Length != old.Count || parts.Any(p =>
             !old.TryGetValue(p.SourceName, out var p0) || p.FloatValues[0] != p0.FloatValues[0] ||
-            p.FloatValues[1] < p0.FloatValues[1] || p.FloatValues[2] < p0.FloatValues[2])) return [];
-        var events = new List<CarDamageEvent>();
+            p.FloatValues[1] < p0.FloatValues[1] || p.FloatValues[2] < p0.FloatValues[2])) return events;
         CarDamageRawComponentSnapshot? hit = null;
         var largestImpact = 0f;
-        foreach (var part in current.RawComponents)
+        foreach (var part in parts)
         {
             var p0 = old[part.SourceName];
             if (part.SourceName == "Engine" && part.Severity > p0.Severity)

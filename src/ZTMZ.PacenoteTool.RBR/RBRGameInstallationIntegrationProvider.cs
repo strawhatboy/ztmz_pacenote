@@ -44,6 +44,7 @@ public sealed class RBRGameInstallationIntegrationProvider : IGameIntegrationPro
         }
 
         var installConfig = GetConfiguration(configuration);
+        installConfig.DetectedRoot = null;
         installConfig.ExecutablePath = Convert.ToString(value)?.Trim() ?? string.Empty;
         if (game.GamePacenoteReader is RBRGamePacenoteReader reader)
         {
@@ -56,9 +57,13 @@ public sealed class RBRGameInstallationIntegrationProvider : IGameIntegrationPro
         var installConfig = GetConfiguration(configuration);
         if (RBRGameInstallPathResolver.TryResolveRoot(installConfig, out var rootDirectory, out var source))
         {
-            return source == RBRInstallationPathSource.ConfiguredExecutable
-                ? new GameIntegrationStatus("game.rbr.installation.status.configured", [rootDirectory])
-                : new GameIntegrationStatus("game.rbr.installation.status.registry", [rootDirectory]);
+            var key = source switch
+            {
+                RBRInstallationPathSource.ConfiguredExecutable => "game.rbr.installation.status.configured",
+                RBRInstallationPathSource.Registry => "game.rbr.installation.status.registry",
+                _ => "game.rbr.installation.status.detected"
+            };
+            return new GameIntegrationStatus(key, [rootDirectory]);
         }
 
         return new GameIntegrationStatus("game.rbr.installation.status.missing");

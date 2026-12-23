@@ -10,6 +10,7 @@ public sealed class Dr2StartLightsMemoryTest
     private readonly Dictionary<ulong, byte> memory = new();
     public Dr2StartLightsMemoryTest()
     {
+        Put(Image + 0x1f96110, BitConverter.GetBytes(96));
         Put(Image + 0x16940e4, BitConverter.GetBytes(95));
         U64(Image + 0x1695150, Services);
         U64(Services + 8, Table);
@@ -57,6 +58,17 @@ public sealed class Dr2StartLightsMemoryTest
     {
         U64(Lights + (ulong)offset, Image + 0x127ae40);
         Assert.Null(Dr2StartLightsMemory.Read(Read, Image));
+    }
+
+    [Fact]
+    public void StartLightsUseRegisteredServiceCount()
+    {
+        Put(Image + 0x16940e4, BitConverter.GetBytes(4096));
+        U64(Table + 4096 * 8, Lights);
+        Put(Image + 0x1f96110, BitConverter.GetBytes(4096));
+        Assert.Null(Dr2StartLightsMemory.Read(Read, Image));
+        Put(Image + 0x1f96110, BitConverter.GetBytes(4097));
+        Assert.NotNull(Dr2StartLightsMemory.Read(Read, Image));
     }
 
     [Theory]

@@ -48,7 +48,7 @@ public static class Dr2RaceStateMemory
         var playerList = Ptr(players + 0x30);
         var services = Ptr(imageBase + 0x1695150);
         var serviceIndex = Int(imageBase + 0x16940c4);
-        if (serviceIndex is < 0 or > 4095) return null;
+        if (!DirtRegistry.Contains(read, imageBase, DirtRegistry.Dr2ServiceCount, serviceIndex)) return null;
         var serviceTable = Ptr(services + 8);
         var localService = Ptr(serviceTable + (ulong)serviceIndex * 8);
         var localId = Short(localService + 0x2a);
@@ -85,7 +85,7 @@ public static class Dr2RaceStateMemory
         {
             // The pause screen calls 0x4d3f50 on entry and resume.
             var slot = Int(imageBase + 0x169406c);
-            if (slot is >= 0 and < 4096)
+            if (DirtRegistry.Contains(read, imageBase, DirtRegistry.Dr2ServiceCount, slot))
             {
                 var service = Ptr(serviceTable + (ulong)slot * 8);
                 var flag = read(service + 1365, 1)[0];
@@ -107,7 +107,10 @@ public static class Dr2RaceStateMemory
         // Reject ownership changes or teardown during the multi-read snapshot.
         if (Ptr(imageBase + 0x16951e8) != players || Ptr(imageBase + 0x1695240) != race ||
             Ptr(players + 0x30) != playerList || Int(players + 0x40) != playerCount ||
-            Ptr(race + 0xaca0) != records || Short(localService + 0x2a) != localId ||
+            Ptr(race + 0xaca0) != records || BitConverter.ToUInt64(read(race + 0xacb0, 8)) != count ||
+            Ptr(imageBase + 0x1695150) != services || Ptr(services + 8) != serviceTable ||
+            Int(imageBase + 0x16940c4) != serviceIndex ||
+            Ptr(serviceTable + (ulong)serviceIndex * 8) != localService || Short(localService + 0x2a) != localId ||
             Ptr(record + 0x40) != player || Int(imageBase + 0x15d8510) != key) return null;
         return new(record, (Dr2RaceState)state) { Paused = paused, StageSeconds = stage, FinishSeconds = finish, Progress = progress, Timing = timing };
     }
@@ -127,7 +130,7 @@ public static class Dr2RaceStateMemory
         if (registry == 0) return default;
         var components = U64(registry + 8);
         var slot = I32(imageBase + 0x1f58490);
-        if (components == 0 || slot is < 0 or >= 4096) return default;
+        if (components == 0 || !DirtRegistry.Contains(read, imageBase, DirtRegistry.Dr2ComponentCount, slot)) return default;
         var info = U64(components + (ulong)slot * 8);
         if (info == 0 || U64(info) != imageBase + 0x1390500) return default;
 

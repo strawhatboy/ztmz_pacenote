@@ -8,6 +8,8 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.RBR;
 
+internal readonly record struct RBRRawPacenote(int Type, int Flag, float Distance);
+
 public class RBRMemDataReader
 {
     private const int DamageTelemetryBlockPointerOffset = 0x620;
@@ -451,7 +453,21 @@ public class RBRMemDataReader
         }
     }
 
-    public ScriptReader ReadPacenotesFromMemory()
+    public ScriptReader? ReadPacenotesFromMemory() => Translate(ReadRawPacenotes());
+
+    internal static ScriptReader? Translate(IReadOnlyList<RBRRawPacenote>? notes)
+    {
+        if (notes == null) return null;
+        var records = new List<DynamicPacenoteRecord>();
+        foreach (var note in notes)
+        {
+            var record = RBRGamePacenoteReader.GetDynamicPacenoteRecord(note.Type, note.Flag, note.Distance);
+            if (record != null) records.Add(record);
+        }
+        return ScriptReader.ReadFromDynamicPacenoteRecords(records);
+    }
+
+    internal List<RBRRawPacenote>? ReadRawPacenotes()
     {
         lock (_syncRoot)
         {
@@ -463,7 +479,7 @@ public class RBRMemDataReader
             var baseAddr = MemoryReader.Read<int>(pHandle, 0x7EABA8, 0x10);
             var pacenoteCount = MemoryReader.Read<int>(pHandle, baseAddr + 0x20);
             var pacenotesAddr = MemoryReader.Read<int>(pHandle, baseAddr + 0x24);
-            var records = new List<DynamicPacenoteRecord>();
+            var records = new List<RBRRawPacenote>();
 
             if (pacenotesAddr != 0)
             {
@@ -473,14 +489,10 @@ public class RBRMemDataReader
                     var pacenoteModifier = MemoryReader.Read<int>(pHandle, pacenotesAddr + 0x4 + 0x0C * i);
                     var pacenoteDistance = MemoryReader.Read<float>(pHandle, pacenotesAddr + 0x8 + 0x0C * i);
 
-                    var record = RBRGamePacenoteReader.GetDynamicPacenoteRecord(pacenoteType, pacenoteModifier, pacenoteDistance);
-                    if (record != null)
-                    {
-                        records.Add(record);
-                    }
+                    records.Add(new(pacenoteType, pacenoteModifier, pacenoteDistance));
                 }
             }
-            return ScriptReader.ReadFromDynamicPacenoteRecords(records);
+            return records;
         }
     }
 }

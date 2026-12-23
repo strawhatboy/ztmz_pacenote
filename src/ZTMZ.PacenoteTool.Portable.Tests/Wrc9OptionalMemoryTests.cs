@@ -36,6 +36,27 @@ public sealed class Wrc9OptionalMemoryTests
     }
 
     [Fact]
+    public void VehicleFramePublishesTyresAlongsideDriveAndBodyData()
+    {
+        var m = new Memory();
+        m.Put(Memory.Vehicle + 0x151c, new byte[20]);
+        m.Float(Memory.Vehicle + 0x1520, .01f);
+        m.Put(Memory.Vehicle + 0x152e, [1]);
+        m.Float(Memory.Vehicle + 0x1528, float.NaN);
+        var frame = m.VehicleData();
+        Assert.Equal(.75f, frame.Throttle);
+        Assert.Contains(frame.CarDamage.Components, c => c.Kind == CarDamageIds.Bodywork);
+        var dashboard = frame.CarDamage.Dashboard;
+        Assert.True(dashboard.FrontLeftTyreAvailable);
+        Assert.Equal(0, dashboard.FrontLeftTyreSeverity);
+        Assert.Equal(3, dashboard.FrontRightTyreSeverity);
+        Assert.Equal(4, dashboard.RearLeftTyreSeverity);
+        Assert.False(dashboard.RearRightTyreAvailable);
+        m.Pointer(Memory.Vehicle + 0x60, 0);
+        Assert.Null(m.VehicleData().CarDamage);
+    }
+
+    [Fact]
     public void OptionalUnreadableWheelsAndPhysicsDoNotDiscardControlsOrDamage()
     {
         var memory = new Memory(); var data = memory.VehicleData();
@@ -78,6 +99,18 @@ public sealed class Wrc9OptionalMemoryTests
     }
 
     [Fact]
+    public void ProgressChecksTheSelectedRouteAgainstTheLiveCount()
+    {
+        var m = new Memory();
+        m.Pointer(Memory.Routes + 128 * 16 + 8, Memory.Reference);
+        m.Int(Memory.Timer + 0x70, 128);
+        m.Int(Memory.Race + 0x844, 128);
+        Assert.Equal(0, m.Progress().TrackLength);
+        m.Int(Memory.Race + 0x844, 129);
+        Assert.Equal(7112.941f, m.Progress().TrackLength);
+    }
+
+    [Fact]
     public void ProgressUsesRouteDistanceAndCanDecreaseWithoutOdometerIntegration()
     {
         var m = new Memory(); var data = m.Progress();
@@ -96,7 +129,7 @@ public sealed class Wrc9OptionalMemoryTests
         switch (fault)
         {
             case "index": m.Int(Memory.Timer + 0x70, -1); break;
-            case "count": m.Int(Memory.Race + 0x844, 129); break;
+            case "count": m.Int(Memory.Race + 0x844, 0); break;
             case "laps": m.Int(Memory.Race + 0x808, 2); break;
             case "nan": m.Float(Memory.Shape + 0x8c, float.NaN); break;
             case "distance": m.Float(Memory.Timer + 0x88, 100000); break;

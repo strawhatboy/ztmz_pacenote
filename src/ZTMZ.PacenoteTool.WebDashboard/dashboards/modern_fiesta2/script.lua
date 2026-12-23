@@ -112,7 +112,7 @@ function drawGear(gfx, data, conf, helper, x, y, width, height, showAdditionalIn
     local _brushes = resources["brushes"];
     local _fonts = resources["fonts"];
     local gear = data.Gear;
-    local gearText = getGear(gear);
+    local gearText = getGear(gear, data.MaxGears);
 
     local gearY = showAdditionalInfo and (y + height / 2.4) or (y + height / 1.9);
 

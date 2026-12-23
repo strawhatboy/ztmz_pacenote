@@ -24,7 +24,7 @@ public static class Dr2StartLightsMemory
         int Index() => BitConverter.ToInt32(read(imageBase + 0x16940e4, 4));
         // Same service lookup used by native start reset 0x5a0b59.
         var index = Index();
-        if (index is < 0 or > 4095) return null;
+        if (!DirtRegistry.Contains(read, imageBase, DirtRegistry.Dr2ServiceCount, index)) return null;
         var services = Ptr(imageBase + 0x1695150);
         var table = Ptr(services + 8);
         var address = Ptr(table + (ulong)index * 8);
