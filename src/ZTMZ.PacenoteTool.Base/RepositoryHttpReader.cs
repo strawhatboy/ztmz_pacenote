@@ -109,7 +109,7 @@ public static class RepositoryHttpReader
             catch (Exception error) when (attempt < MaxAttempts && !deadline.IsCancellationRequested &&
                 delay <= TimeSpan.FromSeconds(10) && IsTransient(error))
             {
-                if (IsHandshakeReset(error) && IsOfficialGiteeRequest(uri))
+                if (IsHandshakeDisconnect(error) && IsOfficialGiteeRequest(uri))
                     transport = tls12Client;
                 Logger.Info("Repository request to {Host} failed ({Reason}). Starting attempt {Attempt}/{MaxAttempts} after {DelayMs} ms.",
                     uri.Host, error.GetBaseException().Message, attempt + 1, MaxAttempts, delay.TotalMilliseconds);
@@ -136,9 +136,12 @@ public static class RepositoryHttpReader
         return output.ToArray();
     }
 
-    private static bool IsHandshakeReset(Exception error) =>
+    // SslStream reports an EOF during handshake as a plain IOException with
+    // no socket error. Keep certificate and authentication failures terminal.
+    private static bool IsHandshakeDisconnect(Exception error) =>
         error is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } &&
-        error.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionReset };
+        (error.InnerException is IOException { InnerException: null } ||
+         error.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionReset });
 
     private static bool IsTransient(Exception error) => error switch
     {
@@ -146,7 +149,7 @@ public static class RepositoryHttpReader
             HttpStatusCode.TooManyRequests or HttpStatusCode.InternalServerError or HttpStatusCode.BadGateway or
             HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout,
         HttpRequestException e => e.HttpRequestError is HttpRequestError.ConnectionError or
-            HttpRequestError.NameResolutionError or HttpRequestError.ResponseEnded || IsHandshakeReset(e),
+            HttpRequestError.NameResolutionError or HttpRequestError.ResponseEnded || IsHandshakeDisconnect(e),
         HttpIOException e => e.HttpRequestError == HttpRequestError.ResponseEnded,
         IOException e => e.GetBaseException() is SocketException,
         OperationCanceledException e => e.InnerException is TimeoutException,

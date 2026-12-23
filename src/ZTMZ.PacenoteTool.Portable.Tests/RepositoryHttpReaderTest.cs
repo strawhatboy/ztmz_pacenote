@@ -30,6 +30,23 @@ public sealed class RepositoryHttpReaderTest
     }
 
     [Theory]
+    [InlineData(Catalog)]
+    [InlineData("https://gitee.com/ztmz/game-mods/raw/master/repo.json")]
+    [InlineData("https://gitee.com/ztmz/ztmz_pacenote/raw/master/autoupdate_beta.json")]
+    public async Task HandshakeEofWithoutSocketErrorRetriesOnTls12(string url)
+    {
+        var primary = new Handler(_ => throw new HttpRequestException(HttpRequestError.SecureConnectionError,
+            "TLS failed", new IOException("Received an unexpected EOF or 0 bytes from the transport stream.")));
+        var fallback = new Handler(_ => new(HttpStatusCode.OK) { Content = new StringContent("fresh") });
+        using var first = new HttpClient(primary);
+        using var second = new HttpClient(fallback);
+        Assert.Equal("fresh", await RepositoryHttpReader.GetAsync(first, url,
+            (content, token) => content.ReadAsStringAsync(token), default, second));
+        Assert.Equal(1, primary.Calls);
+        Assert.Equal(1, fallback.Calls);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task AvaloniaUpdateCheckAllowsFiveHandshakeAttempts(bool recovers)
