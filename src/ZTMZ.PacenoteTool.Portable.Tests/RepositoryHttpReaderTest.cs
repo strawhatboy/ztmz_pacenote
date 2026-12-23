@@ -47,6 +47,33 @@ public sealed class RepositoryHttpReaderTest
     }
 
     [Theory]
+    [InlineData(SocketError.ConnectionAborted)]
+    [InlineData(SocketError.TimedOut)]
+    [InlineData(SocketError.NetworkReset)]
+    public async Task InterruptedHandshakeRetriesRegardlessOfSocketResetCode(SocketError code)
+    {
+        using var first = new HttpClient(new Handler(_ => throw new HttpRequestException(
+            HttpRequestError.SecureConnectionError, "TLS", new IOException("Read failed", new SocketException((int)code)))));
+        using var second = new HttpClient(new Handler(_ => new(HttpStatusCode.OK) { Content = new StringContent("fresh") }));
+        Assert.Equal("fresh", await RepositoryHttpReader.GetAsync(first, Catalog,
+            (content, token) => content.ReadAsStringAsync(token), default, second));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TransportWrapperDoesNotMaskAuthenticationOrCancellation(bool authentication)
+    {
+        Exception cause = authentication ? new AuthenticationException() : new OperationCanceledException();
+        var error = new HttpRequestException(HttpRequestError.SecureConnectionError, "TLS", new IOException("Read failed", cause));
+        var handler = new Handler(_ => throw error);
+        using var client = new HttpClient(handler);
+        Assert.Same(error, await Assert.ThrowsAsync<HttpRequestException>(() =>
+            RepositoryHttpReader.GetBytesAsync(client, new Uri(Catalog), 1024, default)));
+        Assert.Equal(1, handler.Calls);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task AvaloniaUpdateCheckAllowsFiveHandshakeAttempts(bool recovers)

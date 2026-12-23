@@ -136,12 +136,20 @@ public static class RepositoryHttpReader
         return output.ToArray();
     }
 
-    // SslStream reports an EOF during handshake as a plain IOException with
-    // no socket error. Keep certificate and authentication failures terminal.
-    private static bool IsHandshakeDisconnect(Exception error) =>
-        error is HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError } &&
-        (error.InnerException is IOException { InnerException: null } ||
-         error.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionReset });
+    // SslStream can report a transport failure as EOF, a socket error or a
+    // timeout. Never retry a rejected certificate or an explicit cancellation.
+    private static bool IsHandshakeDisconnect(Exception error)
+    {
+        if (error is not HttpRequestException { HttpRequestError: HttpRequestError.SecureConnectionError })
+            return false;
+        bool transportFailure = false;
+        for (var cause = error.InnerException; cause != null; cause = cause.InnerException)
+        {
+            if (cause is AuthenticationException or OperationCanceledException) return false;
+            if (cause is IOException or SocketException or TimeoutException) transportFailure = true;
+        }
+        return transportFailure;
+    }
 
     private static bool IsTransient(Exception error) => error switch
     {
