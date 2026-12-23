@@ -19,6 +19,8 @@ tool plays the corresponding ZTMZ co-driver tokens through its selected output
 device. The bridge remains read-only: it does not control the stage, timer,
 vehicle, or BeamNG audio.
 
+Version 1.1.13 sends the selected Rally distance calls, link words and their position relative to post-corner modifiers. Update the bridge in ZTMZ and restart BeamNG for exact calls and suppression settings.
+
 Version 1.1.12 fixes the bridge being automatically unloaded when switching maps.
 It also clears old stage and vehicle state at map exit, and tracks mission identity
 when the Rally manager is reused. Install the updated bridge from ZTMZ's BeamNG

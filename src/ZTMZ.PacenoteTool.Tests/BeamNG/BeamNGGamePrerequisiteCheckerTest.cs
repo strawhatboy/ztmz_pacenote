@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
+using System.Threading.Tasks;
+using ZTMZ.PacenoteTool.Core;
 using Xunit;
 using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.BeamNG;
@@ -70,6 +72,55 @@ public class BeamNGGamePrerequisiteCheckerTest
         Assert.Equal(
             BeamNGBridgeInstallationState.Current,
             BeamNGBridgeInstaller.GetInstallationInfo(config).State);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public async Task UpdatePromptReplacesPreviousBridgeOnlyAfterConsentAndGameExit(bool running, bool approve)
+    {
+        using var userFolder = new TemporaryDirectory();
+        var game = CreateGame(userFolder.Path);
+        game.IsRunning = running;
+        var config = (BeamNGRallyBridgeConfig)game.GameConfigurations[BeamNGRallyBridgeConfig.Name];
+        CreateInstalledBridgeArchive(userFolder.Path, "1.1.12");
+        var checker = new BeamNGGamePrerequisiteChecker();
+        var prompts = new List<GameSetupPrompt>();
+        var messages = new List<GameSetupPrompt>();
+        using var setup = new GameSetupCoordinator(checker.CheckPrerequisites, checker.ForceFix,
+            (prompt, _) => { prompts.Add(prompt); return Task.FromResult(approve); },
+            prompt => { messages.Add(prompt); return Task.CompletedTask; }, key => key);
+
+        await setup.RequestAsync(game);
+        var prompt = Assert.Single(prompts);
+        Assert.Equal(running ? "game.beamng.bridge.updateOnExit" : "game.beamng.bridge.updateNow", prompt.ActionLabel);
+        Assert.Contains("game.beamng.bridge.setupBridgeUpdateRequired", prompt.Message);
+        Assert.Equal(running, prompt.Message.Contains("game.beamng.bridge.updateOnExitHint"));
+        Assert.DoesNotContain("udpSetup", prompt.Message);
+        if (running)
+        {
+            Assert.Empty(messages);
+            Assert.Equal("1.1.12", BeamNGBridgeInstaller.GetInstallationInfo(config).InstalledVersion?.ToString());
+            game.IsRunning = false;
+            await setup.GameStoppedAsync(game);
+        }
+
+        var installed = BeamNGBridgeInstaller.GetInstallationInfo(config);
+        Assert.Equal(approve ? GetBundledBridgeVersion() : "1.1.12", installed.InstalledVersion?.ToString());
+        if (!approve)
+        {
+            Assert.Empty(messages);
+            return;
+        }
+        Assert.Equal("game.beamng.bridge.updated", Assert.Single(messages).Message);
+        using var nextSession = new GameSetupCoordinator(checker.CheckPrerequisites, checker.ForceFix,
+            (p, _) => { prompts.Add(p); return Task.FromResult(false); },
+            p => { messages.Add(p); return Task.CompletedTask; }, key => key);
+        await nextSession.RequestAsync(game);
+        Assert.Single(prompts);
+        Assert.Single(messages);
     }
 
     [Fact]

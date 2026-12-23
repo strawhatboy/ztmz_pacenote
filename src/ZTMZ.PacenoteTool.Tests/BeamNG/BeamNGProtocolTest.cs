@@ -282,11 +282,7 @@ public class BeamNGProtocolTest
         Assert.NotNull(stage);
         Assert.NotEmpty(stage.Pacenotes);
 
-        var availableTokens = Directory.EnumerateFiles(codriverDirectory)
-            .Select(Path.GetFileNameWithoutExtension)
-            .Where(token => !string.IsNullOrWhiteSpace(token))
-            .Select(token => token!)
-            .ToArray();
+        var availableTokens = GetCodriverTokens(codriverDirectory);
         Assert.NotEmpty(availableTokens);
 
         var unmapped = stage.Pacenotes
@@ -312,11 +308,7 @@ public class BeamNGProtocolTest
         }
 
         Assert.True(Directory.Exists(codriverDirectory), $"Co-driver directory was not found: {codriverDirectory}");
-        var availableTokens = Directory.EnumerateFiles(codriverDirectory)
-            .Select(Path.GetFileNameWithoutExtension)
-            .Where(token => !string.IsNullOrWhiteSpace(token))
-            .Select(token => token!)
-            .ToArray();
+        var availableTokens = GetCodriverTokens(codriverDirectory);
 
         var pacenotes = BeamNGPacenoteTranslator.StandardModifierPhrases.Keys
             .Select(type => CreateStructuredPacenote(type))
@@ -335,6 +327,14 @@ public class BeamNGProtocolTest
 
         Assert.True(unmapped.Length == 0, "Unmapped standard BeamNG structured data:" + Environment.NewLine + string.Join(Environment.NewLine, unmapped));
     }
+
+    private static string[] GetCodriverTokens(string directory) =>
+        Directory.EnumerateFiles(directory).Select(Path.GetFileNameWithoutExtension)
+            .Concat(Directory.EnumerateDirectories(directory)
+                .Where(path => Directory.EnumerateFiles(path).Any())
+                .Select(Path.GetFileName))
+            .OfType<string>()
+            .ToArray();
 
     private static BeamNGRallyPacenote CreateStructuredPacenote(string type)
     {
@@ -855,7 +855,7 @@ public class BeamNGProtocolTest
         Assert.Equal("ZTMZ Pacenote Rally Bridge", metadata.GetProperty("title").GetString());
         Assert.Equal("Rally Mode integration for ZTMZ Pacenote Tool", metadata.GetProperty("tag_line").GetString());
         Assert.Equal("草帽不是猫 with Codex", metadata.GetProperty("username").GetString());
-        Assert.Equal("1.1.12", metadata.GetProperty("version_string").GetString());
+        Assert.Equal("1.1.13", metadata.GetProperty("version_string").GetString());
         Assert.Contains("gitee.com/ztmz/ztmz_pacenote", metadata.GetProperty("message").GetString());
     }
 

@@ -174,6 +174,41 @@ public class BeamNGRaceEndTest
             """, "mission-transition.lua");
     }
 
+    [Fact]
+    public void BridgeExportsAuthoredLinksDistancesAndExplicitSilence()
+    {
+        using var lua = new Lua();
+        var environment = CreateBridge(lua);
+        environment.DoChunk("""
+            enabled = true
+            note = {
+              id = 'corner', distanceBeforeModifier = true,
+              notebook = {getTextCompositor = function()
+                return {distanceCallsEnabled = function() return enabled end}
+              end},
+              asCompiled = function() return {noteText = 'and crest 150', distanceAfter = '150'} end,
+              getNoteFieldBefore = function() return 'and' end,
+              getNoteFieldBeforeMeters = function() return 26 end,
+              getNoteFieldAfterMeters = function() return 137 end,
+              structuredForProjection = function() return {items = {['2'] = {type='crest'}}} end
+            }
+            manager.getLastPlayedPacenote = function() return note end
+            bridge.onUpdate(0.11)
+            local p = lastPacket.pacenote
+            assert(p.distanceBefore == 'and' and p.distanceAfter == '150' and p.distanceBeforeModifier)
+            assert(p.distanceBeforeMeters == 26 and p.distanceAfterMeters == 137)
+            enabled = false
+            bridge.onUpdate(0.11)
+            assert(lastPacket.pacenote.distanceBefore == '' and lastPacket.pacenote.distanceAfter == '')
+            note.audioMode = 1
+            note.getAudioModeString = function() return 'freeform' end
+            note.noteOutputFreeform = function() return 'and crest 150' end
+            bridge.onUpdate(0.11)
+            assert(lastPacket.pacenote.audioMode == 'freeform')
+            assert(lastPacket.pacenote.structured == nil and lastPacket.pacenote.sourceText == 'and crest 150')
+            """, "rally-distance-calls.lua");
+    }
+
     private static LuaGlobal CreateBridge(Lua lua)
     {
         var environment = lua.CreateEnvironment();

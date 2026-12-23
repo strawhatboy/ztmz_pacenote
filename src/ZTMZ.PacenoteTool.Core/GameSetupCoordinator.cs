@@ -94,6 +94,7 @@ public sealed class GameSetupCoordinator : IDisposable
 
     private async Task RepairAsync(IGame game, int? blockedPort)
     {
+        var bridgeUpdated = false;
         var result = await Task.Run(() =>
         {
             // Recheck just before writing: another UI or the game may have changed it.
@@ -126,14 +127,15 @@ public sealed class GameSetupCoordinator : IDisposable
             {
                 if (!GameSetupPrompt.CanRepair(before)) throw new InvalidOperationException(GameSetupPrompt.Create(game, before, text).Message);
                 repair(game);
+                bridgeUpdated = GameSetupPrompt.IsBridgeUpdate(before);
             }
             return check(game);
         });
         if (result.Code != PrerequisitesCheckResultCode.OK)
             throw new InvalidOperationException(GameSetupPrompt.Create(game, result, text).Message);
         lock (gate) { if (disposed) return; }
-        var message = text("dialog.gameSetup.configured");
-        if (!string.IsNullOrWhiteSpace(result.SetupInstructionsKey)) message += "\n\n" + GameSetupPrompt.Instructions(game, result, text);
+        var message = text(bridgeUpdated ? "game.beamng.bridge.updated" : "dialog.gameSetup.configured");
+        if (!bridgeUpdated && !string.IsNullOrWhiteSpace(result.SetupInstructionsKey)) message += "\n\n" + GameSetupPrompt.Instructions(game, result, text);
         await show(new(string.Format(text("dialog.gameSetup.title"), game.Name), message));
     }
     private async Task ReportFailureAsync(IGame game, Exception error)

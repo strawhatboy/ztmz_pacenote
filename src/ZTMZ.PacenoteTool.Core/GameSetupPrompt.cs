@@ -26,6 +26,10 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
         return string.Format(text(result.SetupInstructionsKey), udp is null ? "" : $"{udp.IPAddress}:{udp.Port}");
     }
 
+    internal static bool IsBridgeUpdate(PrerequisitesCheckResult result) =>
+        result.Code == PrerequisitesCheckResultCode.SETUP_REQUIRED &&
+        result.Params?.FirstOrDefault() is "outdated-rally-bridge";
+
     public static GameSetupPrompt Create(IGame game, PrerequisitesCheckResult result, Func<string, string> text)
     {
         var udp = game.GameConfigurations.Values.OfType<UdpGameConfig>().FirstOrDefault();
@@ -50,13 +54,20 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
         var reason = result.Params?.FirstOrDefault()?.ToString();
         if (reason == "missing-user-folder") message = text("game.beamng.bridge.setupUserFolderRequired");
         else if (reason == "missing-rally-bridge") message = text("game.beamng.bridge.setupBridgeRequired");
-        else if (reason == "outdated-rally-bridge") message = text("game.beamng.bridge.setupBridgeUpdateRequired");
+        else if (IsBridgeUpdate(result)) message = text("game.beamng.bridge.setupBridgeUpdateRequired");
         if (!string.IsNullOrWhiteSpace(result.Msg)) message += "\n\n" + result.Msg;
+        var title = string.Format(text("dialog.gameSetup.title"), game.Name);
+        if (IsBridgeUpdate(result) && CanRepair(result))
+        {
+            var running = game.IsRunning;
+            if (running) message += "\n\n" + text("game.beamng.bridge.updateOnExitHint");
+            return new(title, message, text(running ? "game.beamng.bridge.updateOnExit" : "game.beamng.bridge.updateNow"));
+        }
         if (!string.IsNullOrWhiteSpace(result.SetupInstructionsKey)) message += "\n\n" + Instructions(game, result, text);
         var safePort = CanSelectSafeUdpPort(game, result);
         var repair = CanRepair(result) || safePort;
         if (repair && game.IsRunning) message += "\n\n" + text("dialog.gameSetup.deferExplanation");
-        return new(string.Format(text("dialog.gameSetup.title"), game.Name), message,
+        return new(title, message,
             repair ? text(game.IsRunning ? "dialog.gameSetup.configureOnExit"
                 : safePort ? "exception.portAccessDenied.btn_useSafePort" : "dialog.gameSetup.configure") : null,
             result.Code == PrerequisitesCheckResultCode.PORT_NOT_MATCH);

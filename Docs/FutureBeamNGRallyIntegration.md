@@ -52,10 +52,20 @@ as a ZIP mod in the selected BeamNG user folder.
   current native pacenote, and Pacenote Tool translates that event immediately
   into selected ZTMZ co-driver tokens and plays it through the configured audio
   output.
-- Structured pacenotes are translated from BeamNG's language-neutral projection
-  data. Legacy English freeform notes use a conservative text fallback.
-  Legacy freeform notes with a non-English source language are exported and
-  logged, but are not partially translated into potentially incorrect calls.
+- Bridge 1.1.13 sends the resolved notebook mode. English freeform calls use
+  the authored text, including links, distances and cuts. A vertical bar separates
+  phrases. Non-English freeform notes remain available for inspection.
+- Structured calls use the language-neutral projection and the selected style's
+  `distanceBefore` and `distanceAfter` strings. Empty strings, `#` and `<none>`
+  suppress those calls. `distanceBeforeModifier` places the trailing distance
+  before the first post-corner modifier. BeamNG's Casual style disables automatic
+  distance calls. Use Enthusiast for automatic gaps and links.
+- Older bridge packets omit the call strings. ZTMZ reads the rendered preview
+  and can estimate calls from measured gaps using the English thresholds.
+  `distanceToMeters` is vehicle position information and never a spoken gap.
+  Map distances to the nearest numeric token in ZTMZ’s vocabulary, preferring
+  the shorter distance on ties. Corner grades never count as distances.
+  Playback handles any clips missing from the selected voice package.
 - If the bridge port cannot be opened or the mod is not installed, the provider
   reports the missing setup and exposes an install/repair action.
 

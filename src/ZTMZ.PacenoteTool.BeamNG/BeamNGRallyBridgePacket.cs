@@ -126,6 +126,10 @@ public sealed class BeamNGRallyPacenote
     /// </summary>
     public BeamNGRallyPacenoteStructured? Structured { get; init; }
     public string Visual { get; init; } = string.Empty;
+    // Null means a legacy bridge supplied only measurements. Empty means intentionally silent.
+    public string? DistanceBefore { get; init; }
+    public string? DistanceAfter { get; init; }
+    public bool DistanceBeforeModifier { get; init; }
     public float DistanceBeforeMeters { get; init; }
     public float DistanceAfterMeters { get; init; }
     public float DistanceToMeters { get; init; }

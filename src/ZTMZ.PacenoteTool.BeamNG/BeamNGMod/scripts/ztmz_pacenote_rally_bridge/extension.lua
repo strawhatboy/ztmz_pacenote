@@ -253,10 +253,27 @@ local function normalizePacenote(pacenote)
 
   local compiled = readMember(pacenote, { "asCompiled" })
   local visualEvent = compiled and readMember(compiled, { "visualPacenoteEvent" }) or nil
-  local isFreeform = asBoolean(readMember(pacenote, { "isAudioModeFreeform" }))
-  local structured = readMember(pacenote, { "structuredForProjection" })
+  local audioMode = asString(readMember(pacenote, { "getAudioModeString", "audioMode" }))
+  local isFreeform = audioMode == "freeform" or audioMode == "2" or asBoolean(readMember(pacenote, { "isAudioModeFreeform" }))
+  -- Freeform output already includes the interpolated before/after calls.
+  local structured = nil
+  if not isFreeform then
+    structured = readMember(pacenote, { "structuredForProjection" })
+  end
   if type(structured) ~= "table" or type(readMember(structured, { "items" })) ~= "table" then
     structured = nil
+  end
+
+  -- The measured gap alone cannot distinguish "into", "and" and a suppressed link.
+  local before, after = nil, nil
+  if structured then
+    local compositor = readMember(readMember(pacenote, { "notebook" }), { "getTextCompositor" })
+    if readMember(compositor, { "distanceCallsEnabled" }) == false then
+      before, after = "", ""
+    else
+      before = asString(readMember(pacenote, { "getNoteFieldBefore" }) or readMember(compiled, { "distanceBefore" }))
+      after = asString(readMember(pacenote, { "getNoteFieldAfter" }) or readMember(compiled, { "distanceAfter" }))
+    end
   end
 
   return {
@@ -265,9 +282,12 @@ local function normalizePacenote(pacenote)
     text = asString(readMember(compiled, { "noteText" }) or readMember(pacenote, { "noteOutputFreeform", "name" })),
     sourceText = isFreeform and asString(readMember(pacenote, { "noteOutputFreeform" })) or "",
     sourceLanguage = asString(readMember(pacenote, { "selectedCodriverLanguage" })),
-    audioMode = asString(readMember(pacenote, { "audioMode", "getAudioModeString" })),
+    audioMode = audioMode,
     structured = structured,
     visual = asString(readMember(visualEvent, { "visualPacenotes" })),
+    distanceBefore = before,
+    distanceAfter = after,
+    distanceBeforeModifier = readMember(pacenote, { "distanceBeforeModifier" }) == true or nil,
     distanceBeforeMeters = asNumber(readMember(pacenote, { "getNoteFieldBeforeMeters", "distanceBeforeMeters" })),
     distanceAfterMeters = asNumber(readMember(pacenote, { "getNoteFieldAfterMeters", "distanceAfterMeters" })),
     distanceToMeters = 0

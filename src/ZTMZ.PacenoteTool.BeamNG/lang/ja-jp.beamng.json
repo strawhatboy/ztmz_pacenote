@@ -3,6 +3,10 @@
     "beamng": {
       "description": "BeamNG.drive 内蔵の Rally Mode。ダッシュボードのテレメトリーには OutGauge、ステージとペースノートのデータにはローカル Rally ブリッジを使用します。",
       "bridge": {
+        "updateNow": "今すぐ更新",
+        "updateOnExit": "ゲーム終了後に更新",
+        "updateOnExitHint": "ZTMZ を開いたまま BeamNG.drive を終了してください。更新が完了してからゲームを再起動してください。",
+        "updated": "ラリーブリッジを更新しました。BeamNG.drive を起動できます。",
         "udpSetup": "BeamNG の設定で OutGauge を有効にし、送信先を {0} に設定してください。Mod マネージャーで ZTMZ Rally ブリッジを有効にし、インストールまたは更新後にゲームを再起動してください。ZTMZ は OutGauge を自動で有効にしません。",
         "userFolder": "BeamNG ユーザーフォルダー",
         "browseUserFolder": "BeamNG.drive ユーザーフォルダーを選択",

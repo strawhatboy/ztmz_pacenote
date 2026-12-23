@@ -3,6 +3,10 @@
     "beamng": {
       "description": "Integrierter Rally Mode von BeamNG.drive. Verwendet OutGauge für Dashboard-Telemetrie und die lokale Rally-Bridge für Etappen- und Pacenote-Daten.",
       "bridge": {
+        "updateNow": "Jetzt aktualisieren",
+        "updateOnExit": "Nach Spielende aktualisieren",
+        "updateOnExitHint": "Lass ZTMZ geöffnet und beende BeamNG.drive. Starte das Spiel erst neu, wenn die Aktualisierung abgeschlossen ist.",
+        "updated": "Die Rallye-Bridge wurde aktualisiert. Du kannst BeamNG.drive jetzt starten.",
         "udpSetup": "Aktiviere OutGauge in BeamNG und setze das Ziel auf {0}. Aktiviere die ZTMZ Rally-Bridge im Mod-Manager und starte das Spiel nach der Installation oder Aktualisierung neu. ZTMZ aktiviert OutGauge nicht automatisch.",
         "userFolder": "BeamNG-Benutzerordner",
         "browseUserFolder": "BeamNG.drive-Benutzerordner auswählen",

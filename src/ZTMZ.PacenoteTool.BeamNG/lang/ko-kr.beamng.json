@@ -3,6 +3,10 @@
     "beamng": {
       "description": "BeamNG.drive 내장 Rally Mode입니다. 대시보드 텔레메트리에는 OutGauge를, 스테이지 및 페이스노트 데이터에는 로컬 Rally 브리지를 사용합니다.",
       "bridge": {
+        "updateNow": "지금 업데이트",
+        "updateOnExit": "게임 종료 후 업데이트",
+        "updateOnExitHint": "ZTMZ를 켜 둔 채 BeamNG.drive를 종료하세요. 업데이트가 완료된 후 게임을 다시 시작하세요.",
+        "updated": "랠리 브리지를 업데이트했습니다. 이제 BeamNG.drive를 실행할 수 있습니다.",
         "udpSetup": "BeamNG 설정에서 OutGauge를 켜고 대상을 {0}(으)로 설정하세요. 모드 관리자에서 ZTMZ Rally 브리지를 켜고 설치 또는 업데이트 후 게임을 다시 시작하세요. ZTMZ는 OutGauge를 자동으로 켜지 않습니다.",
         "userFolder": "BeamNG 사용자 폴더",
         "browseUserFolder": "BeamNG.drive 사용자 폴더 선택",
