@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using ZTMZ.PacenoteTool.Base.Script;
 
 namespace ZTMZ.PacenoteTool.KT;
 
@@ -33,7 +34,13 @@ public static class WrcGenerationsTokenMapper
         ["fence_in"]="fence_inside", ["fence_out"]="fence_outside",
         ["wall_in"]="wall_inside", ["wall_out"]="wall_outside",
         ["house_in"]="house/inside", ["house_out"]="house/outside", ["sign_in"]="sign/inside",
-        ["WATER"]="ford"
+        ["ROUNDABOUT_1STEXIT"]="roundabout/exit/1", ["ROUNDABOUT_2NDEXIT"]="roundabout/exit/2",
+        ["ROUNDABOUT_3RDEXIT"]="roundabout/exit/3", ["ROUNDABOUT_4THEXIT"]="roundabout/exit/4",
+        ["ROUNDABOUT_5THEXIT"]="roundabout/exit/5",
+        ["WATER"]="ford", ["BUMPY"]="bumps", ["DANGER"]="double_caution", ["a_fond"]="flat",
+        ["bush_in"]="bush/inside", ["bush_out"]="bush/outside", ["rock"]="rocks", ["hay"]="bales",
+        ["building"]="house", ["building_in"]="house/inside", ["building_out"]="house/outside",
+        ["sign_out"]="sign/outside"
     };
 
     // Only return tokens that actually exist in the loaded official/custom vocabulary.
@@ -49,7 +56,14 @@ public static class WrcGenerationsTokenMapper
             // These use PN_Twisty_L/R, not two independently graded corners.
             value = (alternating.Groups[1].Value == "LEFT_RIGHT" ? "twisty_left/" : "twisty_right/") + alternating.Groups[2].Value;
         }
-        else if (Regex.IsMatch(atom, @"^m\d+$")) value = atom[1..];
+        else if (Regex.IsMatch(atom, @"^m[0-9]+$"))
+        {
+            var metres = PacenoteDistance.Metres(atom[1..]);
+            var distance = vocabulary.Contains(atom[1..]) && metres > 0
+                ? atom[1..] : PacenoteDistance.Nearest(metres, vocabulary);
+            tokens = distance is null ? [] : [distance];
+            return distance is not null;
+        }
         else if (Regex.IsMatch(atom, @"^tightens_[1-7]$")) value = "tightens_to_" + atom[^1];
         else value = Aliases.GetValueOrDefault(atom, atom.ToLowerInvariant());
         tokens = value.Split('/');

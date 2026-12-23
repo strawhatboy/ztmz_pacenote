@@ -81,11 +81,17 @@ internal sealed class Wrc7LivePacenoteDecoder(Wrc7PacenoteCatalog catalog, IRead
             tokens = [token];
             return true;
         }
-        // These source-specific direction/grade cases require an independent
-        // WRC7 audit. Do not silently reuse WRCG's icon-based conclusions.
-        if (atom.Contains("CHICANE", StringComparison.Ordinal) || atom == "DONUT" ||
-            atom.StartsWith("LEFT_RIGHT_", StringComparison.Ordinal) || atom.StartsWith("RIGHT_LEFT_", StringComparison.Ordinal) ||
-            atom.StartsWith("tightens_", StringComparison.Ordinal) && atom is not "tightens_1" and not "tightens_2")
+        // Detailed tightening grades use the same scale as detailed corners.
+        // PN_Tighten8 and PN_Tighten7 both become PN_Tighten5.
+        if (atom.StartsWith("tightens_", StringComparison.Ordinal))
+        {
+            var grade = Regex.Match(catalog.AccessibleSound(atom), @"^PN_Tighten([1-6])$", RegexOptions.CultureInvariant);
+            if (!grade.Success) return false;
+            atom = "tightens_" + grade.Groups[1].Value;
+        }
+        if (atom == "DONUT" && catalog.AccessibleSound(atom) != "PN_DonutCounter") return false;
+        if (atom.Contains("CHICANE", StringComparison.Ordinal) ||
+            atom.StartsWith("LEFT_RIGHT_", StringComparison.Ordinal) || atom.StartsWith("RIGHT_LEFT_", StringComparison.Ordinal))
             return false;
         return WrcGenerationsTokenMapper.TryMap(atom, vocabulary, out tokens);
     }

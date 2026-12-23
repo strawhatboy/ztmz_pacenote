@@ -1,4 +1,6 @@
 using System.Globalization;
+using ZTMZ.PacenoteTool.AC;
+using ZTMZ.PacenoteTool.Base.Script;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -9,54 +11,6 @@ return args.FirstOrDefault()?.Equals("aliases", StringComparison.OrdinalIgnoreCa
 
 internal static class Converter
 {
-    private static readonly IReadOnlyDictionary<string, string> TokenMap =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-        {
-            ["Left1"] = "1_left", ["Left2"] = "2_left", ["Left3"] = "3_left",
-            ["Left4"] = "4_left", ["Left5"] = "5_left", ["Left6"] = "6_left",
-            ["Right1"] = "1_right", ["Right2"] = "2_right", ["Right3"] = "3_right",
-            ["Right4"] = "4_right", ["Right5"] = "5_right", ["Right6"] = "6_right",
-            ["LeftHP"] = "hairpin_left", ["RightHP"] = "hairpin_right",
-            ["Flat"] = "flat", ["FlatLeft"] = "flat_left", ["FlatRight"] = "flat_right",
-            ["Into"] = "into", ["And"] = "and", ["Long"] = "long", ["VeryLong"] = "very_long",
-            ["Short"] = "short", ["Crest"] = "crest", ["OverCrest"] = "over_crest",
-            ["OverBumps"] = "over_bumps", ["Dip"] = "dip", ["Opens"] = "opens",
-            ["OpensLate"] = "opens_late", ["OpensToFlat"] = "opens_to_flat",
-            ["Tightens"] = "tightens", ["TightensLate"] = "tightens_late",
-            ["Tighten2"] = "tightens_to_2", ["Tighten3"] = "tightens_to_3",
-            ["DontCut"] = "dont_cut", ["Caution"] = "caution", ["SlowDown"] = "slow",
-            ["Sudden"] = "sudden", ["Narrows"] = "narrows", ["KeepLeft"] = "keep_left",
-            ["KeepIn"] = "keep_in", ["KeepOut"] = "keep_out", ["Finish"] = "finish",
-            ["Inside"] = "inside", ["Late"] = "late",
-            ["AfterEnd"] = "after", ["AfterFinish"] = "after,finish",
-            ["AfterJunction"] = "after,junction", ["AtJunction"] = "at_junction",
-            ["AtTheJunction"] = "at_junction", ["BadCamber"] = "bad_camber",
-            ["BigCut"] = "big_cut", ["Blind"] = "unseen", ["Brake"] = "brake",
-            ["Bumps"] = "bumps", ["Cut"] = "cut", ["DitchInside"] = "ditches_inside",
-            ["DitchOutside"] = "ditches_outside", ["GoLeft"] = "left",
-            ["GoRight"] = "right", ["GoStraight"] = "go_straight",
-            ["HeavyBrake"] = "hard,brake", ["IntoDip"] = "into,dip",
-            ["JumpMaybe"] = "jump_maybe", ["Junction"] = "junction",
-            ["KeepMiddle"] = "keep_middle", ["KeepRight"] = "keep_in,right",
-            ["Kinks"] = "kinks", ["KinksStartingLeft"] = "kinks,slight_left",
-            ["KinksStartingRight"] = "kinks,slight_right", ["LeftAcuteHP"] = "hairpin_left",
-            ["LeftFlat"] = "flat_left", ["LeftKink"] = "kinks,slight_left",
-            ["LeftOpenHP"] = "hairpin_left,opens", ["LeftSquare"] = "square_left",
-            ["LogsInside"] = "logs_inside", ["LogsOutside"] = "logs_outside",
-            ["OnAsphalt"] = "tarmac", ["OnGravel"] = "gravel", ["Over"] = "over",
-            ["OverBridge"] = "over_bridge", ["OverBump"] = "over_bumps",
-            ["OverJumpSmall"] = "over_small_jump", ["RightAcuteHP"] = "hairpin_right",
-            ["RightChicane"] = "chicane", ["RightChicaneEntry"] = "right_entry_chicane",
-            ["RightFlat"] = "flat_right", ["RightKink"] = "kinks,slight_right",
-            ["RightOpenHP"] = "hairpin_right,opens", ["RightSquare"] = "square_right",
-            ["SmallCut"] = "small_cut", ["StopAtMarshals"] = "stop,marshalls",
-            ["ThroughGate"] = "through_gate", ["ThroughTunnel"] = "through_tunnel",
-            ["Tighten1"] = "tightens_to_1", ["Tighten4"] = "tightens_to_4",
-            ["Tighten5"] = "tightens_to_5", ["UpHill"] = "uphill", ["Widens"] = "widens",
-            ["Pause0"] = "", ["Pause1"] = "", ["sPause0"] = "", ["sPause1"] = "",
-            ["s_ResetPause0"] = ""
-        };
-
     public static async Task<int> RunAsync(string[] args)
     {
         if (args.Length < 2 || args.Contains("--help", StringComparer.OrdinalIgnoreCase))
@@ -116,12 +70,9 @@ internal static class Converter
                 var unmapped = new List<string>();
                 foreach (var token in row.Tokens)
                 {
-                    if (TryMapToken(token, out var mapped))
+                    if (ACRPacenoteTokenMap.TryMap(token, PacenoteDistance.StandardTokens, out var mapped))
                     {
-                        if (!string.IsNullOrEmpty(mapped))
-                        {
-                            translated.Add(mapped);
-                        }
+                        translated.AddRange(mapped);
                     }
                     else
                     {
@@ -260,7 +211,7 @@ internal static class Converter
                 TryReadNumber(distanceElement, out var distance) &&
                 TryGetProperty(element, "TokenList", out var tokenList))
             {
-                var tokens = ExtractNames(tokenList).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                var tokens = ExtractNames(tokenList).ToList();
                 if (tokens.Count > 0)
                 {
                 var length = TryGetProperty(element, "LengthM", out var lengthElement) && TryReadNumber(lengthElement, out var parsedLength)
@@ -328,31 +279,6 @@ internal static class Converter
                 }
             }
         }
-    }
-
-    private static bool TryMapToken(string token, out string mapped)
-    {
-        if (token.StartsWith("Pause", StringComparison.OrdinalIgnoreCase) ||
-            token.StartsWith("sPause", StringComparison.OrdinalIgnoreCase))
-        {
-            mapped = string.Empty;
-            return true;
-        }
-
-        if (TokenMap.TryGetValue(token, out mapped!))
-        {
-            return true;
-        }
-
-        if (token.StartsWith("Dist", StringComparison.OrdinalIgnoreCase) &&
-            int.TryParse(token[4..], NumberStyles.None, CultureInfo.InvariantCulture, out var distance))
-        {
-            mapped = distance.ToString(CultureInfo.InvariantCulture);
-            return true;
-        }
-
-        mapped = string.Empty;
-        return false;
     }
 
     private static bool TryGetProperty(JsonElement element, string name, out JsonElement value)

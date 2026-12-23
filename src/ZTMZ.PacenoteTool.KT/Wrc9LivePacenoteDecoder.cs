@@ -21,10 +21,8 @@ internal sealed class Wrc9LivePacenoteDecoder(WrcGenerationsPacenoteCatalog cata
         var tokens = new List<string>();
         foreach (var atom in atoms)
         {
-            // These directional/icon conventions still need a WRC9-specific
-            // audit. Keep original game audio instead of guessing their meaning.
-            if (atom.Contains("CHICANE", StringComparison.Ordinal) || atom == "DONUT" ||
-                atom.StartsWith("LEFT_RIGHT_", StringComparison.Ordinal) || atom.StartsWith("RIGHT_LEFT_", StringComparison.Ordinal)) return false;
+            // WRC9 and Generations use the same LR/RL chicane signs, Twisty_L/R
+            // grade families and PN_DonutCounter. Preserve the complete block.
             if (!WrcGenerationsTokenMapper.TryMap(atom, vocabulary, out var mapped)) return false;
             tokens.AddRange(mapped);
         }

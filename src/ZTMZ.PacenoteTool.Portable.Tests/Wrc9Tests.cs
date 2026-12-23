@@ -168,7 +168,8 @@ public sealed class Wrc9Tests
         Assert.Equal("right_acute/30", evt!.Record.RawText);
         Assert.Equal(evt.Id, evt.DisplayGroupId);
         Assert.False(decoder.TryDecode(123, 456, resource.Replace("VOICE", "ENGINE"), out _));
-        Assert.False(decoder.TryDecode(123, 456, resource.Replace("0321", "0001"), out _));
+        Assert.True(decoder.TryDecode(123, 456, resource.Replace("0321", "0001"), out var chicane));
+        Assert.Equal("right_entry_chicane", chicane!.Record.RawText);
         Assert.False(decoder.TryDecode(123, 456, resource.Replace(".PAF", ".wav"), out _));
         var missing = new Wrc9LivePacenoteDecoder(Catalog(), new HashSet<string> { "right_acute" });
         Assert.False(missing.TryDecode(123, 456, resource, out _));

@@ -55,8 +55,13 @@ internal sealed class Wrc7PacenoteCatalog
         if (merging.Count == 1)
             foreach (Match group in Matches(merging[0].Groups[1].Value, @"(?m)^\s*(\w+)\s*=\s*\{([^{}]*)\}\s*,?"))
                 foreach (Match entry in Matches(group.Groups[2].Value, "(?m)^\\s*(\\w+)\\s*=\\s*\"([^\"]+)\""))
-                    if (!catalog.merged.TryAdd(entry.Groups[2].Value, (group.Groups[1].Value, entry.Groups[1].Value)))
+                {
+                    // PN_TreeInt is the merge table's spelling for PN_TreeIn.
+                    var second = entry.Groups[1].Value;
+                    if (second == "PN_TreeInt" && !catalog.detailed.ContainsKey(second)) second = "PN_TreeIn";
+                    if (!catalog.merged.TryAdd(entry.Groups[2].Value, (group.Groups[1].Value, second)))
                         throw new InvalidDataException("Duplicate WRC7 merged sound: " + entry.Groups[2].Value);
+                }
         return catalog;
     }
 
@@ -68,18 +73,8 @@ internal sealed class Wrc7PacenoteCatalog
     }
 
     /// <summary>Returns ordered candidate groups; ambiguity within a group must be resolved by the caller.</summary>
-    public IReadOnlyList<IReadOnlyList<string>> ResolveGroups(string resource, bool accessibleMode)
-    {
-        var name = Normalize(resource);
-        if (merged.TryGetValue(name, out var pair))
-        {
-            var first = Candidates(pair.First, accessibleMode);
-            var second = Candidates(pair.Second, accessibleMode);
-            return first.Count > 0 && second.Count > 0 ? new[] { first, second } : [];
-        }
-        var single = Candidates(name, accessibleMode);
-        return single.Count > 0 ? new[] { single } : [];
-    }
+    public IReadOnlyList<IReadOnlyList<string>> ResolveGroups(string resource, bool accessibleMode) =>
+        ResolveGroups(resource, new Wrc7PacenoteModes(accessibleMode, accessibleMode, accessibleMode));
 
     // Use the game's own nine-to-six grade conversion, not a guessed numeric
     // scale. The voice mode still matters when a sound name has two meanings.
@@ -97,6 +92,9 @@ internal sealed class Wrc7PacenoteCatalog
         {
             var first = CandidatesForModes(pair.First);
             var second = CandidatesForModes(pair.Second);
+            // Only the merge table defines this call in the shipped game.
+            if (pair.Second == "PN_JumpMaybe_01" && !detailed.ContainsKey(pair.Second) && !accessible.ContainsKey(pair.Second))
+                second = ["jump_maybe"];
             return first.Length > 0 && second.Length > 0 ? new[] { first, second } : [];
         }
         var single = CandidatesForModes(name);

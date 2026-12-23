@@ -148,10 +148,11 @@ namespace ZTMZ.PacenoteTool.Base
                 if (r.Pacenote.EndsWith("distance_call") && i != records.Count - 1)
                 {
                     var distance_to_next = (records[i + 1].Distance - r.Distance);
-                    var distance_to_call_rounded = (int) MathF.Floor(distance_to_next / 10f) * 10;
-                    var distance_label = string.Format("number_{0}", distance_to_call_rounded);
+                    var vocabulary = Script.ScriptResource.LoadedInstance?.FilenameToIdDict;
+                    IEnumerable<string> distances = vocabulary is { Count: > 0 } ? vocabulary.Keys : PacenoteDistance.StandardTokens;
+                    var distance_label = distance_to_next >= 30 ? PacenoteDistance.Nearest(distance_to_next, distances) : null;
                     record.Distance = r.Distance;
-                    if (Script.ScriptResource.Instance.FilenameToIdDict.ContainsKey(distance_label) && distance_to_call_rounded >= 30)
+                    if (distance_label != null)
                     {
                         var distance_pacenote = new Pacenote() {Note = distance_label};
                         if (Config.Instance.ConnectNumericDistanceCallToPreviousPacenote && lastRecord != null)
@@ -226,6 +227,7 @@ namespace ZTMZ.PacenoteTool.Base
                 record = PacenoteRecord.FromCrewChiefPacenoteRecord(r);
                 if (isCorner(r.Pacenote) && 
                     i != records.Count - 1 &&
+                    MathF.Round(records[i + 1].Distance) > MathF.Round(r.Distance) &&
                     isCorner(records[i + 1].Pacenote))
                 {
                     var distance_to_next = records[i + 1].Distance - r.Distance;
@@ -285,9 +287,22 @@ namespace ZTMZ.PacenoteTool.Base
             }
         }
 
-        private static bool isCorner(string note) {
-            return note.EndsWith("left", StringComparison.OrdinalIgnoreCase) || 
-                note.EndsWith("right", StringComparison.OrdinalIgnoreCase);
+        private static bool isCorner(string note)
+        {
+            // Direction alone is insufficient. "keep_left" and "from_right" are line instructions.
+            var first = note.Split(',', 2)[0].Trim();
+            var resources = Script.ScriptResource.LoadedInstance;
+            if (resources != null && resources.FilenameToIdDict.TryGetValue(first, out var id) &&
+                resources.PacenoteDict.TryGetValue(id, out var definition))
+                return definition.type == (int)ScriptResourceTypes.CORNERS &&
+                    (first.Contains("left", StringComparison.OrdinalIgnoreCase) || first.Contains("right", StringComparison.OrdinalIgnoreCase));
+
+            if (first.StartsWith("detail_", StringComparison.OrdinalIgnoreCase)) first = first[7..];
+            if (first.StartsWith("keep_", StringComparison.OrdinalIgnoreCase) ||
+                first.StartsWith("from_", StringComparison.OrdinalIgnoreCase)) return false;
+            return first.EndsWith("left", StringComparison.OrdinalIgnoreCase) ||
+                first.EndsWith("right", StringComparison.OrdinalIgnoreCase) ||
+                first.EndsWith("_acute", StringComparison.OrdinalIgnoreCase);
         }
 
         public override string ToString()

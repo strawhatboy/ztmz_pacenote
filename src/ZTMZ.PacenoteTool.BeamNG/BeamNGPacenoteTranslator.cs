@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using ZTMZ.PacenoteTool.Base;
+using PacenoteDistance = ZTMZ.PacenoteTool.Base.Script.PacenoteDistance;
 using DatabaseScriptResource = ZTMZ.PacenoteTool.Base.Script.ScriptResource;
 
 namespace ZTMZ.PacenoteTool.BeamNG;
@@ -575,30 +576,14 @@ public static class BeamNGPacenoteTranslator
         };
     }
 
-    private static int DistanceValue(string token)
-    {
-        var digits = token.AsSpan();
-        if (digits.StartsWith("number_", StringComparison.OrdinalIgnoreCase)) digits = digits[7..];
-        // Single digits are corner grades.
-        return int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out var metres) && metres >= 10
-            ? metres : 0;
-    }
-
-    private static TokenPhrase? NearestDistance(IReadOnlyList<TokenPhrase> phrases, string word)
-    {
-        var requested = DistanceValue(word);
-        if (requested == 0) return null;
-        return phrases.Where(candidate => candidate.Metres > 0)
-            .OrderBy(candidate => Math.Abs(candidate.Metres - requested))
-            .ThenBy(candidate => candidate.Metres)
-            .FirstOrDefault();
-    }
+    private static TokenPhrase? NearestDistance(IReadOnlyList<TokenPhrase> phrases, string word) =>
+        PacenoteDistance.Nearest(PacenoteDistance.Metres(word), phrases, p => p.Token, p => p.Metres);
 
     private static List<TokenPhrase> BuildTokenPhrases(IEnumerable<string> availableTokens)
     {
         return availableTokens
             .Where(token => !string.IsNullOrWhiteSpace(token))
-            .Select(token => new TokenPhrase(token, DistanceValue(token)))
+            .Select(token => new TokenPhrase(token, PacenoteDistance.Metres(token)))
             .Where(candidate => candidate.Words.Length > 0)
             .GroupBy(candidate => string.Join(' ', candidate.Words), StringComparer.OrdinalIgnoreCase)
             .Select(group => group.OrderBy(candidate => candidate.Token, StringComparer.OrdinalIgnoreCase).First())

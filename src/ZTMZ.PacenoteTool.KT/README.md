@@ -31,11 +31,18 @@ completes, without forcing Racing early. Pending calls are invalidated on a new
 session. The telemetry-triggered Go cue is not yet synchronized to the game's
 actual countdown; compare the diagnostic timeline before assigning sound events.
 
-Mapping against official data.zdb covers 6,375/6,404 installed blocks. Six atom
-types remain unresolved: around_panels, canyon, forest, go_back, under_arch and
-UNDER_BRIDGE. A call containing any unresolved atom is skipped in its entirety
-and logged once per atom. Do not silence the game's co-driver while relying on
-this experimental mapping. WRC 7–10 and Proton injection are not implemented.
+The catalog audit with the packaged data.zdb resolved every block in the
+tested WRC Generations and WRC 9 tables (6,404 and 4,064 blocks respectively).
+Both tables use PN_LRChicane / PN_RLChicane for the first turn, PN_Twisty_L/R
+for graded alternating turns and PN_DonutCounter for counterclockwise donuts.
+Standalone sand, dirt, before_junction, around_statue, between_rails and
+tightens_8 lack an equivalent in the packaged vocabulary. None occurs in
+the audited blocks. An unresolved atom still suppresses the entire block.
+
+WRC 7 uses its own detailed-to-accessible grade conversion for turns and
+tightening calls. With the corresponding mode selected, the catalog audit
+resolved 130 detailed and 93 accessible sounds, plus 151 detailed and 80
+accessible merged calls. Unknown mode still rejects conflicting candidates.
 Probe and extraction instructions: `tools/WrcGenerationsProbe/README.md`.
 
 ## Telemetry foundation

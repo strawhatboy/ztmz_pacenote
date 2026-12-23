@@ -166,9 +166,9 @@ namespace ZTMZ.PacenoteTool.Base
                 }
                 pn = ret.Pacenotes.Last();  // append modifier to the last one
             }
-            if (record.Modifier != "none")
+            if (!string.IsNullOrWhiteSpace(record.Modifier) && record.Modifier != "none")
             {
-                pn.Modifiers = pn.Modifiers.Concat(from p in record.Modifier.Split(',') select p.Trim()).ToList();
+                pn.Modifiers = pn.Modifiers.Concat(record.Modifier.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToList();
             }
             if (record.SourceAudioCue != null && ret.Pacenotes.Count > 0)
             {

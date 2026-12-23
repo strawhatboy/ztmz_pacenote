@@ -134,6 +134,21 @@ public class RBRPacenoteMappingTest
         }
     }
 
+    [Theory]
+    [InlineData("default.zdb")]
+    [InlineData("jannemod_v3.zdb")]
+    public void ExplicitLinksAndShortDistanceHavePlayableMappings(string database)
+    {
+        using var mapping = OpenReadOnly(GetRbrDatabasePath(database));
+        using var vocabulary = OpenReadOnly(Path.Combine(FindRepositoryRoot(), "src", "ZTMZ.PacenoteTool.Base", "data.zdb"));
+        foreach (var (id, expected) in new[] { (4083, "into"), (4084, "and"), (149, "20") })
+        {
+            var target = mapping.QuerySingle<int>("SELECT ztmz_id FROM pacenote_ztmz WHERE id = @id", new { id });
+            Assert.Equal(expected, vocabulary.QuerySingle<string>(
+                "SELECT filename FROM pacenote_filenames WHERE id = @target AND is_primary = 1", new { target }));
+        }
+    }
+
     [Fact]
     public void DefaultRbrDatabaseMapsKnownIncorrectCallsCorrectly()
     {
