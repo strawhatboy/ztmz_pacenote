@@ -1,0 +1,184 @@
+using NAudio.Wave;
+using Xunit;
+using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Core;
+
+namespace ZTMZ.PacenoteTool.Portable.Tests;
+
+[CollectionDefinition("Audio output recovery", DisableParallelization = true)]
+public sealed class AudioOutputRecoveryCollection { }
+
+[Collection("Audio output recovery")]
+public sealed class AudioOutputRecoveryTest : IDisposable
+{
+    private static readonly AudioOutputDeviceInfo Speakers = new("speakers", "Speakers", true);
+    private static readonly AudioOutputDeviceInfo Monitor = new("hdmi", "Display audio", false)
+    {
+        DeviceFormat = Format(48000, 2)
+    };
+    private readonly int previousIndex = Config.Instance.UI_SelectedPlaybackDevice;
+    private readonly string previousId = Config.Instance.UI_SelectedPlaybackDeviceId;
+    private readonly Devices devices = new();
+    private readonly ZTMZPacenoteTool tool;
+
+    public AudioOutputRecoveryTest()
+    {
+        tool = new ZTMZPacenoteTool(devices, devices);
+        tool.InitializeAudioDevices(new ProfileManager(devices), devices.Outputs);
+        tool.SetOutputDevice(1);
+    }
+
+    private static string Format(int rate, int channels)
+    {
+        using var bytes = new MemoryStream();
+        using var writer = new BinaryWriter(bytes);
+        new WaveFormatExtensible(rate, 32, channels).Serialize(writer);
+        return Convert.ToBase64String(bytes.ToArray());
+    }
+
+    [Theory]
+    [InlineData(44100, 2)]
+    [InlineData(48000, 1)]
+    [InlineData(48000, 6)]
+    [InlineData(48000, 8)]
+    [InlineData(96000, 8)]
+    [InlineData(192000, 2)]
+    public void SameEndpointRenegotiatingItsFormatReopensOnlyThatStream(int rate, int channels)
+    {
+        var before = AudioOutputDeviceFingerprint.Create(devices.Outputs);
+        var original = devices.Current;
+        devices.Outputs = [Speakers, Monitor with { DeviceFormat = Format(rate, channels) }];
+        Assert.NotEqual(before, AudioOutputDeviceFingerprint.Create(devices.Outputs));
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.True(original.Disposed);
+        Assert.Equal("hdmi", devices.Current.DeviceId);
+        var reopened = devices.Current;
+        devices.Outputs = [Speakers with { DeviceFormat = Format(48000, 6) }, devices.Outputs[1]];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.Same(reopened, devices.Current);
+    }
+
+    [Fact]
+    public void TemporaryFallbackAndLossOfAllOutputsDoNotForgetHdmi()
+    {
+        devices.Outputs = [Speakers];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.Equal("speakers", devices.Current.DeviceId);
+        Assert.Equal("hdmi", Config.Instance.UI_SelectedPlaybackDeviceId);
+        devices.Outputs = [Monitor, Speakers];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.Equal("hdmi", devices.Current.DeviceId);
+        devices.Outputs = [];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.Null(tool.ProfileManager.Player);
+        Assert.Equal("hdmi", Config.Instance.UI_SelectedPlaybackDeviceId);
+        devices.Outputs = [Speakers, Monitor];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.Equal("hdmi", devices.Current.DeviceId);
+    }
+
+    [Fact]
+    public void DisplayReturningBeforeItsDriverIsReadyKeepsFallbackUntilSuccessfulOpen()
+    {
+        devices.Outputs = [Speakers];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        var fallback = devices.Current;
+        devices.Outputs = [Speakers, Monitor];
+        devices.FailOpen = true;
+        Assert.False(tool.RefreshAudioOutputDevices(false));
+        Assert.False(fallback.Disposed);
+        Assert.Equal(2, tool.OutputDevices.Count);
+        Assert.Equal("hdmi", Config.Instance.UI_SelectedPlaybackDeviceId);
+        devices.FailOpen = false;
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.True(fallback.Disposed);
+        Assert.Equal("hdmi", devices.Current.DeviceId);
+    }
+
+    [Fact]
+    public void UserChoosingAnotherOutputWhileDisplaySleepsOverridesReconnection()
+    {
+        devices.Outputs = [Speakers, new("usb", "USB headset", false)];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        tool.SetOutputDevice(1);
+        devices.Outputs = [Speakers, Monitor, devices.Outputs[1]];
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.Equal("usb", devices.Current.DeviceId);
+        Assert.Equal(2, Config.Instance.UI_SelectedPlaybackDevice);
+    }
+
+    [Fact]
+    public void InitialOpenFailureCanRecoverWithoutADeviceListChange()
+    {
+        tool.ProfileManager.StopCurrentAudioOutput();
+        devices.FailOpen = true;
+        tool.SetOutputDevice(1);
+        Assert.True(tool.NeedsAudioRecovery());
+        devices.FailOpen = false;
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.False(tool.NeedsAudioRecovery());
+        Assert.Equal("hdmi", devices.Current.DeviceId);
+    }
+
+    [Fact]
+    public void FailedSwitchKeepsWorkingOutputAndPreference()
+    {
+        var previous = devices.Current;
+        devices.FailOpen = true;
+        Assert.False(tool.TrySelectOutputDevice("speakers"));
+        Assert.False(previous.Disposed);
+        Assert.Equal("hdmi", Config.Instance.UI_SelectedPlaybackDeviceId);
+        Assert.Equal(1, Config.Instance.UI_SelectedPlaybackDevice);
+    }
+
+    [Fact]
+    public void StoppedStreamRetriesEvenWhenWindowsReportsNoDeviceChanges()
+    {
+        var stopped = devices.Current;
+        stopped.IsActive = false;
+        Assert.True(tool.NeedsAudioRecovery());
+        devices.FailOpen = true;
+        Assert.False(tool.RefreshAudioOutputDevices(false));
+        Assert.True(tool.NeedsAudioRecovery());
+        devices.FailOpen = false;
+        Assert.True(tool.RefreshAudioOutputDevices(false));
+        Assert.True(stopped.Disposed);
+        Assert.False(tool.NeedsAudioRecovery());
+        Assert.Equal("hdmi", devices.Current.DeviceId);
+    }
+
+    public void Dispose()
+    {
+        tool.Dispose();
+        Config.Instance.UI_SelectedPlaybackDeviceId = previousId;
+        Config.Instance.UI_SelectedPlaybackDevice = previousIndex;
+    }
+
+    private sealed class Devices : IAudioOutputDeviceEnumerator, IAudioPlaybackEngineFactory
+    {
+        public AudioOutputDeviceInfo[] Outputs = [Speakers, Monitor];
+        public bool FailOpen;
+        public Backend Current = null!;
+        public IReadOnlyList<AudioOutputDeviceInfo> EnumerateActiveRenderDevices() => Outputs;
+
+        public IAudioPlaybackEngine Create(AudioPlaybackEngineOptions options)
+        {
+            if (FailOpen) throw new IOException("Receiver is waking up");
+            Current = new Backend(options.DeviceEndpointId);
+            return new ZTMZAudioPlaybackEngine(Current, options.DeviceIndex);
+        }
+    }
+
+    private sealed class Backend(string id) : IAudioOutputBackend
+    {
+        public string DeviceId => id;
+        public string DeviceName => id;
+        public int LatencyMilliseconds => 175;
+        public bool IsActive { get; set; } = true;
+        public bool Disposed { get; private set; }
+        public DateTimeOffset? LastErrorUtc => null;
+        public string LastError => string.Empty;
+        public void Start(ISampleProvider source) { }
+        public void Dispose() => Disposed = true;
+    }
+}

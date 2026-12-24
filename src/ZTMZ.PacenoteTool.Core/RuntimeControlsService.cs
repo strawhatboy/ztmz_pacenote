@@ -92,11 +92,12 @@ public sealed class SharedRuntimeControlsService
             Config.Instance.UI_SelectedAudioPackageIdentity,
             Config.Instance.UI_SelectedAudioPackage);
         var outputDevices = _tool.OutputDevices.ToArray();
+        var activeDeviceId = _tool.ProfileManager?.CurrentPlayDevice?.Id ?? Config.Instance.UI_SelectedPlaybackDeviceId;
         var selectedOutputIndex = Array.FindIndex(
             outputDevices,
             device => string.Equals(
                 device.Id,
-                Config.Instance.UI_SelectedPlaybackDeviceId,
+                activeDeviceId,
                 StringComparison.OrdinalIgnoreCase));
         if (selectedOutputIndex < 0 && outputDevices.Length > 0)
         {
@@ -129,26 +130,7 @@ public sealed class SharedRuntimeControlsService
             return false;
         }
 
-        var outputDevices = _tool.OutputDevices;
-        var selectedIndex = outputDevices.FindIndex(device =>
-            string.Equals(device.Id, id, StringComparison.OrdinalIgnoreCase));
-        if (selectedIndex < 0)
-        {
-            return false;
-        }
-
-        var previousIndex = Config.Instance.UI_SelectedPlaybackDevice;
-        var previousId = Config.Instance.UI_SelectedPlaybackDeviceId;
-        Config.Instance.UI_SelectedPlaybackDevice = selectedIndex;
-        Config.Instance.UI_SelectedPlaybackDeviceId = outputDevices[selectedIndex].Id;
-        _tool.SetOutputDevice(selectedIndex);
-        if (!TrySaveConfig("selected output device"))
-        {
-            Config.Instance.UI_SelectedPlaybackDevice = previousIndex;
-            Config.Instance.UI_SelectedPlaybackDeviceId = previousId;
-            _tool.SetOutputDevice(previousIndex);
-            return false;
-        }
+        if (!_tool.TrySelectOutputDevice(id)) return false;
 
         RaiseStateChanged();
         return true;

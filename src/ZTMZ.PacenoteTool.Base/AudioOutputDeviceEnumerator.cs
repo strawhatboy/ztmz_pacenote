@@ -49,7 +49,7 @@ public static class AudioOutputDeviceFingerprint
             "\n",
             devices
                 .OrderBy(device => device.Id, StringComparer.OrdinalIgnoreCase)
-                .Select(device => $"{device.Id}\t{device.Name}\t{device.IsDefault}"));
+                .Select(device => $"{device.Id}\t{device.Name}\t{device.IsDefault}\t{device.DeviceFormat}"));
 }
 
 [SupportedOSPlatform("windows")]
@@ -74,12 +74,32 @@ public static class AudioOutputDeviceEnumerator
             result.Add(new AudioOutputDeviceInfo(
                 device.ID,
                 device.FriendlyName,
-                string.Equals(device.ID, defaultDeviceId, StringComparison.OrdinalIgnoreCase)));
+                string.Equals(device.ID, defaultDeviceId, StringComparison.OrdinalIgnoreCase))
+            {
+                DeviceFormat = ReadDeviceFormat(device)
+            });
         }
 
         return result
             .OrderByDescending(device => device.IsDefault)
             .ThenBy(device => device.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    private static string ReadDeviceFormat(MMDevice device)
+    {
+        try
+        {
+            // Include the complete WAVEFORMATEXTENSIBLE, including the speaker mask.
+            return device.Properties.TryGetValue<byte[]>(PropertyKeys.PKEY_AudioEngine_DeviceFormat, out var bytes)
+                ? Convert.ToBase64String(bytes)
+                : string.Empty;
+        }
+        catch (Exception exception)
+        {
+            // The format is optional. A driver refusing it must not hide other devices.
+            NLog.LogManager.GetCurrentClassLogger().Debug(exception, "Cannot read the audio endpoint format.");
+            return string.Empty;
+        }
     }
 }

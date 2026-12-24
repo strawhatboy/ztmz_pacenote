@@ -26,6 +26,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private readonly object _audioDeviceSync = new();
     private CancellationTokenSource _audioDeviceMonitorCancellation;
     private Task _audioDeviceMonitorTask;
+    private bool _audioOutputRequested;
     
     private ProfileManager _profileManager;
     private ProcessWatcher _processWatcher;
@@ -166,11 +167,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             ReportInitializationStatus,
             cancellationToken);
 
-        _profileManager = state.ProfileManager;
+        InitializeAudioDevices(state.ProfileManager, state.OutputDevices);
         _games = state.Games.ToList();
         _profiles = state.Profiles.ToList();
         _codriverPackages = state.CoDrivers.ToList();
-        _outputDevices = state.OutputDevices.ToList();
         StartDamageSoundPlaybackQueue();
 
         // this.initGoogleAnalytics();
@@ -1436,7 +1436,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
     public void SetFromConfiguration() {
         this.SetProfile(Config.Instance.UI_SelectedProfile);
-        this.SetOutputDevice(Config.Instance.UI_SelectedPlaybackDevice);
+        SetOutputDevice(Config.Instance.UI_SelectedPlaybackDevice, rememberSelection: false);
         this.ApplyConfiguredCodriver();
         this.SetPlaybackGainDb(Config.Instance.UI_PlaybackGainDb);
         this.SetMuted(Config.Instance.UI_Mute);
@@ -1500,23 +1500,62 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 Path.TrimEndingDirectorySeparator(this.Profiles.First()));
     }
 
-    public void SetOutputDevice(int outputDeviceIndex) {
+    internal void InitializeAudioDevices(ProfileManager manager, IReadOnlyList<AudioOutputDeviceInfo> devices)
+    {
+        _profileManager = manager;
+        _outputDevices = devices.ToList();
+    }
+
+    public void SetOutputDevice(int outputDeviceIndex) =>
+        SetOutputDevice(outputDeviceIndex, rememberSelection: true);
+
+    private bool SetOutputDevice(int index, bool rememberSelection)
+    {
         lock (_audioDeviceSync)
         {
-            if (this.OutputDevices.Count == 0)
+            _audioOutputRequested = true;
+            if (_disposed || _outputDevices.Count == 0) return false;
+            if (index < 0 || index >= _outputDevices.Count) index = 0;
+            var device = _outputDevices[index];
+            try
             {
-                _logger.Warn("No audio output devices are available for selection.");
-                return;
+                _profileManager.SetCurrentPlayDevice(device, index);
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Could not start audio output {0}.", device.Name);
+                return false;
             }
 
-            var resolvedIndex = outputDeviceIndex < this.OutputDevices.Count && outputDeviceIndex >= 0
-                ? outputDeviceIndex
-                : 0;
-            var device = this.OutputDevices[resolvedIndex];
+            Config.Instance.UI_SelectedPlaybackDevice = index;
+            if (rememberSelection || string.IsNullOrWhiteSpace(Config.Instance.UI_SelectedPlaybackDeviceId))
+                Config.Instance.UI_SelectedPlaybackDeviceId = device.Id;
+            return true;
+        }
+    }
 
-            Config.Instance.UI_SelectedPlaybackDevice = resolvedIndex;
-            Config.Instance.UI_SelectedPlaybackDeviceId = device.Id;
-            this._profileManager.SetCurrentPlayDevice(device, resolvedIndex);
+    internal bool TrySelectOutputDevice(string id)
+    {
+        lock (_audioDeviceSync)
+        {
+            // Resolve inside the same lock as the switch. HDMI hotplug can reorder the list.
+            var index = _outputDevices.FindIndex(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (index < 0) return false;
+            var previousIndex = Config.Instance.UI_SelectedPlaybackDevice;
+            var previousId = Config.Instance.UI_SelectedPlaybackDeviceId;
+            if (!SetOutputDevice(index, rememberSelection: true)) return false;
+            try
+            {
+                Config.Instance.SaveUserConfig();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Failed to persist the selected output device.");
+                Config.Instance.UI_SelectedPlaybackDeviceId = previousId;
+                SetOutputDevice(previousIndex, rememberSelection: false);
+                return false;
+            }
         }
     }
 
@@ -1539,37 +1578,54 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         IAudioOutputDeviceChangeDetector detector,
         CancellationToken cancellationToken)
     {
+        // Start WASAPI with the list actually used at startup, so hotplug during
+        // initialization cannot be mistaken for an already-applied change.
+        string fingerprint = detector is WasapiAudioOutputDeviceEnumerator
+            ? AudioOutputDeviceFingerprint.Create(_outputDevices)
+            : null;
+        var retry = false;
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
         try
         {
-            var fingerprint = await detector.GetDeviceChangeFingerprintAsync(
-                cancellationToken).ConfigureAwait(false);
-            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
-            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            do
             {
-                var nextFingerprint = await detector.GetDeviceChangeFingerprintAsync(
-                    cancellationToken).ConfigureAwait(false);
-                if (string.Equals(fingerprint, nextFingerprint, StringComparison.Ordinal))
+                try
                 {
-                    continue;
+                    var next = await detector.GetDeviceChangeFingerprintAsync(cancellationToken).ConfigureAwait(false);
+                    if (fingerprint == null && detector.RequiresPlaybackStopBeforeRefresh && _outputDevices.Count > 0)
+                        fingerprint = next;
+                    if (retry || !string.Equals(fingerprint, next, StringComparison.Ordinal) || NeedsAudioRecovery())
+                    {
+                        retry = !RefreshAudioOutputDevices(detector.RequiresPlaybackStopBeforeRefresh);
+                        if (!retry) fingerprint = next;
+                    }
                 }
-
-                if (RefreshAudioOutputDevices(
-                        detector.RequiresPlaybackStopBeforeRefresh))
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
-                    fingerprint = nextFingerprint;
+                    break;
+                }
+                catch (Exception exception)
+                {
+                    _logger.Warn(exception, "Audio device check failed. Will retry on the next check.");
                 }
             }
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
         }
-        catch (Exception exception)
+    }
+
+    internal bool NeedsAudioRecovery()
+    {
+        lock (_audioDeviceSync)
         {
-            _logger.Error(exception, "Audio output device monitoring stopped unexpectedly.");
+            return _audioOutputRequested && _outputDevices.Count > 0 &&
+                   _profileManager?.Player?.Status.IsActive != true;
         }
     }
 
-    private bool RefreshAudioOutputDevices(bool stopPlaybackBeforeRefresh)
+    internal bool RefreshAudioOutputDevices(bool stopPlaybackBeforeRefresh)
     {
         lock (_audioDeviceSync)
         {
@@ -1597,83 +1653,69 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 return false;
             }
 
-            var previousFingerprint = AudioOutputDeviceFingerprint.Create(_outputDevices);
+            var devicesChanged = AudioOutputDeviceFingerprint.Create(_outputDevices) !=
+                                 AudioOutputDeviceFingerprint.Create(refreshedDevices);
             _outputDevices = refreshedDevices.ToList();
             var selectedIndex = FindRefreshedOutputDeviceIndex(
-                _outputDevices,
-                previousDevice);
-            if (selectedIndex < 0)
+                refreshedDevices, previousDevice, Config.Instance.UI_SelectedPlaybackDeviceId);
+            var selectedDevice = selectedIndex >= 0 ? refreshedDevices[selectedIndex] : null;
+            var reopen = selectedDevice != null && (stopPlaybackBeforeRefresh ||
+                RequiresNewPlayer(previousDevice, selectedDevice, _profileManager.Player?.Status.IsActive == true));
+
+            if (selectedDevice == null)
             {
-                Config.Instance.UI_SelectedPlaybackDevice = -1;
-                Config.Instance.UI_SelectedPlaybackDeviceId = string.Empty;
-                if (!stopPlaybackBeforeRefresh)
-                {
-                    _profileManager.StopCurrentAudioOutput();
-                }
+                if (!stopPlaybackBeforeRefresh) _profileManager.StopCurrentAudioOutput();
             }
-            else
+            else if (reopen)
             {
-                var selectedDevice = _outputDevices[selectedIndex];
-                var mustRecreatePlayer = stopPlaybackBeforeRefresh ||
-                                         _profileManager.Player == null ||
-                                         previousDevice == null ||
-                                         !string.Equals(
-                                             previousDevice.Id,
-                                             selectedDevice.Id,
-                                             StringComparison.Ordinal);
-                Config.Instance.UI_SelectedPlaybackDevice = selectedIndex;
-                Config.Instance.UI_SelectedPlaybackDeviceId = selectedDevice.Id;
-                if (mustRecreatePlayer)
+                try
                 {
-                    try
-                    {
-                        _profileManager.SetCurrentPlayDevice(selectedDevice, selectedIndex);
-                    }
-                    catch (Exception exception)
-                    {
-                        _logger.Error(
-                            exception,
-                            "Failed to switch to refreshed audio output {0}.",
-                            selectedDevice.Name);
-                        onOutputDevicesChanged?.Invoke();
-                        return false;
-                    }
+                    _profileManager.SetCurrentPlayDevice(selectedDevice, selectedIndex);
+                }
+                catch (Exception exception)
+                {
+                    _logger.Error(exception, "Failed to reopen audio output {0}. Will retry.", selectedDevice.Name);
+                    // Keep the new choices visible even when one receiver isn't ready yet.
+                    if (devicesChanged) onOutputDevicesChanged?.Invoke();
+                    return false;
                 }
             }
 
-            try
-            {
-                Config.Instance.SaveUserConfig();
-            }
-            catch (Exception exception)
-            {
-                _logger.Warn(exception, "Failed to persist refreshed audio output selection.");
-            }
-
-            var nextFingerprint = AudioOutputDeviceFingerprint.Create(_outputDevices);
-            if (!string.Equals(previousFingerprint, nextFingerprint, StringComparison.Ordinal) ||
-                stopPlaybackBeforeRefresh)
-            {
+            // Only an explicit user selection replaces the saved endpoint. A
+            // temporary fallback while a monitor is asleep must not replace it.
+            Config.Instance.UI_SelectedPlaybackDevice = selectedIndex;
+            if (reopen || devicesChanged)
                 onOutputDevicesChanged?.Invoke();
-            }
-
             return true;
         }
     }
 
+    internal static bool RequiresNewPlayer(AudioOutputDeviceInfo previous, AudioOutputDeviceInfo selected, bool active) =>
+        !active || previous == null ||
+        !string.Equals(previous.Id, selected.Id, StringComparison.OrdinalIgnoreCase) ||
+        previous.DeviceFormat != selected.DeviceFormat;
+
     internal static int FindRefreshedOutputDeviceIndex(
         IReadOnlyList<AudioOutputDeviceInfo> devices,
-        AudioOutputDeviceInfo previousDevice)
+        AudioOutputDeviceInfo previousDevice,
+        string preferredId = null)
     {
         if (devices.Count == 0)
         {
             return -1;
         }
 
+        if (!string.IsNullOrWhiteSpace(preferredId))
+        {
+            for (var i = 0; i < devices.Count; i++)
+                if (string.Equals(devices[i].Id, preferredId, StringComparison.OrdinalIgnoreCase))
+                    return i;
+        }
+
         var selectedIndex = previousDevice == null
             ? -1
             : devices.ToList().FindIndex(device =>
-                string.Equals(device.Id, previousDevice.Id, StringComparison.Ordinal));
+                string.Equals(device.Id, previousDevice.Id, StringComparison.OrdinalIgnoreCase));
         if (selectedIndex < 0 && previousDevice != null)
         {
             selectedIndex = devices.ToList().FindIndex(device =>

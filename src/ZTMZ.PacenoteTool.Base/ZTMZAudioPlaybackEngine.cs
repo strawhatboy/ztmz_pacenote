@@ -66,7 +66,16 @@ namespace ZTMZ.PacenoteTool.Base
             mixer.AddMixerInput(new AudioKeepAliveSampleProvider(ieeeFloatWaveFormat));
 
             SetMuted(Config.Instance.UI_Mute);
-            outputDevice.Start(outputVolume);
+            try
+            {
+                outputDevice.Start(outputVolume);
+            }
+            catch
+            {
+                // The caller never receives this engine when device initialization fails.
+                outputDevice.Dispose();
+                throw;
+            }
         }
 
         public bool IsMuted { get; private set; }
@@ -90,7 +99,7 @@ namespace ZTMZ.PacenoteTool.Base
                                           (!engineErrorUtc.HasValue ||
                                            backendErrorUtc > engineErrorUtc);
                     return new AudioPlaybackStatus(
-                        Volatile.Read(ref isDisposed) == 0,
+                        Volatile.Read(ref isDisposed) == 0 && outputDevice.IsActive,
                         deviceId,
                         desiredLatency,
                         Interlocked.Read(ref queuedSoundCount),

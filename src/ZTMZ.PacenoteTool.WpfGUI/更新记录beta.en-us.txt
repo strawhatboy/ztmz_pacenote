@@ -1,6 +1,7 @@
 v2.99.99.59-3.0-rc31
 
 * Fixed an issue in DiRT Rally 2.0 where ZTMZ could miss the start of events with large entry lists, including Career Rally, leaving you without pacenote calls.
+* Fixed an issue that could cause pacenote audio to stop on some devices. When an HDMI display wakes up, ZTMZ automatically switches back to it if it was your selected output.
 
 v2.99.99.58-3.0-rc30
 

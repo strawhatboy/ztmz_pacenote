@@ -91,7 +91,16 @@ public sealed class ZtmzRuntime
         reportStatus?.Invoke($"{coDrivers.Count} codrivers loaded.");
 
         reportStatus?.Invoke("Loading output devices...");
-        var outputDevices = _audioDevices.EnumerateActiveRenderDevices().ToList();
+        List<AudioOutputDeviceInfo> outputDevices;
+        try
+        {
+            outputDevices = _audioDevices.EnumerateActiveRenderDevices().ToList();
+        }
+        catch (Exception exception) when (_audioDevices is IAudioOutputDeviceChangeDetector)
+        {
+            NLog.LogManager.GetCurrentClassLogger().Warn(exception, "Initial audio device discovery failed. Will retry.");
+            outputDevices = [];
+        }
         SelectConfiguredOutputDevice(outputDevices);
         reportStatus?.Invoke($"{outputDevices.Count} output devices loaded.");
 
@@ -142,7 +151,9 @@ public sealed class ZtmzRuntime
             Config.Instance.UI_SelectedPlaybackDevice);
 
         Config.Instance.UI_SelectedPlaybackDevice = configuredIndex;
-        Config.Instance.UI_SelectedPlaybackDeviceId = devices[configuredIndex].Id;
+        // Keep the user's preferred endpoint when temporarily using the default.
+        if (string.IsNullOrWhiteSpace(Config.Instance.UI_SelectedPlaybackDeviceId))
+            Config.Instance.UI_SelectedPlaybackDeviceId = devices[configuredIndex].Id;
     }
 
     internal static int ResolveConfiguredOutputDeviceIndex(

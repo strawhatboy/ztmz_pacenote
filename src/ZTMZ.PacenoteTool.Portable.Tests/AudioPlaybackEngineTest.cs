@@ -32,8 +32,30 @@ public class AudioPlaybackEngineTest
         Assert.Equal(backend.LastErrorUtc, engine.Status.LastErrorUtc);
     }
 
+    [Fact]
+    public void StoppedOutputIsInactiveEvenWhenTheEngineHasNotBeenDisposed()
+    {
+        using var backend = new RecordingAudioOutputBackend();
+        using var engine = new ZTMZAudioPlaybackEngine(backend);
+        Assert.True(engine.Status.IsActive);
+        backend.IsActive = false;
+        Assert.False(engine.Status.IsActive);
+    }
+
+    [Fact]
+    public void FailedStartReleasesTheDeviceForTheNextAttempt()
+    {
+        var backend = new RecordingAudioOutputBackend { FailStart = true };
+        Assert.Throws<IOException>(() => new ZTMZAudioPlaybackEngine(backend));
+        Assert.True(backend.Disposed);
+    }
+
     private sealed class RecordingAudioOutputBackend : IAudioOutputBackend
     {
+        public bool IsActive { get; set; } = true;
+        public bool FailStart { get; init; }
+        public bool Disposed { get; private set; }
+
         public string DeviceId => "test";
 
         public string DeviceName => "Test output";
@@ -48,11 +70,13 @@ public class AudioPlaybackEngineTest
 
         public void Start(ISampleProvider source)
         {
+            if (FailStart) throw new IOException("Device invalidated");
             Source = source;
         }
 
         public void Dispose()
         {
+            Disposed = true;
         }
     }
 }

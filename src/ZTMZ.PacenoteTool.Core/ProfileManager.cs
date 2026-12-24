@@ -1028,14 +1028,15 @@ namespace ZTMZ.PacenoteTool.Core
         {
             if (!Config.Instance.UI_Mute)
             {
-                if (this.Player == null)
+                var player = this.Player;
+                if (player == null)
                 {
                     _logger.Warn("Pacenote audio was skipped because no output device is available.");
                     return;
                 }
 
-                this.Player.PlaybackRate = this.CurrentPlaySpeed;
-                this.Player.PlaySound(sound, isSequential, isSystem);
+                player.PlaybackRate = this.CurrentPlaySpeed;
+                player.PlaySound(sound, isSequential, isSystem);
             }
         }
 

@@ -11,6 +11,8 @@ public interface IAudioOutputBackend : IDisposable
 
     int LatencyMilliseconds { get; }
 
+    bool IsActive => true;
+
     DateTimeOffset? LastErrorUtc { get; }
 
     string LastError { get; }
