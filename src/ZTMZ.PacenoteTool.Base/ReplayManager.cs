@@ -847,10 +847,7 @@ public class ReplayManager {
             var replaySql = await BuildReplaySelectSqlAsync(connection, "WHERE id = @id");
             var replay = await connection.QueryFirstOrDefaultAsync<Replay>(replaySql, new { id });
             await DeleteReplayRowsAsync(connection, id);
-            if (replay != null && Config.Instance.ReplayDeleteRelatedVideo && !string.IsNullOrEmpty(replay.video_path) && File.Exists(replay.video_path)) {
-                await Task.Run(() => File.Delete(replay.video_path));
-                _logger.Info($"Video deleted: {replay.video_path}");
-            }
+            if (replay != null) await DeleteUnreferencedVideoAsync(connection, replay.video_path);
         } finally {
             _databaseWriteSemaphore.Release();
         }
@@ -1353,10 +1350,29 @@ public class ReplayManager {
         foreach (var r in deleteList) {
             _logger.Info($"Deleting replay due to retention: {r.id} with finish time: {r.finish_time}");
             await DeleteReplayRowsAsync(connection, r.id);
-            if (Config.Instance.ReplayDeleteRelatedVideo && !string.IsNullOrEmpty(r.video_path) && File.Exists(r.video_path)) {
-                await Task.Run(() => File.Delete(r.video_path));
-                _logger.Info($"Video deleted: {r.video_path}");
+            await DeleteUnreferencedVideoAsync(connection, r.video_path);
+        }
+    }
+
+    // Called under the database write semaphore after removing the replay.
+    // Other stages, including locked and imported replays, may share the video.
+    private static async Task DeleteUnreferencedVideoAsync(SqliteConnection connection, string path) {
+        if (!Config.Instance.ReplayDeleteRelatedVideo || !File.Exists(path)) return;
+        try {
+            var fullPath = Path.GetFullPath(path);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var references = await connection.QueryAsync<string>(
+                "SELECT DISTINCT video_path FROM replay WHERE video_path IS NOT NULL AND video_path <> ''");
+            foreach (var other in references) {
+                if (string.IsNullOrWhiteSpace(other)) continue;
+                if (Path.GetFullPath(other).Equals(fullPath, comparison)) return;
             }
+            await Task.Run(() => File.Delete(fullPath));
+            _logger.Info($"Video deleted: {fullPath}");
+        } catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) {
+            // The replay change has already committed. A locked file must not
+            // turn a successful save into a failure or abort the retention pass.
+            _logger.Warn(error, "Could not safely remove replay video {0}.", path);
         }
     }
 

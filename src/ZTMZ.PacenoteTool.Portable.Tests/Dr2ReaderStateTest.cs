@@ -282,6 +282,25 @@ public sealed class Dr2ReaderStateTest
     }
 
     [Fact]
+    public void UnresolvedRouteDuringLoadingCannotBlockLaterValidPacenotes()
+    {
+        var buffers = new byte[128];
+        "spain_rally_01"u8.CopyTo(buffers);
+        "route_"u8.CopyTo(buffers.AsSpan(64));
+        string? ReadRoute() => Dr2StageIdentityMemory.ReadRouteId((_, _) => buffers, 0x140000000);
+        var reader = new Reader { Identity = new(5000, ReadRoute(), "fr5") };
+        var ready = new List<string>();
+        reader.StageMetadataChanged += () => ready.Add(reader.TrackName);
+        reader.Poll(0);
+        Assert.True(reader.IsPlaybackPending);
+        "route_2"u8.CopyTo(buffers.AsSpan(64));
+        reader.Identity = new(5000, ReadRoute(), "fr5");
+        reader.Poll(1);
+        Assert.False(reader.IsPlaybackPending);
+        Assert.Equal("ES_ Ribadelles_ Ascenso por valle el Gualet", Assert.Single(ready));
+    }
+
+    [Fact]
     public void GridSubscribersSeeNativeStageAndCarBeforeAnyPacket()
     {
         var reader = new Reader { Identity = new(6681.609863f, "usa_rally_01_route_5", "fr5") };

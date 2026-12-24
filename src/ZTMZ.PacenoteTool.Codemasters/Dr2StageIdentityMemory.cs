@@ -45,7 +45,7 @@ internal static class Dr2StageIdentityMemory
         var pair = read(address, 128);
         var location = ReadToken(pair.AsSpan(0, 64));
         var route = ReadToken(pair.AsSpan(64, 64));
-        if (location is null || route is null || !route.StartsWith("route_", StringComparison.Ordinal) ||
+        if (location is null || route is null or "route_" || !route.StartsWith("route_", StringComparison.Ordinal) ||
             !pair.AsSpan().SequenceEqual(read(address, 128))) return null;
         return location + "_" + route;
     }

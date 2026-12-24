@@ -5,7 +5,7 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Tests.Base;
 
-[CollectionDefinition("ReplayManager")]
+[CollectionDefinition("ReplayManager", DisableParallelization = true)]
 public sealed class ReplayManagerCollection : ICollectionFixture<ReplayManagerFixture>
 {
 }
@@ -17,6 +17,77 @@ public sealed class ReplayManagerFixture
 [Collection("ReplayManager")]
 public class ReplayManagerTest
 {
+    [Fact]
+    public async Task BusyRecordingDoesNotFailTheNextReplaySave()
+    {
+        var database = GetTempDatabasePath();
+        var video = Path.Combine(Path.GetDirectoryName(database)!, "busy.mp4");
+        var config = Config.Instance;
+        var limit = config.ReplayStoredCountLimit;
+        var deleteVideo = config.ReplayDeleteRelatedVideo;
+        try
+        {
+            config.ReplayStoredCountLimit = 1;
+            config.ReplayDeleteRelatedVideo = true;
+            var manager = ReplayManager.Instance;
+            manager.Init(database);
+            using var locked = File.Open(video, FileMode.Create, FileAccess.Write, FileShare.Read);
+            var game = new TestGame("Busy recording");
+            var first = CreateReplay(DateTime.UtcNow);
+            first.video_path = video;
+            var next = CreateReplay(first.date.AddMinutes(3));
+            await manager.SaveReplayAsync(game, first, [new() { time = 1, distance = 10 }], []);
+            await manager.SaveReplayAsync(game, next, [new() { time = 2, distance = 20 }], []);
+            Assert.Equal(next.id, Assert.Single(await manager.getReplays(game)).id);
+            Assert.True(File.Exists(video));
+        }
+        finally
+        {
+            config.ReplayStoredCountLimit = limit;
+            config.ReplayDeleteRelatedVideo = deleteVideo;
+            TryDelete(database);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SharedVideoSurvivesUntilLastReplayIsDeleted(bool automaticCleanup)
+    {
+        var database = GetTempDatabasePath();
+        var video = Path.Combine(Path.GetDirectoryName(database)!, "shared.mp4");
+        var config = Config.Instance;
+        var limit = config.ReplayStoredCountLimit;
+        var deleteVideo = config.ReplayDeleteRelatedVideo;
+        try
+        {
+            config.ReplayStoredCountLimit = automaticCleanup ? 1 : 2;
+            config.ReplayDeleteRelatedVideo = true;
+            var manager = ReplayManager.Instance;
+            manager.Init(database);
+            await File.WriteAllTextAsync(video, "test recording");
+            var game = new TestGame("Shared recording");
+            var first = CreateReplay(DateTime.UtcNow);
+            var second = CreateReplay(first.date.AddMinutes(3));
+            first.video_path = video;
+            second.video_path = Path.Combine(Path.GetDirectoryName(database)!, ".", "shared.mp4");
+            second.finish_time += 1;
+            await manager.SaveReplayAsync(game, first, [new() { time = 1, distance = 10 }], []);
+            await manager.SaveReplayAsync(game, second, [new() { time = 2, distance = 20 }], []);
+            if (!automaticCleanup) await manager.deleteReplay(first.id);
+            Assert.Equal(second.id, Assert.Single(await manager.getReplays(game)).id);
+            Assert.True(File.Exists(video));
+            await manager.deleteReplay(second.id);
+            Assert.False(File.Exists(video));
+        }
+        finally
+        {
+            config.ReplayStoredCountLimit = limit;
+            config.ReplayDeleteRelatedVideo = deleteVideo;
+            TryDelete(database);
+        }
+    }
+
     [Fact]
     public async Task AudioExportRejectsMissingRecordingBeforeWritingTelemetry()
     {

@@ -57,11 +57,28 @@ public sealed class StartupReportTests : IDisposable
     {
         var report = new StartupReport(Status, 123);
         report.Progress("initialization");
-        var reader = new FileStream(Status, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        using var reader = new FileStream(Status, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
         var ready = Task.Run(report.Ready);
         await Task.Delay(75);
         reader.Dispose();
         await ready;
+        Assert.True(SpinWait.SpinUntil(() => !File.Exists(Status + ".new"), TimeSpan.FromSeconds(3)));
+        using var json = JsonDocument.Parse(File.ReadAllText(Status));
+        Assert.Equal("ready", json.RootElement.GetProperty("state").GetString());
+    }
+
+    [Fact]
+    public void ReadinessIsPublishedOnceAnExtendedReaderLockIsReleased()
+    {
+        var report = new StartupReport(Status, 123);
+        report.Progress("initialization");
+        using (var reader = new FileStream(Status, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+        {
+            report.Ready();
+            Assert.True(report.IsReady);
+        }
+        report.Progress("late callback");
+        Assert.True(SpinWait.SpinUntil(() => !File.Exists(Status + ".new"), TimeSpan.FromSeconds(3)));
         using var json = JsonDocument.Parse(File.ReadAllText(Status));
         Assert.Equal("ready", json.RootElement.GetProperty("state").GetString());
     }

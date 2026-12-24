@@ -205,6 +205,42 @@ public sealed class Dr2RaceStateMemoryTest
     }
 
     [Fact]
+    public void RejectsReplacedLocalPlayerSlotDuringRead()
+    {
+        byte[] ChangingRead(ulong address, int count)
+        {
+            var bytes = Read(address, count);
+            if (address == Record + 0x18) U64(PlayerList + 8, Opponent);
+            return bytes;
+        }
+        Assert.Null(Dr2RaceStateMemory.Read(ChangingRead, Image));
+    }
+
+    [Fact]
+    public void RejectsReplacedLocalResultSlotDuringRead()
+    {
+        byte[] ChangingRead(ulong address, int count)
+        {
+            var bytes = Read(address, count);
+            if (address == Record + 0x18) U64(Records + 8, OtherRecord);
+            return bytes;
+        }
+        Assert.Null(Dr2RaceStateMemory.Read(ChangingRead, Image));
+    }
+
+    [Fact]
+    public void RejectsReassignedDriverIdDuringRead()
+    {
+        byte[] ChangingRead(ulong address, int count)
+        {
+            var bytes = Read(address, count);
+            if (address == Record + 0x18) Put(Player + 0xbc, BitConverter.GetBytes((ushort)13));
+            return bytes;
+        }
+        Assert.Null(Dr2RaceStateMemory.Read(ChangingRead, Image));
+    }
+
+    [Fact]
     public void RejectsOwnershipChangeDuringRead()
     {
         byte[] ChangingRead(ulong address, int count)

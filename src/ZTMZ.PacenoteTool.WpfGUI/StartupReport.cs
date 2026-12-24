@@ -45,15 +45,42 @@ internal sealed class StartupReport(string? path, int processId)
                     json.WriteString("error", error);
                     json.WriteEndObject();
                 }
-                // A native reader or antivirus may briefly hold the old file.
-                for (var attempt = 0; ; ++attempt)
+                // A reader can temporarily block the atomic rename. The ready
+                // report is final, so no subsequent update can reuse its .new file.
+                if (state == "ready")
                 {
-                    try { File.Move(path + ".new", path, overwrite: true); break; }
-                    catch (IOException) when (attempt < 10) { System.Threading.Thread.Sleep(25); }
-                    catch (UnauthorizedAccessException) when (attempt < 10) { System.Threading.Thread.Sleep(25); }
+                    _ = PublishReadyAsync(path);
+                    return;
                 }
+                // Failure and duplicate-instance reports may be followed immediately by exit.
+                for (var attempt = 0; !TryPublish(path) && attempt < 10; attempt++)
+                    System.Threading.Thread.Sleep(25);
             }
             catch (Exception) { /* Diagnostics must not prevent application startup. */ }
+        }
+    }
+
+    private static bool TryPublish(string destination)
+    {
+        try
+        {
+            File.Move(destination + ".new", destination, overwrite: true);
+            return true;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static async System.Threading.Tasks.Task PublishReadyAsync(string destination)
+    {
+        // Retry off the UI thread for up to the launcher's default wait period.
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        while (!TryPublish(destination) && elapsed.Elapsed < TimeSpan.FromMinutes(1))
+        {
+            if (!File.Exists(destination + ".new")) return;
+            await System.Threading.Tasks.Task.Delay(100).ConfigureAwait(false);
         }
     }
 }

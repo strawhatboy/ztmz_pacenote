@@ -950,8 +950,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         {
             PlaybackGainDb = snapshot.PlaybackGainDb;
             IsHudEnabled = snapshot.IsNativeHudVisible;
-            if (!OutputDevices.Select(device => device.Id).SequenceEqual(
-                    snapshot.OutputDevices.Select(device => device.Id)))
+            if (!OutputDevices.SequenceEqual(snapshot.OutputDevices))
             {
                 OutputDevices.Clear();
                 foreach (var device in snapshot.OutputDevices)

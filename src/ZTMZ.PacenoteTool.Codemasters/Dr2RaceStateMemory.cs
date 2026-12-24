@@ -57,13 +57,14 @@ public static class Dr2RaceStateMemory
         var localService = Ptr(serviceTable + (ulong)serviceIndex * 8);
         var localId = Short(localService + 0x2a);
         var playerPointers = read(playerList, playerCount * sizeof(ulong));
-        ulong player = 0;
+        ulong player = 0, playerSlot = 0;
         for (var i = 0; i < playerCount; i++)
         {
             var candidate = CheckedPointer(BitConverter.ToUInt64(playerPointers, i * sizeof(ulong)));
             if (Int(candidate + 0x2c) != 3 || Short(candidate + 0xbc) != localId) continue;
             if (player != 0) return null;
             player = candidate;
+            playerSlot = playerList + (ulong)i * sizeof(ulong);
         }
         if (player == 0) return null;
 
@@ -72,7 +73,7 @@ public static class Dr2RaceStateMemory
         if (count is < 1 or > MaxTableEntries) return null;
         var records = Ptr(race + 0xaca0);
         var recordPointers = read(records, (int)count * sizeof(ulong));
-        ulong record = 0;
+        ulong record = 0, recordSlot = 0;
         for (int i = 0; i < (int)count; i++)
         {
             var candidate = BitConverter.ToUInt64(recordPointers, i * sizeof(ulong));
@@ -80,6 +81,7 @@ public static class Dr2RaceStateMemory
             if (Ptr(candidate + 0x40) != player) continue;
             if (record != 0) return null;
             record = candidate;
+            recordSlot = records + (ulong)i * sizeof(ulong);
         }
         if (record == 0) return null;
         // 0x4c5110 decodes record+0x18 with the process key from 0xa0c00.
@@ -117,6 +119,8 @@ public static class Dr2RaceStateMemory
             Ptr(imageBase + 0x1695150) != services || Ptr(services + 8) != serviceTable ||
             Int(imageBase + 0x16940c4) != serviceIndex ||
             Ptr(serviceTable + (ulong)serviceIndex * 8) != localService || Short(localService + 0x2a) != localId ||
+            BitConverter.ToUInt64(read(playerSlot, 8)) != player || BitConverter.ToUInt64(read(recordSlot, 8)) != record ||
+            Int(player + 0x2c) != 3 || Short(player + 0xbc) != localId ||
             Ptr(record + 0x40) != player || Int(imageBase + 0x15d8510) != key) return null;
         return new(record, (Dr2RaceState)state) { Paused = paused, StageSeconds = stage, FinishSeconds = finish, Progress = progress, Timing = timing };
     }

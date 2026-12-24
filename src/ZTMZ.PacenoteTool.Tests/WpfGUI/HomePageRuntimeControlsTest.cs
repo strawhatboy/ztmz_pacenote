@@ -237,6 +237,18 @@ public class HomePageRuntimeControlsTest
     }
 
     [Fact]
+    public void RenamedOutputKeepsSelectionAndShowsTheNewName()
+    {
+        var vm = CreateViewModel();
+        var old = new AudioOutputDeviceInfo("hdmi", "Display", true);
+        Apply(vm, Snapshot([], null, [old], old));
+        var renamed = old with { Name = "Receiver" };
+        Apply(vm, Snapshot([], null, [renamed], renamed));
+        Assert.Same(renamed, Assert.Single(vm.OutputDevices));
+        Assert.Same(renamed, vm.SelectedOutputDevice);
+    }
+
+    [Fact]
     public void UnrelatedStateChangeDoesNotResetLists()
     {
         var vm = CreateViewModel();
