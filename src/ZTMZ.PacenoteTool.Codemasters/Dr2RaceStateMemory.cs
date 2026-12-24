@@ -30,21 +30,25 @@ public readonly record struct Dr2RaceTiming(int Lap, int TotalLaps, int Position
 /// The caller must gate this layout with Dr2VehicleMemory.SupportedHash.</summary>
 public static class Dr2RaceStateMemory
 {
+    // Career Rally has been observed with 150 entries. Bound a single pointer
+    // table snapshot by the transport's read size, not a guessed field size.
+    private const int MaxTableEntries = DirtMemoryLimits.MaxReadBytes / sizeof(ulong);
+
     public static Dr2RaceStateSnapshot? Read(Func<ulong, int, byte[]> read, ulong imageBase)
     {
-        ulong Ptr(ulong address)
+        static ulong CheckedPointer(ulong value)
         {
-            var value = BitConverter.ToUInt64(read(address, 8));
             if (value < 0x10000 || value > 0x7fffffffffff || value % 8 != 0)
                 throw new IOException("DR2 race-state pointer is unavailable.");
             return value;
         }
+        ulong Ptr(ulong address) => CheckedPointer(BitConverter.ToUInt64(read(address, 8)));
         int Int(ulong address) => BitConverter.ToInt32(read(address, 4));
         ushort Short(ulong address) => BitConverter.ToUInt16(read(address, 2));
 
         var players = Ptr(imageBase + 0x16951e8);
         var playerCount = Int(players + 0x40);
-        if (playerCount is < 1 or > 64) return null;
+        if (playerCount is < 1 or > MaxTableEntries) return null;
         var playerList = Ptr(players + 0x30);
         var services = Ptr(imageBase + 0x1695150);
         var serviceIndex = Int(imageBase + 0x16940c4);
@@ -52,10 +56,11 @@ public static class Dr2RaceStateMemory
         var serviceTable = Ptr(services + 8);
         var localService = Ptr(serviceTable + (ulong)serviceIndex * 8);
         var localId = Short(localService + 0x2a);
+        var playerPointers = read(playerList, playerCount * sizeof(ulong));
         ulong player = 0;
         for (var i = 0; i < playerCount; i++)
         {
-            var candidate = Ptr(playerList + (ulong)i * 8);
+            var candidate = CheckedPointer(BitConverter.ToUInt64(playerPointers, i * sizeof(ulong)));
             if (Int(candidate + 0x2c) != 3 || Short(candidate + 0xbc) != localId) continue;
             if (player != 0) return null;
             player = candidate;
@@ -64,12 +69,13 @@ public static class Dr2RaceStateMemory
 
         var race = Ptr(imageBase + 0x1695240);
         var count = BitConverter.ToUInt64(read(race + 0xacb0, 8));
-        if (count is < 1 or > 64) return null;
+        if (count is < 1 or > MaxTableEntries) return null;
         var records = Ptr(race + 0xaca0);
+        var recordPointers = read(records, (int)count * sizeof(ulong));
         ulong record = 0;
-        for (ulong i = 0; i < count; i++)
+        for (int i = 0; i < (int)count; i++)
         {
-            var candidate = BitConverter.ToUInt64(read(records + i * 8, 8));
+            var candidate = BitConverter.ToUInt64(recordPointers, i * sizeof(ulong));
             if (candidate == 0) continue;
             if (Ptr(candidate + 0x40) != player) continue;
             if (record != 0) return null;

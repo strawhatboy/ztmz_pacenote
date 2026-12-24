@@ -49,6 +49,6 @@ The DR2 vehicle list is separate. At `0xDA7410` registration compares the count 
 ## Remaining review targets
 
 - WRC 9 and Generations have a 1,000,000-slot timing lookup cutoff. KT timing checks also use a 24-hour sanity window. These values can suppress timing and lack verified native capacity evidence.
-- DR2 scans at most 64 players or race records and traverses at most 256 stage nodes. The DR1 and DR2 track-entry readers cap each block at 4,096 bytes. These limits bound work but can miss a late matching entry. No verified native maximum was established for these collections.
+- DR2 Career Rally exposed 150 players and 150 race records. Both pointer tables are now read in full within the transport's 64 KiB per-read limit. DR2 still traverses at most 256 stage nodes. The DR1 and DR2 track-entry readers cap each block at 4,096 bytes. These limits bound work but can miss a late matching entry. No verified native maximum was established for these collections.
 - ACR scans up to 1,024 live components per list. KT damage readers cap part scans at 64. RBR file readers also cap record counts. Treat these as reader budgets when diagnosing missing data.
 - Clock thresholds for pause and restart, approximate damage classification and legacy speech timing need traces of real stalls and unusual stages to judge false positives. They remain estimates.

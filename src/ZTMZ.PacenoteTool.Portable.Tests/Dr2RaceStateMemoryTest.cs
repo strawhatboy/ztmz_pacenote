@@ -87,6 +87,63 @@ public sealed class Dr2RaceStateMemoryTest
     }
 
     [Fact]
+    public void MultiplayerUsesLocalDistanceAndResultWhenOpponentFinishesFirst()
+    {
+        const ulong manager = 0x400000, entries = 0x410000;
+        I32(Image + 0x201b930, 2);
+        U64(Image + 0x1588800, manager);
+        U64(manager + 0x290, entries);
+        U64(manager + 0x298, entries + 16);
+
+        void AddCar(ulong slot, ulong vehicle, int driver, float distance)
+        {
+            var physics = vehicle + 0x10000;
+            var entry = vehicle + 0x20000;
+            var owner = entry + 0x1000;
+            var reference = entry + 0x2000;
+            U64(Image + 0x201b7b0 + slot * 8, vehicle);
+            U64(vehicle, Image + 0x1400c30);
+            U64(vehicle + 8, physics);
+            I32(vehicle + 0xd48, driver);
+            Put(physics, new byte[0x250c]);
+            Put(vehicle + 51504, new byte[12]);
+            U64(entries + slot * 8, entry);
+            U64(entry + 0x120, owner);
+            U64(owner + 0x30, vehicle);
+            U64(entry + 0x18, reference);
+            var coordinate = new byte[12];
+            BitConverter.GetBytes(5000f).CopyTo(coordinate, 0);
+            coordinate[5] = 1;
+            Put(reference + 0x80, coordinate);
+            BitConverter.GetBytes(distance).CopyTo(coordinate, 8);
+            Put(entry + 0x7c, coordinate);
+        }
+
+        const ulong localVehicle = 0x600000;
+        AddCar(0, 0x500000, 1, 4999);
+        AddCar(1, localVehicle, 0, 0);
+        foreach (var (other, distance) in new[]
+        {
+            (Dr2RaceState.Racing, 0f),
+            (Dr2RaceState.Finished, 270f),
+            (Dr2RaceState.Disconnected, 305f)
+        })
+        {
+            I32(OtherRecord + 0x18, Key ^ (int)other);
+            Put(localVehicle + 0x20000 + 0x7c + 8, BitConverter.GetBytes(distance));
+            var local = Dr2RaceStateMemory.Read(Read, Image)!.Value;
+            Assert.Equal(Record, local.RecordAddress);
+            Assert.Equal(Dr2RaceState.Racing, local.State);
+            Assert.Equal(distance, local.Progress?.Distance);
+            // Leaderboard order changes independently of player order.
+            U64(Records, Record);
+            U64(Records + 8, OtherRecord);
+        }
+        I32(Record + 0x18, Key ^ (int)Dr2RaceState.Finished);
+        Assert.Equal(Dr2RaceState.Finished, Dr2RaceStateMemory.Read(Read, Image)?.State);
+    }
+
+    [Fact]
     public void RejectsAmbiguousLocalPlayer()
     {
         Put(Opponent + 0xbc, BitConverter.GetBytes((ushort)12));
@@ -112,10 +169,38 @@ public sealed class Dr2RaceStateMemoryTest
 
     [Theory]
     [InlineData(0)]
-    [InlineData(65)]
+    [InlineData(-1)]
+    [InlineData(int.MaxValue)]
+    [InlineData(DirtMemoryLimits.MaxReadBytes / sizeof(ulong) + 1)]
     public void BoundsPlayerCountBeforeFollowingEntries(int count)
     {
         I32(Players + 0x40, count);
+        Assert.Null(Dr2RaceStateMemory.Read(Read, Image));
+    }
+
+    [Theory]
+    [InlineData(65, 64, 64)]
+    [InlineData(150, 30, 30)] // Live Career Rally, Ascenso por valle el Gualet
+    [InlineData(150, 149, 128)]
+    [InlineData(151, 0, 150)]
+    public void ReadsLocalDriverAndResultInLargeFields(int count, int playerIndex, int recordIndex)
+    {
+        I32(Players + 0x40, count);
+        U64(Race + 0xacb0, (ulong)count);
+        I32(Opponent + 0x2c, 0);
+        for (int i = 0; i < count; i++)
+        {
+            U64(PlayerList + (ulong)i * 8, i == playerIndex ? Player : Opponent);
+            U64(Records + (ulong)i * 8, i == recordIndex ? Record : OtherRecord);
+        }
+        var state = Dr2RaceStateMemory.Read(Read, Image);
+        Assert.Equal(new Dr2RaceStateSnapshot(Record, Dr2RaceState.Racing), state);
+    }
+
+    [Fact]
+    public void RejectsOversizedResultTableBeforeComputingByteCount()
+    {
+        U64(Race + 0xacb0, ulong.MaxValue);
         Assert.Null(Dr2RaceStateMemory.Read(Read, Image));
     }
 

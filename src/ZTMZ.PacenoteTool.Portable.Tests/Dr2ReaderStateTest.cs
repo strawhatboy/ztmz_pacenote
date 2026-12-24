@@ -29,6 +29,62 @@ public sealed class Dr2ReaderStateTest
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ConsecutiveCareerStagesResetDistanceAndIdentifyEachRouteForPlayback(bool reuseRecord)
+    {
+        var reader = new Reader();
+        var stages = new[]
+        {
+            ("spain_rally_01_route_2", "ES_ Ribadelles_ Ascenso por valle el Gualet"),
+            ("spain_rally_01_route_3", "ES_ Ribadelles_ Vinedos dentro del valle Parra"),
+            ("spain_rally_01_route_4", "ES_ Ribadelles_ Ascenso bosque Montverd")
+        };
+        var ready = new List<string>();
+        reader.onGameStateChanged += e =>
+        {
+            if (e.NewGameState == GameState.RaceBegin && !reader.IsPlaybackPending)
+                ready.Add(reader.TrackName);
+        };
+        reader.StageMetadataChanged += () =>
+        {
+            if (!reader.IsPlaybackPending) ready.Add(reader.TrackName);
+        };
+        for (int i = 0; i < stages.Length; i++)
+        {
+            ulong record = reuseRecord ? 0x20000UL : 0x20000UL + (ulong)i * 0x1000;
+            var identity = new Dr2StageIdentity(5000, stages[i].Item1, "fr5");
+            // Direct transition to the second grid, then a service break before the third.
+            if (i == 2)
+            {
+                reader.Race = new(reader.Race!.Value.RecordAddress, Dr2RaceState.None);
+                reader.Poll(null);
+            }
+            reader.Identity = i == 1 ? null : identity;
+            reader.Race = new(record, Dr2RaceState.Racing) { StageSeconds = 0, Progress = new(0, 0, 0, 0, 0) };
+            reader.Poll(0);
+            Assert.Equal(0, reader.CurrentGameData.LapDistance);
+            Assert.Equal(i == 1, reader.IsPlaybackPending);
+            for (int phase = 1; phase <= 6; phase++) reader.Poll(phase);
+            reader.Identity = identity;
+            reader.Race = reader.Race.Value with { StageSeconds = 12, Progress = new(250, 80, 0, 0, 0) };
+            reader.Poll(6);
+            Assert.Equal(GameState.Racing, reader.GameState);
+            Assert.False(reader.IsStageRestart);
+            Assert.False(reader.IsPlaybackPending);
+            Assert.Equal(stages[i].Item2, reader.TrackName);
+            Assert.Equal(250, reader.CurrentGameData.LapDistance);
+            reader.Race = new(record, Dr2RaceState.Finished) { FinishSeconds = 220 + i };
+            reader.Poll(null);
+            Assert.Equal(GameState.RaceEnd, reader.GameState);
+        }
+        Assert.Equal(stages.Select(s => s.Item2), ready);
+        Assert.Equal(3, reader.Changes.Count(e => e.NewGameState == GameState.RaceBegin));
+        Assert.Equal(3, reader.Changes.Count(e => e.NewGameState == GameState.RaceEnd));
+        Assert.Equal(Enumerable.Repeat(new[] { 5, 4, 3, 2, 1 }, 3).SelectMany(n => n), reader.Numbers);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void MidStageJoinWaitsForNativeDistanceBeforeSeeking(bool paused)

@@ -10,6 +10,11 @@ using NLog;
 
 namespace ZTMZ.PacenoteTool.Codemasters;
 
+internal static class DirtMemoryLimits
+{
+    internal const int MaxReadBytes = 65536;
+}
+
 [SupportedOSPlatform("windows")]
 internal sealed class DirtProcessConnection(string processName, string supportedHash) : IDisposable
 {
@@ -90,7 +95,7 @@ internal sealed class DirtProcessConnection(string processName, string supported
         }
         public byte[] Read(ulong address, int count)
         {
-            if (address < 0x10000 || address > 0x7fffffffffff || count is < 1 or > 65536)
+            if (address < 0x10000 || address > 0x7fffffffffff || count is < 1 or > DirtMemoryLimits.MaxReadBytes)
                 throw new IOException("Invalid game telemetry address.");
             var bytes = new byte[count];
             if (!ReadProcessMemory(handle, (nint)address, bytes, (nuint)count, out var read) || read != (nuint)count)

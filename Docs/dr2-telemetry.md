@@ -208,6 +208,23 @@ Native evidence (all addresses are RVAs in that verified executable):
 The reader bounds pointers/counts, requires an unambiguous matching player/result,
 rejects unknown state values, and rechecks ownership during a snapshot. It polls at the configured memory refresh rate.
 
+On 2026-12-24, Career Rally at Ascenso por valle el Gualet in Spain had 150
+player entries and 150 race records. The local player and matching record were
+both at zero-based index 30. RC30 rejected the entire session because each
+count exceeded 64. Reading each pointer table in a single bounded request
+restored stage detection on the same grid at -19.43 m. The patched WPF build
+then counted down from 5, entered Racing and read 31.75 m. The driver heard
+pacenotes. The DLL extracted from RC30 still returned no race state during
+that same stage, even with the lights at phase 6. The 64 KiB bound is the
+transport's per-read limit. No game-specific field size is assumed.
+
+Regression tests simulate three consecutive Spanish stages with reused and
+replaced race records, late route identification and a break between stages.
+They verify route selection, distance reset and countdown events. A separate
+two-car simulation checks that local progress continues when the opponent
+finishes, the result table changes order and the opponent disconnects.
+Live verification of a stage transition and a multiplayer rally lobby remains open.
+
 Only a terminal state **after observed Racing and a started stage in the same
 record** emits a result. Native Retired/TerminalDamage/Disqualified/TimedOut map
 to shared Retired/Crashed/Disqualified/TimeOut and the existing `system_retired`
