@@ -25,8 +25,8 @@ Compression=lzma2/ultra64
 SolidCompression=yes
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"; LicenseFile: "..\LICENSE"; InfoBeforeFile: "{#Stage}\app\eula.txt"
-Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"; LicenseFile: "..\LICENSE"; InfoBeforeFile: "{#Stage}\app\eula-cn.txt"
+Name: "english"; MessagesFile: "compiler:Default.isl,customMessage.en.isl"; LicenseFile: "..\LICENSE"; InfoBeforeFile: "{#Stage}\app\eula.txt"
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl,customMessage.cn.isl"; LicenseFile: "..\LICENSE"; InfoBeforeFile: "{#Stage}\app\eula-cn.txt"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked

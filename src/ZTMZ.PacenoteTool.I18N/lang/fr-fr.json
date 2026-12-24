@@ -122,6 +122,7 @@
     "vr": "VR",
     "replay": "Relecture",
     "user": "Utilisateur",
+    "userPageInDevelopment": "La page utilisateur est en cours de développement.",
     "about": "À propos"
   },
   "replaySetup": {
@@ -912,14 +913,6 @@
     "gameStateAdHocRaceBegin": "En course (connexion tardive)",
     "dyanmic": "Est @dynamic :"
   },
-  "arr_test": [
-    "test 1",
-    "test 2",
-    "test 3",
-    {
-      "wtf": "contenu de test"
-    }
-  ],
   "staff": {
     "specialThanks": "Remerciements particuliers",
     "rnd": "Technologie",

@@ -39,6 +39,8 @@ xcopy "%ARTIFACT_ROOT%\bin\ZTMZ.PacenoteTool.AC\release_win-x64\lang\" "%GAME_TA
 powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\build\stage_release_resources.ps1" -DestinationRoot "%RELEASE_ROOT%"
 if errorlevel 1 goto :failed
 
+powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT%\build\verify_installer_languages.ps1"
+if errorlevel 1 goto :failed
 ISCC /V:1 /O"%ROOT%\Output" setup_acr_experimental.iss
 if errorlevel 1 goto :failed
 

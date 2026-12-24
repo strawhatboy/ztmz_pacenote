@@ -122,6 +122,7 @@
     "replay": "回放",
     "vr": "VR",
     "user": "用户",
+    "userPageInDevelopment": "用户页面正在开发中。",
     "about": "关于"
   },
   "replaySetup": {
@@ -654,9 +655,9 @@
     "portMismatch": {
       "title": "端口不匹配",
       "btn_ok": "好的",
-      "btn_FORCE": "帮我强行修复",
+      "btn_FORCE": "修改游戏设置",
       "ckbox_show": "下次不再显示该对话框",
-      "content": "你的游戏\"{0}\"的位于 {1} 的配置文件有问题, 其中的端口号 {2} 和本工具所监听的端口号 {3} 不一致，有可能导致本工具无法识别地图\n\n\t(1) 可能你正在使用可以支持端口转发的SIMHUB. 如果是的话而且你觉得一切尽在掌握中, 请点击下面的“好的”按钮忽略本条警告.\n\n\t(2) 或者说你现在被水淹没不知所措，完全搞不懂这个弹窗的意义，那说明你的游戏\"{0}\"的配置已经是其他某些工具的形状了，此时请务必点击下方的“帮我强行修复”按钮，我们会自动帮你把游戏\"{0}\"的配置修改为原始的形状。然后别忘了重新启动游戏。"
+      "content": "{0} 通过端口 {2} 发送遥测数据，ZTMZ 正在监听端口 {3}。\n\n如果你设置了端口转发，请点击“好的”保留当前设置。否则，请点击“修改游戏设置”，然后重启游戏。\n\n配置文件：{1}"
     },
     "resetConfig": {
       "title": "恢复到默认设置",
@@ -884,7 +885,7 @@
   "exception": {
     "portAlreadyInUse": {
       "title": "端口被占用！",
-      "msg": "端口 {0} 已经被占用，请检查是否有其他程序如 SIMHUB，速魔软件，Dirt Telemetry Tool 正在运行"
+      "msg": "端口 {0} 已被占用。请关闭正在使用该端口的程序，或在 ZTMZ 中选择其他端口。"
     },
     "portAccessDenied": {
       "title": "UDP端口被Windows保留",
@@ -939,15 +940,6 @@
     "gameStateAdHocRaceBegin": "比赛中（已加入）",
     "dyanmic": "路书类型："
   },
-
-  "arr_test": [
-    "test1",
-    "test2",
-    "test3",
-    {
-      "wtf": "wtf content"
-    }
-  ],
 
   "staff": {
     "specialThanks": "特别感谢",

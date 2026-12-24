@@ -220,6 +220,7 @@ function Write-ReleaseArtifactInventory {
 
 function Invoke-ReleasePayloadValidation {
     param([string]$DestinationRoot)
+    & (Join-Path $PSScriptRoot 'verify_installer_languages.ps1')
     Invoke-ReleaseValidationScript (Join-Path $PSScriptRoot 'verify_release_payload.ps1') @('-DestinationRoot', $DestinationRoot)
     Invoke-ReleaseValidationScript (Join-Path $PSScriptRoot 'stage_release_resources.ps1') @('-VerifyOnly', '-DestinationRoot', $DestinationRoot)
 }

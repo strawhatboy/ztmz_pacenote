@@ -18,6 +18,6 @@
         </Style> -->
     </Page.Resources>
     <StackPanel Orientation="Vertical">
-        <ui:TextBlock Text="正在施工/WIP" />
+        <ui:TextBlock Text="{DynamicResource tabs.userPageInDevelopment}" TextWrapping="Wrap" />
     </StackPanel>
 </Page>

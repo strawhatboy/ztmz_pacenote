@@ -122,6 +122,7 @@
     "vr": "VR",
     "replay": "Replay",
     "user": "User",
+    "userPageInDevelopment": "The user page is under development.",
     "about": "About"
   },
   "replaySetup": {
@@ -273,9 +274,9 @@
     "replayExportMotec": "Export MoTeC telemetry (experimental)",
     "more": "More",
     "title": "Settings",
-    "export": "导出",
-    "play": "播放",
-    "delete": "删除",
+    "export": "Export",
+    "play": "Play",
+    "delete": "Delete",
     "overlayHudTitle": "Overlay HUD",
 
     "btn_reset": "Restore to default",
@@ -655,9 +656,9 @@
     "portMismatch": {
       "title": "Port Mismatch",
       "btn_ok": "OK",
-      "btn_FORCE": "FORCE REPAIRATION",
+      "btn_FORCE": "Update game settings",
       "ckbox_show": "Do not show this dialog next time",
-      "content": "Your game \"{0}\" settings located in {1} is not correct, the port definition {2} is mismatched with the settings {3} in our tool, which would lead to unsuccessful track recognition. \n\n\t(1) Maybe you're using SIMHUB, which allows udp port forwarding. If so, please select 'OK' below to keep the settings untouched.\n\n\t(2) Or you dont know what is going on and you're confused with this dialog, then just click 'FORCE REPARATION', we'll handle it automatically. Then don't forget to restart the game."
+      "content": "{0} sends telemetry on port {2}. ZTMZ listens on port {3}.\n\nIf you use port forwarding, click “OK” to keep your settings. Otherwise, click “Update game settings” and restart the game.\n\nConfiguration file: {1}"
     },
     "resetConfig": {
       "title": "Reset All Configuration",
@@ -886,7 +887,7 @@
   "exception": {
     "portAlreadyInUse": {
       "title": "Port Already In Use",
-      "msg": "Port {0} is IN USE，please check if there's any program like SIMHUB，速魔软件，Dirt Telemetry Tool running."
+      "msg": "Another application is using port {0}. Close it or choose a different port in ZTMZ."
     },
     "portAccessDenied": {
       "title": "UDP Port Reserved by Windows",
@@ -942,15 +943,6 @@
     "dyanmic": "Is @dynamic:"
   },
 
-  "arr_test": [
-    "test1",
-    "test2",
-    "test3",
-    {
-      "wtf": "wtf content"
-    }
-  ],
-
   "staff": {
     "specialThanks": "Special Thanks",
     "rnd": "Technology",
@@ -981,8 +973,8 @@
   },
 
   "chinese_localization": {
-    "pacenote": "WRC中文路书MOD",
-    "language": "WRC游戏内汉化"
+    "pacenote": "Chinese pacenotes for WRC",
+    "language": "Chinese interface for WRC"
   },
 
   "dashboard": {

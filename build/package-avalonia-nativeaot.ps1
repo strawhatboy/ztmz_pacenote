@@ -5,6 +5,7 @@ $stage = Join-Path $artifacts ('installer-stage-' + [guid]::NewGuid().ToString('
 $compiler = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
 if (!$compiler) { $compiler = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Inno Setup 6\ISCC.exe' }
 if (!(Test-Path -LiteralPath $compiler)) { throw 'Install Inno Setup 6 or add ISCC.exe to PATH.' }
+& "$PSScriptRoot\verify_installer_languages.ps1" -Variant Avalonia -Compiler $compiler
 New-Item -ItemType Directory -Path $stage | Out-Null
 try {
     $policy = Get-ReleaseSigningPolicy

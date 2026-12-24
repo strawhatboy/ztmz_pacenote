@@ -37,6 +37,10 @@ public class BuiltInLocalizationParityTest
             "ZTMZ.PacenoteTool.I18N",
             "lang");
         var english = LoadResourceValues(Path.Combine(languageDirectory, "en-us.json"));
+        foreach (var (key, value) in english.Where(pair => pair.Key.StartsWith("settings.", StringComparison.Ordinal)))
+        {
+            Assert.False(Regex.IsMatch(value, @"[\u4E00-\u9FFF]"), $"Chinese text in English setting {key}: {value}");
+        }
 
         foreach (var culture in ProviderCultures)
         {
@@ -51,6 +55,8 @@ public class BuiltInLocalizationParityTest
 
             foreach (var key in english.Keys)
             {
+                Assert.True(string.IsNullOrWhiteSpace(english[key]) || !string.IsNullOrWhiteSpace(localized[key]),
+                    $"Empty translation for {key} in {resourcePath}");
                 Assert.Equal(
                     ExtractPlaceholders(english[key]),
                     ExtractPlaceholders(localized[key]));
@@ -80,12 +86,16 @@ public class BuiltInLocalizationParityTest
     [InlineData("ZTMZ.PacenoteTool.BeamNG", "beamng")]
     [InlineData("ZTMZ.PacenoteTool.Codemasters", "cm")]
     [InlineData("ZTMZ.PacenoteTool.RBR", "rbr")]
+    [InlineData("ZTMZ.PacenoteTool.KT", "kt")]
+    [InlineData("ZTMZ.PacenoteTool.KT", "wrc7")]
+    [InlineData("ZTMZ.PacenoteTool.KT", "wrc9")]
     public void GameProviderLocalesMatchEnglishKeysAndPlaceholders(string project, string suffix)
     {
         var languageDirectory = Path.Combine(FindRepositoryRoot(), "src", project, "lang");
         var english = LoadResourceValues(Path.Combine(languageDirectory, $"en-us.{suffix}.json"));
 
-        foreach (var culture in ProviderCultures)
+        var cultures = project == "ZTMZ.PacenoteTool.KT" ? new[] { "zh-cn" } : ProviderCultures;
+        foreach (var culture in cultures)
         {
             var resourcePath = Path.Combine(languageDirectory, $"{culture}.{suffix}.json");
             Assert.True(File.Exists(resourcePath), $"Missing {project} localization: {culture}.");
@@ -98,6 +108,8 @@ public class BuiltInLocalizationParityTest
 
             foreach (var key in english.Keys)
             {
+                Assert.True(string.IsNullOrWhiteSpace(english[key]) || !string.IsNullOrWhiteSpace(localized[key]),
+                    $"Empty translation for {key} in {resourcePath}");
                 Assert.Equal(
                     ExtractPlaceholders(english[key]),
                     ExtractPlaceholders(localized[key]));
@@ -175,7 +187,10 @@ public class BuiltInLocalizationParityTest
 
     private static Dictionary<string, string> LoadResourceValues(string path)
     {
-        var root = JObject.Parse(File.ReadAllText(path));
+        var root = JObject.Parse(File.ReadAllText(path), new JsonLoadSettings
+        {
+            DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+        });
         return root.DescendantsAndSelf()
             .OfType<JValue>()
             .ToDictionary(value => value.Path, value => value.ToString(), StringComparer.OrdinalIgnoreCase);
@@ -185,7 +200,6 @@ public class BuiltInLocalizationParityTest
     {
         return Regex.Matches(value, @"\{\d+(?::[^{}]+)?\}")
             .Select(match => match.Value)
-            .Distinct(StringComparer.Ordinal)
             .OrderBy(placeholder => placeholder, StringComparer.Ordinal)
             .ToArray();
     }

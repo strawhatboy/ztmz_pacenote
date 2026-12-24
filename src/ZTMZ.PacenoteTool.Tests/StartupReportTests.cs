@@ -62,9 +62,7 @@ public sealed class StartupReportTests : IDisposable
         await Task.Delay(75);
         reader.Dispose();
         await ready;
-        Assert.True(SpinWait.SpinUntil(() => !File.Exists(Status + ".new"), TimeSpan.FromSeconds(3)));
-        using var json = JsonDocument.Parse(File.ReadAllText(Status));
-        Assert.Equal("ready", json.RootElement.GetProperty("state").GetString());
+        AssertReadyPublished();
     }
 
     [Fact]
@@ -78,9 +76,23 @@ public sealed class StartupReportTests : IDisposable
             Assert.True(report.IsReady);
         }
         report.Progress("late callback");
-        Assert.True(SpinWait.SpinUntil(() => !File.Exists(Status + ".new"), TimeSpan.FromSeconds(3)));
-        using var json = JsonDocument.Parse(File.ReadAllText(Status));
-        Assert.Equal("ready", json.RootElement.GetProperty("state").GetString());
+        AssertReadyPublished();
+    }
+
+    private void AssertReadyPublished()
+    {
+        // Windows can remove the temporary name before the destination is
+        // readable. Poll the published status like the native launcher does.
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            try
+            {
+                using var json = JsonDocument.Parse(File.ReadAllText(Status));
+                return json.RootElement.GetProperty("state").GetString() == "ready";
+            }
+            catch (IOException) { return false; }
+        }, TimeSpan.FromSeconds(3)), "No readable ready status after releasing the reader lock.");
+        Assert.False(File.Exists(Status + ".new"));
     }
 
     [Fact]

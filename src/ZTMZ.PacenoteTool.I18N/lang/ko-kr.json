@@ -122,6 +122,7 @@
     "vr": "VR",
     "replay": "리플레이",
     "user": "사용자",
+    "userPageInDevelopment": "사용자 페이지는 현재 개발 중입니다.",
     "about": "정보"
   },
   "replaySetup": {
@@ -912,14 +913,6 @@
     "gameStateAdHocRaceBegin": "주행 중(늦게 연결됨)",
     "dyanmic": "@dynamic:"
   },
-  "arr_test": [
-    "test1",
-    "test2",
-    "test3",
-    {
-      "wtf": "wtf content"
-    }
-  ],
   "staff": {
     "specialThanks": "특별 감사",
     "rnd": "기술 개발",

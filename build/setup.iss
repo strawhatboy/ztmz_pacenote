@@ -91,40 +91,6 @@ begin
 end;
 
 
-{ Exec with output stored in result. }
-{ ResultString will only be altered if True is returned. }
-function ExecWithResult(const Filename, Params, WorkingDir: String; const ShowCmd: Integer;
-  const Wait: TExecWait; var ResultCode: Integer; var ResultString: AnsiString): Boolean;
-var
-  TempFilename: String;
-  Command: String;
-begin
-  TempFilename := ExpandConstant('{tmp}\~execwithresult.txt');
-  { Exec via cmd and redirect output to file. Must use special string-behavior to work. }
-  Command :=
-    Format('"%s" /S /C ""%s" %s > "%s""', [
-      ExpandConstant('{cmd}'), Filename, Params, TempFilename]);
-  Result := Exec(ExpandConstant('{cmd}'), Command, WorkingDir, ShowCmd, Wait, ResultCode);
-  if not Result then
-    Exit;
-  LoadStringFromFile(TempFilename, ResultString);  { Cannot fail }
-  DeleteFile(TempFilename);
-  { Remove new-line at the end }
-  if (Length(ResultString) >= 2) and (ResultString[Length(ResultString) - 1] = #13) and
-     (ResultString[Length(ResultString)] = #10) then
-    Delete(ResultString, Length(ResultString) - 1, 2);
-end;
-
-function StartsText(const substr: String; str: String): Boolean;
-var 
-  index: Integer;
-
-begin
-  index:= Pos(substr, str);
-  Result:= False;
-  if (index = 1) then
-    Result:= True;
-end;
 
 function IsChinaStandardTime: Boolean;
 var
@@ -164,59 +130,65 @@ begin
   end;
 end;
 
-function CheckDotNetRuntimeInstalled(const RuntimeName: String): Boolean;
-var 
-  i: Integer;
-  Success: Boolean;
-  ResultCode: Integer;
-  ExecStdout: AnsiString;
-  Lines: TStringList;
+function RuntimeListContains(const RuntimeName: String; const Output: TExecOutput;
+  ExitCode: Integer): Boolean;
+var
+  I: Integer;
+  Prefix, Line, Version: String;
+  Packed: Int64;
 begin
-  Success :=
-    ExecWithResult('dotnet', '--list-runtimes', '', SW_HIDE, ewWaitUntilTerminated,
-      ResultCode, ExecStdout) or
-    (ResultCode <> 0);
-  if (Success) then
+  Result := False;
+  if (ExitCode <> 0) or Output.Error then Exit;
+  Prefix := RuntimeName + ' ';
+  for I := 0 to GetArrayLength(Output.StdOut) - 1 do
   begin
-    Lines := TStringList.Create;
-    try
-      Lines.Text := ExecStdout;
-      { Find the .NET 10 shared framework required by this release. }
-      for i:= 0 to Lines.Count-1 do
+    Line := Output.StdOut[I];
+    if Pos(Prefix, Line) = 1 then
+    begin
+      Delete(Line, 1, Length(Prefix));
+      Version := Copy(Line, 1, Pos(' ', Line) - 1);
+      if (Pos('10.', Version) = 1) and StrToVersion(Version, Packed) then
       begin
-        if StartsText(RuntimeName + ' 10.', Lines[i]) then
-        begin
-          Result:= True;
-          Exit;
-        end;
+        Result := True;
+        Exit;
       end;
-    finally
-      Lines.Free;
     end;
   end;
-  Result:= False;
+end;
+
+function CheckDotNetRuntimeInstalled(const RuntimeName: String): Boolean;
+var
+  Root, Host: String;
+  ExitCode: Integer;
+  Output: TExecOutput;
+begin
+  Result := False;
+  { Match the launcher's host search. PATH may resolve an unrelated x86 SDK. }
+  Root := GetEnv('DOTNET_ROOT_X64');
+  if Root = '' then Root := GetEnv('DOTNET_ROOT');
+  if Root = '' then
+    RegQueryStringValue(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64', 'InstallLocation', Root);
+  if Root = '' then Root := ExpandConstant('{commonpf64}\dotnet');
+  Host := AddBackslash(Root) + 'dotnet.exe';
+  if not FileExists(Host) then Exit;
+  if ExecAndCaptureOutput(Host, '--list-runtimes', '', SW_HIDE, ewWaitUntilTerminated,
+    ExitCode, Output) then
+    Result := RuntimeListContains(RuntimeName, Output, ExitCode);
+end;
+
+function HasWebView2Version(RootKey: Integer): Boolean;
+var
+  Version: String;
+  Packed: Int64;
+begin
+  Result := RegQueryStringValue(RootKey,
+    'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version)
+    and StrToVersion(Version, Packed) and (Packed > 0);
 end;
 
 function IsWebView2Installed(): Boolean;
-var
-  Version: String;
 begin
-  Result := False;
-  // 检查 64 位系统的注册表项
-  if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) then
-  begin
-    if Version > '0.0.0.0' then
-      Result := True;
-  end
-  else
-  begin
-    // 检查 32 位系统的注册表项
-    if RegQueryStringValue(HKEY_LOCAL_MACHINE, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', Version) then
-    begin
-      if Version > '0.0.0.0' then
-        Result := True;
-    end;
-  end;
+  Result := HasWebView2Version(HKLM32) or HasWebView2Version(HKCU);
 end;
 
 function OnDownloadProgress(const Url, Filename: String; const Progress, ProgressMax: Int64): Boolean;
@@ -409,6 +381,7 @@ AppName={#MyAppDisplayName}
 AppVersion={#MyAppVersion}
 ; .NET 10 does not support Windows 7 or Windows 8.1.
 MinVersion=10.0
+ArchitecturesAllowed=x64compatible
 ;AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}

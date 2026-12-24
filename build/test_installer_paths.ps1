@@ -11,6 +11,9 @@ $source = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'setup.iss') -Raw
 $code = [regex]::Match($source, '(?s)\[Code\](.*?)\[Setup\]').Groups[1].Value
 $code = $code.Replace('RegQueryStringValue(', 'TestReadRegistry(').Replace('GetPreviousData(', 'TestPreviousData(')
 $testFunctions = @'
+var
+  TestMachineVersion, TestUserVersion: String;
+
 procedure TestExitProcess(Code: Integer);
   external 'ExitProcess@kernel32.dll stdcall';
 
@@ -18,6 +21,12 @@ function TestReadRegistry(RootKey: Integer; const Subkey, ValueName: String;
   var Value: String): Boolean;
 begin
   Value := '';
+  if (Subkey = 'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}') and
+     (ValueName = 'pv') then
+  begin
+    if RootKey = HKLM32 then Value := TestMachineVersion;
+    if RootKey = HKCU then Value := TestUserVersion;
+  end;
   if (RootKey = HKEY_CURRENT_USER) and
      (Subkey = 'Software\{#MyAppName}') then
   begin
@@ -53,9 +62,35 @@ $code = $code.Replace('#include "installer_paths.iss"', $testFunctions + "`r`n#i
 $code = $code.Replace('procedure InitializeWizard;', 'procedure InitializeProductionWizard;')
 $code += @'
 
+procedure CheckRuntime(const Name: String; Actual, Expected: Boolean);
+begin
+  TestEqual(Name, IntToStr(Ord(Actual)), IntToStr(Ord(Expected)));
+end;
+
 procedure InitializeWizard;
+var
+  Output: TExecOutput;
 begin
   InitializeProductionWizard;
+  CheckRuntime('No WebView2', IsWebView2Installed(), False);
+  TestMachineVersion := '0.0.0.0';
+  TestUserVersion := 'invalid';
+  CheckRuntime('Invalid WebView2 versions', IsWebView2Installed(), False);
+  TestUserVersion := '140.0.1234.1';
+  CheckRuntime('Per-user WebView2', IsWebView2Installed(), True);
+  TestMachineVersion := TestUserVersion;
+  TestUserVersion := '';
+  CheckRuntime('Machine WebView2', IsWebView2Installed(), True);
+  SetArrayLength(Output.StdOut, 2);
+  Output.StdOut[0] := 'Microsoft.WindowsDesktop.App 9.0.5 [C:\dotnet]';
+  Output.StdOut[1] := 'Microsoft.WindowsDesktop.App 10.0.0-preview.1 [C:\dotnet]';
+  CheckRuntime('Preview only', RuntimeListContains('Microsoft.WindowsDesktop.App', Output, 0), False);
+  Output.StdOut[1] := 'Microsoft.WindowsDesktop.App 10.0.1 [C:\dotnet]';
+  CheckRuntime('Stable Desktop', RuntimeListContains('Microsoft.WindowsDesktop.App', Output, 0), True);
+  CheckRuntime('Missing ASP.NET', RuntimeListContains('Microsoft.AspNetCore.App', Output, 0), False);
+  CheckRuntime('Host failure', RuntimeListContains('Microsoft.WindowsDesktop.App', Output, 1), False);
+  Output.Error := True;
+  CheckRuntime('Capture failure', RuntimeListContains('Microsoft.WindowsDesktop.App', Output, 0), False);
   TestEqual('Program destination', GetInstallDir(''), ExpandConstant('{param:Expected}'));
   TestEqual('Internal destination', WizardDirValue, GetInstallDir(''));
   TestEqual('Data destination', GetZTMZHome(''), 'C:\ZTMZ test data');

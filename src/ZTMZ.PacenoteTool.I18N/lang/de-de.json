@@ -122,6 +122,7 @@
     "vr": "VR",
     "replay": "Wiederholung",
     "user": "Benutzer",
+    "userPageInDevelopment": "Die Benutzerseite ist in Arbeit.",
     "about": "Info"
   },
   "replaySetup": {
@@ -912,14 +913,6 @@
     "gameStateAdHocRaceBegin": "Rennen läuft (spät verbunden)",
     "dyanmic": "Ist @dynamic:"
   },
-  "arr_test": [
-    "Test 1",
-    "Test 2",
-    "Test 3",
-    {
-      "wtf": "Testinhalt"
-    }
-  ],
   "staff": {
     "specialThanks": "Besonderer Dank",
     "rnd": "Technik",
