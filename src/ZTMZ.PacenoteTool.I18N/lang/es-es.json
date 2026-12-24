@@ -70,6 +70,8 @@
     "noResults": "No se encontraron ajustes"
   },
   "replayTelemetry": {
+    "exported": "Exportado a {0}",
+    "missingVideo": "No se encuentra el vídeo de esta repetición.",
     "search": "Buscar por tramo, coche o fecha",
     "noMatches": "No hay repeticiones coincidentes.",
     "title": "Telemetría de carreras",

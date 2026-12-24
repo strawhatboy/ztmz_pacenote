@@ -24,6 +24,19 @@ internal sealed class ZtmzApplicationSplashScreen : IFAApplicationSplashScreen
 
     public int MinimumShowTime => 350;
 
-    public Task RunTasks(CancellationToken cancellationToken) =>
-        _viewModel.InitializeAsync(cancellationToken);
+    public async Task RunTasks(CancellationToken cancellationToken)
+    {
+        StartupProgress.Report.Progress("initialization");
+        try
+        {
+            await _viewModel.InitializeAsync(cancellationToken);
+            if (_viewModel.IsReady) StartupProgress.Report.Ready();
+            else StartupProgress.Report.Failed(new InvalidOperationException(_viewModel.ErrorMessage));
+        }
+        catch (Exception error)
+        {
+            StartupProgress.Report.Failed(error);
+            throw;
+        }
+    }
 }

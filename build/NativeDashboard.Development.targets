@@ -5,8 +5,31 @@
     <_NativeDashboardEnabled Condition="'$(OS)' == 'Windows_NT' and '$(TargetFramework)' == 'net10.0-windows' and '$(DesignTimeBuild)' != 'true' and ('$(RuntimeIdentifier)' == '' or '$(RuntimeIdentifier)' == 'win-x64') and '$(PlatformTarget)' != 'x86' and '$(PlatformTarget)' != 'ARM64'">true</_NativeDashboardEnabled>
   </PropertyGroup>
   <Target Name="BuildNativeDashboard" BeforeTargets="PrepareForBuild" Condition="'$(_NativeDashboardEnabled)' == 'true'">
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)build_native_dashboard.ps1&quot; -BuildDirectory &quot;$(NativeDashboardBuildDirectory)&quot;" />
-    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)build_native_dashboard.ps1&quot; -BuildDirectory &quot;$(NativeDashboardBuildDirectory)-x86&quot; -Architecture x86" />
+    <!-- Compare paths and contents, including removed files and checkouts with older timestamps. -->
+    <ItemGroup>
+      <_NativeDashboardSource Include="$(MSBuildThisFileDirectory)..\src\ZTMZ.PacenoteTool.NativeDashboard\**\*;$(MSBuildThisFileDirectory)build_native_dashboard.ps1;$(MSBuildThisFileFullPath)" />
+    </ItemGroup>
+    <GetFileHash Files="@(_NativeDashboardSource)" Condition="'$(ReuseNativeBuilds)' == 'true'">
+      <Output TaskParameter="Items" ItemName="_NativeDashboardHash" />
+    </GetFileHash>
+    <ReadLinesFromFile File="$(NativeDashboardBuildDirectory)\wpf-inputs.txt" Condition="'$(ReuseNativeBuilds)' == 'true' and Exists('$(NativeDashboardBuildDirectory)\wpf-inputs.txt')">
+      <Output TaskParameter="Lines" ItemName="_NativeDashboardPrevious" />
+    </ReadLinesFromFile>
+    <PropertyGroup>
+      <_NativeDashboardReuse Condition="'$(ReuseNativeBuilds)' == 'true' and '$(ZTMZ_CMAKE_PATH)' == ''
+                   and '@(_NativeDashboardHash->'%(FullPath)|%(FileHash)')' == '@(_NativeDashboardPrevious)'
+                   and Exists('$(NativeDashboardBuildDirectory)\Release\ztmz_dashboard_overlay.dll')
+                   and Exists('$(NativeDashboardBuildDirectory)\Release\ztmz_dashboard_viewer.exe')
+                   and Exists('$(NativeDashboardBuildDirectory)-x86\Release\ztmz_dashboard_overlay.dll')
+                   and Exists('$(NativeDashboardBuildDirectory)-x86\Release\ztmz_dashboard_injector.exe')
+                   and Exists('$(NativeDashboardBuildDirectory)\Release\licenses\volk.txt')
+                   and Exists('$(NativeDashboardBuildDirectory)-x86\Release\licenses\volk.txt')">true</_NativeDashboardReuse>
+    </PropertyGroup>
+    <Delete Files="$(NativeDashboardBuildDirectory)\wpf-inputs.txt" Condition="'$(_NativeDashboardReuse)' != 'true' and Exists('$(NativeDashboardBuildDirectory)\wpf-inputs.txt')" />
+    <Exec Condition="'$(_NativeDashboardReuse)' != 'true'" Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)build_native_dashboard.ps1&quot; -BuildDirectory &quot;$(NativeDashboardBuildDirectory)&quot;" />
+    <Exec Condition="'$(_NativeDashboardReuse)' != 'true'" Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)build_native_dashboard.ps1&quot; -BuildDirectory &quot;$(NativeDashboardBuildDirectory)-x86&quot; -Architecture x86" />
+    <WriteLinesToFile File="$(NativeDashboardBuildDirectory)\wpf-inputs.txt" Lines="@(_NativeDashboardHash->'%(FullPath)|%(FileHash)')" Overwrite="true"
+                      Condition="'$(ReuseNativeBuilds)' == 'true' and '$(_NativeDashboardReuse)' != 'true'" />
   </Target>
   <Target Name="CollectNativeDashboard" DependsOnTargets="BuildNativeDashboard" Condition="'$(_NativeDashboardEnabled)' == 'true'">
     <Error Condition="!Exists('$(NativeDashboardBuildDirectory)\Release\ztmz_dashboard_overlay.dll')" Text="Production native dashboard DLL is missing." />

@@ -99,6 +99,9 @@ public class MainWindowViewModelTest
                 Assert.True(origin.X + box.Bounds.Width <= actionsOrigin.X);
             }
             var popup = window.FindControl<global::Avalonia.Controls.Primitives.Popup>("SettingsSearchPopup")!;
+            var host = window.FindControl<Grid>("PageHost")!;
+            Assert.Empty(host.Children.OfType<Views.CoDriverView>());
+            Assert.Empty(host.Children.OfType<Views.ReplayExportView>());
             box.Focus();
             box.Text = "no-setting-with-this-name";
             global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -118,17 +121,22 @@ public class MainWindowViewModelTest
             Assert.Equal("codriver", item.Entry.PageId);
             results.SelectedItem = item;
             global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(Assert.Single(host.Children.OfType<Views.CoDriverView>()).IsVisible);
+            Assert.False(Assert.Single(host.Children.OfType<Views.ReplayExportView>()).IsVisible);
+            Assert.Empty(host.Children.OfType<Views.ScriptEditorView>());
             Assert.Equal("codriver", vm.ActiveNavigationPage);
             Assert.True(vm.IsVoiceSettingsOpen);
             Assert.False(popup.IsOpen);
             Assert.Equal(string.Empty, box.Text);
             Assert.Contains(window.GetLogicalDescendants().OfType<Border>(),
                 border => Equals(border.BorderBrush, global::Avalonia.Media.Brushes.Goldenrod));
-            var replay = new ZTMZ.PacenoteTool.Avalonia.Views.ReplayExportView
-            {
-                DataContext = new ReplayExportViewModel(runtime)
-            };
-            Assert.NotNull(replay.Content);
+            box.Text = "FFmpeg";
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            results.SelectedItem = results.Items.OfType<SettingSearchResult>().First(r => r.Entry.PageId == "replay");
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var replay = Assert.Single(host.Children.OfType<Views.ReplayExportView>());
+            Assert.True(replay.IsVisible);
+            Assert.Contains(replay.GetLogicalDescendants().OfType<Expander>(), section => section.IsExpanded);
         }
         finally
         {
@@ -266,6 +274,97 @@ public class MainWindowViewModelTest
             Assert.True(runtime.CatalogRequests.Last());
         }
         finally { Config.Instance.CheckVoicePackageUpdatesOnStartup = old; }
+    }
+
+    [AvaloniaFact]
+    public async Task OfflineRefreshShowsCachedChoicesWithoutAnnouncingUpdates()
+    {
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot())
+        {
+            FailOnline = true,
+            CachedPackages = [new("cached", "Saved", "", "", "", "", "1", "", "", "https://example.org/pkg",
+                false, true, false, 1, 1, 1)]
+        };
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        await vm.RefreshVoicePackagesCommand.ExecuteAsync(null);
+        Assert.Equal("cached", Assert.Single(vm.VoicePackages).Id);
+        Assert.True(vm.ShowCachedCatalogNotice);
+        Assert.Empty(vm.VoiceCatalogError);
+        Assert.False(vm.HasError);
+        runtime.FailOnline = false;
+        await vm.RefreshVoicePackagesCommand.ExecuteAsync(null);
+        Assert.Equal("local", Assert.Single(vm.VoicePackages).Id);
+        Assert.False(vm.ShowCachedCatalogNotice);
+        Assert.Empty(vm.VoiceCatalogError);
+    }
+
+    [AvaloniaFact]
+    public async Task ImportedVoiceIsVisibleWhenOfflineWithoutCache()
+    {
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot()) { FailOnline = true };
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        runtime.LocalId = "imported";
+        await vm.ImportVoicePackageAsync("pack.zpak");
+        Assert.Equal("imported", Assert.Single(vm.VoicePackages).Id);
+        Assert.NotEmpty(vm.VoiceCatalogError);
+    }
+
+    [AvaloniaFact]
+    public void OlderCachedCatalogCannotDowngradeInstalledLabel()
+    {
+        var item = new VoicePackageChoice(new("voice", "Voice", "", "", "", "", "1.0", "2.0",
+            "local", "", false, false, true, 1, 1, 1));
+        Assert.Equal("2.0", item.Version);
+    }
+
+    [AvaloniaFact]
+    public async Task ActiveDownloadSurvivesRefreshAndIgnoresLateProgressAfterFailure()
+    {
+        var completion = new TaskCompletionSource();
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot()) { Installation = completion.Task };
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        var card = new VoicePackageChoice(new("download", "Test", "", "", "", "", "2", "", "", "https://example.org/pkg",
+            false, true, false, 1, 1, 1)) { DownloadProgress = 0.8 };
+        vm.VoicePackages.Add(card);
+        var download = vm.UpdateVoicePackageCommand.ExecuteAsync(card);
+        Assert.True(card.IsDownloading);
+        Assert.Equal(0, card.DownloadProgress);
+        await vm.RefreshVoicePackagesCommand.ExecuteAsync(null);
+        Assert.Contains(card, vm.VoicePackages);
+        completion.SetException(new IOException("test"));
+        await download;
+        runtime.Progress!.Report(new(CoDriverPackageUpdatePhase.Installing));
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.False(card.IsDownloading);
+        Assert.False(card.IsInstalling);
+        Assert.Contains("Test", vm.VoiceInstallError);
+        Assert.False(vm.HasError);
+    }
+
+    [AvaloniaFact]
+    public async Task AudioExportRequiresRecordingAndRejectsInvalidArchive()
+    {
+        var vm = new ReplayExportViewModel(new FakeDesktopRuntime(CreateReadySnapshot()));
+        vm.SelectedReplay = new(1, DateTime.Now, "stage", "car", 123);
+        Assert.True(vm.CanExport);
+        Assert.False(vm.CanExportAudio);
+        var path = Path.GetTempFileName();
+        try
+        {
+            vm.SelectedReplay = vm.SelectedReplay with { VideoPath = path };
+            Assert.True(vm.CanExportAudio);
+            vm.SelectedReplay = vm.SelectedReplay with { Available = false };
+            Assert.True(vm.ReplayUnavailable);
+            Assert.False(vm.CanExport);
+            Assert.False(vm.CanExportAudio);
+            if (OperatingSystem.IsWindows())
+                await Assert.ThrowsAsync<InvalidDataException>(() => Task.Run(() =>
+                    ReplayFFmpegInstaller.Install(path, Path.GetTempPath(), CancellationToken.None)));
+        }
+        finally { File.Delete(path); }
     }
 
     [AvaloniaFact]
@@ -470,7 +569,8 @@ public class MainWindowViewModelTest
             SnapshotChanged?.Invoke(this, EventArgs.Empty);
         }
         public List<bool> CatalogRequests { get; } = [];
-        public bool FailOnline { get; init; }
+        public bool FailOnline { get; set; }
+        public string LocalId { get; set; } = "local";
         public event EventHandler? SnapshotChanged;
         public IGame? CurrentGame => null;
         public IReadOnlyList<IGame> Games => [];
@@ -507,12 +607,20 @@ public class MainWindowViewModelTest
             CatalogRequests.Add(checkOnline);
             if (checkOnline && FailOnline) throw new HttpRequestException("offline");
             return Task.FromResult<IReadOnlyList<VoicePackageSnapshot>>([
-                new("local", "Local", "", "", "", "", "1.0", "1.0", "local", "", false, false, true, 1, 1, 1)]);
+                new(LocalId, "Local", "", "", "", "", "1.0", "1.0", "local", "", false, false, true, 1, 1, 1)]);
         }
+        public IReadOnlyList<VoicePackageSnapshot>? CachedPackages { get; init; }
+        public Task<IReadOnlyList<VoicePackageSnapshot>?> GetCachedVoicePackagesAsync() => Task.FromResult(CachedPackages);
+        public Task Installation { get; init; } = Task.CompletedTask;
+        public IProgress<CoDriverPackageUpdateProgress>? Progress { get; private set; }
         public Task InstallVoicePackageAsync(
             VoicePackageSnapshot package,
             IProgress<CoDriverPackageUpdateProgress>? progress = null,
-            CancellationToken cancellationToken = default) => Task.CompletedTask;
+            CancellationToken cancellationToken = default)
+        {
+            Progress = progress;
+            return Installation;
+        }
         public Task ImportVoicePackageAsync(string archivePath, string? existingPackagePath = null) =>
             Task.CompletedTask;
         public Task<CoDriverPackageImportPlan> InspectVoicePackageImportAsync(string archivePath) =>

@@ -40,7 +40,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ZTMZ.PacenoteTool.Platform.Windows\ZTMZ.PacenoteTool.Platform.Windows.csproj" Condition="'$(OS)' == 'Windows_NT'" />
     <ProjectReference Include="..\ZTMZ.PacenoteTool.Platform.Linux\ZTMZ.PacenoteTool.Platform.Linux.csproj" Condition="'$(OS)' != 'Windows_NT'" />
-    <ProjectReference Include="..\ZTMZ.PacenoteTool.Base\ZTMZ.PacenoteTool.Base.csproj" AdditionalProperties="ExcludeSevenZipAssemblies=true" />
+    <ProjectReference Include="..\ZTMZ.PacenoteTool.Base\ZTMZ.PacenoteTool.Base.csproj" />
     <ProjectReference Include="..\ZTMZ.PacenoteTool.Audio.PortAudio\ZTMZ.PacenoteTool.Audio.PortAudio.csproj" />
     <ProjectReference Include="..\ZTMZ.PacenoteTool.Core\ZTMZ.PacenoteTool.Core.csproj" />
     <ProjectReference Include="..\ZTMZ.PacenoteTool.RBR\ZTMZ.PacenoteTool.RBR.csproj" Condition="'$(OS)' == 'Windows_NT'" ReferenceOutputAssembly="false" />
@@ -216,6 +216,10 @@
 
   <Import Project="..\..\build\NativeDashboard.Development.targets" />
   <Import Project="..\..\build\KT.GameProvider.targets" />
+  <Import Project="..\..\build\StartupLauncher.targets" />
+  <ItemGroup>
+    <Compile Include="../ZTMZ.PacenoteTool.WpfGUI/StartupReport.cs" Link="Services/StartupReport.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(PublishProfile)' == 'NativeAot'">
     <ProjectReference Update="..\ZTMZ.PacenoteTool.Codemasters\*.csproj;..\ZTMZ.PacenoteTool.BeamNG\*.csproj;..\ZTMZ.PacenoteTool.AC\*.csproj;..\ZTMZ.PacenoteTool.RBR\*.csproj"
                       ReferenceOutputAssembly="true" SetTargetFramework="TargetFramework=net10.0" SkipGetTargetFrameworkProperties="true" AdditionalProperties="TargetFramework=net10.0" />

@@ -3,10 +3,10 @@ setlocal
 set "currentDir=%cd%"
 set "configuration=Debug"
 if not "%~1"=="" set "configuration=%~1"
-for %%I in ("%~dp0..\src\ZTMZ.PacenoteTool.Avalonia") do set "projectDir=%%~fI"
-set "projectFile=%projectDir%\ZTMZ.PacenoteTool.Avalonia.csproj"
-set "outputDir=%projectDir%\bin\%configuration%\net10.0-windows"
-set "executable=%outputDir%\com.ztmz.PacenoteTool.exe"
+for %%I in ("%~dp0..\src\ZTMZ.PacenoteTool.Avalonia") do set "avaloniaProjectDir=%%~fI"
+set "avaloniaProjectFile=%avaloniaProjectDir%\ZTMZ.PacenoteTool.Avalonia.csproj"
+set "avaloniaOutputDir=%avaloniaProjectDir%\bin\%configuration%\net10.0-windows"
+set "executable=%avaloniaOutputDir%\com.ztmz.PacenoteTool.exe"
 set "dataRoot=%ZTMZ_DATA_HOME%"
 if "%dataRoot%"=="" (
     for /f "tokens=2,*" %%A in ('reg query "HKCU\Software\ZTMZ Next Generation Pacenote Tool" /v ZTMZHome 2^>nul ^| findstr /R /C:"ZTMZHome"') do set "dataRoot=%%B"
@@ -14,13 +14,13 @@ if "%dataRoot%"=="" (
 if "%dataRoot%"=="" set "dataRoot=%userprofile%\Documents\My Games\ZTMZClub_nextgen"
 set "dataLanguageDir=%dataRoot%\lang"
 
-cd /D "%projectDir%"
+cd /D "%avaloniaProjectDir%"
 
 echo Building ZTMZ.PacenoteTool.Avalonia (%configuration%)...
 echo.
 
-dotnet build "%projectFile%" -c "%configuration%" -f net10.0-windows ^
-    --disable-build-servers --maxcpucount:1 -p:UseAppHost=true
+dotnet build "%avaloniaProjectFile%" -c "%configuration%" -f net10.0-windows ^
+    -p:UseAppHost=true -p:ReuseNativeBuilds=true
 if errorlevel 1 (
     echo.
     echo Build failed!
@@ -46,7 +46,7 @@ if not exist "%dataLanguageDir%" (
     exit /b 1
 )
 
-xcopy "%projectDir%\..\ZTMZ.PacenoteTool.I18N\lang\*" "%dataLanguageDir%\" /Y /V /S /Q
+xcopy "%avaloniaProjectDir%\..\ZTMZ.PacenoteTool.I18N\lang\*" "%dataLanguageDir%\" /Y /V /S /Q
 if errorlevel 1 (
     echo.
     echo Failed to refresh localization files in:

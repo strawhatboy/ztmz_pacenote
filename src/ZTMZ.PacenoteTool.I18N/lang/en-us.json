@@ -70,6 +70,8 @@
     "noResults": "No matching settings"
   },
   "replayTelemetry": {
+    "exported": "Exported to {0}",
+    "missingVideo": "The video for this replay is missing.",
     "search": "Search stage, car or date",
     "noMatches": "No matching replays.",
     "title": "Replay telemetry",

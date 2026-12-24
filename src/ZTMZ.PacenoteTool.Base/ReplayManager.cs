@@ -930,21 +930,23 @@ public class ReplayManager {
     }
 
     public async Task ExportReplayWithAudio(IGame game, Replay replay, string dirPath) {
+        EnsureReplayAvailable(replay);
+        if (!File.Exists(replay.video_path))
+            throw new FileNotFoundException("The video for this replay is missing.", replay.video_path);
+
         var folder = await ExportStageDetails(game, replay, dirPath);
-        if (!string.IsNullOrEmpty(replay.video_path) && File.Exists(replay.video_path)) {
-            var videoPath = Path.Combine(folder, $"{replay.video_begin_timestamp}{Path.GetExtension(replay.video_path)}");
-            var audioPath = Path.ChangeExtension(videoPath, ".wav");
-            await FFMpegArguments
-                .FromFileInput(replay.video_path)
-                .OutputToFile(audioPath, overwrite: true, options => options
-                    .DisableChannel(Channel.Video)
-                    .WithAudioCodec("pcm_s16le")
-                    .WithAudioBitrate(16)
-                    .WithAudioSamplingRate(48000)
-                    .WithCustomArgument("-ac 1"))
-                .ProcessAsynchronously();
-            _logger.Info($"audio exported: {audioPath}");
-        }
+        var videoPath = Path.Combine(folder, $"{replay.video_begin_timestamp}{Path.GetExtension(replay.video_path)}");
+        var audioPath = Path.ChangeExtension(videoPath, ".wav");
+        await FFMpegArguments
+            .FromFileInput(replay.video_path)
+            .OutputToFile(audioPath, overwrite: true, options => options
+                .DisableChannel(Channel.Video)
+                .WithAudioCodec("pcm_s16le")
+                .WithAudioBitrate(16)
+                .WithAudioSamplingRate(48000)
+                .WithCustomArgument("-ac 1"))
+            .ProcessAsynchronously();
+        _logger.Info($"audio exported: {audioPath}");
     }
 
     public static ReplayDetailsPerTime getReplayDetailsPerTimeWithTimeStamp(List<ReplayDetailsPerTime> details, Int64 timestamp) {

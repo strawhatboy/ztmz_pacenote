@@ -1,3 +1,5 @@
+using System.IO;
+using FFMpegCore;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using System.Collections.ObjectModel;
@@ -8,7 +10,9 @@ using ZTMZ.PacenoteTool.Core;
 
 namespace ZTMZ.PacenoteTool.Avalonia.ViewModels;
 
-internal sealed record ReplayExportChoice(int Id, DateTime Date, string Stage, string Car, float FinishTime);
+internal sealed record ReplayExportChoice(int Id, DateTime Date, string Stage, string Car, float FinishTime, string? VideoPath = null, bool Available = true);
+
+internal enum ReplayExportFormat { Motec, Video, Audio }
 
 internal sealed partial class ReplayExportViewModel(IDesktopRuntime runtime) : ObservableObject
 {
@@ -35,9 +39,11 @@ internal sealed partial class ReplayExportViewModel(IDesktopRuntime runtime) : O
         NoMatches = allReplays.Length > 0 && Replays.Count == 0;
     }
     [ObservableProperty] private IGame? selectedGame;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private ReplayExportChoice? selectedReplay;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private bool isBusy;
-    public bool CanExport => !IsBusy && SelectedReplay != null;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport), nameof(CanExportAudio), nameof(ReplayUnavailable))] private ReplayExportChoice? selectedReplay;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport), nameof(CanExportAudio))] private bool isBusy;
+    public bool ReplayUnavailable => SelectedReplay is { Available: false };
+    public bool CanExportAudio => CanExport && File.Exists(SelectedReplay?.VideoPath);
+    public bool CanExport => !IsBusy && SelectedReplay is { Available: true };
     [ObservableProperty] private string message = string.Empty;
     public bool RecordTelemetry
     {
@@ -71,7 +77,7 @@ internal sealed partial class ReplayExportViewModel(IDesktopRuntime runtime) : O
             var rows = await Task.Run(() => catalog.Value.GetReplaysAsync(game));
             if (version != loadVersion) return;
             allReplays = rows.OrderByDescending(row => row.date)
-                .Select(row => new ReplayExportChoice(row.id, row.date, row.track ?? "", row.car ?? "", row.finish_time))
+                .Select(row => new ReplayExportChoice(row.id, row.date, row.track ?? "", row.car ?? "", row.finish_time, row.video_path, row.available))
                 .ToArray();
             FilterReplays();
             Message = allReplays.Length == 0 ? AvaloniaLocalization.Get("replayTelemetry.empty") : string.Empty;
@@ -79,14 +85,42 @@ internal sealed partial class ReplayExportViewModel(IDesktopRuntime runtime) : O
         catch (Exception ex) { if (version == loadVersion) Message = ex.Message; }
     }
 
-    internal async Task ExportAsync(string directory)
+    internal async Task ExportAsync(string directory, ReplayExportFormat format = ReplayExportFormat.Motec)
     {
-        if (IsBusy || SelectedReplay == null) return;
-        var id = SelectedReplay.Id;
+        if (IsBusy || SelectedReplay is not { Available: true } replay) return;
+        var id = replay.Id;
+        var game = SelectedGame;
+        if (game == null) return;
         IsBusy = true;
         Message = string.Empty;
         try
         {
+            if (format == ReplayExportFormat.Audio)
+            {
+                if (!File.Exists(replay.VideoPath))
+                {
+                    Message = AvaloniaLocalization.Get("replayTelemetry.missingVideo");
+                    return;
+                }
+                if (!IsFFmpegConfigured)
+                {
+                    Message = AvaloniaLocalization.Get("replaySetup.missing") + " — FFmpeg";
+                    return;
+                }
+                var folder = FFmpegFolder;
+                GlobalFFOptions.Configure(options => options.BinaryFolder = folder);
+                await Task.Run(() => catalog.Value.ExportAudioAsync(game, id, directory));
+                Message = AvaloniaLocalization.Format("replayTelemetry.exported", directory);
+                return;
+            }
+            if (format == ReplayExportFormat.Video)
+            {
+                await Task.Run(() => catalog.Value.ExportAsync(game, id, directory));
+                Message = AvaloniaLocalization.Format("replayTelemetry.exported", directory);
+                if (!string.IsNullOrEmpty(replay.VideoPath) && !File.Exists(replay.VideoPath))
+                    Message += " " + AvaloniaLocalization.Get("replayTelemetry.missingVideo");
+                return;
+            }
             var result = await Task.Run(() => catalog.Value.ExportMotecAsync(id, directory));
             Message = AvaloniaLocalization.Format("replay.motecExported", result.LogPath, result.Frequency);
         }

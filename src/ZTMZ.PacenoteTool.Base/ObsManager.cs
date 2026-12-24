@@ -30,6 +30,7 @@ public class ObsManager : IDisposable {
     private static readonly object _lock = new object();
     private readonly SemaphoreSlim _connectGate = new(1, 1);
     private readonly object _connectionStateLock = new();
+    private int _connectionRevision;
 
     private readonly ObsRecordingSession _recording = new();
     private OBSWebsocket _obs;
@@ -72,6 +73,8 @@ public class ObsManager : IDisposable {
 
     public void RefreshConnectionStatus()
     {
+        // An old probe or handshake must not overwrite the status for edited settings.
+        Interlocked.Increment(ref _connectionRevision);
         if (!Config.Instance.ReplayOBSSave)
         {
             SetConnectionStatus(ObsConnectionState.Disabled);
@@ -84,51 +87,52 @@ public class ObsManager : IDisposable {
             return;
         }
 
-        if (ConnectionStatus.State != ObsConnectionState.Connecting)
-        {
-            SetConnectionStatus(ObsConnectionState.Disconnected);
-        }
+        SetConnectionStatus(ObsConnectionState.Disconnected);
     }
 
     public async Task<bool> Connect() {
+        var revision = Volatile.Read(ref _connectionRevision);
+        bool Superseded() => revision != Volatile.Read(ref _connectionRevision);
         if (!Config.Instance.ReplayOBSSave) {
             _logger.Info("OBS recording is disabled wont connect to OBS");
-            SetConnectionStatus(ObsConnectionState.Disabled);
+            SetConnectionStatus(ObsConnectionState.Disabled, revision: revision);
             return false;
         }
 
         await _connectGate.WaitAsync().ConfigureAwait(false);
         OBSWebsocket connection = null;
         try {
+            if (Superseded()) return false;
             if (!Config.Instance.ReplayOBSSave)
             {
-                SetConnectionStatus(ObsConnectionState.Disabled);
+                SetConnectionStatus(ObsConnectionState.Disabled, revision: revision);
                 return false;
             }
 
             if (_obs?.IsConnected == true && MatchesSettings()) {
-                SetConnectionStatus(ObsConnectionState.Connected);
+                SetConnectionStatus(ObsConnectionState.Connected, revision: revision);
                 return true;
             }
 
             // Keep the recording connection alive until its stage finishes.
             if (_recording.IsRecording)
             {
-                SetConnectionStatus(ObsConnectionState.Disconnected);
+                SetConnectionStatus(ObsConnectionState.Disconnected, revision: revision);
                 return false;
             }
 
             var url = Config.Instance.ReplayOBSWebsocketUrl;
             var password = Config.Instance.ReplayOBSWebsocketPassword;
             _logger.Info("Connecting to OBS");
-            SetConnectionStatus(ObsConnectionState.Connecting);
+            SetConnectionStatus(ObsConnectionState.Connecting, revision: revision);
 
             var timeout = Math.Max(1, Config.Instance.ReplayOBSWebsocketTimeout);
             var endpointFailure = await ProbeWebSocketEndpointAsync(url, timeout).ConfigureAwait(false);
+            if (Superseded()) return false;
             if (endpointFailure != null)
             {
                 _logger.Error("Failed to connect to OBS: {0}", endpointFailure);
-                SetConnectionStatus(ObsConnectionState.Failed, endpointFailure);
+                SetConnectionStatus(ObsConnectionState.Failed, endpointFailure, revision: revision);
                 return false;
             }
 
@@ -167,6 +171,12 @@ public class ObsManager : IDisposable {
 
             connection.ConnectAsync(url, password);
             var didConnect = await Task.WhenAny(connected.Task, Task.Delay(timeout)).ConfigureAwait(false) == connected.Task;
+            if (Superseded())
+            {
+                if (ReferenceEquals(_obs, connection)) _obs = null;
+                DisconnectQuietly(connection);
+                return false;
+            }
             if (!didConnect) {
                 if (ReferenceEquals(_obs, connection))
                 {
@@ -176,7 +186,7 @@ public class ObsManager : IDisposable {
                 DisconnectQuietly(connection);
                 var message = $"Connection timed out after {timeout} ms.";
                 _logger.Error("Failed to connect to OBS because of timeout");
-                SetConnectionStatus(ObsConnectionState.Failed, message);
+                SetConnectionStatus(ObsConnectionState.Failed, message, revision: revision);
                 return false;
             }
 
@@ -190,11 +200,11 @@ public class ObsManager : IDisposable {
 
                 DisconnectQuietly(connection);
                 SetConnectionStatus(Config.Instance.ReplayOBSSave
-                    ? ObsConnectionState.Disconnected : ObsConnectionState.Disabled);
+                    ? ObsConnectionState.Disconnected : ObsConnectionState.Disabled, revision: revision);
                 return false;
             }
 
-            SetConnectionStatus(ObsConnectionState.Connected);
+            SetConnectionStatus(ObsConnectionState.Connected, revision: revision);
             return true;
         } catch (Exception ex) {
             if (ReferenceEquals(_obs, connection))
@@ -205,7 +215,7 @@ public class ObsManager : IDisposable {
             DisconnectQuietly(connection);
             var message = GetConnectionErrorMessage(ex);
             _logger.Error(ex, "Failed to connect to OBS");
-            SetConnectionStatus(ObsConnectionState.Failed, message);
+            SetConnectionStatus(ObsConnectionState.Failed, message, revision: revision);
             return false;
         }
         finally
@@ -272,6 +282,7 @@ public class ObsManager : IDisposable {
 
     public void Dispose()
     {
+        Interlocked.Increment(ref _connectionRevision);
         StopRecording();
         var connection = _obs;
         _obs = null;
@@ -279,11 +290,12 @@ public class ObsManager : IDisposable {
         SetConnectionStatus(ObsConnectionState.Disabled);
     }
 
-    private void SetConnectionStatus(ObsConnectionState state, string errorMessage = "")
+    private void SetConnectionStatus(ObsConnectionState state, string errorMessage = "", int? revision = null)
     {
         var status = new ObsConnectionStatus(state, errorMessage);
         lock (_connectionStateLock)
         {
+            if (revision.HasValue && revision.Value != Volatile.Read(ref _connectionRevision)) return;
             if (_connectionStatus == status)
             {
                 return;

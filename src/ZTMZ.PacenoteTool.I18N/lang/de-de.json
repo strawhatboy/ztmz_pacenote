@@ -70,6 +70,8 @@
     "noResults": "Keine passenden Einstellungen"
   },
   "replayTelemetry": {
+    "exported": "Exportiert nach {0}",
+    "missingVideo": "Das Video für diese Wiederholung fehlt.",
     "search": "Nach Strecke, Fahrzeug oder Datum suchen",
     "noMatches": "Keine passenden Wiederholungen.",
     "title": "Replay-Telemetrie",

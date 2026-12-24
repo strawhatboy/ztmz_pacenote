@@ -13,6 +13,8 @@ try {
     $appExe = Join-Path $stage 'app\com.ztmz.PacenoteTool.exe'
     & "$PSScriptRoot\sign_local.bat" $appExe
     if ($LASTEXITCODE) { throw 'Avalonia executable signing failed.' }
+    & "$PSScriptRoot\sign_local.bat" (Join-Path $stage 'app\ZTMZ.Launcher.exe')
+    if ($LASTEXITCODE) { throw 'Launcher signing failed.' }
     & "$PSScriptRoot\stage_release_resources.ps1" -DestinationRoot "$stage\data"
     $signCommand = '/Smssign=$q' + (Join-Path $PSScriptRoot 'sign_local.bat') + '$q $f'
     & $compiler "/DStage=$stage" "/O$stage\output" $signCommand "$PSScriptRoot\setup_avalonia_nativeaot.iss"

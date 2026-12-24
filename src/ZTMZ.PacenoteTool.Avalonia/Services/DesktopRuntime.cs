@@ -29,7 +29,8 @@ internal sealed record DesktopGameSnapshot(
     string Name,
     string Description,
     string ImageFileName,
-    DesktopGameConnectionState ConnectionState);
+    DesktopGameConnectionState ConnectionState,
+    string? SetupFailure = null);
 
 internal sealed record DesktopRuntimeSnapshot(
     string Status,
@@ -101,6 +102,7 @@ internal interface IDesktopRuntime : IAsyncDisposable
     bool TryPlayExample();
     Task<IReadOnlyList<VoicePackageSnapshot>> GetVoicePackagesAsync(
         CancellationToken cancellationToken = default, bool checkOnline = true);
+    Task<IReadOnlyList<VoicePackageSnapshot>?> GetCachedVoicePackagesAsync();
     Task InstallVoicePackageAsync(
         VoicePackageSnapshot package,
         IProgress<CoDriverPackageUpdateProgress>? progress = null,
@@ -145,6 +147,8 @@ internal sealed class DesktopRuntime : IDesktopRuntime
     private string _currentTrack = string.Empty;
     private string _status = "Initializing runtime...";
     private string? _errorMessage;
+    private sealed record SetupFailure(IGame Game, string Code);
+    private volatile SetupFailure? _setupFailure;
     private string? _gameMessage;
     private int _gameMessageLevel;
     private bool _disposed;
@@ -225,6 +229,20 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             updateStatuses = await _voicePackageUpdates.CheckForUpdatesAsync(
                 Config.Instance.UpdateDefinitionUrl_AudioPkg, localPackages, timeout.Token);
         }
+        return BuildVoiceCatalog(localPackages, updateStatuses);
+    }
+
+    public async Task<IReadOnlyList<VoicePackageSnapshot>?> GetCachedVoicePackagesAsync()
+    {
+        if (_tool == null || _voicePackageUpdates == null) return null;
+        var local = _tool.CoDriverPackages.Select(package => package.Info).ToArray();
+        var cached = await _voicePackageUpdates.GetCachedCatalogAsync(Config.Instance.UpdateDefinitionUrl_AudioPkg, local);
+        return cached == null ? null : BuildVoiceCatalog(local, cached);
+    }
+
+    private static IReadOnlyList<VoicePackageSnapshot> BuildVoiceCatalog(
+        IEnumerable<CoDriverPackageInfo> localPackages, IReadOnlyList<CoDriverPackageUpdateStatus> updateStatuses)
+    {
         var snapshots = updateStatuses.Select(status => new VoicePackageSnapshot(
             status.Definition.id,
             status.Definition.name,
@@ -365,6 +383,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
         var diagnostics = _diagnostics?.Capture(includePrerequisiteCheck: false);
         var lastTicks = Interlocked.Read(ref _lastTelemetryUtcTicks);
         DateTimeOffset? lastTelemetry = lastTicks == 0 ? null : new DateTimeOffset(lastTicks, TimeSpan.Zero);
+        var failure = _setupFailure;
         var activeGame = currentGame?.IsRunning == true
             ? new DesktopGameSnapshot(
                 currentGame.Name,
@@ -374,7 +393,8 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                 diagnostics?.LocalBridge is { } bridge
                     ? bridge.IsInjected ? DesktopGameConnectionState.Connected : DesktopGameConnectionState.Waiting
                     : lastTelemetry is { } last && DateTimeOffset.UtcNow - last < TimeSpan.FromSeconds(5)
-                        ? DesktopGameConnectionState.Connected : DesktopGameConnectionState.Waiting)
+                        ? DesktopGameConnectionState.Connected : DesktopGameConnectionState.Waiting,
+                !currentGame.IsInitialized && failure?.Game == currentGame ? failure.Code : null)
             : null;
 
         return new DesktopRuntimeSnapshot(
@@ -422,6 +442,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                 new PortAudioAudioOutputDeviceEnumerator(),
                 new PortAudioAudioPlaybackEngineFactory());
             _tool.onStatusReport += SetStatus;
+            _tool.onStatusReport += StartupProgress.Report.Progress;
             _gameSetup = new GameSetupCoordinator(_tool.CheckPrerequisite, game =>
             {
                 _tool.ForceFixPrerequisite(game);
@@ -430,15 +451,21 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             }, GameSetupDialogs.ConfirmAsync, GameSetupDialogs.ShowAsync, key => I18NLoader.Instance[key]);
             _bridgePrompts = new LocalBridgePromptCoordinator(LocalBridgeDialogs.ConfirmAsync, LocalBridgeDialogs.ShowFailureAsync);
             _tool.onGameInitialized += game => _bridgePrompts.Request(game);
-            _tool.onGameInitialized += _ => RaiseSnapshotChanged();
+            _tool.onGameInitialized += _ =>
+            {
+                _setupFailure = null;
+                RaiseSnapshotChanged();
+            };
             _tool.onGameUninitialized += _ =>
             {
+                _setupFailure = null;
                 _gameMessage = null;
                 _currentTrack = string.Empty;
                 RaiseSnapshotChanged();
             };
             _tool.onGameInitializeFailed += (game, code, parameters) =>
             {
+                _setupFailure = new(game, code.ToString());
                 RaiseSnapshotChanged();
                 if (code != PrerequisitesCheckResultCode.PORT_NOT_MATCH || Config.Instance.WarnIfPortMismatch)
                     _ = _gameSetup.RequestAsync(game, new() { Code = code, Params = parameters });
@@ -511,7 +538,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
 #endif
                         CheckPrerequisites: true),
                     InitializeProcessWatcher: false,
-                    EnableObsIntegration: false,
+                    EnableObsIntegration: true,
                     EnableReplayIntegration: true),
                 cancellationToken);
             _tool.SetFromConfiguration();
@@ -553,6 +580,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
         }
         catch (Exception exception)
         {
+            StartupProgress.Report.Failed(exception);
             Logger.Error(exception, "Avalonia desktop runtime initialization failed.");
             _errorMessage = exception.Message;
             SetStatus("Initialization failed");
@@ -586,6 +614,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             _dashboard?.Dispose();
             _nativeOverlay?.Dispose();
             _tool?.Dispose();
+            if (_tool != null) ObsManager.Instance.Dispose();
             _voicePackageHttpClient?.Dispose();
         }).ConfigureAwait(false);
         GC.SuppressFinalize(this);

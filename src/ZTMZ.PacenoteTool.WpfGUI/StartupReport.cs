@@ -1,7 +1,11 @@
 using System.IO;
 using System.Text.Json;
 
+#if AVALONIA_UI
+namespace ZTMZ.PacenoteTool.Avalonia;
+#else
 namespace ZTMZ.PacenoteTool.WpfGUI;
+#endif
 
 // Uses only the runtime: configuration, logging and WPF may not be usable yet.
 internal sealed class StartupReport(string? path, int processId)
@@ -28,12 +32,19 @@ internal sealed class StartupReport(string? path, int processId)
             if (string.IsNullOrWhiteSpace(path)) return;
             try
             {
-                var json = JsonSerializer.Serialize(new
+                // Keep startup reporting independent of reflection in NativeAOT builds.
+                using (var stream = File.Create(path + ".new"))
+                using (var json = new Utf8JsonWriter(stream))
                 {
-                    schemaVersion = 1, pid = processId, state, stage = _stage,
-                    timestampUtc = DateTime.UtcNow, error
-                });
-                File.WriteAllText(path + ".new", json);
+                    json.WriteStartObject();
+                    json.WriteNumber("schemaVersion", 1);
+                    json.WriteNumber("pid", processId);
+                    json.WriteString("state", state);
+                    json.WriteString("stage", _stage);
+                    json.WriteString("timestampUtc", DateTime.UtcNow);
+                    json.WriteString("error", error);
+                    json.WriteEndObject();
+                }
                 // A native reader or antivirus may briefly hold the old file.
                 for (var attempt = 0; ; ++attempt)
                 {

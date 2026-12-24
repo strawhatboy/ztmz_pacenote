@@ -15,13 +15,73 @@
           <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" AutomationProperties.Name="{DynamicResource replayTelemetry.record}" IsChecked="{Binding RecordTelemetry}" />
         </Grid>
       </Border>
+      <Expander Header="{DynamicResource replaySetup.video}" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="10">
+          <Border Classes="search-setting">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{DynamicResource replaySetup.videoHint}" TextWrapping="Wrap" />
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{DynamicResource settings.replayOBSSave}" VerticalAlignment="Center" />
+                <ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding RecordVideo}"
+                              AutomationProperties.Name="{DynamicResource settings.replayOBSSave}" />
+              </Grid>
+              <Grid ColumnDefinitions="*,*,140" ColumnSpacing="12">
+                <StackPanel>
+                  <TextBlock Text="{DynamicResource settings.replayOBSWebsocketUrl}" />
+                  <TextBox Text="{Binding ObsUrl, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1">
+                  <TextBlock Text="{DynamicResource settings.replayOBSWebsocketPassword}" />
+                  <TextBox Text="{Binding ObsPassword, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" PasswordChar="●" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                  <TextBlock Text="{DynamicResource settings.replayOBSWebsocketTimeout}" TextTrimming="CharacterEllipsis" />
+                  <NumericUpDown Value="{Binding ObsTimeout, Mode=TwoWay}" Minimum="1" Maximum="60000" Increment="100" FormatString="0" />
+                </StackPanel>
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <Button Content="{DynamicResource replaySetup.test}" Command="{Binding TestObsCommand}" IsEnabled="{Binding RecordVideo}" />
+                <TextBlock Grid.Column="1" Text="{Binding ObsStatus}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
+              <TextBlock Classes="setting-description" Text="{DynamicResource replaySetup.obsHelp}" IsVisible="{Binding ShowObsHelp}" TextWrapping="Wrap" />
+              <CheckBox Content="{DynamicResource settings.replayCleanUpAbnormalVideo}" IsChecked="{Binding CleanUpAbnormalVideo}" ToolTip.Tip="{DynamicResource settings.tooltip.replayCleanUpAbnormalVideo}" />
+            </StackPanel>
+          </Border>
+          <Border Classes="search-setting">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{DynamicResource settings.replayFFmpegPath}" FontWeight="SemiBold" />
+              <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsEnabled="{Binding !IsSettingUp}">
+                <TextBox Text="{Binding FFmpegFolder, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                <Button Grid.Column="1" Content="…" Click="ChooseFFmpegFolder" AutomationProperties.Name="{DynamicResource settings.replayFFmpegPath}" />
+                <Button Grid.Column="2" Content="{DynamicResource replaySetup.download}" IsVisible="{Binding CanDownloadFFmpeg}" Command="{Binding DownloadFFmpegCommand}" />
+              </Grid>
+              <TextBlock Text="{DynamicResource replaySetup.configured}" IsVisible="{Binding IsFFmpegConfigured}" />
+              <TextBlock Text="{DynamicResource replaySetup.missing}" IsVisible="{Binding !IsFFmpegConfigured}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding IsSettingUp}">
+                <ProgressBar Value="{Binding DownloadPercent}" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Command="{Binding DownloadFFmpegCancelCommand}" Content="{DynamicResource dialog.common.btn_cancel}" />
+              </Grid>
+              <TextBlock Text="{Binding SetupStatus}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Expander>
+      <Expander Header="{DynamicResource replaySetup.other}" HorizontalContentAlignment="Stretch" HorizontalAlignment="Stretch">
+        <StackPanel Spacing="6">
+          <CheckBox Content="{DynamicResource settings.replaySaveWithoutInterval}" IsChecked="{Binding SaveEveryFrame}" />
+          <Grid ColumnDefinitions="*,150" IsEnabled="{Binding !SaveEveryFrame}">
+            <TextBlock Text="{DynamicResource settings.replaySaveInterval}" VerticalAlignment="Center" TextWrapping="Wrap" />
+            <NumericUpDown Grid.Column="1" Value="{Binding SaveInterval, Mode=TwoWay}" Minimum="1" FormatString="0" />
+          </Grid>
+        </StackPanel>
+      </Expander>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
         <ComboBox PlaceholderText="{DynamicResource diagnostics.notSelected}" AutomationProperties.Name="{DynamicResource tabs.games}" ItemsSource="{Binding Games}" SelectedItem="{Binding SelectedGame}" HorizontalAlignment="Stretch">
           <ComboBox.ItemTemplate><DataTemplate x:DataType="game:IGame"><TextBlock Text="{CompiledBinding Name}" /></DataTemplate></ComboBox.ItemTemplate>
         </ComboBox>
         <Button Grid.Column="1" Content="{DynamicResource replayTelemetry.refresh}" Command="{Binding RefreshCommand}" />
       </Grid>
-      <TextBox Text="{Binding Search, Mode=TwoWay}" Watermark="{DynamicResource replayTelemetry.search}" AutomationProperties.Name="{DynamicResource replayTelemetry.search}" />
+      <TextBox Text="{Binding Search, Mode=TwoWay}" PlaceholderText="{DynamicResource replayTelemetry.search}" AutomationProperties.Name="{DynamicResource replayTelemetry.search}" />
       <DataGrid x:Name="ReplayGrid" x:DataType="vm:ReplayExportViewModel" IsVisible="{CompiledBinding !!Replays.Count}"
                 ItemsSource="{Binding Replays}" SelectedItem="{Binding SelectedReplay, Mode=TwoWay}" MaxHeight="360"
                 AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column" GridLinesVisibility="None">
@@ -33,7 +93,12 @@
         </DataGrid.Columns>
       </DataGrid>
       <TextBlock IsVisible="{Binding NoMatches}" Text="{DynamicResource replayTelemetry.noMatches}" />
-      <Button Content="{DynamicResource settings.replayExportMotec}" Click="OnExportClick" IsEnabled="{Binding CanExport}" />
+      <TextBlock Text="{DynamicResource replay.unavailable}" IsVisible="{Binding ReplayUnavailable}" />
+      <WrapPanel>
+        <Button Content="{DynamicResource settings.replayExportMotec}" Click="OnExportClick" IsEnabled="{Binding CanExport}" Margin="0,0,8,4" />
+        <Button Content="{DynamicResource settings.replayExport}" Tag="video" Click="OnExportClick" IsEnabled="{Binding CanExport}" Margin="0,0,8,4" />
+        <Button Content="{DynamicResource settings.replayExportAudio}" Tag="audio" Click="OnExportClick" IsEnabled="{Binding CanExportAudio}" Margin="0,0,8,4" />
+      </WrapPanel>
       <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" />
       <SelectableTextBlock Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}" TextWrapping="Wrap" />
     </StackPanel>

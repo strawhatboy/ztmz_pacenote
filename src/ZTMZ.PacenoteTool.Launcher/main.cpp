@@ -13,7 +13,7 @@
 using namespace startup;
 namespace {
 constexpr auto registryKey = L"Software\\ZTMZ Next Generation Pacenote Tool";
-constexpr auto hostName = L"ZTMZ.PacenoteTool.WpfGUI.exe";
+
 #ifdef ZTMZ_STARTUP_TEST_MUTEX
 constexpr auto mutexName = L"ZTMZ-startup-integration-fixture";
 #else
@@ -36,6 +36,8 @@ struct Issue {
 struct Run {
     fs::path app, session, statusPath, reportPath;
     DataLocation data;
+    bool avalonia = false;
+    const wchar_t* hostName() const { return avalonia ? L"com.ztmz.PacenoteTool.exe" : L"ZTMZ.PacenoteTool.WpfGUI.exe"; }
     Json report = Json::object();
     bool chinese = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
     bool headless = false;
@@ -153,7 +155,7 @@ bool runtimeAvailable(Run& run) {
         if (initialize && close && setWriter) {
             const auto previous = setWriter(hostErrorWriter);
             void* context = nullptr;
-            int code = initialize((run.app / L"ZTMZ.PacenoteTool.WpfGUI.runtimeconfig.json").c_str(), nullptr, &context);
+            int code = initialize((run.app / (run.avalonia ? L"com.ztmz.PacenoteTool.runtimeconfig.json" : L"ZTMZ.PacenoteTool.WpfGUI.runtimeconfig.json")).c_str(), nullptr, &context);
             if (context) close(context);
             setWriter(previous);
             run.report["runtimeResolverCode"] = code;
@@ -225,9 +227,15 @@ std::optional<Issue> preflight(Run& run) {
     }
     run.report["stage"] = "files"; run.save();
     Json manifest;
+    bool nativeAot = false;
     try {
         manifest = readJson(run.app / L"ZTMZ.startup.json");
         if (manifest.at("schemaVersion") != 1) throw std::runtime_error("Unknown startup manifest version");
+        // The manifest selects between two fixed hosts, never an arbitrary executable.
+        run.avalonia = manifest.value("application", std::string{}) == "Avalonia";
+        nativeAot = run.avalonia && manifest.value("nativeAot", false);
+        run.report["application"] = run.avalonia ? "Avalonia" : "WPF";
+        run.report["nativeAot"] = nativeAot;
         auto missing = missingFiles(run.app, manifest.at("applicationFiles"));
         if (!missing.empty()) return Issue{"files", run.t(L"ZTMZ's installation is incomplete", L"ZTMZ 安装文件不完整"),
             run.t(L"Reinstall ZTMZ to restore these files. If security software quarantined them, review its report.\n\n", L"请重新安装 ZTMZ 以恢复这些文件。如果安全软件隔离了文件，请查看其报告。\n\n") + pathList(missing)};
@@ -239,9 +247,10 @@ std::optional<Issue> preflight(Run& run) {
             run.t(L"Reinstall ZTMZ.\n", L"请重新安装 ZTMZ。\n") + wide(ex.what())};
     }
     run.report["stage"] = "runtime"; run.save();
-    if (!runtimeAvailable(run)) return Issue{"runtime", run.t(L"The required .NET runtime is unavailable", L"所需的 .NET 运行时不可用"),
-        run.t(L"Install the x64 .NET 10 Desktop and ASP.NET Core runtimes, then retry. An x86 runtime is not sufficient. Re-running the ZTMZ installer can install both prerequisites.\n\n", L"请安装 x64 .NET 10 桌面运行时和 ASP.NET Core 运行时后重试。仅安装 x86 运行时不够。重新运行 ZTMZ 安装程序可安装这两个组件。\n\n") + hostError};
-    if (!webViewAvailable(run.app)) return Issue{"webview", run.t(L"Microsoft Edge WebView2 is unavailable", L"Microsoft Edge WebView2 不可用"),
+    if (!nativeAot && !runtimeAvailable(run)) return Issue{"runtime", run.t(L"The required .NET runtime is unavailable", L"所需的 .NET 运行时不可用"),
+        (run.avalonia ? run.t(L"Install the x64 .NET 10 and ASP.NET Core runtimes, then retry.\n\n", L"请安装 x64 .NET 10 和 ASP.NET Core 运行时后重试。\n\n") :
+        run.t(L"Install the x64 .NET 10 Desktop and ASP.NET Core runtimes, then retry. An x86 runtime is not sufficient. Re-running the ZTMZ installer can install both prerequisites.\n\n", L"请安装 x64 .NET 10 桌面运行时和 ASP.NET Core 运行时后重试。仅安装 x86 运行时不够。重新运行 ZTMZ 安装程序可安装这两个组件。\n\n")) + hostError};
+    if (!run.avalonia && !webViewAvailable(run.app)) return Issue{"webview", run.t(L"Microsoft Edge WebView2 is unavailable", L"Microsoft Edge WebView2 不可用"),
         run.t(L"The embedded editor and web pages need WebView2. Install it, or continue with those features unavailable.", L"内嵌编辑器和网页需要 WebView2。请安装它，或继续启动（相关功能将不可用）。")};
     return {};
 }
@@ -328,14 +337,14 @@ int launchAndMonitor(Run& run) {
     Handle input(CreateFileW(L"NUL", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &security, OPEN_EXISTING, 0, nullptr));
     if (log.value == INVALID_HANDLE_VALUE || input.value == INVALID_HANDLE_VALUE) throw std::runtime_error("Cannot create startup output log");
     SetEnvironmentVariableW(L"ZTMZ_STARTUP_STATUS", run.statusPath.c_str());
-    std::wstring command = quote((run.app / hostName).wstring());
+    std::wstring command = quote((run.app / run.hostName()).wstring());
     for (const auto& argument : run.arguments) command += L" " + quote(argument);
     STARTUPINFOW start{sizeof(start)}; start.dwFlags = STARTF_USESTDHANDLES;
     // NLog already writes normal output to the application's rotating logs.
     // Capture host errors only, avoiding a second unbounded runtime log.
     start.hStdOutput = input.value; start.hStdError = log.value; start.hStdInput = input.value;
     PROCESS_INFORMATION process{};
-    if (!CreateProcessW((run.app / hostName).c_str(), command.data(), nullptr, nullptr, TRUE, 0, nullptr, run.app.c_str(), &start, &process)) {
+    if (!CreateProcessW((run.app / run.hostName()).c_str(), command.data(), nullptr, nullptr, TRUE, 0, nullptr, run.app.c_str(), &start, &process)) {
         auto code = GetLastError();
         return handleIssue(run, {"launch_failed", run.t(L"Windows could not start ZTMZ", L"Windows 无法启动 ZTMZ"), L"Windows error " + std::to_wstring(code)}) ? 10 : 2;
     }
@@ -391,7 +400,7 @@ int execute(Run& run, bool diagnose) {
                 if (handleIssue(run, *issue)) continue;
                 return 2;
             }
-        } else run.report["webView2Available"] = true;
+        } else if (!run.avalonia) run.report["webView2Available"] = true;
         if (diagnose) { run.report["state"] = "checks_passed"; run.save(); return 0; }
         int result = launchAndMonitor(run);
         if (result != 10) return result;

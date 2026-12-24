@@ -18,6 +18,17 @@ public sealed class ReplayManagerFixture
 public class ReplayManagerTest
 {
     [Fact]
+    public async Task AudioExportRejectsMissingRecordingBeforeWritingTelemetry()
+    {
+        var destination = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var replay = new Replay { video_path = Path.Combine(destination, "missing.mp4") };
+        var error = await Assert.ThrowsAsync<FileNotFoundException>(() =>
+            ReplayManager.Instance.ExportReplayWithAudio(new TestGame("Audio"), replay, destination));
+        Assert.Equal(replay.video_path, error.FileName);
+        Assert.False(Directory.Exists(destination));
+    }
+
+    [Fact]
     public void TimelineLookupHandlesDuplicateAndReverseDistanceSamples()
     {
         var details = new List<ReplayDetailsPerTime>

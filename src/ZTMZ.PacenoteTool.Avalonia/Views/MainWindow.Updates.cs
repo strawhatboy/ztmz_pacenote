@@ -72,7 +72,8 @@ public sealed partial class MainWindow
             });
             if (await confirm.ShowAsync(this) != FAContentDialogResult.Primary) return;
             accepted = true;
-            if (OperatingSystem.IsWindows() && !await ((ScriptEditorView)_pages["scriptEditor"]).ConfirmDiscardChangesAsync()) return;
+            if (OperatingSystem.IsWindows() && _pages.TryGetValue("scriptEditor", out var page) &&
+                page is ScriptEditorView editor && !await editor.ConfirmDiscardChangesAsync()) return;
             await InstallApplicationUpdateAsync(update, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }

@@ -16,16 +16,21 @@ internal sealed class ObsRecordingSession
 
     public long Begin()
     {
-        lock (_gate) return ++_generation;
+        lock (_gate) return Interlocked.Increment(ref _generation);
     }
 
     public void TryStart(long request, Func<bool> alreadyRecording, Action start, Func<string> stop)
     {
         lock (_gate)
         {
-            if (request != _generation || _stop != null || alreadyRecording()) return;
+            if (request != Volatile.Read(ref _generation) || _stop != null || alreadyRecording()) return;
+            // A disconnect can also occur while querying the external recorder.
+            if (request != Volatile.Read(ref _generation)) return;
             start();
-            _stop = stop;
+            Volatile.Write(ref _stop, stop);
+            // A stop/disconnect can arrive on the callback thread inside StartRecord.
+            // Never retain a stop delegate for a recording we no longer own.
+            if (request != Volatile.Read(ref _generation)) _stop = null;
         }
     }
 
@@ -34,12 +39,16 @@ internal sealed class ObsRecordingSession
         lock (_gate)
         {
             // Invalidate any start that is still awaiting the WebSocket handshake.
-            ++_generation;
+            Interlocked.Increment(ref _generation);
             var stop = Interlocked.Exchange(ref _stop, null);
             return stop?.Invoke() ?? string.Empty;
         }
     }
 
     // OBS callbacks may run while the calling thread is waiting for an OBS response.
-    public void Release() => Interlocked.Exchange(ref _stop, null);
+    public void Release()
+    {
+        Interlocked.Increment(ref _generation);
+        Interlocked.Exchange(ref _stop, null);
+    }
 }

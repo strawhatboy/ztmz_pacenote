@@ -165,7 +165,7 @@
                 <ComboBox Grid.Column="1"
                           ItemsSource="{Binding CoDrivers}"
                           SelectedItem="{Binding SelectedCoDriver, Mode=TwoWay}"
-                          ToolTip.Tip="{Binding SelectedCoDriver.Description}"
+                          ToolTip.Tip="{Binding SelectedCoDriverDescription}"
                           ToolTip.ShowDelay="100"
                           HorizontalAlignment="Stretch"
                           IsEnabled="{Binding IsReady}">

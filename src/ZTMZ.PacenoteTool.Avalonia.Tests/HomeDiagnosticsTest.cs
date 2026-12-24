@@ -83,6 +83,19 @@ public sealed class HomeDiagnosticsTest
         Assert.Equal("Address in use", vm.DashboardActivity);
     }
 
+    [AvaloniaFact]
+    public void FailedSetupUsesLocalizedReasonAndClearsAfterReconnect()
+    {
+        InitializeLanguage();
+        var vm = new HomeDiagnosticsViewModel();
+        var snapshot = Snapshot(null);
+        vm.Apply(snapshot with { ActiveGame = new("Test", "", "", DesktopGameConnectionState.Failed, "PORT_NOT_OPEN") });
+        var error = AvaloniaLocalization.Get("dialog.portNotOpen.title");
+        Assert.Equal(error, vm.GameActivity);
+        vm.Apply(snapshot);
+        Assert.DoesNotContain(error, vm.GameActivity);
+    }
+
     private static DesktopRuntimeSnapshot Snapshot(LocalBridgeDiagnosticsInfo? bridge) => new(
         "Ready", new("WRC 7", "", "", DesktopGameConnectionState.Waiting), "Luceram", 1, 1, 1, 1, [], null,
         new(false, false, false, 60, false, false, "Unavailable", false), true, null,

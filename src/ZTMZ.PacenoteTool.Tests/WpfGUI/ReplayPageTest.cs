@@ -1,4 +1,5 @@
 using System.Runtime.ExceptionServices;
+using ZTMZ.PacenoteTool.Core;
 using System.Windows;
 using System.Windows.Controls;
 using ZTMZ.PacenoteTool.WpfGUI.Models;

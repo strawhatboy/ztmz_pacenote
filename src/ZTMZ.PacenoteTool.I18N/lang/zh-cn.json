@@ -70,6 +70,8 @@
     "noResults": "没有找到匹配的设置"
   },
   "replayTelemetry": {
+    "exported": "已导出至 {0}",
+    "missingVideo": "找不到此回放对应的视频。",
     "search": "搜索赛段、车辆或日期",
     "noMatches": "没有匹配的回放。",
     "title": "回放遥测",

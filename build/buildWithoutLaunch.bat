@@ -1,42 +1,15 @@
 @echo off
+setlocal
+pushd "%~dp0..\src" || exit /b 1
 
-set currentDir=%cd%
-
-cd /D "%~dp0"
-cd ../src
-
-rem Build the shared project graph once. Several game projects reference Base.UI;
-rem rebuilding that WPF project in separate or concurrent MSBuild nodes can
-rem corrupt its BAML state and make the first build fail with BG1002.
-cd ZTMZ.PacenoteTool.WpfGUI
-dotnet build -c Release --disable-build-servers --maxcpucount:1 --property WarningLevel=0
+rem Build shared dependencies once, including KT and all WPF game plugins.
+dotnet build ..\build\WpfRelease.slnx -c Release -p:WarningLevel=0 -p:ReuseNativeBuilds=true
 if errorlevel 1 goto :build_failed
-cd ..
-
-cd ZTMZ.PacenoteTool.Codemasters
-dotnet build -c Release --no-dependencies --property WarningLevel=0
-if errorlevel 1 goto :build_failed
-cd ..
-
-cd ZTMZ.PacenoteTool.RBR
-dotnet build -c Release --no-dependencies --property WarningLevel=0
-if errorlevel 1 goto :build_failed
-cd ..
-
-cd ZTMZ.PacenoteTool.BeamNG
-dotnet build -c Release --no-dependencies --property WarningLevel=0
-if errorlevel 1 goto :build_failed
-cd ..
-
-cd ZTMZ.PacenoteTool.AC
-dotnet build -c Release --no-dependencies --property WarningLevel=0
-if errorlevel 1 goto :build_failed
-cd ..
 
 rem copy built games to target folder
 
 echo copying built games to target folder
-if exist "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games" rmdir /S /Q "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games"
+if exist "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games" rmdir /S /Q "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games" || goto :build_failed
 mkdir "ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games"
 if errorlevel 1 goto :build_failed
 xcopy ZTMZ.PacenoteTool.Codemasters\bin\Release\net10.0-windows\ ZTMZ.PacenoteTool.WpfGUI\bin\Release\net10.0-windows\games\ /Y /V /S /Q
@@ -81,12 +54,12 @@ if errorlevel 1 goto :build_failed
 xcopy ZTMZ.PacenoteTool.RBR\*.zdb "%userprofile%\Documents\My Games\ZTMZClub_nextgen\games\" /Y /V /Q
 if errorlevel 1 goto :build_failed
 
-cd /D "%currentDir%"
+popd
 
 echo done.
 exit /b 0
 
 :build_failed
 echo Build or file copy failed.
-cd /D "%currentDir%"
+popd
 exit /b 1

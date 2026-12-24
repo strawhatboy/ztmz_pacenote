@@ -81,12 +81,7 @@ public sealed partial class MainWindow : FAAppWindow
         _pages = new Dictionary<string, Control>(StringComparer.OrdinalIgnoreCase)
         {
             ["home"] = new HomeView(),
-            ["general"] = new GeneralView { DataContext = _generalSettingsViewModel },
-            ["games"] = new GamesView(),
-            ["codriver"] = new CoDriverView(),
-            ["dashboard"] = new DashboardView(),
-            ["play"] = new PlayView { DataContext = _playSettingsViewModel },
-            ["replay"] = new ReplayExportView { DataContext = new ReplayExportViewModel(viewModel.Runtime) },
+            // Startup update checks and subscription monitoring use these pages before navigation.
             ["about"] = new AboutView(),
             ["championship"] = new ChampionshipView()
         };
@@ -177,29 +172,42 @@ public sealed partial class MainWindow : FAAppWindow
         eventArgs.Handled = true;
     }
 
+    private Control? GetOrCreatePage(string pageKey, bool visible)
+    {
+        if (_pages.TryGetValue(pageKey, out var page))
+            return page;
+
+        page = pageKey.ToLowerInvariant() switch
+        {
+            "general" => new GeneralView { DataContext = _generalSettingsViewModel },
+            "games" => new GamesView(),
+            "codriver" => new CoDriverView(),
+            "dashboard" => new DashboardView(),
+            "play" => new PlayView { DataContext = _playSettingsViewModel },
+            "replay" when _viewModel is { } vm => new ReplayExportView { DataContext = new ReplayExportViewModel(vm.Runtime) },
+            "scripteditor" => new ScriptEditorView(),
+            _ => null
+        };
+        if (page is null) return null;
+
+        // Keep NativeWebView attached to one parent. Search creates hidden pages
+        // so their localized labels are available without changing navigation.
+        page.IsVisible = visible;
+        _pages.Add(pageKey, page);
+        _pageHost.Children.Add(page);
+        return page;
+    }
+
     private void ShowPage(string pageKey)
     {
-        // NativeWebView must stay under the same native parent. Hide existing pages before
-        // adding the lazily created editor, then attach it once in its visible state.
         foreach (var child in _pageHost.Children)
-        {
             child.IsVisible = false;
-        }
 
-        if (!_pages.TryGetValue(pageKey, out var page))
-        {
-            if (!string.Equals(pageKey, "scriptEditor", StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            page = new ScriptEditorView();
-            _pages.Add(pageKey, page);
-            _pageHost.Children.Add(page);
-        }
+        var page = GetOrCreatePage(pageKey, visible: true);
+        if (page is null) return;
 
         if (pageKey != "codriver" && _viewModel?.EditingVoiceProject == true &&
-            _pages["codriver"] is CoDriverView voices)
+            _pages.TryGetValue("codriver", out var voicePage) && voicePage is CoDriverView voices)
             voices.CloseEditor();
         if (pageKey != "championship" && _pages["championship"] is ChampionshipView { Model.IsDetail: true } previous)
             previous.Model.BackCommand.Execute(null);
@@ -244,6 +252,15 @@ public sealed partial class MainWindow : FAAppWindow
         var list = this.FindControl<ListBox>("SettingsSearchResults")!;
         var query = box.Text ?? string.Empty;
         _searchTargets.Clear();
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            list.ItemsSource = null;
+            list.IsVisible = false;
+            this.FindControl<TextBlock>("SettingsSearchEmpty")!.IsVisible = false;
+            this.FindControl<Popup>("SettingsSearchPopup")!.IsOpen = false;
+            return;
+        }
+
         var entries = new List<SettingSearchEntry>();
         var titles = new Dictionary<string, string>();
         var pages = new[] { ("general", "tabs.general"), ("play", "tabs.playback"),
@@ -251,7 +268,9 @@ public sealed partial class MainWindow : FAAppWindow
         var localized = I18NLoader.Instance.Resources?.GetValueOrDefault(I18NLoader.Instance.CurrentCultureName);
         foreach (var (page, title) in pages)
         {
-            foreach (var border in _pages[page].GetLogicalDescendants().OfType<Border>()
+            var view = GetOrCreatePage(page, visible: false);
+            if (view is null) continue;
+            foreach (var border in view.GetLogicalDescendants().OfType<Border>()
                          .Where(b => b.Classes.Contains("setting-card") || b.Classes.Contains("search-setting")))
             {
                 var labels = border.GetLogicalDescendants().OfType<TextBlock>().Select(t => t.Text)
@@ -271,9 +290,9 @@ public sealed partial class MainWindow : FAAppWindow
         var results = SettingsSearchIndex.Search(entries, query, Translate,
             key => english?.GetValueOrDefault(key) ?? key);
         list.ItemsSource = results;
-        list.IsVisible = !string.IsNullOrWhiteSpace(query) && results.Count > 0;
-        this.FindControl<TextBlock>("SettingsSearchEmpty")!.IsVisible = !string.IsNullOrWhiteSpace(query) && results.Count == 0;
-        this.FindControl<Popup>("SettingsSearchPopup")!.IsOpen = !string.IsNullOrWhiteSpace(query) && box.IsFocused;
+        list.IsVisible = results.Count > 0;
+        this.FindControl<TextBlock>("SettingsSearchEmpty")!.IsVisible = results.Count == 0;
+        this.FindControl<Popup>("SettingsSearchPopup")!.IsOpen = box.IsFocused;
     }
 
     private async void OnSettingsSearchSelected(object? sender, SelectionChangedEventArgs args)
@@ -286,6 +305,8 @@ public sealed partial class MainWindow : FAAppWindow
             .FirstOrDefault(i => Equals(i.Tag, result.Entry.PageId));
         if (result.Entry.PageId == "codriver") _viewModel?.OpenVoiceSettingsCommand.Execute(null);
         this.FindControl<TextBox>("SettingsSearchBox")!.Text = string.Empty;
+        foreach (var section in target.GetLogicalAncestors().OfType<Expander>())
+            section.IsExpanded = true;
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Loaded);
         target.BringIntoView();
         _clearSearchHighlight?.Invoke();
@@ -322,7 +343,7 @@ public sealed partial class MainWindow : FAAppWindow
             return;
         }
 
-        if (_viewModel.EditingVoiceProject && _pages["codriver"] is CoDriverView voices)
+        if (_viewModel.EditingVoiceProject && _pages.TryGetValue("codriver", out var voicePage) && voicePage is CoDriverView voices)
             voices.CloseEditor();
         else if (_viewModel.IsVoiceSettingsOpen)
             _viewModel.CloseVoiceSettingsCommand.Execute(null);

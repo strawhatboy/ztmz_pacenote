@@ -1,4 +1,5 @@
 using System;
+using ZTMZ.PacenoteTool.Core;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ZTMZ.PacenoteTool.Avalonia.Services;
@@ -36,6 +37,8 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         GameActivity = snapshot.ActiveGame == null ? Text("gameSession.noSupportedGameDetected") :
             Text("diagnostics.gameState" + state) +
             (string.IsNullOrWhiteSpace(snapshot.CurrentTrack) ? "" : " | " + snapshot.CurrentTrack);
+        if (snapshot.ActiveGame is { ConnectionState: DesktopGameConnectionState.Failed, SetupFailure: { } code })
+            GameActivity = Text(GameSetupPrompt.PrerequisiteLabelKey(code));
         TransportLabel = Text("homeStatus.telemetry");
         TransportStatus = Text("homeStatus.waitingData");
         TransportActivity = Format("homeStatus.messages", snapshot.TelemetryCount, Time(snapshot.LastTelemetryUtc));

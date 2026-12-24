@@ -70,6 +70,8 @@
     "noResults": "Nessuna impostazione trovata"
   },
   "replayTelemetry": {
+    "exported": "Esportato in {0}",
+    "missingVideo": "Il video di questo replay non è disponibile.",
     "search": "Cerca per prova, auto o data",
     "noMatches": "Nessun replay corrispondente.",
     "title": "Telemetria delle gare",

@@ -70,6 +70,8 @@
     "noResults": "Aucun réglage correspondant"
   },
   "replayTelemetry": {
+    "exported": "Exporté vers {0}",
+    "missingVideo": "La vidéo de ce replay est introuvable.",
     "search": "Rechercher une spéciale, une voiture ou une date",
     "noMatches": "Aucun replay correspondant.",
     "title": "Télémétrie des courses",

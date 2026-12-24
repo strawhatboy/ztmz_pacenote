@@ -1,0 +1,19 @@
+<Solution>
+  <!-- Include shared projects so MSBuild maps them to Release as well. -->
+  <Project Path="../src/GameOverlay/GameOverlay.csproj" />
+  <Project Path="../src/VRGameOverlay/VRGameOverlay.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.AC/ZTMZ.PacenoteTool.AC.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.Base/ZTMZ.PacenoteTool.Base.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.BeamNG/ZTMZ.PacenoteTool.BeamNG.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.Codemasters/ZTMZ.PacenoteTool.Codemasters.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.Core/ZTMZ.PacenoteTool.Core.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.I18N/ZTMZ.PacenoteTool.I18N.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.KT/ZTMZ.PacenoteTool.KT.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.Platform.Windows/ZTMZ.PacenoteTool.Platform.Windows.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.RBR/ZTMZ.PacenoteTool.RBR.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.ScriptEditor/ZTMZ.PacenoteTool.ScriptEditor.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.ScriptEditor.Core/ZTMZ.PacenoteTool.ScriptEditor.Core.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.UI.Wpf/ZTMZ.PacenoteTool.UI.Wpf.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.WebDashboard/ZTMZ.PacenoteTool.WebDashboard.csproj" />
+  <Project Path="../src/ZTMZ.PacenoteTool.WpfGUI/ZTMZ.PacenoteTool.WpfGUI.csproj" />
+</Solution>

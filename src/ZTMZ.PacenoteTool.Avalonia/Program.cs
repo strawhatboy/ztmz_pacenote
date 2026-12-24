@@ -24,6 +24,40 @@ internal static class Program
     [STAThread]
     public static void Main(string[] args)
     {
+        var migrating = AvaloniaDataFolderMigrationLauncher.TryParseRequest(args, out _);
+        if (migrating)
+            Environment.SetEnvironmentVariable("ZTMZ_STARTUP_STATUS", null);
+        StartupProgress.Report.Progress("managed_entry");
+        // Child tools must never write to this launcher's status file.
+        Environment.SetEnvironmentVariable("ZTMZ_STARTUP_STATUS", null);
+#if WINDOWS
+        // Advertise normal desktop sessions to the native launcher, including
+        // sessions started directly. The migration helper runs alongside its parent.
+        var created = false;
+        using var instance = migrating ? null : new Mutex(true, "{F1D4A3D4-6D1A-4D3A-8D1A-4D1A6D1A4D3A}", out created);
+        if (StartupProgress.HasLauncher && !created)
+        {
+            StartupProgress.Report.AlreadyRunning();
+            return;
+        }
+#endif
+        try { RunDesktop(args); }
+        catch (Exception error)
+        {
+            StartupProgress.Report.Failed(error);
+            if (!StartupProgress.HasLauncher || StartupProgress.Report.IsReady) throw;
+            Environment.ExitCode = 1;
+        }
+#if WINDOWS
+        finally
+        {
+            if (created) instance!.ReleaseMutex();
+        }
+#endif
+    }
+
+    private static void RunDesktop(string[] args)
+    {
 #if !WINDOWS
         // Must precede all WebViews: GTK can share a WebKit process between
         // the editor and overlay, and GtkOffscreenWindow needs software compositing.
@@ -32,7 +66,9 @@ internal static class Program
             LinuxOverlayGtkInterop.ConfigureProcessEnvironment();
         }
 #endif
+        StartupProgress.Report.Progress("data_folder");
         ConfigureApplicationPaths();
+        StartupProgress.Report.Progress("configuration");
         var toolVersion = ToolUtils.GetToolVersion();
         NLogManager.init(toolVersion);
         ConfigureHostLogging();
@@ -41,6 +77,7 @@ internal static class Program
 
         try
         {
+            StartupProgress.Report.Progress("localization");
             AvaloniaLocalization.Initialize();
             Logger.Info(
                 "Application started. Version={0}; Channel={1}; DataHome={2}; ResourceHome={3}; DisplayBackend={4}; OS={5}; Architecture={6}.",
@@ -51,6 +88,7 @@ internal static class Program
                 GetDisplayBackend(),
                 RuntimeInformation.OSDescription,
                 RuntimeInformation.ProcessArchitecture);
+            StartupProgress.Report.Progress("main_window");
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
             Logger.Info("Application stopped normally.");
         }
@@ -182,6 +220,7 @@ internal static class Program
 
         Dispatcher.UIThread.UnhandledException += (_, eventArgs) =>
         {
+            StartupProgress.Report.Failed(eventArgs.Exception);
             Logger.Error(eventArgs.Exception, "Unhandled Avalonia UI dispatcher exception.");
             // Avalonia otherwise terminates the desktop lifetime after this callback returns.
             // The dispatcher can continue after a managed UI failure, so retain the process and

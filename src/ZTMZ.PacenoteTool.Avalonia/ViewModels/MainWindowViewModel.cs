@@ -46,7 +46,8 @@ internal sealed partial class VoicePackageChoice : ObservableObject
         Gender = package.Gender;
         Language = package.Language;
         Homepage = package.Homepage;
-        Version = package.Version;
+        Version = package.IsInstalled && !package.NeedsUpdate && !string.IsNullOrEmpty(package.OriginalVersion)
+            ? package.OriginalVersion : package.Version;
         OriginalVersion = package.OriginalVersion;
         PackagePath = package.PackagePath;
         DownloadUrl = package.DownloadUrl;
@@ -506,7 +507,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenCoDriverHomePageCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenCoDriverFolderCommand))]
+    [NotifyPropertyChangedFor(nameof(SelectedCoDriverDescription))]
     private CoDriverChoice? _selectedCoDriver;
+
+    public string? SelectedCoDriverDescription => SelectedCoDriver?.Description;
 
     [ObservableProperty]
     private AudioOutputChoice? _selectedOutputDevice;
@@ -1437,9 +1441,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private Task RefreshVoicePackagesAsync() => LoadVoicePackagesAsync(true);
 
     private int _voiceCatalogRevision;
+    private int _displayedVoiceRevision = -1;
     internal void ApplyVoiceCatalogOrder() => CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
     [ObservableProperty]
     private string _voiceCatalogError = string.Empty;
+    [ObservableProperty] private bool _showCachedCatalogNotice;
 
     private async Task LoadVoicePackagesAsync(bool checkOnline)
     {
@@ -1448,22 +1454,47 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
         IsVoicePackageCatalogLoading = true;
         var revision = _voiceCatalogRevision;
+        bool IsCurrent() => revision == _voiceCatalogRevision && Volatile.Read(ref _isDisposing) == 0;
+        var showingCache = false;
         try
         {
-            var packages = await _runtime.GetVoicePackagesAsync(checkOnline: checkOnline);
-            if (revision != _voiceCatalogRevision || Volatile.Read(ref _isDisposing) != 0) return;
-            VoiceCatalogError = string.Empty;
-            VoicePackages.Clear();
-            foreach (var package in packages)
+            if (checkOnline)
             {
-                VoicePackages.Add(new VoicePackageChoice(package));
+                // Display the last good list during a slow refresh. Cached results never
+                // go through the notification service or count as a fresh update check.
+                try
+                {
+                    var cached = await _runtime.GetCachedVoicePackagesAsync();
+                    if (!IsCurrent()) return;
+                    if (cached != null)
+                    {
+                        ApplyVoiceCatalog(cached);
+                        showingCache = true;
+                    }
+                }
+                catch (Exception error) { Logger.Warn(error, "Ignoring unavailable voice catalog cache."); }
             }
-            ApplyVoiceCatalogOrder();
+            // An import or installation may have changed the local list while offline.
+            // Do not wait for a network response to show the new paths and versions.
+            if (checkOnline && !showingCache && _displayedVoiceRevision != revision)
+            {
+                var local = await _runtime.GetVoicePackagesAsync(checkOnline: false);
+                if (!IsCurrent()) return;
+                ApplyVoiceCatalog(local);
+            }
+            var packages = await _runtime.GetVoicePackagesAsync(checkOnline: checkOnline);
+            if (!IsCurrent()) return;
+            VoiceCatalogError = string.Empty;
+            ShowCachedCatalogNotice = false;
+            ApplyVoiceCatalog(packages);
         }
         catch (Exception exception)
         {
             Logger.Warn(exception, "Could not refresh the co-driver catalog.");
-            VoiceCatalogError = AvaloniaLocalization.Format("voiceCatalog.failed", string.Empty).Trim();
+            if (!IsCurrent()) return;
+            ShowCachedCatalogNotice = showingCache;
+            VoiceCatalogError = showingCache ? string.Empty
+                : AvaloniaLocalization.Format("voiceCatalog.failed", string.Empty).Trim();
         }
         finally
         {
@@ -1473,17 +1504,39 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         }
     }
 
+    private void ApplyVoiceCatalog(IReadOnlyList<VoicePackageSnapshot> packages)
+    {
+        _displayedVoiceRevision = _voiceCatalogRevision;
+        // Progress callbacks must keep updating the original card across refreshes.
+        var active = VoicePackages.Where(p => p.IsDownloading || p.IsInstalling).ToList();
+        VoicePackages.Clear();
+        foreach (var package in packages)
+        {
+            var existing = active.FirstOrDefault(p => p.Id == package.Id);
+            if (existing != null) active.Remove(existing);
+            VoicePackages.Add(existing ?? new VoicePackageChoice(package));
+        }
+        foreach (var item in active) VoicePackages.Add(item);
+        ApplyVoiceCatalogOrder();
+    }
+
+    [ObservableProperty] private string _voiceInstallError = string.Empty;
+
     [RelayCommand]
     private async Task UpdateVoicePackageAsync(VoicePackageChoice? package)
     {
-        if (package == null || string.IsNullOrWhiteSpace(package.DownloadUrl))
+        if (package == null || package.IsDownloading || package.IsInstalling || string.IsNullOrWhiteSpace(package.DownloadUrl))
             return;
 
+        VoiceInstallError = string.Empty;
+        package.DownloadProgress = 0;
         package.IsDownloading = true;
+        var acceptingProgress = true;
         try
         {
             var progress = new Progress<CoDriverPackageUpdateProgress>(update =>
             {
+                if (!acceptingProgress) return;
                 package.IsInstalling = update.Phase == CoDriverPackageUpdatePhase.Installing;
                 package.IsDownloading = !package.IsInstalling;
                 package.DownloadProgress = update.Download?.Fraction ?? package.DownloadProgress;
@@ -1493,6 +1546,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
                 package.Homepage, package.Version, package.OriginalVersion, package.PackagePath,
                 package.DownloadUrl, package.NeedsUpdate, package.NeedsDownload, package.IsInstalled,
                 package.IntegritySimple, package.IntegrityNormal, package.IntegrityComplex), progress);
+            acceptingProgress = false;
+            package.IsDownloading = package.IsInstalling = false;
             _voiceCatalogRevision++;
             package.NeedsUpdate = false;
             package.NeedsDownload = false;
@@ -1501,10 +1556,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         }
         catch (Exception exception)
         {
-            ErrorMessage = exception.Message;
+            Logger.Warn(exception, "Could not install voice package {0}", package.Id);
+            VoiceInstallError = $"{package.Name} — {AvaloniaLocalization.Get("voiceCatalog.installFailed")}";
         }
         finally
         {
+            acceptingProgress = false;
             package.IsDownloading = false;
             package.IsInstalling = false;
         }

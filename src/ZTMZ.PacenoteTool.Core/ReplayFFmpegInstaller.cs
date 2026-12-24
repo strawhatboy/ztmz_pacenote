@@ -1,11 +1,12 @@
+using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Threading;
 using SharpSevenZip;
 
-namespace ZTMZ.PacenoteTool.WpfGUI.Services;
+namespace ZTMZ.PacenoteTool.Core;
 
-internal static class ReplayFFmpegInstaller
+public static class ReplayFFmpegInstaller
 {
     private const string Version = "2025-02-06";
     public const string Url = $"https://gitee.com/ztmz/opensource_tools/releases/download/ffmpeg/ffmpeg-{Version}.7z";
@@ -16,7 +17,7 @@ internal static class ReplayFFmpegInstaller
         if (string.IsNullOrWhiteSpace(folder)) return false;
         try
         {
-            var binary = new FileInfo(Path.Combine(folder, "ffmpeg.exe"));
+            var binary = new FileInfo(Path.Combine(folder, OperatingSystem.IsWindows() ? "ffmpeg.exe" : "ffmpeg"));
             return binary.Exists && binary.Length > 0;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -27,6 +28,7 @@ internal static class ReplayFFmpegInstaller
 
     public static string Install(string archive, string toolsFolder, CancellationToken cancellationToken)
     {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         using var file = File.OpenRead(archive);
         if (Convert.ToHexString(SHA256.HashData(file)) != ArchiveHash)
             throw new InvalidDataException("FFmpeg archive checksum mismatch.");

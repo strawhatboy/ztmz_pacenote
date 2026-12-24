@@ -1,22 +1,7 @@
 @echo off
+setlocal
+call "%~dp0buildWithoutLaunch.bat"
+if errorlevel 1 exit /b 1
 
-set currentDir=%cd%
-
-cd /D "%~dp0"
-
-call .\buildWithoutLaunch.bat
-if errorlevel 1 (
-    cd /D "%currentDir%"
-    exit /b 1
-)
-
-cd /D "%~dp0"
-call .\launchWpfUIRelease.bat
-if errorlevel 1 (
-    cd /D "%currentDir%"
-    exit /b 1
-)
-
-cd /D "%currentDir%"
-
-echo done.
+call "%~dp0launchWpfUIRelease.bat"
+exit /b %errorlevel%

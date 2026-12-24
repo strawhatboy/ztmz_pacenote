@@ -36,11 +36,11 @@ Source: "{#Stage}\app\*"; Excludes: "\dashboards\car_damage\reference\damage_ico
 Source: "{#Stage}\data\*"; DestDir: "{code:GetDataRoot}"; Flags: onlyifdoesntexist uninsneveruninstall recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{userprograms}\{#AppName}"; Filename: "{app}\{#ExeName}"
-Name: "{userdesktop}\{#AppName}"; Filename: "{app}\{#ExeName}"; Tasks: desktopicon
+Name: "{userprograms}\{#AppName}"; Filename: "{app}\ZTMZ.Launcher.exe"
+Name: "{userdesktop}\{#AppName}"; Filename: "{app}\ZTMZ.Launcher.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#ExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ZTMZ.Launcher.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 function GetDataRoot(Param: String): String;

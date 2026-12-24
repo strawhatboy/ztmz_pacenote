@@ -58,8 +58,9 @@ function Run-Case([string]$Name, [string]$Expected, [string]$Mode = '', [switch]
             $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
             if ($report.childProcessId) {
                 $ownedChild = Get-Process -Id $report.childProcessId -ErrorAction SilentlyContinue
-                if ($ownedChild -and $ownedChild.Path -eq (Join-Path $app 'ZTMZ.PacenoteTool.WpfGUI.exe')) {
+                if ($ownedChild -and $ownedChild.Path -in @((Join-Path $app 'ZTMZ.PacenoteTool.WpfGUI.exe'), (Join-Path $app 'com.ztmz.PacenoteTool.exe'))) {
                     Stop-Process -Id $ownedChild.Id
+                    $ownedChild.WaitForExit()
                 }
             }
         }
@@ -82,6 +83,15 @@ try {
     [IO.File]::WriteAllText($manifestPath, $manifest)
     $env:DOTNET_ROOT_X64 = Join-Path $root 'missing-runtime'
     Run-Case 'missing-dotnet' 'runtime' -Diagnose
+    # NativeAOT must not require the WPF host, desktop runtime or WebView2 loader.
+    Rename-Item -LiteralPath (Join-Path $app 'ZTMZ.PacenoteTool.WpfGUI.exe') -NewName 'com.ztmz.PacenoteTool.exe'
+    Rename-Item -LiteralPath (Join-Path $app 'WebView2Loader.dll') -NewName 'WebView2Loader.off'
+    [IO.File]::WriteAllText($manifestPath, '{"schemaVersion":1,"application":"Avalonia","nativeAot":true,"applicationFiles":["com.ztmz.PacenoteTool.exe"],"dataFiles":[]}')
+    Run-Case 'avalonia-native-preflight' 'checks_passed' -Diagnose
+    Run-Case 'avalonia-native-start' 'ready' 'ready "two words"'
+    [IO.File]::WriteAllText($manifestPath, $manifest)
+    Rename-Item -LiteralPath (Join-Path $app 'com.ztmz.PacenoteTool.exe') -NewName 'ZTMZ.PacenoteTool.WpfGUI.exe'
+    Rename-Item -LiteralPath (Join-Path $app 'WebView2Loader.off') -NewName 'WebView2Loader.dll'
     $env:DOTNET_ROOT_X64 = $savedRuntime
     Run-Case 'healthy-preflight' 'checks_passed' -Diagnose
     Run-Case 'ready-handshake' 'ready' 'ready "two words"'

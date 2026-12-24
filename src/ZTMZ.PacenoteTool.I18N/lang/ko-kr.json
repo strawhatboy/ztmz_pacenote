@@ -70,6 +70,8 @@
     "noResults": "일치하는 설정이 없습니다"
   },
   "replayTelemetry": {
+    "exported": "{0}에 내보냈습니다.",
+    "missingVideo": "이 리플레이의 동영상을 찾을 수 없습니다.",
     "search": "스테이지, 차량 또는 날짜 검색",
     "noMatches": "일치하는 리플레이가 없습니다.",
     "title": "리플레이 텔레메트리",

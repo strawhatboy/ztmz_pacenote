@@ -1,4 +1,6 @@
 <linker>
+  <!-- OBS WebSocket deserializes its handshake, events and responses via Json.NET reflection. -->
+  <assembly fullname="obs-websocket-dotnet" preserve="all" />
   <assembly fullname="ZTMZ.PacenoteTool.Base">
     <!-- Neutral dashboard scripts can read Config properties by name. -->
     <type fullname="ZTMZ.PacenoteTool.Base.Config" preserve="all" />

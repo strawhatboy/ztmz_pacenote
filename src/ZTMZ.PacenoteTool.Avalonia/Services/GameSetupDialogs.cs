@@ -11,7 +11,7 @@ internal static class GameSetupDialogs
 {
     internal static FAContentDialog Create(GameSetupPrompt prompt) => FaContentDialogFactory.Create(new FAContentDialog
     {
-        Title = prompt.Title,
+        Title = prompt.IsFailure ? $"{prompt.Title} — {I18NLoader.Instance["diagnostics.setupCheckFailed"]}" : prompt.Title,
         Content = new TextBlock { Text = prompt.Message, TextWrapping = TextWrapping.Wrap, MaxWidth = 520 },
         PrimaryButtonText = prompt.ActionLabel ?? string.Empty,
         SecondaryButtonText = prompt.IsPortMismatch ? I18NLoader.Instance["dialog.portMismatch.ckbox_show"] : string.Empty,

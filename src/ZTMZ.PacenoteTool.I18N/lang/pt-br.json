@@ -70,6 +70,8 @@
     "noResults": "Nenhuma configuração encontrada"
   },
   "replayTelemetry": {
+    "exported": "Exportado para {0}",
+    "missingVideo": "O vídeo deste replay não foi encontrado.",
     "search": "Buscar por etapa, carro ou data",
     "noMatches": "Nenhum replay encontrado.",
     "title": "Telemetria de corridas",

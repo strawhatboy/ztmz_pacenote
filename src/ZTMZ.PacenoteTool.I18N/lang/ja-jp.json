@@ -70,6 +70,8 @@
     "noResults": "一致する設定はありません"
   },
   "replayTelemetry": {
+    "exported": "{0} にエクスポートしました",
+    "missingVideo": "このリプレイの動画が見つかりません。",
     "search": "ステージ、車両、日付で検索",
     "noMatches": "一致するリプレイはありません。",
     "title": "リプレイテレメトリ",

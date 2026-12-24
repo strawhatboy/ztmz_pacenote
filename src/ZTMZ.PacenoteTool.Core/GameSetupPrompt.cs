@@ -8,6 +8,22 @@ namespace ZTMZ.PacenoteTool.Core;
 
 public sealed record GameSetupPrompt(string Title, string Message, string? ActionLabel = null, bool IsPortMismatch = false)
 {
+    public static string PrerequisiteLabelKey(string code) => code switch
+    {
+        nameof(PrerequisitesCheckResultCode.OK) => "runtime.ready",
+        nameof(PrerequisitesCheckResultCode.SETUP_REQUIRED) => "diagnostics.setupRequired",
+        nameof(PrerequisitesCheckResultCode.GAME_NOT_INSTALLED) => "diagnostics.gameSettingsMissing",
+        nameof(PrerequisitesCheckResultCode.PORT_NOT_OPEN) => "dialog.portNotOpen.title",
+        nameof(PrerequisitesCheckResultCode.PORT_NOT_MATCH) => "dialog.portMismatch.title",
+        nameof(PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE) => "exception.portAlreadyInUse.title",
+        nameof(PrerequisitesCheckResultCode.PORT_ACCESS_DENIED) => "diagnostics.portAccessDenied",
+        nameof(PrerequisitesCheckResultCode.CONFIG_FILE_CORRUPTED) => "exception.configFileCorrupted.title",
+        nameof(PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL) => "exception.configFileAbnormal.title",
+        nameof(PrerequisitesCheckResultCode.UNKNOWN) => "exception.unknown.title",
+        "NotSelected" => "diagnostics.notSelected",
+        _ => "diagnostics.setupCheckFailed"
+    };
+
     public bool IsFailure { get; init; }
 
     public static bool CanRepair(PrerequisitesCheckResult result) => result.RepairAvailable ?? result.Code is
