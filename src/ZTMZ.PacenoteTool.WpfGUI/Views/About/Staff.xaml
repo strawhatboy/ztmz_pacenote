@@ -86,7 +86,7 @@
                             <Paragraph><Run Text="{DynamicResource staff.rnd_staff.tester}" /></Paragraph>
                         </TableCell>
                         <TableCell Padding="8,2,0,2">
-                            <Paragraph>Bigboxx　DR2车手老王　含蓄　沧竹烽　花腩居士</Paragraph>
+                            <Paragraph>Bigboxx　DR2车手老王　含蓄<LineBreak/>沧竹烽　花腩居士　小滋味</Paragraph>
                         </TableCell>
                     </TableRow>
                 </TableRowGroup>

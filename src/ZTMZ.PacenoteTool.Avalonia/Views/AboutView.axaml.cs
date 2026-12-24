@@ -335,7 +335,7 @@ public sealed partial class AboutView : UserControl, INotifyPropertyChanged
             ("staff.rnd_staff.aiHardware", "DR2车手老王"),
             ("staff.rnd_staff.initialIdea", "7颗豆子(Meeke777)、幻想最初(Greened U)"),
             ("staff.rnd_staff.ideaProvider", "Bigboxx"),
-            ("staff.rnd_staff.tester", "Bigboxx、DR2车手老王、含蓄\n沧竹烽、花腩居士")
+            ("staff.rnd_staff.tester", "Bigboxx、DR2车手老王、含蓄\n沧竹烽、花腩居士、小滋味")
         ]);
         AddHeading(content, "staff.club");
         AddCreditGrid(content,
