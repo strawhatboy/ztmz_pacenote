@@ -3,7 +3,7 @@ setlocal
 pushd "%~dp0..\src" || exit /b 1
 
 rem Build shared dependencies once, including KT and all WPF game plugins.
-dotnet build ..\build\WpfRelease.slnx -c Release -p:WarningLevel=0 -p:ReuseNativeBuilds=true
+dotnet build ..\build\WpfRelease.slnx -c Release -p:WarningLevel=0 -p:ReuseNativeBuilds=true -p:GameOverlayAppBuild=true
 if errorlevel 1 goto :build_failed
 
 rem copy built games to target folder
