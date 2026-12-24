@@ -12,7 +12,7 @@ public sealed class LinuxSystemNotificationService : ISystemNotificationService,
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private const string ServiceName = "org.freedesktop.Notifications";
     private const string ObjectPath = "/org/freedesktop/Notifications";
-    private readonly Connection _connection = new(Address.Session);
+    private Connection? _connection;
     private readonly SemaphoreSlim _connectionGate = new(1, 1);
     private IDesktopNotifications? _notifications;
     private bool _disposed;
@@ -26,6 +26,7 @@ public sealed class LinuxSystemNotificationService : ISystemNotificationService,
         try
         {
             var notifications = await GetNotificationsAsync(cancellationToken).ConfigureAwait(false);
+            if (notifications == null) return false;
             await notifications.NotifyAsync(
                     "ZTMZ Pacenote Tool",
                     0,
@@ -59,11 +60,11 @@ public sealed class LinuxSystemNotificationService : ISystemNotificationService,
         }
 
         _disposed = true;
-        _connection.Dispose();
+        _connection?.Dispose();
         _connectionGate.Dispose();
     }
 
-    private async Task<IDesktopNotifications> GetNotificationsAsync(CancellationToken cancellationToken)
+    private async Task<IDesktopNotifications?> GetNotificationsAsync(CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_notifications != null)
@@ -76,6 +77,11 @@ public sealed class LinuxSystemNotificationService : ISystemNotificationService,
         {
             if (_notifications == null)
             {
+                // A minimal X11 session or WSL may have no desktop bus. Notifications
+                // are optional, so only resolve the bus when a notification is requested.
+                var address = Address.Session;
+                if (string.IsNullOrWhiteSpace(address)) return null;
+                _connection ??= new Connection(address);
                 await _connection.ConnectAsync().WaitAsync(cancellationToken).ConfigureAwait(false);
                 _notifications = _connection.CreateProxy<IDesktopNotifications>(
                     ServiceName,

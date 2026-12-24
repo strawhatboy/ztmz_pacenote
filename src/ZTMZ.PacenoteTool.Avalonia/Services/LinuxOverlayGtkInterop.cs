@@ -85,8 +85,7 @@ internal static class LinuxOverlayGtkInterop
             var transparent = new GdkRgba();
             // Keep this offscreen view entirely on WebKit's software path,
             // including resource creation and teardown (not only compositing).
-            webkit_settings_set_hardware_acceleration_policy(webkit_web_view_get_settings(widget), 2);
-            webkit_web_view_set_background_color(widget, ref transparent);
+            ConfigureWebKit(widget, ref transparent);
             var window = gtk_widget_get_toplevel(widget);
             gtk_widget_override_background_color(window, 0, ref transparent);
             // Painting a transparent background with OVER leaves old pixels
@@ -152,14 +151,42 @@ internal static class LinuxOverlayGtkInterop
     [DllImport("libgobject-2.0.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern void g_object_unref(IntPtr instance);
 
-    [DllImport("libwebkit2gtk-4.1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void webkit_web_view_set_background_color(IntPtr webView, ref GdkRgba color);
+    private static void ConfigureWebKit(IntPtr widget, ref GdkRgba color)
+    {
+        // Match the WebKitGTK that owns this widget. Loading both versions can
+        // bring incompatible libsoup versions into the same process.
+        const int flags = 1 | 4; // RTLD_LAZY | RTLD_NOLOAD on Linux x64
+        var library = dlopen("libwebkit2gtk-4.1.so.0", flags);
+        if (library == IntPtr.Zero) library = dlopen("libwebkit2gtk-4.0.so.37", flags);
+        if (library == IntPtr.Zero) throw new DllNotFoundException("No loaded WebKitGTK 4.1 or 4.0 library.");
+        try
+        {
+            var getSettings = Marshal.GetDelegateForFunctionPointer<GetSettings>(
+                NativeLibrary.GetExport(library, "webkit_web_view_get_settings"));
+            var setPolicy = Marshal.GetDelegateForFunctionPointer<SetAccelerationPolicy>(
+                NativeLibrary.GetExport(library, "webkit_settings_set_hardware_acceleration_policy"));
+            var setBackground = Marshal.GetDelegateForFunctionPointer<SetBackground>(
+                NativeLibrary.GetExport(library, "webkit_web_view_set_background_color"));
+            setPolicy(getSettings(widget), 2);
+            setBackground(widget, ref color);
+        }
+        finally
+        {
+            NativeLibrary.Free(library);
+        }
+    }
 
-    [DllImport("libwebkit2gtk-4.1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    private static extern IntPtr webkit_web_view_get_settings(IntPtr webView);
+    [DllImport("libdl.so.2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr dlopen(string name, int flags);
 
-    [DllImport("libwebkit2gtk-4.1.so.0", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void webkit_settings_set_hardware_acceleration_policy(IntPtr settings, int policy);
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate IntPtr GetSettings(IntPtr webView);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SetAccelerationPolicy(IntPtr settings, int policy);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate void SetBackground(IntPtr webView, ref GdkRgba color);
 
     [DllImport("libgtk-3.so.0", CallingConvention = CallingConvention.Cdecl)]
     private static extern IntPtr gtk_widget_get_toplevel(IntPtr widget);
