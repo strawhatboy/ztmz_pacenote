@@ -52,6 +52,25 @@ public sealed class CoDriverPackageUpdateServiceTest
         Assert.True(newPackage.NeedsDownload);
     }
 
+    [Fact]
+    public async Task DamagedLocalVersionDoesNotDisableTheOnlineCatalog()
+    {
+        using var client = new HttpClient(new StaticResponseHandler("""
+            [{"id":"existing","version":"1.1","url":"https://packages/existing"},
+             {"id":"other","version":"1.0","url":"https://packages/other"}]
+            """));
+        var service = new CoDriverPackageUpdateService(client, new TemporaryFileDownloadService(client),
+            new CoDriverPackageCatalogService(new TestApplicationPaths()));
+        var result = await service.CheckForUpdatesAsync("https://packages/catalog",
+            [new CoDriverPackageInfo { id = "EXISTING", version = "unknown", Path = "local" }]);
+        Assert.True(result[0].NeedsUpdate);
+        Assert.Equal("local", result[0].ExistingPackagePath);
+        Assert.True(result[1].NeedsDownload);
+        Assert.Equal(1, service.Notifications.Count);
+        service.Notifications.Installed(new CoDriverPackageInfo { id = "EXISTING", version = "1.1" });
+        Assert.Equal(0, service.Notifications.Count);
+    }
+
     private sealed class StaticResponseHandler(string content) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(

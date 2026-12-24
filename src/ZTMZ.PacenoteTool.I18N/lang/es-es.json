@@ -1196,6 +1196,7 @@
     "warningKeepWindow": "Mantener la ventana de superposición independiente"
   },
   "voiceCatalog": {
+    "invalidPackage": "No se pudo instalar el paquete de voz. Comprueba el nombre y la versión del paquete y que el archivo contenga audio reproducible.",
     "installFailed": "No se pudo instalar el paquete de voz. Comprueba la conexión y el espacio libre en disco e inténtalo de nuevo.",
     "title": "Paquetes de voz",
     "cached": "No se pudo actualizar. Se muestra la última lista de voces guardada.",

@@ -1196,6 +1196,7 @@
     "warningKeepWindow": "Mantieni la finestra overlay separata"
   },
   "voiceCatalog": {
+    "invalidPackage": "Impossibile installare il pacchetto vocale. Controlla il nome, la versione e la presenza di audio riproducibile nell’archivio.",
     "installFailed": "Impossibile installare il pacchetto vocale. Verifica la connessione e lo spazio libero su disco e riprova.",
     "title": "Pacchetti vocali",
     "cached": "Aggiornamento non riuscito. È visualizzato l’ultimo elenco di voci salvato.",

@@ -23,6 +23,8 @@ internal sealed class DirtProcessConnection(string processName, string supported
     private Task<Session?>? opening;
     private Session? session;
     private long nextDiscovery;
+    private int? lastProcessCount;
+    private int? lastDiscoveryError;
     private (int, long) rejected;
     public bool Verified => session is not null;
     public string? Error { get; private set; }
@@ -52,6 +54,13 @@ internal sealed class DirtProcessConnection(string processName, string supported
         try
         {
             processes = Process.GetProcessesByName(processName);
+            if (lastProcessCount != processes.Length)
+            {
+                lastProcessCount = processes.Length;
+                lastDiscoveryError = null;
+                if (processes.Length != 1)
+                    logger.Info("{0} telemetry waiting for one game process. Found {1}.", processName, processes.Length);
+            }
             if (processes.Length != 1) return null;
             var process = processes[0];
             var identity = (process.Id, process.StartTime.ToUniversalTime().Ticks);
@@ -65,10 +74,20 @@ internal sealed class DirtProcessConnection(string processName, string supported
                 logger.Warn("{0} memory telemetry unavailable: executable build not verified.", processName);
                 return null;
             }
+            var result = new Session(Process.GetProcessById(process.Id), (ulong)module.BaseAddress.ToInt64());
             Error = null;
-            return new Session(Process.GetProcessById(process.Id), (ulong)module.BaseAddress.ToInt64());
+            lastDiscoveryError = null;
+            logger.Info("{0} telemetry connected. Game build verified.", processName);
+            return result;
         }
-        catch (Exception ex) { logger.Debug(ex, "{0} telemetry discovery will retry.", processName); return null; }
+        catch (Exception ex)
+        {
+            var code = ex is System.ComponentModel.Win32Exception win32 ? win32.NativeErrorCode : ex.HResult;
+            if (lastDiscoveryError != code)
+                logger.Warn("{0} telemetry discovery failed ({1}, code={2}). Will retry.", processName, ex.GetType().Name, code);
+            lastDiscoveryError = code;
+            return null;
+        }
         finally { foreach (var process in processes) process.Dispose(); }
     }
 
@@ -91,7 +110,12 @@ internal sealed class DirtProcessConnection(string processName, string supported
             Process = process;
             ImageBase = imageBase;
             handle = OpenProcess(0x1010, false, process.Id);
-            if (handle.IsInvalid) { Dispose(); throw new IOException("Cannot read game process."); }
+            if (handle.IsInvalid)
+            {
+                var error = Marshal.GetLastWin32Error();
+                Dispose();
+                throw new System.ComponentModel.Win32Exception(error);
+            }
         }
         public byte[] Read(ulong address, int count)
         {

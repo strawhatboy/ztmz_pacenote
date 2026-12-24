@@ -1252,6 +1252,7 @@
     "waitingForRenderer": "Waiting for the game's renderer; graphics API selection is automatic."
   },
   "voiceCatalog": {
+    "invalidPackage": "Couldn’t install this voice pack. Check the pack name and version, and make sure the archive contains playable audio.",
     "installFailed": "Could not install the voice pack. Check your connection and free disk space, then try again.",
     "title": "Voice library",
     "cached": "Couldn’t refresh. Showing the last saved voice list.",

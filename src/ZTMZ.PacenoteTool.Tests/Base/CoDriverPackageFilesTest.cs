@@ -1,6 +1,9 @@
 using System.Reflection;
+using System.Net;
+using System.Net.Http;
 using NAudio.Wave;
 using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Core;
 using ScriptResource = ZTMZ.PacenoteTool.Base.Script.ScriptResource;
 using ZTMZ.PacenoteTool.WpfGUI.ViewModels;
 
@@ -161,6 +164,78 @@ public sealed class CoDriverPackageFilesTest
         Assert.Equal("{", File.ReadAllText(metadata));
         var catalog = new ZTMZ.PacenoteTool.Core.ProfileCatalogService(AppLevelVariables.Instance);
         Assert.Equal(fixture.PackageDirectory, Assert.Single(await catalog.LoadCoDriversAsync()).Key);
+    }
+
+    [Theory]
+    [InlineData("empty")]
+    [InlineData("zero")]
+    [InlineData("corrupt")]
+    [InlineData("wrong-id")]
+    [InlineData("stale")]
+    [InlineData("collision")]
+    [InlineData("cancelled")]
+    [InlineData("renamed")]
+    [InlineData("newer-local")]
+    [InlineData("valid")]
+    public async Task OnlineReplacementValidatesBeforeChangingInstalledFiles(string scenario)
+    {
+        using var fixture = new PackageFixture(false);
+        await ScriptResource.Instance.LoadData();
+        var original = fixture.WriteAudio("1_left.wav");
+        var installedId = scenario == "collision" ? "unrelated" : "selected";
+        var metadata = Path.Combine(fixture.PackageDirectory, "info.json");
+        var installedVersion = scenario == "newer-local" ? "3.0" : "1.0";
+        File.WriteAllText(metadata, $$"""{"id":"{{installedId}}","version":"{{installedVersion}}"}""");
+        var root = fixture.GetConfiguredDataRoot();
+        var folder = scenario is "renamed" or "newer-local" ? "renamed" : "test";
+        var incoming = Directory.CreateDirectory(Path.Combine(root, "incoming", folder)).FullName;
+        var id = scenario == "wrong-id" ? "other" : "selected";
+        var version = scenario == "stale" ? "1.0" : "2.0";
+        File.WriteAllText(Path.Combine(incoming, "info.json"),
+            $$"""{"id":"{{id}}","version":"{{version}}","name":"Voice","language":"en"}""");
+        var sample = Path.Combine(incoming, "2_left.wav");
+        if (scenario == "zero") File.WriteAllBytes(sample, []);
+        else if (scenario == "corrupt") File.WriteAllText(sample, "incomplete audio");
+        else if (scenario != "empty") File.Copy(original, sample);
+        var archive = Path.Combine(root, "download.zpak");
+        await new CoDriverPackage { Info = new CoDriverPackageInfo { Path = incoming } }.Export(archive);
+        using var http = new HttpClient(new ArchiveHandler(File.ReadAllBytes(archive)));
+        var service = new CoDriverPackageUpdateService(http, new TemporaryFileDownloadService(http),
+            new CoDriverPackageCatalogService(AppLevelVariables.Instance));
+        using var cancellation = new CancellationTokenSource();
+        var existing = scenario == "collision" ? "" : fixture.PackageDirectory;
+        var install = service.DownloadAndInstallAsync("https://packages/test", existing, "selected", "2.0",
+            scenario == "cancelled" ? new CancelInstallation(cancellation) : null, cancellation.Token);
+        if (scenario is "valid" or "renamed")
+        {
+            Assert.Equal("selected", (await install).Info.id);
+            Assert.True(File.Exists(Path.Combine(fixture.PackageDirectory, "2_left.wav")));
+            Assert.False(File.Exists(original));
+        }
+        else
+        {
+            if (scenario == "cancelled") await Assert.ThrowsAnyAsync<OperationCanceledException>(() => install);
+            else await Assert.ThrowsAsync<InvalidDataException>(() => install);
+            Assert.True(File.Exists(original));
+            Assert.Equal(installedId, VoiceProjects.Read(fixture.PackageDirectory).id);
+            Assert.Equal(installedVersion, VoiceProjects.Read(fixture.PackageDirectory).version);
+        }
+        Assert.False(Directory.Exists(Path.Combine(root, "codrivers", "renamed")));
+        Assert.Empty(Directory.GetDirectories(root, ".import-*"));
+    }
+
+    private sealed class ArchiveHandler(byte[] bytes) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) });
+    }
+
+    private sealed class CancelInstallation(CancellationTokenSource source) : IProgress<CoDriverPackageUpdateProgress>
+    {
+        public void Report(CoDriverPackageUpdateProgress progress)
+        {
+            if (progress.Phase == CoDriverPackageUpdatePhase.Installing) source.Cancel();
+        }
     }
 
     [Fact]

@@ -1557,7 +1557,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         catch (Exception exception)
         {
             Logger.Warn(exception, "Could not install voice package {0}", package.Id);
-            VoiceInstallError = $"{package.Name} — {AvaloniaLocalization.Get("voiceCatalog.installFailed")}";
+            var message = exception is System.IO.InvalidDataException ? "voiceCatalog.invalidPackage" : "voiceCatalog.installFailed";
+            VoiceInstallError = $"{package.Name} — {AvaloniaLocalization.Get(message)}";
         }
         finally
         {

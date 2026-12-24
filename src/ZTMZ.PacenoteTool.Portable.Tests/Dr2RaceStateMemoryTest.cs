@@ -154,7 +154,21 @@ public sealed class Dr2RaceStateMemoryTest
     public void RejectsDuplicateResultRecords()
     {
         U64(OtherRecord + 0x40, Player);
-        Assert.Null(Dr2RaceStateMemory.Read(Read, Image));
+        Assert.Null(Dr2RaceStateMemory.Read(Read, Image, out var reason));
+        Assert.Equal("one matching local race record", reason);
+    }
+
+    [Fact]
+    public void DiagnosticChangesAreRateLimitedAndRecoveryIsReported()
+    {
+        var diagnostics = new Dr2ReadDiagnostics();
+        Assert.True(diagnostics.Observe(null, false, "player list", 0));
+        Assert.False(diagnostics.Observe(null, false, "race results table", 200));
+        Assert.False(diagnostics.Observe(null, false, "player list", 6000));
+        Assert.True(diagnostics.Observe(Dr2RaceState.Racing, false, null, 6100));
+        Assert.True(diagnostics.Observe(Dr2RaceState.Racing, true, null, 12000));
+        Assert.False(diagnostics.Observe(Dr2RaceState.Racing, true, null, 20000));
+        Assert.True(diagnostics.Observe(null, false, "player list", 21000));
     }
 
     [Theory]
@@ -175,7 +189,8 @@ public sealed class Dr2RaceStateMemoryTest
     public void BoundsPlayerCountBeforeFollowingEntries(int count)
     {
         I32(Players + 0x40, count);
-        Assert.Null(Dr2RaceStateMemory.Read(Read, Image));
+        Assert.Null(Dr2RaceStateMemory.Read(Read, Image, out var reason));
+        Assert.Equal("player list", reason);
     }
 
     [Theory]

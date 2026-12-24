@@ -9,7 +9,7 @@ namespace ZTMZ.PacenoteTool.Core;
 public sealed class CoDriverUpdateNotifications
 {
     private readonly object gate = new();
-    private Dictionary<string, string> pending = new(StringComparer.Ordinal);
+    private Dictionary<string, string> pending = new(StringComparer.OrdinalIgnoreCase);
     private long revision;
     public event EventHandler Changed;
     public long Revision { get { lock (gate) return revision; } }
@@ -22,8 +22,8 @@ public sealed class CoDriverUpdateNotifications
             // An installation completed while this request was in flight.
             if (revision != expectedRevision) return;
             pending = statuses.Where(s => s.NeedsUpdate && !s.NeedsDownload)
-                .GroupBy(s => s.Definition.id, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.First().Definition.version, StringComparer.Ordinal);
+                .GroupBy(s => s.Definition.id, StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First().Definition.version, StringComparer.OrdinalIgnoreCase);
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }

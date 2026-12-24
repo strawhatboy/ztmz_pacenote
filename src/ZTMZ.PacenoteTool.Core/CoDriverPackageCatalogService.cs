@@ -2,6 +2,7 @@
 
 using System;
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
 
@@ -15,6 +16,7 @@ public sealed record CoDriverPackageImportPlan(
 public sealed class CoDriverPackageCatalogService
 {
     private readonly IApplicationPaths _paths;
+    private readonly SemaphoreSlim _imports = new(1, 1);
 
     public CoDriverPackageCatalogService(IApplicationPaths paths)
     {
@@ -45,17 +47,45 @@ public sealed class CoDriverPackageCatalogService
 
     public async Task<CoDriverPackage> ImportAsync(
         string archivePath,
-        string? existingPackagePath = null)
+        string? existingPackagePath = null,
+        string? expectedId = null,
+        Version? minimumVersion = null,
+        CancellationToken cancellationToken = default)
     {
-        var plan = InspectImport(archivePath);
+        await _imports.WaitAsync(cancellationToken);
+        try
+        {
+            return await ImportCoreAsync(archivePath, existingPackagePath, expectedId, minimumVersion, cancellationToken);
+        }
+        finally { _imports.Release(); }
+    }
+
+    private async Task<CoDriverPackage> ImportCoreAsync(string archivePath, string? existingPackagePath,
+        string? expectedId, Version? minimumVersion, CancellationToken cancellationToken)
+    {
         var coDriversRoot = GetCoDriversRoot();
 
-        var package = await CoDriverPackage.Import(archivePath, coDriversRoot);
+        if (expectedId != null)
+        {
+            // A renamed archive still updates the selected package in place. This
+            // also keeps the original folder covered by the same rollback.
+            string? installedFolder = null;
+            if (!string.IsNullOrWhiteSpace(existingPackagePath))
+            {
+                var existing = Path.TrimEndingDirectorySeparator(Path.GetFullPath(existingPackagePath));
+                if (IsManagedDestination(coDriversRoot, existing) && Directory.Exists(existing))
+                    installedFolder = Path.GetFileName(existing);
+            }
+            return await CoDriverPackage.Import(archivePath, coDriversRoot, expectedId, minimumVersion,
+                installedFolder, cancellationToken);
+        }
+
+        var package = await CoDriverPackage.Import(archivePath, coDriversRoot, cancellationToken: cancellationToken);
         if (!string.IsNullOrWhiteSpace(existingPackagePath))
         {
             var existingPath = Path.GetFullPath(existingPackagePath);
             if (IsManagedDestination(coDriversRoot, existingPath) &&
-                !PathsEqual(existingPath, plan.DestinationPath) &&
+                !PathsEqual(existingPath, package.Info.Path) &&
                 Directory.Exists(existingPath) &&
                 !File.GetAttributes(existingPath).HasFlag(FileAttributes.ReparsePoint) &&
                 !string.IsNullOrWhiteSpace(package.Info.id) &&

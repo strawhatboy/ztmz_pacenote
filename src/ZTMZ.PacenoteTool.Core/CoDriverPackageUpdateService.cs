@@ -103,7 +103,7 @@ public sealed class CoDriverPackageUpdateService
         return definitions.Where(d => !protectedIds.Contains(d.id)).Select(definition =>
         {
             var installed = installedPackages.FirstOrDefault(package =>
-                string.Equals(package.id, definition.id, StringComparison.Ordinal));
+                string.Equals(package.id, definition.id, StringComparison.OrdinalIgnoreCase));
             if (installed == null)
             {
                 return new CoDriverPackageUpdateStatus(
@@ -114,8 +114,9 @@ public sealed class CoDriverPackageUpdateService
                     OriginalVersion: string.Empty);
             }
 
-            var needsUpdate = ParseVersion(installed.version, "installed") <
-                              ParseVersion(definition.version, "catalog");
+            var target = ParseVersion(definition.version, "catalog");
+            // One damaged local version must not disable the whole online library.
+            var needsUpdate = !Version.TryParse(installed.version, out var current) || current < target;
             return new CoDriverPackageUpdateStatus(
                 definition,
                 needsUpdate,
@@ -128,9 +129,13 @@ public sealed class CoDriverPackageUpdateService
     public async Task<CoDriverPackage> DownloadAndInstallAsync(
         string url,
         string? existingPackagePath,
+        string expectedId,
+        string expectedVersion,
         IProgress<CoDriverPackageUpdateProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(expectedId);
+        var target = ParseVersion(expectedVersion, "catalog");
         IProgress<FileDownloadProgress>? downloadProgress = progress == null
             ? null
             : new ForwardingProgress<FileDownloadProgress>(value => progress.Report(
@@ -147,7 +152,7 @@ public sealed class CoDriverPackageUpdateService
         {
             progress?.Report(new CoDriverPackageUpdateProgress(
                 CoDriverPackageUpdatePhase.Installing));
-            var package = await _packages.ImportAsync(archivePath, existingPackagePath);
+            var package = await _packages.ImportAsync(archivePath, existingPackagePath, expectedId, target, cancellationToken);
             Notifications.Installed(package.Info);
             return package;
         }

@@ -4,6 +4,34 @@ namespace ZTMZ.PacenoteTool.Tests.Base;
 
 public class DataFolderMigrationServiceTest
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task VerificationDetectsChangesAfterHashing(bool changeSource)
+    {
+        using var directory = new TemporaryDirectory();
+        var source = Directory.CreateDirectory(Path.Combine(directory.Path, "source")).FullName;
+        var destination = Path.Combine(directory.Path, "destination");
+        File.WriteAllText(Path.Combine(source, "first.txt"), "original");
+        var service = new DataFolderMigrationService();
+        var plan = service.CreatePlan(source, destination);
+        var changes = new DuringVerification(() =>
+        {
+            if (changeSource) File.WriteAllText(Path.Combine(source, "late.txt"), "late");
+            else File.AppendAllText(Path.Combine(destination, "first.txt"), "changed");
+        });
+        await Assert.ThrowsAsync<IOException>(() => service.CopyAndVerifyAsync(plan, changes));
+        Assert.Equal("original", File.ReadAllText(Path.Combine(source, "first.txt")));
+    }
+
+    private sealed class DuringVerification(Action change) : IProgress<DataFolderMigrationProgress>
+    {
+        public void Report(DataFolderMigrationProgress value)
+        {
+            if (value.Phase == DataFolderMigrationPhase.Verifying) change();
+        }
+    }
+
     [Fact]
     public async Task CopyAndVerifyAsync_CopiesNestedFilesAndEmptyDirectories()
     {

@@ -137,7 +137,7 @@ public partial class VoicePageVM : ObservableObject {
             .Where(status => status.NeedsUpdate || status.NeedsDownload)
             .Select(CodriverPackageUpdateFile.FromStatus).ToList();
         packages.AddRange(tool.CoDriverPackages
-            .Where(package => !VoiceProjects.IsProject(package.Info.Path) && !packages.Any(item => item.Id == package.Info.id))
+            .Where(package => !VoiceProjects.IsProject(package.Info.Path) && !packages.Any(item => SamePackage(item.Id, package.Info.id)))
             .Select(package => new CodriverPackageUpdateFile(package.Info)
             {
                 NeedUpdate = false, NeedDownload = false,
@@ -148,8 +148,8 @@ public partial class VoicePageVM : ObservableObject {
         var active = VoicePackages.Where(package => package.IsDownloading || package.IsInstalling || package.IsExporting).ToList();
         VoicePackages.Clear();
         foreach (var package in packages)
-            VoicePackages.Add(active.FirstOrDefault(item => item.Id == package.Id) ?? package);
-        foreach (var package in active.Where(item => !packages.Any(candidate => candidate.Id == item.Id)))
+            VoicePackages.Add(active.FirstOrDefault(item => SamePackage(item.Id, package.Id)) ?? package);
+        foreach (var package in active.Where(item => !packages.Any(candidate => SamePackage(candidate.Id, item.Id))))
             VoicePackages.Add(package);
         CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
         _displayedCatalogUrl = url;
@@ -177,11 +177,14 @@ public partial class VoicePageVM : ObservableObject {
         _ = navigationService.GoBack();
     }
 
+    private static bool SamePackage(string? left, string? right) =>
+        string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
     [RelayCommand]
     private async Task UpdateCodriverPkg(string id)
     {
-        var pkg = VoicePackages.FirstOrDefault(p => p.id == id);
-        if (pkg != null) {
+        var pkg = VoicePackages.FirstOrDefault(p => SamePackage(p.Id, id));
+        if (pkg is { IsDownloading: false, IsInstalling: false }) {
             var neededUpdate = pkg.NeedUpdate;
             var neededDownload = pkg.NeedDownload;
             pkg.DownloadProgress = 0;
@@ -205,6 +208,8 @@ public partial class VoicePageVM : ObservableObject {
                 var installedPackage = await packageUpdates.DownloadAndInstallAsync(
                     pkg.Url,
                     pkg.Path,
+                    pkg.Id,
+                    pkg.Version,
                     progress);
                 pkg.Path = installedPackage.Info.Path;
                 pkg.OriginalVersion = installedPackage.Info.version;
@@ -217,7 +222,8 @@ public partial class VoicePageVM : ObservableObject {
                 Logger.Warn(ex, "Could not install voice package {0}", id);
                 await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions {
                     Title = pkg.Name,
-                    Content = I18NLoader.Instance["voiceCatalog.installFailed"],
+                    Content = I18NLoader.Instance[ex is System.IO.InvalidDataException
+                        ? "voiceCatalog.invalidPackage" : "voiceCatalog.installFailed"],
                     CloseButtonText = I18NLoader.Instance["studio.close"]
                 });
             } finally {
@@ -262,11 +268,11 @@ public partial class VoicePageVM : ObservableObject {
 
     [RelayCommand]
     private async Task ExportCodriverPkg(string id) {
-        var pkg = VoicePackages.FirstOrDefault(p => p.id == id);
+        var pkg = VoicePackages.FirstOrDefault(p => SamePackage(p.Id, id));
         if (pkg == null) {
             return;
         }
-        var pkgLocal = tool.CoDriverPackages.FirstOrDefault(p => p.Info.id == id);
+        var pkgLocal = tool.CoDriverPackages.FirstOrDefault(p => SamePackage(p.Info.id, id));
         if (pkgLocal == null) {
             return;
         }
@@ -296,7 +302,9 @@ public partial class VoicePageVM : ObservableObject {
         if (openFileDialog.ShowDialog() == true) {
             // unzip to the voice package folder
             var path = openFileDialog.FileName;
-            var importPlan = packageCatalog.InspectImport(path);
+            CoDriverPackageImportPlan importPlan;
+            try { importPlan = packageCatalog.InspectImport(path); }
+            catch (Exception ex) { await ShowImportFailureAsync(ex); return; }
             if (importPlan.DestinationExists) {
                 // already exists, try asking if overwrite or cancel
                 var result = await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions {
@@ -312,7 +320,9 @@ public partial class VoicePageVM : ObservableObject {
                 }
             }
 
-            var pkgLocal = await packageCatalog.ImportAsync(path);
+            CoDriverPackage pkgLocal;
+            try { pkgLocal = await packageCatalog.ImportAsync(path); }
+            catch (Exception ex) { await ShowImportFailureAsync(ex); return; }
             App.GetService<CoDriverPackageUpdateService>().Notifications.Installed(pkgLocal.Info);
             _installedPackagesRevision++;
             var pkg = new CodriverPackageUpdateFile(pkgLocal.Info);
@@ -320,12 +330,22 @@ public partial class VoicePageVM : ObservableObject {
                 _updateQueue.Enqueue(pkg);
             }
             pkg.IsAvailable = true;
-            var previous = VoicePackages.FirstOrDefault(item => item.Id == pkg.Id);
+            var previous = VoicePackages.FirstOrDefault(item => SamePackage(item.Id, pkg.Id));
             if (previous != null) VoicePackages.Remove(previous);
             VoicePackages.Add(pkg);
             CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
 
             await RefreshCodriversWhenUpdatesCompleteAsync();
         }
+    }
+
+    private static async Task ShowImportFailureAsync(Exception error)
+    {
+        Logger.Warn(error, "Could not import voice package.");
+        await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions {
+            Title = I18NLoader.Instance["settings.importAudioPackage"],
+            Content = I18NLoader.Instance["voiceCatalog.invalidPackage"],
+            CloseButtonText = I18NLoader.Instance["studio.close"]
+        });
     }
 }

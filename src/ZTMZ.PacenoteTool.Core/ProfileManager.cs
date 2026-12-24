@@ -499,7 +499,9 @@ namespace ZTMZ.PacenoteTool.Core
                                    select audioFile;
 
             this.AudioFiles = sortedAudioFiles.ToList();
-            _logger.Trace("Got {0} audio files", this.AudioFiles.Count);
+            _logger.Info("Pacenotes prepared for {0}: mode={1}, script notes={2}, recorded calls={3}, queued={4}, muted={5}, output active={6}.",
+                game.Name, playMode, ScriptPacenoteCount, AudioPacenoteCount, AudioFiles.Count,
+                Config.Instance.UI_Mute, Player?.Status.IsActive == true);
 
             //this.Players = from audiofile in sortedAudioFiles
             //    select new Mp3FileReader(audiofile.FilePath);

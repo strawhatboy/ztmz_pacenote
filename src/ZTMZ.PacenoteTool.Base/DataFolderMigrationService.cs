@@ -164,10 +164,19 @@ public sealed class DataFolderMigrationService
         await VerifyAsync(plan, progress: null, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (Directory.Exists(plan.SourcePath))
+        // A writer can still create a new file after verification. Only remove
+        // files we verified and let non-empty directories survive cleanup.
+        foreach (var file in plan.Files)
         {
-            Directory.Delete(plan.SourcePath, recursive: true);
+            var path = Path.Combine(plan.SourcePath, file.RelativePath);
+            var current = new FileInfo(path);
+            if (!current.Exists || current.Length != file.Length || current.LastWriteTimeUtc != file.LastWriteTimeUtc)
+                throw new IOException($"Source changed before cleanup: {file.RelativePath}");
+            File.Delete(path);
         }
+        foreach (var directory in plan.Directories.Reverse())
+            Directory.Delete(Path.Combine(plan.SourcePath, directory));
+        Directory.Delete(plan.SourcePath);
     }
 
     private static async Task<long> CopyFileAsync(
@@ -255,7 +264,8 @@ public sealed class DataFolderMigrationService
             cancellationToken.ThrowIfCancellationRequested();
 
             if (!sourceFiles.TryGetValue(sourceFile.RelativePath, out var currentSourceFile) ||
-                currentSourceFile.Length != sourceFile.Length)
+                currentSourceFile.Length != sourceFile.Length ||
+                currentSourceFile.LastWriteTimeUtc != sourceFile.LastWriteTimeUtc)
             {
                 throw new IOException($"The source data folder changed after the migration started: {sourceFile.RelativePath}");
             }
@@ -282,6 +292,18 @@ public sealed class DataFolderMigrationService
                 plan.TotalBytes,
                 sourceFile.RelativePath));
         }
+
+        // Hashing a large recording can take minutes. Recheck names, sizes and
+        // write times on both sides before switching folders or removing the source.
+        CheckUnchanged(plan.SourcePath, sourceManifest, cancellationToken);
+        CheckUnchanged(plan.DestinationPath, destinationManifest, cancellationToken);
+    }
+
+    private static void CheckUnchanged(string path, DataFolderMigrationManifest before, CancellationToken token)
+    {
+        var after = BuildManifest(path, token);
+        if (!before.Directories.SequenceEqual(after.Directories) || !before.Files.SequenceEqual(after.Files))
+            throw new IOException($"Folder changed during verification: {path}");
     }
 
     private static async Task<byte[]> ComputeHashAsync(string filePath, CancellationToken cancellationToken)
@@ -309,6 +331,8 @@ public sealed class DataFolderMigrationService
         {
             cancellationToken.ThrowIfCancellationRequested();
             var directory = pendingDirectories.Pop();
+            if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException($"Reparse points are not supported during data-folder migration: {directory.FullName}");
 
             foreach (var entry in directory.EnumerateFileSystemInfos())
             {

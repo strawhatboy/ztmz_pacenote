@@ -18,6 +18,39 @@ public sealed class ReplayManagerFixture
 public class ReplayManagerTest
 {
     [Fact]
+    public async Task SavingLockedReplayDoesNotEvictUnlockedReplayOrVideo()
+    {
+        var database = GetTempDatabasePath();
+        var video = Path.Combine(Path.GetDirectoryName(database)!, "best.mp4");
+        var config = Config.Instance;
+        var limit = config.ReplayStoredCountLimit;
+        var deleteVideo = config.ReplayDeleteRelatedVideo;
+        try
+        {
+            config.ReplayStoredCountLimit = 1;
+            config.ReplayDeleteRelatedVideo = true;
+            var manager = ReplayManager.Instance;
+            manager.Init(database);
+            File.WriteAllText(video, "test");
+            var game = new TestGame("Locked replay");
+            var first = CreateReplay(DateTime.UtcNow);
+            first.video_path = video;
+            var next = CreateReplay(first.date.AddMinutes(3));
+            next.locked = true;
+            await manager.SaveReplayAsync(game, first, [new() { time = 1, distance = 10 }], []);
+            await manager.SaveReplayAsync(game, next, [new() { time = 2, distance = 20 }], []);
+            Assert.Equal(2, (await manager.getReplays(game)).Count());
+            Assert.True(File.Exists(video));
+        }
+        finally
+        {
+            config.ReplayStoredCountLimit = limit;
+            config.ReplayDeleteRelatedVideo = deleteVideo;
+            TryDelete(database);
+        }
+    }
+
+    [Fact]
     public async Task BusyRecordingDoesNotFailTheNextReplaySave()
     {
         var database = GetTempDatabasePath();

@@ -1260,7 +1260,8 @@ public class ReplayManager {
             throw;
         }
 
-        if (enforceRetention && replay.available) {
+        // Locked records are outside the quota, including when saved already locked.
+        if (enforceRetention && replay.available && !replay.locked) {
             await EnforceRetentionAsync(connection, gameName, replay);
         }
     }

@@ -1196,6 +1196,7 @@
     "warningKeepWindow": "Separates Overlay-Fenster beibehalten"
   },
   "voiceCatalog": {
+    "invalidPackage": "Dieses Sprachpaket konnte nicht installiert werden. Prüfe den Namen, die Version und ob das Archiv abspielbare Audiodateien enthält.",
     "installFailed": "Das Sprachpaket konnte nicht installiert werden. Prüfe die Verbindung und den freien Speicherplatz und versuche es erneut.",
     "title": "Sprachpakete",
     "cached": "Aktualisierung fehlgeschlagen. Die zuletzt gespeicherte Liste wird angezeigt.",

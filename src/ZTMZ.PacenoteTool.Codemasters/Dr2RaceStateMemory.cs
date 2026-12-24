@@ -34,7 +34,10 @@ public static class Dr2RaceStateMemory
     // table snapshot by the transport's read size, not a guessed field size.
     private const int MaxTableEntries = DirtMemoryLimits.MaxReadBytes / sizeof(ulong);
 
-    public static Dr2RaceStateSnapshot? Read(Func<ulong, int, byte[]> read, ulong imageBase)
+    public static Dr2RaceStateSnapshot? Read(Func<ulong, int, byte[]> read, ulong imageBase) =>
+        Read(read, imageBase, out _);
+
+    internal static Dr2RaceStateSnapshot? Read(Func<ulong, int, byte[]> read, ulong imageBase, out string? waitingFor)
     {
         static ulong CheckedPointer(ulong value)
         {
@@ -46,16 +49,19 @@ public static class Dr2RaceStateMemory
         int Int(ulong address) => BitConverter.ToInt32(read(address, 4));
         ushort Short(ulong address) => BitConverter.ToUInt16(read(address, 2));
 
+        waitingFor = "player list";
         var players = Ptr(imageBase + 0x16951e8);
         var playerCount = Int(players + 0x40);
         if (playerCount is < 1 or > MaxTableEntries) return null;
         var playerList = Ptr(players + 0x30);
+        waitingFor = "local player service";
         var services = Ptr(imageBase + 0x1695150);
         var serviceIndex = Int(imageBase + 0x16940c4);
         if (!DirtRegistry.Contains(read, imageBase, DirtRegistry.Dr2ServiceCount, serviceIndex)) return null;
         var serviceTable = Ptr(services + 8);
         var localService = Ptr(serviceTable + (ulong)serviceIndex * 8);
         var localId = Short(localService + 0x2a);
+        waitingFor = "one matching local player";
         var playerPointers = read(playerList, playerCount * sizeof(ulong));
         ulong player = 0, playerSlot = 0;
         for (var i = 0; i < playerCount; i++)
@@ -68,10 +74,12 @@ public static class Dr2RaceStateMemory
         }
         if (player == 0) return null;
 
+        waitingFor = "race results table";
         var race = Ptr(imageBase + 0x1695240);
         var count = BitConverter.ToUInt64(read(race + 0xacb0, 8));
         if (count is < 1 or > MaxTableEntries) return null;
         var records = Ptr(race + 0xaca0);
+        waitingFor = "one matching local race record";
         var recordPointers = read(records, (int)count * sizeof(ulong));
         ulong record = 0, recordSlot = 0;
         for (int i = 0; i < (int)count; i++)
@@ -84,6 +92,7 @@ public static class Dr2RaceStateMemory
             recordSlot = records + (ulong)i * sizeof(ulong);
         }
         if (record == 0) return null;
+        waitingFor = "recognized race state";
         // 0x4c5110 decodes record+0x18 with the process key from 0xa0c00.
         var key = Int(imageBase + 0x15d8510);
         var state = Int(record + 0x18) ^ key;
@@ -113,6 +122,7 @@ public static class Dr2RaceStateMemory
             catch (IOException) { /* The track can unload before the race record. */ }
         }
         // Reject ownership changes or teardown during the multi-read snapshot.
+        waitingFor = "consistent race snapshot";
         if (Ptr(imageBase + 0x16951e8) != players || Ptr(imageBase + 0x1695240) != race ||
             Ptr(players + 0x30) != playerList || Int(players + 0x40) != playerCount ||
             Ptr(race + 0xaca0) != records || BitConverter.ToUInt64(read(race + 0xacb0, 8)) != count ||
@@ -122,6 +132,7 @@ public static class Dr2RaceStateMemory
             BitConverter.ToUInt64(read(playerSlot, 8)) != player || BitConverter.ToUInt64(read(recordSlot, 8)) != record ||
             Int(player + 0x2c) != 3 || Short(player + 0xbc) != localId ||
             Ptr(record + 0x40) != player || Int(imageBase + 0x15d8510) != key) return null;
+        waitingFor = null;
         return new(record, (Dr2RaceState)state) { Paused = paused, StageSeconds = stage, FinishSeconds = finish, Progress = progress, Timing = timing };
     }
 

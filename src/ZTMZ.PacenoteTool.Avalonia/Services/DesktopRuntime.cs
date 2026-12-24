@@ -262,7 +262,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             status.Definition.integrity_complex)).ToList();
 
         foreach (var local in localPackages.Where(local => !VoiceProjects.IsProject(local.Path) && snapshots.All(item =>
-                     !string.Equals(item.Id, local.id, StringComparison.Ordinal))))
+                     !string.Equals(item.Id, local.id, StringComparison.OrdinalIgnoreCase))))
         {
             snapshots.Add(new VoicePackageSnapshot(
                 local.id ?? string.Empty,
@@ -297,6 +297,8 @@ internal sealed class DesktopRuntime : IDesktopRuntime
         await _voicePackageUpdates.DownloadAndInstallAsync(
             package.DownloadUrl,
             package.PackagePath,
+            package.Id,
+            package.Version,
             progress,
             cancellationToken);
         await _tool.RefreshCodriversAsync();

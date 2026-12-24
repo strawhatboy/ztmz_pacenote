@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
 using SharpSevenZip;
@@ -189,12 +190,15 @@ namespace ZTMZ.PacenoteTool.Base
         public static Task<CoDriverPackage> Import(string path) =>
             Import(path, AppLevelVariables.Instance.GetPath(Constants.PATH_CODRIVERS));
 
-        public static async Task<CoDriverPackage> Import(string path, string coDriversRoot)
+        public static async Task<CoDriverPackage> Import(string path, string coDriversRoot,
+            string expectedId = null, Version minimumVersion = null, string installedFolder = null,
+            CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(coDriversRoot);
             using var extractor = new SharpSevenZipExtractor(path) { PreserveDirectoryStructure = true };
             var name = PackageRoot(extractor);
-            var destination = VoiceProjects.Child(coDriversRoot, name);
+            var destination = VoiceProjects.Child(coDriversRoot, installedFolder ?? name);
             // Stage beside the catalog so discovery cannot pick up an incomplete package.
             var parent = Directory.GetParent(Path.TrimEndingDirectorySeparator(coDriversRoot))!.FullName;
             var stage = Path.Combine(parent, ".import-" + Guid.NewGuid().ToString("N"));
@@ -204,11 +208,31 @@ namespace ZTMZ.PacenoteTool.Base
             try
             {
                 await extractor.ExtractArchiveAsync(stage);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (!Directory.Exists(stagedPackage)) throw new InvalidDataException(name);
                 var metadata = VoiceProjects.Child(stagedPackage, Constants.CODRIVER_PACKAGE_INFO_FILENAME);
-                if (File.Exists(metadata)) await ReadMetadataAsync(metadata);
-                else if (!VoiceProjects.AudioFiles(stagedPackage).Any())
-                    throw new InvalidDataException(name);
+                var info = File.Exists(metadata) ? await ReadMetadataAsync(metadata) : null;
+                if (expectedId != null)
+                {
+                    if (!string.Equals(info?.id, expectedId, StringComparison.OrdinalIgnoreCase) ||
+                        !Version.TryParse(info.version, out var incoming) || incoming < minimumVersion)
+                        throw new InvalidDataException("The archive does not match the requested voice package.");
+
+                    // Online downloads never get the explicit overwrite confirmation used by manual imports.
+                    if (Directory.Exists(destination))
+                    {
+                        var currentFile = VoiceProjects.Child(destination, Constants.CODRIVER_PACKAGE_INFO_FILENAME);
+                        var current = File.Exists(currentFile) ? await ReadMetadataAsync(currentFile) : null;
+                        if (!string.Equals(current?.id, expectedId, StringComparison.OrdinalIgnoreCase) ||
+                            (Version.TryParse(current.version, out var installed) && installed > incoming))
+                            throw new InvalidDataException("This folder contains another or newer voice package.");
+                    }
+                }
+                // A draft may contain metadata but no recordings. Never replace a working pack with it.
+                if (!await Task.Run(() => HasRecording(stagedPackage, cancellationToken), cancellationToken))
+                    throw new InvalidDataException("The archive contains no readable audio.");
+                // Once the swap begins, finish it or roll back without observing cancellation midway.
+                cancellationToken.ThrowIfCancellationRequested();
                 if (Directory.Exists(destination)) Directory.Move(destination, backup);
                 CoDriverPackage package;
                 try
@@ -226,6 +250,25 @@ namespace ZTMZ.PacenoteTool.Base
                 return package;
             }
             finally { CleanUpDirectory(stage); }
+        }
+
+        private static bool HasRecording(string directory, CancellationToken token)
+        {
+            // Even with preload disabled, check that the pack has at least one usable recording.
+            foreach (var file in VoiceProjects.AudioFiles(directory))
+            {
+                token.ThrowIfCancellationRequested();
+                if (new FileInfo(file).Length == 0) continue;
+                try
+                {
+                    if (!new AutoResampledCachedSound(file).IsEmpty) return true;
+                }
+                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+                {
+                    _logger.Debug("Skipping an unreadable clip during import ({0}).", ex.GetType().Name);
+                }
+            }
+            return false;
         }
 
         private static void CleanUpDirectory(string path)
