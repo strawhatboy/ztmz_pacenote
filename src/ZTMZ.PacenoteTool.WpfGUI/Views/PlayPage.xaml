@@ -210,7 +210,7 @@
                             FontTypography="Caption" />
                     </Grid>
                 </StackPanel>
-                <ui:NumberBox Grid.Column="1"
+                <ui:NumberBox Grid.Column="1" Minimum="1" Maximum="1000"
                     Value="{Binding Path=ViewModel.PlaybackDeviceDesiredLatency, Mode=TwoWay}" />
             </Grid>
         </ui:Card>

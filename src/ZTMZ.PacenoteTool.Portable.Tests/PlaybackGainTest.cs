@@ -85,6 +85,19 @@ public sealed class PlaybackGainTest
         Assert.Equal(1f, PlaybackGain.ToLinear(config.UI_PlaybackGainDb));
     }
 
+    [Theory]
+    [InlineData(-1, 175)]
+    [InlineData(0, 175)]
+    [InlineData(20, 20)]
+    [InlineData(1000, 1000)]
+    [InlineData(int.MaxValue, 175)]
+    public void ReadingLatencyPreservesOtherAudioSettings(int latency, int expected)
+    {
+        var config = ReadConfig($$"""{"PlaybackDeviceDesiredLatency":{{latency}},"UI_Mute":true}""");
+        Assert.Equal(expected, config.PlaybackDeviceDesiredLatency);
+        Assert.True(config.UI_Mute);
+    }
+
     private static Config ReadConfig(string json)
     {
         var config = (Config)Activator.CreateInstance(typeof(Config), nonPublic: true)!;

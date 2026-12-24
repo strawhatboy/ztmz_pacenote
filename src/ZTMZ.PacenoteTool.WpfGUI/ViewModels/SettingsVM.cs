@@ -70,6 +70,15 @@ public partial class SettingsVM : ObservableObject, INavigationAware
             UpdateCheckStatus = update == null ? I18NLoader.Instance["aboutVersion.current"] : string.Empty;
             if (update != null) await _updates.ShowUpdateDialogAsync(update);
         }
+        catch (UpdateRequiresNewerVersionException error)
+        {
+            UpdateCheckStatus = string.Format(I18NLoader.Instance["aboutVersion.minimum"], error.MinimumVersion);
+        }
+        catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException)
+        {
+            _logger.Warn(error, "Invalid update feed.");
+            UpdateCheckStatus = I18NLoader.Instance["aboutVersion.invalid"];
+        }
         catch (Exception error)
         {
             _logger.Warn(error, "Manual update check failed.");

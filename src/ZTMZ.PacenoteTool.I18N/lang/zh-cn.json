@@ -49,6 +49,10 @@
     "referencesUnavailable": "离线缓存中没有这些参考资料。"
   },
   "aboutVersion": {
+    "invalid": "更新信息有误，请稍后再试。",
+    "minimum": "此更新需要 {0} 或更高版本。请前往项目主页下载最新安装包。",
+    "downloadFailed": "无法下载或启动安装程序。",
+    "retry": "请检查网络连接，再点击“检查更新”。",
     "installedImage": "版本 {0} 已就绪。下次启动时，请打开以下 AppImage。\n{1}",
     "check": "检查更新",
     "checking": "正在检查更新…",

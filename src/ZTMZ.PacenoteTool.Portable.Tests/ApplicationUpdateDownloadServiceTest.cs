@@ -59,6 +59,33 @@ public sealed class TemporaryFileDownloadServiceTest
             .DownloadAsync("https://updates/package", "ztmz-stalled", ".zpak", cancellationToken: deadline.Token));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InterruptedTransferRemovesPartialFile(bool cancel)
+    {
+        using var source = new CancellationTokenSource();
+        using var client = new HttpClient(new ResponseHandler(HttpStatusCode.OK,
+            new StreamContent(new InterruptedStream(cancel ? source : null))));
+        var prefix = "ztmz-interrupted-" + Guid.NewGuid().ToString("N");
+        var download = new TemporaryFileDownloadService(client).DownloadAsync(
+            "https://updates/installer", prefix, ".exe", cancellationToken: source.Token);
+        if (cancel) await Assert.ThrowsAnyAsync<OperationCanceledException>(() => download);
+        else await Assert.ThrowsAsync<IOException>(() => download);
+        Assert.Empty(Directory.EnumerateFiles(Path.GetTempPath(), prefix + "*"));
+    }
+
+    private sealed class InterruptedStream(CancellationTokenSource? source) : MemoryStream(new byte[16])
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (Position == 0) return base.ReadAsync(buffer[..8], cancellationToken);
+            source?.Cancel();
+            cancellationToken.ThrowIfCancellationRequested();
+            throw new IOException("Interrupted transfer");
+        }
+    }
+
     private sealed class IdleStream : MemoryStream
     {
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)

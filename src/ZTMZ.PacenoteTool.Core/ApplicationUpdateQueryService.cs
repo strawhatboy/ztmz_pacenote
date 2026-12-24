@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Text.Json.Serialization;
@@ -50,6 +51,17 @@ public class ApplicationUpdateDefinition
         return string.IsNullOrWhiteSpace(match.Value) ? changelog : match.Value;
     }
 
+    public Uri? GetChangelogUri(string? cultureName)
+    {
+        foreach (var value in new[] { ResolveChangelogUrl(cultureName), changelog })
+        {
+            if (Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
+                (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp))
+                return uri;
+        }
+        return null;
+    }
+
     private static string GetLanguageCode(string cultureName)
     {
         var separator = cultureName.IndexOf('-');
@@ -71,6 +83,12 @@ public sealed record ApplicationUpdateQueryOptions(
         return new(test ? betaUrl : stableUrl, betaUrl, version, manual ? null : skipped,
             !test && !manual && optInBeta);
     }
+}
+
+public sealed class UpdateRequiresNewerVersionException(Version minimumVersion)
+    : Exception($"Updating requires version {minimumVersion} or later.")
+{
+    public Version MinimumVersion { get; } = minimumVersion;
 }
 
 public sealed class ApplicationUpdateQueryService
@@ -118,18 +136,18 @@ public sealed class ApplicationUpdateQueryService
         ApplicationUpdateQueryOptions options,
         CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(url))
-        {
-            return null;
-        }
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var feed) ||
+            (feed.Scheme != Uri.UriSchemeHttps && feed.Scheme != Uri.UriSchemeHttp))
+            throw new InvalidDataException("Invalid update feed URL.");
 
         var definition = await RepositoryHttpReader.GetJsonAsync<ApplicationUpdateDefinition>(
             _httpClient, url, ApplicationUpdateJson.Default.ApplicationUpdateDefinition, cancellationToken);
         if (definition == null ||
             !Version.TryParse(definition.version, out var availableVersion) ||
-            !Version.TryParse(definition.minVersionSupported, out var minimumVersion))
+            !Version.TryParse(definition.minVersionSupported, out var minimumVersion) ||
+            minimumVersion > availableVersion)
         {
-            return null;
+            throw new InvalidDataException("Invalid version information in the update feed.");
         }
 
         if (options.SkippedVersion != null && availableVersion == options.SkippedVersion)
@@ -137,10 +155,13 @@ public sealed class ApplicationUpdateQueryService
             return null;
         }
 
-        return options.CurrentVersion >= minimumVersion &&
-               options.CurrentVersion < availableVersion
-            ? definition
-            : null;
+        if (options.CurrentVersion >= availableVersion) return null;
+        if (options.CurrentVersion < minimumVersion)
+            throw new UpdateRequiresNewerVersionException(minimumVersion);
+        if (!Uri.TryCreate(definition.url, UriKind.Absolute, out var installer) ||
+            installer.Scheme != Uri.UriSchemeHttps || !string.IsNullOrEmpty(installer.UserInfo))
+            throw new InvalidDataException("Invalid installer URL in the update feed.");
+        return definition;
     }
 }
 

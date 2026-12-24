@@ -10,6 +10,7 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views.Dialog;
 public partial class DownloadFileDialog : ContentDialog
 {
     private readonly TemporaryFileDownloadService _downloadService;
+    private bool _downloading;
 
     public DownloadFileDialog(
         ContentDialogHost dialogHost,
@@ -30,9 +31,11 @@ public partial class DownloadFileDialog : ContentDialog
     {
         tb_file.Text = label;
         pb.IsIndeterminate = true;
+        _downloading = true;
 
         var progress = new Progress<FileDownloadProgress>(value =>
         {
+            if (!_downloading) return;
             pb.IsIndeterminate = value.Percentage == null;
             if (value.Percentage is double percentage)
             {
@@ -50,7 +53,8 @@ public partial class DownloadFileDialog : ContentDialog
                 total);
         });
 
-        return await _downloadService.DownloadAsync(url, prefix, extension, progress, cancellationToken);
+        try { return await _downloadService.DownloadAsync(url, prefix, extension, progress, cancellationToken); }
+        finally { _downloading = false; }
     }
 
     public void ShowSetup(string label)

@@ -174,11 +174,9 @@ public sealed class ZtmzRuntime
                 StringComparison.OrdinalIgnoreCase));
         if (configuredIndex < 0)
         {
-            configuredIndex = string.IsNullOrWhiteSpace(configuredDeviceId)
-                ? Math.Clamp(
-                    legacyConfiguredIndex,
-                    0,
-                    devices.Count - 1)
+            configuredIndex = string.IsNullOrWhiteSpace(configuredDeviceId) &&
+                              legacyConfiguredIndex >= 0 && legacyConfiguredIndex < devices.Count
+                ? legacyConfiguredIndex
                 : devices.ToList().FindIndex(device => device.IsDefault);
 
             if (configuredIndex < 0)

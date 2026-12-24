@@ -99,10 +99,16 @@ namespace ZTMZ.PacenoteTool.Base
             get => this._LoopbackCaptureChannels;
         }
 
-        private int _PlaybackDeviceDesiredLatency = 175;
+        private const int DefaultPlaybackLatency = 175;
+        private int _PlaybackDeviceDesiredLatency = DefaultPlaybackLatency;
         public int PlaybackDeviceDesiredLatency
         {
-            set { this._PlaybackDeviceDesiredLatency = value; this._userconfig["PlaybackDeviceDesiredLatency"] = value; }
+            set
+            {
+                // Keep the original settings UI's one-second ceiling while allowing low-latency devices.
+                _PlaybackDeviceDesiredLatency = value is > 0 and <= 1000 ? value : DefaultPlaybackLatency;
+                _userconfig[nameof(PlaybackDeviceDesiredLatency)] = _PlaybackDeviceDesiredLatency;
+            }
             get => this._PlaybackDeviceDesiredLatency;
         }
 

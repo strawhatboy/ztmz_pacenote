@@ -49,6 +49,10 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "invalid": "The update information is incomplete or invalid. Try again later.",
+    "minimum": "This update requires version {0} or later. Download the latest installer from the project page.",
+    "downloadFailed": "Couldn’t download or start the installer.",
+    "retry": "Check your connection, then select Check for updates again.",
     "installedImage": "Version {0} is ready. Open this AppImage next time you start the app.\n{1}",
     "check": "Check for updates",
     "checking": "Checking for updates…",

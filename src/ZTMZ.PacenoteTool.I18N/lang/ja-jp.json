@@ -49,6 +49,10 @@
     "referencesUnavailable": "Reference documents are not available offline."
   },
   "aboutVersion": {
+    "invalid": "更新情報が正しくありません。しばらくしてからもう一度お試しください。",
+    "minimum": "この更新にはバージョン {0} 以降が必要です。プロジェクトページから最新のインストーラーをダウンロードしてください。",
+    "downloadFailed": "インストーラーをダウンロードまたは起動できませんでした。",
+    "retry": "ネットワーク接続を確認し、もう一度更新を確認してください。",
     "installedImage": "バージョン {0} の準備ができました。次回は以下の AppImage を起動してください。\n{1}",
     "check": "更新を確認",
     "checking": "更新を確認中…",

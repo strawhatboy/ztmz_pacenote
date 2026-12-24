@@ -48,6 +48,16 @@ public sealed class AudioOutputDeviceSelectionTest
             ZTMZPacenoteTool.FindRefreshedOutputDeviceIndex(reordered, Devices[1]));
     }
 
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    [InlineData(int.MaxValue)]
+    public void MissingLegacyDeviceUsesDefaultInsteadOfAnUnrelatedIndex(int staleIndex)
+    {
+        AudioOutputDeviceInfo[] reordered = [Devices[1], Devices[0], Devices[3]];
+        Assert.Equal(1, ZtmzRuntime.ResolveConfiguredOutputDeviceIndex(reordered, "", staleIndex));
+    }
+
     [Fact]
     public void Refresh_FallsBackToDefaultWhenCurrentDeviceWasRemoved()
     {
