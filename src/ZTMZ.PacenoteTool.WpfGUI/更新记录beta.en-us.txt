@@ -1,3 +1,7 @@
+v2.99.99.59-3.0-rc31
+
+* Fixed an issue in DiRT Rally 2.0 where ZTMZ could miss the start of events with large entry lists, including Career Rally, leaving you without pacenote calls.
+
 v2.99.99.58-3.0-rc30
 
 * Make your own co-driver voice pack

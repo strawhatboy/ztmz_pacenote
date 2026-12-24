@@ -34,7 +34,7 @@
   #error "Published native dashboard fonts are missing. Run build\publish.bat before packaging."
 #endif
 #ifndef MyAppReleaseSuffix
-  #define MyAppReleaseSuffix "-rc30"
+  #define MyAppReleaseSuffix "-rc31"
 #endif
 #define MyAppPublisher "ZTMZ Club"
 #define MyAppURL "https://gitee.com/ztmz/ztmz_pacenote"
