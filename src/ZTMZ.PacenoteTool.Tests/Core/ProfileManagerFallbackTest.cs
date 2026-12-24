@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Core;
 
@@ -5,6 +6,58 @@ namespace ZTMZ.PacenoteTool.Tests.Core;
 
 public class ProfileManagerFallbackTest
 {
+    [Fact]
+    public void EnablingPreloadAfterIndexingKeepsPacenotesAndFilenameOnlyClipsPlayable()
+    {
+        var package = new CoDriverPackage();
+        package.id2tokensPath[42] = new() { "corner.ogg" };
+        package.tokensPath["custom"] = new() { "custom.ogg" };
+
+        var cache = new ConcurrentDictionary<string, AutoResampledCachedSound>();
+        cache["corner.ogg"] = new(new[] { 1f });
+        cache["custom.ogg"] = new(new[] { 2f });
+
+        Assert.Same(cache["corner.ogg"], ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
+        Assert.Same(cache["custom.ogg"], ProfileManager.SelectVoiceTake("custom", true, package.tokens, package.tokensPath, cache));
+    }
+
+    [Fact]
+    public void PreloadPrefersLoadedClipsAndFallsBackToFilesForEmptyEntries()
+    {
+        var package = new CoDriverPackage();
+        var clip = new AutoResampledCachedSound(new[] { 1f });
+        package.id2tokensPath[42] = new() { "corner.ogg" };
+        package.id2tokens[42] = new() { clip };
+        var cache = new ConcurrentDictionary<string, AutoResampledCachedSound>();
+        cache["corner.ogg"] = new(new[] { 2f });
+
+        Assert.Same(clip, ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
+        Assert.Same(cache["corner.ogg"], ProfileManager.SelectVoiceTake(42, false, package.id2tokens, package.id2tokensPath, cache));
+        package.id2tokens[42] = new();
+        Assert.Same(cache["corner.ogg"], ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
+    }
+
+    [Fact]
+    public void MissingTakeWithNoBundledVoiceHasNoFallback()
+    {
+        var custom = new CoDriverPackage { Info = new() { id = "custom" } };
+        Assert.Null(ProfileManager.SelectVoiceTake(42, true, custom.id2tokens, custom.id2tokensPath, new()));
+        Assert.Null(ProfileManager.ResolveDefaultCoDriver(new[] { custom }));
+        Assert.Null(ProfileManager.ResolveDefaultCoDriver(Array.Empty<CoDriverPackage>()));
+    }
+
+    [Fact]
+    public void LegacyVisibilityOnlyFiltersTheDefaultFolderAtStartupAndOnRefresh()
+    {
+        var package = new CoDriverPackage { Info = new() { Path = Path.Join("data", "codrivers", "Default") } };
+        Assert.True(ProfileManager.IsSelectable(package, showLegacyDefault: true));
+        Assert.False(ProfileManager.IsSelectable(package, showLegacyDefault: false));
+        package.Info.Path = Path.Join("data", "codrivers", "Serena-Mandarin-review");
+        Assert.True(ProfileManager.IsSelectable(package, showLegacyDefault: false));
+        package.Info.Path = Path.Join("data", "mycodrivers", "default");
+        Assert.True(ProfileManager.IsSelectable(package, showLegacyDefault: false));
+    }
+
     [Fact]
     public void DefaultVoicePrefersSerenaWhenXiaoyiIsAlsoInstalled()
     {

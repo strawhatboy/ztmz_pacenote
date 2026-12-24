@@ -122,16 +122,30 @@ namespace ZTMZ.PacenoteTool.Base
 
             var ids = Script.ScriptResource.Instance.FilenameToIdDict;
             var preload = Config.Instance.PreloadSounds;
+            var unreadable = 0;
             foreach (var file in VoiceProjects.AudioFiles(codriverPath))
             {
+                // Publish a preloaded take to both indexes only after it decodes successfully.
+                var sound = preload ? DecodeRecording(file) : null;
+                if (preload && sound.IsEmpty)
+                {
+                    unreadable++;
+                    continue;
+                }
                 var token = VoiceProjects.AudioToken(codriverPath, file);
                 var known = ids.TryGetValue(token, out var id);
                 package.tokensPath.GetOrAdd(token, _ => new()).Add(file);
                 if (known) package.id2tokensPath.GetOrAdd(id, _ => new()).Add(file);
                 if (!preload) continue;
-                var sound = new AutoResampledCachedSound(file);
                 package.tokens.GetOrAdd(token, _ => new()).Add(sound);
                 if (known) package.id2tokens.GetOrAdd(id, _ => new()).Add(sound);
+            }
+            if (unreadable > 0)
+            {
+                if (package.tokensPath.IsEmpty)
+                    throw new InvalidDataException("The voice package contains no readable audio.");
+                _logger.Warn("Skipped {0} unreadable recording(s) while preloading voice package {1}.",
+                    unreadable, Path.GetFileName(codriverPath));
             }
             package.Info.UpdateCoverage(package.id2tokensPath.Keys);
             return package;
@@ -152,16 +166,20 @@ namespace ZTMZ.PacenoteTool.Base
 
         public async Task Export(string zipPath)
         {
-            if (!Directory.Exists(Info.Path)) throw new DirectoryNotFoundException(Info.Path);
-            var relative = Path.GetRelativePath(Info.Path, zipPath);
+            var source = Info.Path;
+            if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
+            var relative = Path.GetRelativePath(source, zipPath);
             if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 throw new IOException(I18NLoader.Instance["studio.outside"]);
+            // Check the files being archived, even if the loaded package still has sounds cached.
+            if (!await Task.Run(() => HasRecording(source)))
+                throw new InvalidDataException(I18NLoader.Instance["studio.recordingRequired"]);
             var archive = zipPath + "." + Guid.NewGuid().ToString("N") + ".zpak";
             try
             {
                 var compressor = new SharpSevenZipCompressor
                     { CompressionLevel = SharpSevenZip.CompressionLevel.Ultra, PreserveDirectoryRoot = true };
-                await compressor.CompressDirectoryAsync(Info.Path, archive);
+                await compressor.CompressDirectoryAsync(source, archive);
                 File.Move(archive, zipPath, true);
             }
             finally { File.Delete(archive); }
@@ -252,23 +270,28 @@ namespace ZTMZ.PacenoteTool.Base
             finally { CleanUpDirectory(stage); }
         }
 
-        private static bool HasRecording(string directory, CancellationToken token)
+        private static bool HasRecording(string directory, CancellationToken token = default)
         {
             // Even with preload disabled, check that the pack has at least one usable recording.
             foreach (var file in VoiceProjects.AudioFiles(directory))
             {
                 token.ThrowIfCancellationRequested();
-                if (new FileInfo(file).Length == 0) continue;
-                try
-                {
-                    if (!new AutoResampledCachedSound(file).IsEmpty) return true;
-                }
-                catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
-                {
-                    _logger.Debug("Skipping an unreadable clip during import ({0}).", ex.GetType().Name);
-                }
+                if (!DecodeRecording(file).IsEmpty) return true;
             }
             return false;
+        }
+
+        public static AutoResampledCachedSound DecodeRecording(string file)
+        {
+            try
+            {
+                return new AutoResampledCachedSound(file);
+            }
+            catch (Exception ex) when (ex is not (OperationCanceledException or OutOfMemoryException))
+            {
+                _logger.Debug("Skipping unreadable recording {0} ({1}).", Path.GetFileName(file), ex.GetType().Name);
+                return new AutoResampledCachedSound();
+            }
         }
 
         private static void CleanUpDirectory(string path)

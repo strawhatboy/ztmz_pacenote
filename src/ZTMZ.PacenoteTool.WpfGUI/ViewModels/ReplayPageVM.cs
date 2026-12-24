@@ -9,6 +9,7 @@ using FFMpegCore;
 using Microsoft.Win32;
 using Wpf.Ui.Controls;
 using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.UI.Windows;
 using ZTMZ.PacenoteTool.Core;
 using ZTMZ.PacenoteTool.WpfGUI.Models;
@@ -23,6 +24,8 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
     private readonly ReplayPlayingPageVM _replayPlayingPageVM;
     private readonly ZTMZ.PacenoteTool.Core.ZTMZPacenoteTool _tool;
     private readonly ReplayCatalogService _replayCatalog;
+    private IGame? _listedGame;
+    private int _listGeneration;
     private readonly object _collectionLock = new();
 
     [ObservableProperty]
@@ -66,12 +69,14 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
 
     public Task OnNavigatedFromAsync()
     {
+        _listGeneration++;
         return Task.CompletedTask;
     }
 
     public async Task OnNavigatedToAsync()
     {
-        var game = _tool.CurrentGame;
+        var generation = ++_listGeneration;
+        var game = _listedGame = _tool.CurrentGame;
         CurrentGameName = game?.Name ?? string.Empty;
         Replays.Clear();
         if (game == null)
@@ -81,6 +86,7 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
         }
 
         var replays = await _replayCatalog.GetReplaysAsync(game);
+        if (generation != _listGeneration) return;
         foreach (var replay in replays.OrderByDescending(replay => replay.date))
         {
             Replays.Add(new ReplayModel
@@ -103,7 +109,7 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
     }
 
     [RelayCommand]
-    private async Task ReplayPlay(int id)
+    private void ReplayPlay(int id)
     {
         var replay = Replays.FirstOrDefault(item => item.Id == id);
         if (replay?.Available != true)
@@ -111,11 +117,7 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
             return;
         }
 
-        if (!replay.HasVideo && !await CheckFfmpegAsync())
-        {
-            return;
-        }
-
+        _replayPlayingPageVM.ReplayGame = _listedGame;
         _replayPlayingPageVM.ReplayId = id;
         _navigationService.NavigateWithHierarchy(typeof(ReplayPlayingPage));
     }
@@ -123,7 +125,8 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
     [RelayCommand]
     private async Task ReplayExport(int id)
     {
-        if (Replays.FirstOrDefault(replay => replay.Id == id)?.Available != true)
+        var game = _listedGame;
+        if (game == null || Replays.FirstOrDefault(replay => replay.Id == id)?.Available != true)
         {
             return;
         }
@@ -136,7 +139,7 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
 
         try
         {
-            await _replayCatalog.ExportAsync(_tool.CurrentGame, id, folder);
+            await _replayCatalog.ExportAsync(game, id, folder);
         }
         catch (Exception ex)
         {
@@ -147,7 +150,9 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
     [RelayCommand]
     private async Task ReplayExportAudio(int id)
     {
-        if (Replays.FirstOrDefault(replay => replay.Id == id)?.Available != true || !await CheckFfmpegAsync())
+        var game = _listedGame;
+        var replay = Replays.FirstOrDefault(item => item.Id == id);
+        if (game == null || replay?.CanExportAudio != true || !File.Exists(replay.Video_path) || !await CheckFfmpegAsync())
         {
             return;
         }
@@ -161,7 +166,7 @@ public partial class ReplayPageVM : ObservableObject, INavigationAware
 
         try
         {
-            await _replayCatalog.ExportAudioAsync(_tool.CurrentGame, id, folder);
+            await _replayCatalog.ExportAudioAsync(game, id, folder);
         }
         catch (Exception ex)
         {

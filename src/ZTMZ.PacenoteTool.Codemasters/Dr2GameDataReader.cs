@@ -19,9 +19,10 @@ public class Dr2GameDataReader : DirtMemoryGameDataReader
     private protected override DirtStageMetadata? ReadMetadata(ulong record)
     {
         if (ReadStageIdentity(record) is not { } identity) return null;
-        var track = identity.RouteId is { } id
-            ? DRHelper.Instance.RouteNames_DR2.TryGetValue(id, out var name) ? name.Replace(',', '_') : "UnknownTrack"
-            : null;
+        // A well-formed route token can still be provisional while the scene loads.
+        // Keep it pending until we can identify the script, just like a missing token.
+        var track = identity.RouteId is { } id && DRHelper.Instance.RouteNames_DR2.TryGetValue(id, out var name)
+            ? name.Replace(',', '_') : null;
         var car = identity.CarCode is { } code ? DRHelper.Instance.CarCodes_DR2.GetValueOrDefault(code) : null;
         return new(identity.TrackLength, track, car?[0], car?[1], identity.StageAddress);
     }

@@ -65,19 +65,15 @@
             <ColumnDefinition Width="*" MinWidth="230" />
           </Grid.ColumnDefinitions>
 
-          <Grid Grid.Row="0" Grid.Column="0" Margin="0 0 16 0" Background="{DynamicResource LayerFillColorDefaultBrush}">
-            <Image Source="pack://application:,,,/ZTMZ.PacenoteTool.UI.Wpf;component/unknown_dashboard_preview_image.png"
-                   Stretch="Uniform"
-                   HorizontalAlignment="Stretch"
-                   VerticalAlignment="Stretch" />
-            <MediaElement x:Name="videoPlayer"
-                          Stretch="Uniform"
-                          Source="{Binding ViewModel.VideoPath}"
-                          Volume="{Binding ViewModel.Volume}"
-                          LoadedBehavior="Manual"
-                          UnloadedBehavior="Manual"
-                          ScrubbingEnabled="{Binding ViewModel.ScrubbingEnabled}" />
-          </Grid>
+          <MediaElement x:Name="videoPlayer"
+                        Margin="0 0 16 0"
+                        Visibility="{Binding ViewModel.HasVideo, Converter={StaticResource BooleanToVisibilityConverter}}"
+                        Stretch="Uniform"
+                        Source="{Binding ViewModel.VideoPath}"
+                        Volume="{Binding ViewModel.Volume}"
+                        LoadedBehavior="Manual"
+                        UnloadedBehavior="Manual"
+                        ScrubbingEnabled="True" />
 
           <Grid Grid.Row="0" Grid.Column="1" VerticalAlignment="Stretch">
             <Grid.RowDefinitions>
@@ -130,6 +126,7 @@
             <StackPanel Grid.Row="6" Grid.ColumnSpan="2" VerticalAlignment="Bottom" Margin="0 20 0 0">
               <TextBlock Text="{DynamicResource settings.replayGotoLapDistance}" Style="{StaticResource TelemetryLabel}" />
               <TextBox Text="{Binding ViewModel.GotoLapDistance, Mode=TwoWay, UpdateSourceTrigger=LostFocus}"
+                       IsEnabled="{Binding ViewModel.IsPaused}"
                        Margin="0 4 0 0"
                        HorizontalContentAlignment="Right" />
               <Grid Margin="0 12 0 0">
@@ -143,22 +140,33 @@
             </StackPanel>
           </Grid>
 
-          <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Margin="0 18 0 0">
-            <TextBlock Text="{DynamicResource replay.runOverview}" FontWeight="SemiBold" Margin="0 0 0 6" />
-            <controls:ReplayOverviewControl Height="112"
-                                            ThrottlePoints="{Binding ViewModel.OverviewThrottlePoints}"
+          <DockPanel>
+            <DockPanel.Style>
+              <Style TargetType="DockPanel">
+                <Setter Property="Margin" Value="0 0 16 0" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding ViewModel.HasVideo}" Value="True">
+                    <Setter Property="Grid.Row" Value="1" />
+                    <Setter Property="Grid.ColumnSpan" Value="2" />
+                    <Setter Property="Margin" Value="0 18 0 0" />
+                    <Setter Property="Height" Value="140" />
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </DockPanel.Style>
+            <TextBlock DockPanel.Dock="Top" Text="{DynamicResource replay.runOverview}" FontWeight="SemiBold" Margin="0 0 0 6" />
+            <controls:ReplayOverviewControl ThrottlePoints="{Binding ViewModel.OverviewThrottlePoints}"
                                             BrakePoints="{Binding ViewModel.OverviewBrakePoints}"
                                             SpeedPoints="{Binding ViewModel.OverviewSpeedPoints}"
                                             CursorDistance="{Binding ViewModel.OverviewCursorDistance}"
                                             MaximumDistance="{Binding ViewModel.OverviewMaximumDistance}" />
-          </StackPanel>
+          </DockPanel>
 
           <Grid Grid.Row="2" Grid.ColumnSpan="2" Margin="0 18 0 0">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="*" />
               <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="120" />
               <ColumnDefinition Width="Auto" />
               <ColumnDefinition Width="120" />
             </Grid.ColumnDefinitions>
@@ -185,14 +193,17 @@
                     Margin="12 0"
                     Minimum="0"
                     Maximum="{Binding ViewModel.VideoLength}"
-                    Value="{Binding ViewModel.PlayPosition, Mode=TwoWay}"
+                    Value="{Binding ViewModel.SliderPosition, Mode=TwoWay}"
                     Thumb.DragStarted="thumb_DragStarted"
                     Thumb.DragCompleted="thumb_DragCompleted"
                     VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Text="{DynamicResource replay.volume}" VerticalAlignment="Center" Margin="0 0 8 0" />
-            <Slider Grid.Column="3" Minimum="0" Maximum="1" Value="{Binding ViewModel.Volume, Mode=TwoWay}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="4" Text="{DynamicResource replay.speed}" VerticalAlignment="Center" Margin="16 0 8 0" />
-            <Slider Grid.Column="5" Minimum="0.1" Maximum="2" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="{Binding ViewModel.PlaySpeed, Mode=TwoWay}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal"
+                        Visibility="{Binding ViewModel.HasVideo, Converter={StaticResource BooleanToVisibilityConverter}}">
+              <TextBlock Text="{DynamicResource replay.volume}" VerticalAlignment="Center" Margin="0 0 8 0" />
+              <Slider Width="120" Minimum="0" Maximum="1" Value="{Binding ViewModel.Volume, Mode=TwoWay}" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Grid.Column="3" Text="{DynamicResource replay.speed}" VerticalAlignment="Center" Margin="16 0 8 0" />
+            <Slider Grid.Column="4" Minimum="0.1" Maximum="2" TickFrequency="0.1" IsSnapToTickEnabled="True" Value="{Binding ViewModel.PlaySpeed, Mode=TwoWay}" VerticalAlignment="Center" />
           </Grid>
         </Grid>
       </TabItem>

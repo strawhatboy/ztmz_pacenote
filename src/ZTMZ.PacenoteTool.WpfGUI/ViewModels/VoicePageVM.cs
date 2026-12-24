@@ -283,10 +283,19 @@ public partial class VoicePageVM : ObservableObject {
         saveFileDialog.RestoreDirectory = true;
         saveFileDialog.FileName = $"{pkg.Name}.zpak";
 
-        if (saveFileDialog.ShowDialog() == true) {
+        try {
+            if (saveFileDialog.ShowDialog() != true) return;
             pkg.IsExporting = true;
-            try { await packageCatalog.ExportAsync(pkgLocal, saveFileDialog.FileName); }
-            finally { pkg.IsExporting = false; }
+            await packageCatalog.ExportAsync(pkgLocal, saveFileDialog.FileName);
+        } catch (Exception error) {
+            Logger.Warn(error, "Could not export voice package {0}", id);
+            await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions {
+                Title = I18NLoader.Instance["misc.export"],
+                Content = error.Message,
+                CloseButtonText = I18NLoader.Instance["studio.close"]
+            });
+        } finally {
+            pkg.IsExporting = false;
         }
     }
 

@@ -1,5 +1,6 @@
 using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.Codemasters;
+using ZTMZ.PacenoteTool.Core;
 using Xunit;
 
 namespace ZTMZ.PacenoteTool.Portable.Tests;
@@ -281,18 +282,22 @@ public sealed class Dr2ReaderStateTest
         Assert.Equal(GameStateRaceEnd.Normal, end.Parameters[GameStateRaceEndProperty.FINISH_STATE]);
     }
 
-    [Fact]
-    public void UnresolvedRouteDuringLoadingCannotBlockLaterValidPacenotes()
+    [Theory]
+    [InlineData("route_")]
+    [InlineData("route_999")]
+    public void UnresolvedRouteDuringLoadingCannotBlockLaterValidPacenotes(string loadingRoute)
     {
         var buffers = new byte[128];
         "spain_rally_01"u8.CopyTo(buffers);
-        "route_"u8.CopyTo(buffers.AsSpan(64));
+        System.Text.Encoding.ASCII.GetBytes(loadingRoute).CopyTo(buffers, 64);
         string? ReadRoute() => Dr2StageIdentityMemory.ReadRouteId((_, _) => buffers, 0x140000000);
         var reader = new Reader { Identity = new(5000, ReadRoute(), "fr5") };
         var ready = new List<string>();
         reader.StageMetadataChanged += () => ready.Add(reader.TrackName);
         reader.Poll(0);
         Assert.True(reader.IsPlaybackPending);
+        Assert.Equal("UnknownTrack", reader.TrackName);
+        Array.Clear(buffers, 64, 64);
         "route_2"u8.CopyTo(buffers.AsSpan(64));
         reader.Identity = new(5000, ReadRoute(), "fr5");
         reader.Poll(1);
@@ -328,6 +333,71 @@ public sealed class Dr2ReaderStateTest
         Assert.Equal("UK_ Powys_ Dyffryn Afon", reader.TrackName);
         Assert.Equal("Ford Fiesta R5", reader.CarName);
         Assert.Equal(5500, reader.CurrentGameData.TrackLength);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CorrectedGridRouteReplacesTheScriptEvenIfTheOldLoadIsInFlight(bool missingBetweenScenes)
+    {
+        var reader = new Reader { Identity = new(5000, "usa_rally_01_route_5", null) { StageAddress = 100 } };
+        var session = new ExternalPacenoteSession();
+        reader.StageMetadataChanged += () => session.InvalidateIfTrackChanged(reader.TrackName);
+        reader.Poll(0);
+        var previous = session.Ready;
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var queue = new List<string>();
+        var first = session.PrepareAsync(reader.TrackName, () =>
+        {
+            loading.SetResult();
+            Assert.True(release.Wait(TimeSpan.FromSeconds(10)));
+            queue.Add("old load");
+        }, () => queue.Add("old start calls"));
+        await loading.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Task<bool> next;
+        try
+        {
+            if (missingBetweenScenes)
+            {
+                reader.Identity = new(null, null, "fr5") { StageAddress = 200 };
+                reader.Poll(0);
+                Assert.True(reader.IsPlaybackPending);
+                Assert.False(session.IsStarted);
+            }
+            reader.Identity = new(5500, "wales_rally_02_route_4", "fr5") { StageAddress = 200 };
+            reader.Poll(0);
+            Assert.False(reader.IsPlaybackPending);
+            Assert.False(session.IsStarted);
+            Assert.NotSame(previous, session.Ready);
+            next = session.PrepareAsync(reader.TrackName, () => queue.Add(reader.TrackName), () => queue.Add("new start calls"));
+        }
+        finally
+        {
+            release.Set();
+        }
+        Assert.False(await first);
+        Assert.False(await previous);
+        Assert.True(await next);
+        Assert.True(await session.Ready);
+        Assert.Equal(new[] { "old load", "UK_ Powys_ Dyffryn Afon", "new start calls" }, queue);
+    }
+
+    [Fact]
+    public async Task CarResolvingOnTheSameGridKeepsThePreparedRoute()
+    {
+        var reader = new Reader { Identity = new(5000, "usa_rally_01_route_5", null) { StageAddress = 100 } };
+        var session = new ExternalPacenoteSession();
+        reader.StageMetadataChanged += () => session.InvalidateIfTrackChanged(reader.TrackName);
+        reader.Poll(0);
+        var ready = session.Ready;
+        Assert.True(await session.PrepareAsync(reader.TrackName, () => { }, () => { }));
+        reader.Identity = new(5000, "usa_rally_01_route_5", "fr5") { StageAddress = 100 };
+        reader.Poll(0);
+        Assert.Equal("Ford Fiesta R5", reader.CarName);
+        Assert.True(session.IsStarted);
+        Assert.Same(ready, session.Ready);
+        Assert.False(await session.PrepareAsync(reader.TrackName, () => { }, () => { }));
     }
 
     [Fact]

@@ -32,10 +32,14 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Models
         private bool _locked;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanExportAudio))]
         private bool _available = true;
 
         [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanExportAudio))]
         private bool _hasVideo;
+
+        public bool CanExportAudio => Available && HasVideo;
 
         public string FinishTimeDisplay
         {

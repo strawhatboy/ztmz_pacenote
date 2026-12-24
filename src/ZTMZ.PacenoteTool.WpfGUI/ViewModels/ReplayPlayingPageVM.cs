@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using FFMpegCore;
 using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.Core;
 
 namespace ZTMZ.PacenoteTool.WpfGUI.ViewModels;
@@ -43,25 +43,25 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
 {
     private static readonly NLog.Logger _logger = NLog.LogManager.GetCurrentClassLogger();
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background);
-    private readonly ZTMZ.PacenoteTool.Core.ZTMZPacenoteTool _tool;
+    private readonly TimeProvider _clock;
     private readonly ReplayCatalogService _replayCatalog;
     private readonly Dictionary<ReplayAnalysisMetric, ReplayAnalysisPlotData> _analysisCache = new();
 
     private Replay? _replay;
-    private Replay? _bestReplay;
-    private List<ReplayDetailsPerTime>? _replayDetailsPerTime;
-    private List<ReplayDetailsPerTime>? _bestReplayDetailsPerTime;
     private ReplayTimelineLookup? _replayTimelineLookup;
     private ReplayTimelineLookup? _bestReplayTimelineLookup;
     private CancellationTokenSource? _analysisCancellation;
     private CancellationTokenSource? _overviewCancellation;
-    private string _temporaryAudioPath = string.Empty;
-    private bool _hasTimestamp;
+    private int _playbackGeneration;
+    private long _lastTick;
+    private long _videoOrigin;
+    private bool _dragging;
     private bool _isApplyingReplayLocked;
     private bool _isResetting;
     private int _analysisGeneration;
 
-    public MediaElement? mediaElement;
+    internal IGame? ReplayGame { get; set; }
+    internal MediaElement? Player { get; set; }
 
     [ObservableProperty]
     private string _headerContent = string.Empty;
@@ -75,10 +75,21 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
     }
 
     [ObservableProperty]
-    private string _videoPath = string.Empty;
+    private Uri? _videoPath;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SliderPosition))]
     private double _playPosition;
+
+    public double SliderPosition
+    {
+        get => PlayPosition;
+        set
+        {
+            if (_dragging) PlayPosition = value;
+            else if (value != PlayPosition) SeekTo(value);
+        }
+    }
 
     partial void OnPlayPositionChanged(double value)
     {
@@ -91,33 +102,24 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
     [ObservableProperty]
     private double _volume = 1;
 
-    partial void OnVolumeChanged(double value)
-    {
-        if (mediaElement != null)
-        {
-            mediaElement.Volume = value;
-        }
-    }
-
     [ObservableProperty]
     private double _playSpeed = 1;
 
+    partial void OnPlaySpeedChanging(double value)
+    {
+        if (_timer.IsEnabled && !HasVideo) UpdatePosition();
+    }
+
     partial void OnPlaySpeedChanged(double value)
     {
-        if (mediaElement != null)
-        {
-            mediaElement.SpeedRatio = value;
-        }
+        if (HasVideo && Player != null) Player.SpeedRatio = value;
     }
 
     [ObservableProperty]
     private bool _isPaused = true;
 
     [ObservableProperty]
-    private bool _isPausedBecauseOfSliding;
-
-    [ObservableProperty]
-    private bool _scrubbingEnabled;
+    private bool _hasVideo;
 
     [ObservableProperty]
     private string _track = string.Empty;
@@ -142,13 +144,14 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
 
     partial void OnGotoLapDistanceChanged(float value)
     {
-        if (_isResetting || _replayTimelineLookup == null || !IsPaused)
+        if (_isResetting || _replayTimelineLookup == null || !IsPaused || !float.IsFinite(value))
         {
             return;
         }
 
-        var targetPosition = GetPlaybackPositionForDistance(value);
-        SeekTo(targetPosition, false);
+        SeekTo(_videoOrigin > 0
+            ? (_replayTimelineLookup.GetTimestampByDistance(value) - _videoOrigin) / (double)TimeSpan.TicksPerSecond
+            : _replayTimelineLookup.GetTimeByDistance(value) - TimeOrigin);
     }
 
     [ObservableProperty]
@@ -247,14 +250,14 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
     [ObservableProperty]
     private bool _analysisUsesInputScale;
 
-    public ReplayPlayingPageVM(
-        ZTMZ.PacenoteTool.Core.ZTMZPacenoteTool tool,
-        ReplayCatalogService replayCatalog)
+    public ReplayPlayingPageVM(ReplayCatalogService replayCatalog) : this(replayCatalog, TimeProvider.System) { }
+
+    internal ReplayPlayingPageVM(ReplayCatalogService replayCatalog, TimeProvider clock)
     {
-        _tool = tool;
+        _clock = clock;
         _replayCatalog = replayCatalog;
         _timer.Interval = TimeSpan.FromMilliseconds(33);
-        _timer.Tick += TimerTicks;
+        _timer.Tick += (_, _) => UpdatePosition();
 
         AnalysisMetrics.Add(new ReplayAnalysisMetricOption(ReplayAnalysisMetric.Inputs, I18NLoader.Instance["replay.analysisInputs"]));
         AnalysisMetrics.Add(new ReplayAnalysisMetricOption(ReplayAnalysisMetric.Speed, I18NLoader.Instance["replay.analysisSpeed"]));
@@ -272,69 +275,33 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
     {
         ResetPlaybackState();
 
-        _replay = await _replayCatalog.GetReplayAsync(ReplayId);
-        if (_replay == null || !_replay.available)
+        var generation = _playbackGeneration;
+        var id = ReplayId;
+        HeaderContent = $"Replay: {id}";
+        var game = ReplayGame;
+        var replay = await _replayCatalog.GetReplayAsync(id);
+        if (generation != _playbackGeneration || replay?.available != true) return;
+
+        var details = await _replayCatalog.GetDetailsPerTimeAsync(id);
+        if (generation != _playbackGeneration || details.Count == 0) return;
+
+        ReplayTimelineLookup? bestTimeline = null;
+        if (game != null)
         {
-            HeaderContent = $"Replay: {ReplayId}";
-            return;
+            var best = await _replayCatalog.GetBestReplayAsync(game, replay.track, replay.car_class, replay.car);
+            if (generation != _playbackGeneration) return;
+            if (best?.available == true && best.id != replay.id)
+            {
+                var bestDetails = await _replayCatalog.GetDetailsPerTimeAsync(best.id);
+                if (generation != _playbackGeneration) return;
+                if (bestDetails.Count > 0) bestTimeline = ReplayTimelineLookup.From(bestDetails);
+            }
         }
 
-        _replayDetailsPerTime = await _replayCatalog.GetDetailsPerTimeAsync(ReplayId);
-        if (_replayDetailsPerTime.Count == 0)
-        {
-            return;
-        }
-
-        _replayTimelineLookup = ReplayTimelineLookup.From(_replayDetailsPerTime);
-        await LoadBestReplayAsync();
-        InitializeReplayMetadata();
-        await PrepareOverviewDataAsync();
-
-        if (SelectedViewIndex == 1)
-        {
-            await EnsureAnalysisChartAsync();
-        }
-
-        await StartMediaAsync();
-        _timer.Start();
-    }
-
-    public Task OnNavigatedFromAsync()
-    {
-        ResetPlaybackState();
-        return Task.CompletedTask;
-    }
-
-    private async Task LoadBestReplayAsync()
-    {
-        if (_replay == null)
-        {
-            return;
-        }
-
-        _bestReplay = await _replayCatalog.GetBestReplayAsync(_tool.CurrentGame, _replay.track, _replay.car_class, _replay.car);
-        if (_bestReplay == null || !_bestReplay.available || _bestReplay.id == _replay.id)
-        {
-            return;
-        }
-
-        _bestReplayDetailsPerTime = await _replayCatalog.GetDetailsPerTimeAsync(_bestReplay.id);
-        if (_bestReplayDetailsPerTime.Count == 0)
-        {
-            return;
-        }
-
-        _bestReplayTimelineLookup = ReplayTimelineLookup.From(_bestReplayDetailsPerTime);
-        HasBestReplay = true;
-    }
-
-    private void InitializeReplayMetadata()
-    {
-        if (_replay == null || _replayDetailsPerTime == null)
-        {
-            return;
-        }
-
+        _replay = replay;
+        _replayTimelineLookup = ReplayTimelineLookup.From(details);
+        _bestReplayTimelineLookup = bestTimeline;
+        HasBestReplay = bestTimeline != null;
         Track = _replay.track;
         Car = _replay.car;
         CarClass = _replay.car_class;
@@ -345,12 +312,36 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
         ReplayLocked = _replay.locked;
         _isApplyingReplayLocked = false;
 
-        var firstTimestamped = _replayDetailsPerTime.FirstOrDefault(detail => detail.timestamp > 0);
-        _hasTimestamp = firstTimestamped != null;
-        if (_hasTimestamp && _replay.video_begin_timestamp == 0)
+        await PrepareOverviewDataAsync();
+        if (generation != _playbackGeneration) return;
+        if (SelectedViewIndex == 1)
         {
-            _replay.video_begin_timestamp = firstTimestamped!.timestamp;
+            await EnsureAnalysisChartAsync();
+            if (generation != _playbackGeneration) return;
         }
+
+        if (Player != null && File.Exists(replay.video_path))
+        {
+            var first = details.FirstOrDefault(sample => sample.timestamp > 0);
+            if (first != null)
+                _videoOrigin = replay.video_begin_timestamp > 0 ? replay.video_begin_timestamp : first.timestamp;
+            HasVideo = true;
+            IsPaused = false;
+            VideoPath = new Uri(Path.GetFullPath(replay.video_path));
+            Player.SpeedRatio = PlaySpeed;
+            Player.Play();
+            UpdatePlaybackTelemetry(0);
+        }
+        else
+        {
+            StartTelemetry(0, true);
+        }
+    }
+
+    public Task OnNavigatedFromAsync()
+    {
+        ResetPlaybackState();
+        return Task.CompletedTask;
     }
 
     private async Task PrepareOverviewDataAsync()
@@ -396,100 +387,72 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
         OverviewMaximumDistance = overview.MaximumDistance;
     }
 
-    private async Task StartMediaAsync()
+    // Only video sync uses wall time. Game pauses must not add dead time to a data-only replay.
+    private double TimeOrigin => HasVideo ? 0 : _replayTimelineLookup!.OrderedByTime[0].time;
+
+    private void StartTelemetry(double position, bool play)
     {
-        if (_replay == null || _replayDetailsPerTime == null)
+        if (HasVideo)
         {
+            HasVideo = false;
+            Player?.Close();
+            VideoPath = null;
+        }
+        _videoOrigin = 0;
+        VideoLength = Math.Max(0, _replayTimelineLookup!.MaximumTime - TimeOrigin);
+        SeekTo(position);
+        UpdatePlaybackTelemetry(PlayPosition);
+        SetPlaying(play && PlayPosition < VideoLength);
+    }
+
+    internal void MediaFailed()
+    {
+        if (!HasVideo || _replayTimelineLookup == null) return;
+        var firstTime = _replayTimelineLookup.OrderedByTime[0].time;
+        StartTelemetry(PlayPosition == 0 ? 0 : LapTime - firstTime, !IsPaused);
+    }
+
+    internal void MediaOpened()
+    {
+        if (!HasVideo || Player == null) return;
+        if (!Player.NaturalDuration.HasTimeSpan || Player.NaturalDuration.TimeSpan <= TimeSpan.Zero)
+        {
+            MediaFailed();
+            return;
+        }
+        VideoLength = Player.NaturalDuration.TimeSpan.TotalSeconds;
+        SetPlaying(!IsPaused);
+    }
+
+    internal void MediaEnded()
+    {
+        if (!HasVideo) return;
+        SetPlaying(false);
+        PlayPosition = VideoLength;
+    }
+
+    internal void UpdatePosition()
+    {
+        if (IsPaused || _dragging) return;
+        if (HasVideo)
+        {
+            if (Player != null) PlayPosition = Player.Position.TotalSeconds;
             return;
         }
 
-        if (!string.IsNullOrWhiteSpace(_replay.video_path) && File.Exists(_replay.video_path))
-        {
-            ScrubbingEnabled = true;
-            VideoPath = _replay.video_path;
-        }
-        else
-        {
-            ScrubbingEnabled = false;
-            var duration = GetReplayDuration();
-            _temporaryAudioPath = Path.Combine(Path.GetTempPath(), $"ztmz-replay-empty-{Guid.NewGuid():N}.mp3");
-            GlobalFFOptions.Configure(options => options.BinaryFolder = Config.Instance.ReplayFFmpegPath);
-            await FFMpegArguments
-                .FromFileInput("anullsrc=channel_layout=stereo:sample_rate=44100", false, options => options.WithCustomArgument($"-f lavfi -t {duration}"))
-                .OutputToFile(_temporaryAudioPath, true)
-                .ProcessAsynchronously();
-            VideoPath = _temporaryAudioPath;
-        }
-
-        if (mediaElement != null)
-        {
-            mediaElement.SpeedRatio = PlaySpeed;
-            mediaElement.Volume = Volume;
-            mediaElement.Play();
-            IsPaused = false;
-        }
-    }
-
-    private double GetReplayDuration()
-    {
-        if (_replayDetailsPerTime == null || _replayDetailsPerTime.Count == 0)
-        {
-            return 0;
-        }
-
-        if (_hasTimestamp)
-        {
-            var first = _replayDetailsPerTime.First(detail => detail.timestamp > 0);
-            var last = _replayDetailsPerTime.Last();
-            return Math.Max(0, (last.timestamp - first.timestamp) / 10_000_000d + first.time);
-        }
-
-        return Math.Max(0, _replayDetailsPerTime.Last().time - _replayDetailsPerTime.First().time);
-    }
-
-    private void TimerTicks(object? sender, EventArgs args)
-    {
-        if (mediaElement == null || IsPaused)
-        {
-            return;
-        }
-
-        try
-        {
-            if (mediaElement.NaturalDuration.HasTimeSpan && VideoLength <= 0)
-            {
-                VideoLength = mediaElement.NaturalDuration.TimeSpan.TotalSeconds;
-            }
-
-            if (mediaElement.HasAudio || mediaElement.HasVideo)
-            {
-                PlayPosition = mediaElement.Position.TotalSeconds;
-            }
-        }
-        catch (Exception ex)
-        {
-            _logger.Error(ex, "Failed to update replay position.");
-        }
+        var now = _clock.GetTimestamp();
+        var elapsed = _clock.GetElapsedTime(_lastTick, now).TotalSeconds;
+        _lastTick = now;
+        PlayPosition = Math.Min(VideoLength, PlayPosition + elapsed * PlaySpeed);
+        if (PlayPosition >= VideoLength) SetPlaying(false);
     }
 
     private void UpdatePlaybackTelemetry(double position)
     {
-        if (_replayTimelineLookup == null || _replay == null)
-        {
-            return;
-        }
-
-        var replayTime = (float)Math.Max(0, position);
-        ReplayDetailsPerTime? detail;
-        if (_hasTimestamp)
-        {
-            var timestamp = (long)(replayTime * 10_000_000) + _replay.video_begin_timestamp;
-            detail = _replayTimelineLookup.GetByTimestamp(timestamp);
-        }
-        else
-        {
-            detail = _replayTimelineLookup.GetByTime(replayTime);
-        }
+        if (_replayTimelineLookup == null) return;
+        var detail = _videoOrigin > 0
+            ? _replayTimelineLookup.GetByTimestamp(_videoOrigin + (long)(position * TimeSpan.TicksPerSecond))
+            : _replayTimelineLookup.GetByTime((float)(TimeOrigin + position));
 
         if (detail == null)
         {
@@ -505,125 +468,76 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
         OverviewCursorDistance = detail.distance;
     }
 
-    private double GetPlaybackPositionForDistance(float distance)
+    internal void BeginDrag()
     {
-        if (_replayTimelineLookup == null || _replay == null)
-        {
-            return 0;
-        }
-
-        if (_hasTimestamp)
-        {
-            var timestamp = _replayTimelineLookup.GetTimestampByDistance(distance);
-            return Math.Max(0, (timestamp - _replay.video_begin_timestamp) / 10_000_000d);
-        }
-
-        return Math.Max(0, _replayTimelineLookup.GetTimeByDistance(distance));
-    }
-
-    [RelayCommand]
-    private Task SlideStarted()
-    {
+        _dragging = true;
         _timer.Stop();
-        if (mediaElement != null && !IsPaused)
+        if (HasVideo) Player?.Pause();
+    }
+
+    internal void EndDrag(double position)
+    {
+        _dragging = false;
+        SeekTo(position);
+        SetPlaying(!IsPaused);
+    }
+
+    private void SetPlaying(bool play)
+    {
+        IsPaused = !play;
+        if (play && !_dragging)
         {
-            mediaElement.Pause();
-            IsPausedBecauseOfSliding = true;
+            _lastTick = _clock.GetTimestamp();
+            if (HasVideo) Player?.Play();
+            _timer.Start();
         }
         else
         {
-            IsPausedBecauseOfSliding = false;
+            _timer.Stop();
+            if (HasVideo) Player?.Pause();
         }
-
-        return Task.CompletedTask;
     }
 
     [RelayCommand]
-    private Task SlideEnded(double endPosition)
+    private void SpaceKey()
     {
-        SeekTo(endPosition, IsPausedBecauseOfSliding);
-        IsPausedBecauseOfSliding = false;
-        _timer.Start();
-        return Task.CompletedTask;
+        if (_replayTimelineLookup == null || _dragging || (!HasVideo && VideoLength <= 0)) return;
+        if (IsPaused && VideoLength > 0 && PlayPosition >= VideoLength) SeekTo(0);
+        SetPlaying(IsPaused);
     }
 
     [RelayCommand]
-    private Task SpaceKey()
-    {
-        if (mediaElement == null)
-        {
-            return Task.CompletedTask;
-        }
-
-        if (IsPaused)
-        {
-            mediaElement.Position = TimeSpan.FromSeconds(PlayPosition);
-            mediaElement.Play();
-            IsPaused = false;
-        }
-        else
-        {
-            mediaElement.Pause();
-            IsPaused = true;
-        }
-
-        return Task.CompletedTask;
-    }
+    private void LeftKey() => SeekTo(PlayPosition - 5);
 
     [RelayCommand]
-    private Task LeftKey()
+    private void RightKey() => SeekTo(PlayPosition + 5);
+
+    private void SeekTo(double position)
     {
-        SeekTo(Math.Max(0, PlayPosition - 5), false);
-        return Task.CompletedTask;
-    }
-
-    [RelayCommand]
-    private Task RightKey()
-    {
-        SeekTo(Math.Min(VideoLength, PlayPosition + 5), false);
-        return Task.CompletedTask;
-    }
-
-    private void SeekTo(double position, bool resume)
-    {
-        var target = Math.Max(0, position);
-        if (VideoLength > 0)
-        {
-            target = Math.Min(target, VideoLength);
-        }
-
-        if (mediaElement != null)
-        {
-            mediaElement.Position = TimeSpan.FromSeconds(target);
-            if (resume)
-            {
-                mediaElement.Play();
-                IsPaused = false;
-            }
-            else if (IsPaused)
-            {
-                mediaElement.Play();
-                mediaElement.Pause();
-            }
-        }
-
+        if (_replayTimelineLookup == null || !double.IsFinite(position)) return;
+        var target = Math.Clamp(position, 0, VideoLength);
+        _lastTick = _clock.GetTimestamp();
+        if (HasVideo && Player != null) Player.Position = TimeSpan.FromSeconds(target);
         PlayPosition = target;
+        if (target >= VideoLength) SetPlaying(false);
     }
 
     private async Task SetReplayLockedFromUiAsync(bool value)
     {
-        if (_replay == null)
+        var replay = _replay;
+        if (replay == null)
         {
             return;
         }
 
         try
         {
-            await _replayCatalog.SetLockedAsync(_replay.id, value);
+            await _replayCatalog.SetLockedAsync(replay.id, value);
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Failed to update replay lock state.");
+            if (replay != _replay || ReplayLocked != value) return;
             _isApplyingReplayLocked = true;
             ReplayLocked = !value;
             _isApplyingReplayLocked = false;
@@ -809,7 +723,10 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
     private void ResetPlaybackState()
     {
         _isResetting = true;
+        _playbackGeneration++;
         _timer.Stop();
+        HasVideo = false;
+        _dragging = false;
         _analysisCancellation?.Cancel();
         _analysisCancellation?.Dispose();
         _analysisCancellation = null;
@@ -821,39 +738,21 @@ public partial class ReplayPlayingPageVM : ObservableObject, INavigationAware
 
         try
         {
-            mediaElement?.Stop();
+            Player?.Close();
         }
         catch (Exception ex)
         {
             _logger.Warn(ex, "Failed to stop replay media element during reset.");
         }
 
-        VideoPath = string.Empty;
-        if (!string.IsNullOrEmpty(_temporaryAudioPath) && File.Exists(_temporaryAudioPath))
-        {
-            try
-            {
-                File.Delete(_temporaryAudioPath);
-            }
-            catch (Exception ex)
-            {
-                _logger.Warn(ex, "Failed to delete temporary replay audio: {0}", _temporaryAudioPath);
-            }
-        }
-
-        _temporaryAudioPath = string.Empty;
+        VideoPath = null;
         _replay = null;
-        _bestReplay = null;
-        _replayDetailsPerTime = null;
-        _bestReplayDetailsPerTime = null;
         _replayTimelineLookup = null;
         _bestReplayTimelineLookup = null;
-        _hasTimestamp = false;
+        _videoOrigin = 0;
         HasBestReplay = false;
         ShowBestReplayComparison = false;
-        ScrubbingEnabled = false;
         IsPaused = true;
-        IsPausedBecauseOfSliding = false;
         PlayPosition = 0;
         VideoLength = 0;
         LapTime = 0;

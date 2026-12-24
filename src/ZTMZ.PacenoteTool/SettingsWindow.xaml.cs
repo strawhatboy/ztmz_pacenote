@@ -203,7 +203,7 @@ namespace ZTMZ.PacenoteTool
             initBoolSetting(btn_PlayWheelAbnormalSound, "PlayWheelAbnormalSound");
 
             // default voice
-            initBoolSetting(btn_UseDefaultSoundPackageByDefault, "UseDefaultSoundPackageByDefault", true, () =>
+            initBoolSetting(btn_UseDefaultSoundPackageByDefault, "UseDefaultSoundPackageByDefault", false, () =>
             {
                 pi_defaultSoundPackage.Visibility = Visibility.Visible;
                 tb_restartNeeded.Visibility = Visibility.Visible;

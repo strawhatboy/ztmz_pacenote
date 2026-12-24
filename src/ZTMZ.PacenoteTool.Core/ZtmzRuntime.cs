@@ -87,7 +87,7 @@ public sealed class ZtmzRuntime
         reportStatus?.Invoke($"{profiles.Count} profiles loaded.");
 
         reportStatus?.Invoke("Loading codrivers...");
-        var coDrivers = SelectCoDrivers(profileManager);
+        var coDrivers = profileManager.GetSelectableCoDrivers();
         reportStatus?.Invoke($"{coDrivers.Count} codrivers loaded.");
 
         reportStatus?.Invoke("Loading output devices...");
@@ -116,26 +116,6 @@ public sealed class ZtmzRuntime
             coDrivers,
             outputDevices,
             prerequisiteStatuses);
-    }
-
-    private static List<CoDriverPackage> SelectCoDrivers(ProfileManager profileManager)
-    {
-        var coDrivers = new List<CoDriverPackage>();
-        foreach (var directory in profileManager.GetAllCodrivers())
-        {
-            if (!Config.Instance.UseDefaultSoundPackageByDefault &&
-                directory.EndsWith(Constants.DEFAULT_CODRIVER, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (profileManager.CoDriverPackages.TryGetValue(directory, out var package))
-            {
-                coDrivers.Add(package);
-            }
-        }
-
-        return coDrivers;
     }
 
     private static void SelectConfiguredOutputDevice(IReadOnlyList<AudioOutputDeviceInfo> devices)

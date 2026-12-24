@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Net;
 using System.Net.Http;
@@ -70,6 +71,81 @@ public sealed class CoDriverPackageFilesTest
             reloaded.id2tokensPath[resource.FilenameToIdDict["1_right"]].Order());
     }
 
+    [Fact]
+    public void UnrelatedOrDamagedRecordingsDoNotBlockTheRestOfTheStage()
+    {
+        using var fixture = new PackageFixture(preload: false);
+        fixture.WriteAudio("-5.wav");
+        fixture.WriteAudio("200.wav");
+        fixture.WriteAudio("sample.wav");
+        File.WriteAllText(Path.Combine(fixture.PackageDirectory, "100.wav"), "invalid audio");
+        var notes = ProfileManager.ReadRecordedCalls(fixture.PackageDirectory);
+        Assert.Equal(new[] { -5, 200 }, notes.Select(note => note.Distance).Order());
+    }
+
+    [Fact]
+    public async Task PreloadKeepsWorkingTakesAndExcludesUnreadableFilesFromBothIndexes()
+    {
+        using var fixture = new PackageFixture(preload: true);
+        await ScriptResource.Instance.LoadData();
+        var ids = ScriptResource.Instance.FilenameToIdDict;
+        var valid = fixture.WriteAudio("1_left/good.wav");
+        File.WriteAllText(Path.Combine(fixture.PackageDirectory, "1_left", "broken.wav"), "invalid audio");
+        File.WriteAllText(Path.Combine(fixture.PackageDirectory, "1_right.wav"), "invalid audio");
+
+        var package = await CoDriverPackage.Load(fixture.PackageDirectory);
+
+        Assert.Equal(valid, Assert.Single(package.tokensPath["1_left"]));
+        Assert.Equal(valid, Assert.Single(package.id2tokensPath[ids["1_left"]]));
+        var clip = Assert.Single(package.tokens["1_left"]);
+        Assert.False(clip.IsEmpty);
+        Assert.Same(clip, Assert.Single(package.id2tokens[ids["1_left"]]));
+        Assert.False(package.tokensPath.ContainsKey("1_right"));
+        Assert.False(package.tokens.ContainsKey("1_right"));
+        Assert.False(package.id2tokensPath.ContainsKey(ids["1_right"]));
+        Assert.False(package.id2tokens.ContainsKey(ids["1_right"]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OnDemandLookupSkipsBrokenTakesAndRetriesAfterRefresh(bool enablePreloadLater)
+    {
+        using var fixture = new PackageFixture(preload: false);
+        await ScriptResource.Instance.LoadData();
+        var broken = fixture.WriteAudio("1_left/first.wav");
+        File.WriteAllText(broken, "invalid audio");
+        var package = await CoDriverPackage.Load(fixture.PackageDirectory);
+        var cache = new ConcurrentDictionary<string, AutoResampledCachedSound>();
+        var id = ScriptResource.Instance.FilenameToIdDict["1_left"];
+        AutoResampledCachedSound? Select() =>
+            ProfileManager.SelectVoiceTake(id, enablePreloadLater, package.id2tokens, package.id2tokensPath, cache);
+
+        Assert.Null(Select());
+        Assert.True(cache[broken].IsEmpty);
+        var working = fixture.WriteAudio("1_left/second.wav");
+        package.id2tokensPath[id].Add(working);
+        Assert.False(Select()!.IsEmpty);
+        Assert.Same(cache[working], Select());
+
+        fixture.WriteAudio("1_left/first.wav");
+        File.Delete(working);
+        cache.Clear();
+        Assert.False(Select()!.IsEmpty);
+        Assert.Same(cache[broken], Select());
+    }
+
+    [Fact]
+    public async Task PreloadRejectsAnEntirelyUnreadablePackButAllowsAnEmptyDraft()
+    {
+        using var fixture = new PackageFixture(preload: true);
+        await ScriptResource.Instance.LoadData();
+        Assert.Empty((await CoDriverPackage.Load(fixture.PackageDirectory)).tokensPath);
+        File.WriteAllText(Path.Combine(fixture.PackageDirectory, "1_left.wav"), "invalid audio");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => CoDriverPackage.Load(fixture.PackageDirectory));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -79,6 +155,7 @@ public sealed class CoDriverPackageFilesTest
         await ScriptResource.Instance.LoadData();
         var store = new VoiceProjects(AppLevelVariables.Instance);
         var project = store.Create(new CoDriverPackageInfo { name = "作者测试", version = "1.0.0", language = "普通话", author = "测试" });
+        Assert.False(ProfileManager.IsSelectable(await CoDriverPackage.Load(project.Info.Path), showLegacyDefault: true));
         var id = project.Info.id;
         Assert.True(Guid.TryParse(id, out _));
         var cue = project.Cues.First(c => c.Token == "1_left");
@@ -105,6 +182,7 @@ public sealed class CoDriverPackageFilesTest
         Assert.Equal(2, reopened.Cues.Single(c => c.Id == cue.Id).Takes.Count);
         Assert.Contains(project.Info.Path, new ZTMZ.PacenoteTool.Core.ProfileCatalogService(AppLevelVariables.Instance).GetCoDriverDirectories());
         var player = await CoDriverPackage.Load(project.Info.Path);
+        Assert.True(ProfileManager.IsSelectable(player, showLegacyDefault: false));
         Assert.Equal(2, player.id2tokensPath[cue.Id].Count);
         if (preload) Assert.Equal(2, player.id2tokens[cue.Id].Count);
         Assert.True(File.Exists(source));
@@ -119,6 +197,60 @@ public sealed class CoDriverPackageFilesTest
         Assert.Equal("测试", imported.Info.author);
         Assert.Equal(id, imported.Info.id);
         Assert.Equal(2, imported.id2tokensPath[cue.Id].Count);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("invalid audio")]
+    public async Task UnusableProjectCannotOverwriteAnExistingExport(string? contents)
+    {
+        using var fixture = new PackageFixture(false);
+        await ScriptResource.Instance.LoadData();
+        var store = new VoiceProjects(AppLevelVariables.Instance);
+        var project = store.Create(new CoDriverPackageInfo { name = "Draft", version = "1.0", language = "en" });
+        if (contents != null) File.WriteAllText(Path.Combine(project.Info.Path, "1_left.wav"), contents);
+        var archive = Path.Combine(fixture.GetConfiguredDataRoot(), "existing.zpak");
+        File.WriteAllText(archive, "previous export");
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => project.ExportAsync(archive));
+
+        Assert.Equal("previous export", File.ReadAllText(archive));
+    }
+
+    [Fact]
+    public async Task InstalledExportChecksDiskBeforeOverwritingAPlayableArchive()
+    {
+        using var fixture = new PackageFixture(true);
+        await ScriptResource.Instance.LoadData();
+        var source = fixture.WriteAudio("1_left.wav");
+        var package = await CoDriverPackage.Load(fixture.PackageDirectory);
+        var catalog = new CoDriverPackageCatalogService(AppLevelVariables.Instance);
+        var archive = Path.Combine(fixture.GetConfiguredDataRoot(), "installed.zpak");
+        await catalog.ExportAsync(package, archive);
+        var previous = File.ReadAllBytes(archive);
+
+        File.Delete(source);
+        await Assert.ThrowsAsync<InvalidDataException>(() => catalog.ExportAsync(package, archive));
+
+        Assert.Equal(previous, File.ReadAllBytes(archive));
+    }
+
+    [Fact]
+    public async Task CustomRecordingSurvivesExportAndImport()
+    {
+        using var fixture = new PackageFixture(false);
+        await ScriptResource.Instance.LoadData();
+        var store = new VoiceProjects(AppLevelVariables.Instance);
+        var project = store.Create(new CoDriverPackageInfo { name = "Custom", version = "1.0", language = "en" });
+        var source = fixture.WriteAudio("my_custom_call.wav");
+        File.Copy(source, Path.Combine(project.Info.Path, "my_custom_call.wav"));
+        var archive = Path.Combine(fixture.GetConfiguredDataRoot(), "custom.zpak");
+
+        await project.ExportAsync(archive);
+        var imported = await CoDriverPackage.Import(archive, Path.Combine(fixture.GetConfiguredDataRoot(), "other"));
+
+        Assert.Equal(File.ReadAllBytes(source), File.ReadAllBytes(Assert.Single(imported.tokensPath["my_custom_call"])));
     }
 
     [Fact]
@@ -198,7 +330,7 @@ public sealed class CoDriverPackageFilesTest
         else if (scenario == "corrupt") File.WriteAllText(sample, "incomplete audio");
         else if (scenario != "empty") File.Copy(original, sample);
         var archive = Path.Combine(root, "download.zpak");
-        await new CoDriverPackage { Info = new CoDriverPackageInfo { Path = incoming } }.Export(archive);
+        await CreateExternalArchive(incoming, archive);
         using var http = new HttpClient(new ArchiveHandler(File.ReadAllBytes(archive)));
         var service = new CoDriverPackageUpdateService(http, new TemporaryFileDownloadService(http),
             new CoDriverPackageCatalogService(AppLevelVariables.Instance));
@@ -252,7 +384,7 @@ public sealed class CoDriverPackageFilesTest
         File.WriteAllText(metadata, "{");
         var pack = new CoDriverPackage { Info = new CoDriverPackageInfo { Path = source } };
         var archive = Path.Combine(root, "bad.zpak");
-        await pack.Export(archive);
+        await CreateExternalArchive(source, archive);
         var catalog = new ZTMZ.PacenoteTool.Core.CoDriverPackageCatalogService(AppLevelVariables.Instance);
         await Assert.ThrowsAsync<InvalidDataException>(() => catalog.ImportAsync(archive, Path.GetDirectoryName(other)));
         Assert.True(File.Exists(original));
@@ -291,6 +423,11 @@ public sealed class CoDriverPackageFilesTest
         Assert.Equal(b, Assert.Single(package.tokensPath["detail_and"]));
         if (preload) Assert.Equal(3, package.id2tokens[Constants.PACENOTE_AND].Count);
     }
+
+    // Third-party archives can contain drafts or broken audio that our own exporter rejects.
+    private static Task CreateExternalArchive(string directory, string archive) =>
+        new SharpSevenZip.SharpSevenZipCompressor { PreserveDirectoryRoot = true }
+            .CompressDirectoryAsync(directory, archive);
 
     private static object Property(object target, string name) =>
         target.GetType().GetProperty(name)!.GetValue(target)!;

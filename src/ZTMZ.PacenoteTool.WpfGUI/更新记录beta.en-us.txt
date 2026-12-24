@@ -1,7 +1,11 @@
 v2.99.99.59-3.0-rc31
 
 * Fixed an issue in DiRT Rally 2.0 where ZTMZ could miss the start of events with large entry lists, including Career Rally, leaving you without pacenote calls.
+* Fixed missing or outdated pacenote calls when switching stages in DiRT Rally 2.0.
 * Fixed an issue that could cause pacenote audio to stop on some devices. When an HDMI display wakes up, ZTMZ automatically switches back to it if it was your selected output.
+* Fixed missing calls after turning on voice preloading. If a recording is damaged, ZTMZ tries another take for the same call.
+* Voice projects with no playable recordings can no longer overwrite an existing voice pack.
+* You can now replay stage data and follow the speed, throttle and brake traces without a video. FFmpeg is only needed to export audio from video.
 * Deleting a replay or cleaning up older replays now keeps any video that another replay still uses.
 
 v2.99.99.58-3.0-rc30

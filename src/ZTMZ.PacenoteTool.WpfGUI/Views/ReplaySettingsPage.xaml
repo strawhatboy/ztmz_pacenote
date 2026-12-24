@@ -85,11 +85,16 @@
                 <StackPanel>
                     <WrapPanel>
                         <TextBlock Text="{DynamicResource settings.replayFFmpegPath}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                        <Border Style="{StaticResource SetupBadge}" Tag="{Binding ViewModel.IsFFmpegConfigured}">
+                        <Border Tag="{Binding ViewModel.IsFFmpegConfigured}">
+                            <Border.Style>
+                                <Style TargetType="Border" BasedOn="{StaticResource SetupBadge}">
+                                    <Setter Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}"/>
+                                </Style>
+                            </Border.Style>
                             <TextBlock FontSize="{DynamicResource AppFontSize}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="{DynamicResource replaySetup.missing}"/>
+                                        <Setter Property="Text" Value="{DynamicResource diagnostics.optional}"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding ViewModel.IsFFmpegConfigured}" Value="True">
                                                 <Setter Property="Text" Value="{DynamicResource replaySetup.configured}"/>

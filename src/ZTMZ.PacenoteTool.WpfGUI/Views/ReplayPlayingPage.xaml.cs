@@ -15,33 +15,17 @@ public partial class ReplayPlayingPage : INavigableView<ReplayPlayingPageVM>
         DataContext = this;
 
         InitializeComponent();
-        ViewModel.mediaElement = this.videoPlayer;
-        this.videoPlayer.MediaOpened += videoPlayer_MediaOpened;
-        this.videoPlayer.MediaFailed += videoPlayer_MediaFailed;
+        ViewModel.Player = videoPlayer;
+        videoPlayer.MediaOpened += (_, _) => ViewModel.MediaOpened();
+        videoPlayer.MediaEnded += (_, _) => ViewModel.MediaEnded();
+        videoPlayer.MediaFailed += (_, e) =>
+        {
+            if (!ViewModel.HasVideo) return;
+            _logger.Warn(e.ErrorException, "Replay video unavailable. Continuing with telemetry.");
+            ViewModel.MediaFailed();
+        };
     }
 
-    private void videoPlayer_MediaOpened(object sender, System.Windows.RoutedEventArgs e)
-    {
-        _logger.Info("Media opened, start playing");
-        this.videoPlayer.Play();
-    }
-
-    private void videoPlayer_MediaFailed(object sender, System.Windows.ExceptionRoutedEventArgs e)
-    {
-        _logger.Error(e.ErrorException, "Media failed to open");
-    }
-
-    private void thumb_DragStarted(object sender, DragStartedEventArgs e) {
-        if (ViewModel.SlideStartedCommand.CanExecute(this)) {
-            ViewModel.SlideStartedCommand.Execute(this);
-        }
-    }
-    
-    private void thumb_DragCompleted(object sender, DragCompletedEventArgs e) {
-        if (ViewModel.SlideEndedCommand.CanExecute(this.sl_video.Value)) {
-            ViewModel.SlideEndedCommand.Execute(this.sl_video.Value);
-        }
-    }
+    private void thumb_DragStarted(object sender, DragStartedEventArgs e) => ViewModel.BeginDrag();
+    private void thumb_DragCompleted(object sender, DragCompletedEventArgs e) => ViewModel.EndDrag(sl_video.Value);
 }
-
-
