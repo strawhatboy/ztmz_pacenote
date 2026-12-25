@@ -33,6 +33,7 @@ public sealed class LocalBridgePromptCoordinator : IDisposable
         try
         {
             if (game is not ILocalGameBridgeControl bridge || !Eligible(game, bridge)) return;
+            if (game.GamePrerequisiteChecker is ProcessGamePrerequisites checker && checker.CheckAccess(game) != null) return;
             var session = new object();
             lock (sync)
             {

@@ -533,6 +533,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         _tool.onGameEnded += (game) => {
             ResetLocalBridgeInjectionPrompt(game);
             _ = _gameSetup.GameStoppedAsync(game);
+            ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
             IsGameRunning = false;
             IsGameInitialized = false;
             IsRacing = false; 
@@ -562,6 +563,11 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         _tool.onGameInitializeFailed += (game, code, parameters) => {
             IsGameInitialized = false;
             IsGameInitializeInProgress = false;
+            if (Core.GameSetupPrompt.IsProcessIssue(code.ToString()))
+            {
+                ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
+                return;
+            }
             IsGameInitializedFailed = code != PrerequisitesCheckResultCode.OK;
             GameInitializeFailureMessage = IsGameInitializedFailed
                 ? I18NLoader.Instance[DiagnosticsViewVM.PrerequisiteLabelKey(code.ToString())]
@@ -738,9 +744,22 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             return result == Wpf.Ui.Controls.MessageBoxResult.Primary;
         }).Task.Unwrap();
 
+    [RelayCommand]
+    private async Task ShowProcessHelpAsync()
+    {
+        if (Tool.CurrentGame is { IsRunning: true } game)
+            await _gameSetup.RequestAsync(game, manual: true);
+    }
+
     private Task ShowGameSetupAsync(ZTMZ.PacenoteTool.Core.GameSetupPrompt prompt)
         => Application.Current.Dispatcher.InvokeAsync(async () =>
         {
+            if (prompt.ProcessIssue != null)
+            {
+                await GameAccessDialog.ShowAsync(prompt, () => Tool.CurrentGame is { IsRunning: true } game &&
+                    game.Name == prompt.Title && (game.GamePrerequisiteChecker as ProcessGamePrerequisites)?.CheckAccess(game)?.Code == prompt.ProcessIssue);
+                return;
+            }
             InfoBarSeverity = prompt.IsFailure ? InfoBarSeverity.Error : InfoBarSeverity.Success;
             InfoBarMessage = prompt.Message;
             InfoBarIsOpen = true;
@@ -1125,6 +1144,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             {
                 await Diagnostics.RefreshRuntimeAsync();
             }
+            if (Diagnostics.HasProcessIssue && Tool.CurrentGame is { IsRunning: true } game && game.Name == Diagnostics.GameName)
+                _gameSetup.Request(game);
         }
         finally
         {

@@ -5,7 +5,7 @@
       "title": "WRC Generations 实时路书",
       "enable": "启用实验性实时路书桥接",
       "disabled": "实时路书桥接控件未启用",
-      "privilegeWarning": "Windows 下请以相同权限运行 ZTMZ 和游戏。Linux 下请使用同一普通用户账户运行 ZTMZ 和 Steam。",
+      "privilegeWarning": "如果游戏需要管理员权限，ZTMZ 也需要相应权限才能读取游戏数据。 Linux 下请使用同一普通用户账户运行 ZTMZ 和 Steam。",
       "limitations": "Windows 和 Linux/Proton 支持从游戏内存读取单人模式遥测。连接实时路书桥接后，ZTMZ 即可播报路书。未映射的提示仍可由游戏领航员播报。",
       "inject": "连接实时路书",
       "warning": "此实验性功能会向 WRC Generations 注入 DLL，可能影响游戏稳定性。请离线使用。DLL 会保持加载直到游戏退出。是否继续？",

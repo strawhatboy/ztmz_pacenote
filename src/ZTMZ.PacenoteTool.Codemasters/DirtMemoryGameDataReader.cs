@@ -44,6 +44,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     public event Action? onCarReset;
     private bool _available, _consecutiveRacingFrames;
     private IDisposable? _source;
+    internal DirtProcessFailure? ProcessFailure => (_source as IDirtProcessStatus)?.ProcessFailure;
     private int _memoryInterval;
     private string? _carName, _carClass;
     private readonly Dr2Countdown _countdown = new();

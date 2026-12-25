@@ -50,9 +50,15 @@ public sealed class GameSetupCoordinator : IDisposable
             var result = await Task.Run(() => check(game));
             // Binding failures may not be represented by the game's file checker.
             if (failure?.Code is PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE or PrerequisitesCheckResultCode.PORT_ACCESS_DENIED ||
-                (result.Code == PrerequisitesCheckResultCode.OK && failure is { Code: not PrerequisitesCheckResultCode.OK }))
+                (result.Code == PrerequisitesCheckResultCode.OK && failure is { Code: not PrerequisitesCheckResultCode.OK } &&
+                 !GameSetupPrompt.IsProcessIssue(failure.Code.ToString())))
                 result = failure;
-            if (result.Code == PrerequisitesCheckResultCode.OK && !manual) return;
+            if (result.Code == PrerequisitesCheckResultCode.OK && !manual)
+            {
+                // Access can change after the first successful setup check.
+                lock (gate) { if (Current()) requests.Remove(game); }
+                return;
+            }
             int? blockedPort = GameSetupPrompt.CanSelectSafeUdpPort(game, result)
                 ? game.GameConfigurations.Values.OfType<UdpGameConfig>().First().Port : null;
             var prompt = GameSetupPrompt.Create(game, result, text);

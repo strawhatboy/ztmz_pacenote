@@ -5,7 +5,7 @@
       "title": "WRC 9 live pacenotes",
       "enable": "Enable experimental live pacenote bridge",
       "disabled": "Live pacenote bridge controls disabled",
-      "privilegeWarning": "On Windows, run ZTMZ and the game at the same privilege level. On Linux, run ZTMZ and Steam as the same normal user.",
+      "privilegeWarning": "If the game requires administrator access, ZTMZ needs matching permissions to read game data. On Linux, run ZTMZ and Steam as the same normal user.",
       "limitations": "Experimental single-player support for the verified Steam build. Original game speech remains enabled. Basic vehicle telemetry and live calls are available. Some directional calls and advanced telemetry are not yet mapped.",
       "inject": "Connect live pacenotes",
       "warning": "This experimental feature injects a DLL into WRC 9 and may affect game stability. Use offline. It remains loaded until the game exits. Continue?",

@@ -982,6 +982,20 @@
     "suspension_speed_rear_left": "Vel. susp. TE",
     "suspension_speed_rear_right": "Vel. susp. TD"
   },
+  "gameAccess": {
+    "denied": "O Windows bloqueou a leitura dos dados do jogo.",
+    "elevated": "O jogo está sendo executado como administrador. O ZTMZ não consegue ler os dados.",
+    "optionalDenied": "O Windows bloqueou o acesso a alguns dados do veículo.",
+    "optionalElevated": "O jogo está sendo executado como administrador. Alguns dados do veículo estão indisponíveis.",
+    "unsupported": "Esta versão do jogo ainda não é compatível.",
+    "update": "Verifique se há atualizações do ZTMZ.",
+    "help": "Ver opções",
+    "continue": "Deixe o jogo aberto e mantenha as configurações do Steam. Clique em “Reiniciar ZTMZ como administrador” e escolha “Sim” no Windows. Vale apenas para esta sessão.",
+    "restart": "Reiniciar ZTMZ como administrador",
+    "how": "Prefere iniciar normalmente?",
+    "normal": "1. Feche o jogo. No canto superior esquerdo do Steam, clique em Steam → Sair.\n2. Abra o Steam com um clique duplo e clique em Jogar. Sem o Steam, clique duas vezes no jogo.\n\nSe o Windows sempre pedir permissão, clique com o botão direito no ícone do Steam ou do jogo. Em Propriedades → Compatibilidade, desmarque “Executar este programa como administrador” e clique em OK.",
+    "failed": "Não foi possível reiniciar. Tente novamente em “Ver opções” na página inicial."
+  },
   "diagnostics": {
     "title": "Diagnóstico",
     "application": "Aplicativo",
@@ -1171,7 +1185,7 @@
     }
   },
   "overlayBackend": {
-    "gameAccessDenied": "O ZTMZ não consegue acessar o processo do jogo. Verifique se o jogo e o ZTMZ são executados com privilégios de administrador diferentes e confira as restrições do software de segurança. A reprodução das notas do copiloto continua disponível.",
+    "gameAccessDenied": "O ZTMZ não consegue acessar o processo do jogo. Verifique se o jogo e o ZTMZ são executados com privilégios de administrador diferentes e confira as restrições do software de segurança. As notas continuam disponíveis em jogos que não exigem esse acesso.",
     "componentMissing": "Um componente da sobreposição está ausente ou não pode ser lido. Verifique o histórico de proteção ou quarentena do software de segurança e as permissões do arquivo; depois, repare ou reinstale com o pacote oficial. Você também pode selecionar uma janela de sobreposição separada nas configurações de exibição do painel.",
     "componentBlocked": "O Windows bloqueou o acesso a um componente da sobreposição. Verifique as permissões do arquivo e o histórico de proteção ou quarentena do software de segurança; repare ou reinstale com o pacote oficial se necessário. Você também pode selecionar uma janela de sobreposição separada nas configurações de exibição do painel.",
     "componentInvalid": "Um componente da sobreposição está danificado ou é incompatível. Repare ou reinstale com o pacote oficial adequado. Você também pode selecionar uma janela de sobreposição separada nas configurações de exibição do painel.",

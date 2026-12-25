@@ -982,6 +982,20 @@
     "suspension_speed_rear_left": "Vel. sosp. PS",
     "suspension_speed_rear_right": "Vel. sosp. PD"
   },
+  "gameAccess": {
+    "denied": "Windows ha bloccato l’accesso ai dati di gioco.",
+    "elevated": "Il gioco è in esecuzione come amministratore. ZTMZ non può leggerne i dati.",
+    "optionalDenied": "Windows blocca l’accesso ad alcuni dati del veicolo.",
+    "optionalElevated": "Il gioco è in esecuzione come amministratore. Alcuni dati del veicolo non sono disponibili.",
+    "unsupported": "Questa versione del gioco non è ancora supportata.",
+    "update": "Verifica gli aggiornamenti di ZTMZ.",
+    "help": "Mostra opzioni",
+    "continue": "Lascia il gioco aperto e mantieni le impostazioni di Steam. Fai clic su “Riavvia ZTMZ come amministratore” e scegli “Sì” in Windows. Vale solo per questa sessione.",
+    "restart": "Riavvia ZTMZ come amministratore",
+    "how": "Preferisci l’avvio normale?",
+    "normal": "1. Chiudi il gioco. In Steam, in alto a sinistra, scegli Steam → Esci.\n2. Fai doppio clic su Steam e seleziona Gioca. Senza Steam, fai doppio clic sul gioco.\n\nSe Windows chiede sempre il permesso, fai clic destro sull’icona di Steam o del gioco. In Proprietà → Compatibilità, deseleziona “Esegui questo programma come amministratore” e fai clic su OK.",
+    "failed": "Riavvio non riuscito. Riprova da “Mostra opzioni” nella pagina iniziale."
+  },
   "diagnostics": {
     "title": "Diagnostica",
     "application": "Applicazione",
@@ -1171,7 +1185,7 @@
     }
   },
   "overlayBackend": {
-    "gameAccessDenied": "ZTMZ non può accedere al processo del gioco. Verifica se il gioco e ZTMZ vengono eseguiti con privilegi di amministratore diversi e controlla le restrizioni del software di sicurezza. La riproduzione delle note del copilota rimane disponibile.",
+    "gameAccessDenied": "ZTMZ non può accedere al processo del gioco. Verifica se il gioco e ZTMZ vengono eseguiti con privilegi di amministratore diversi e controlla le restrizioni del software di sicurezza. Le note restano disponibili nei giochi che non richiedono questo accesso.",
     "componentMissing": "Un componente della sovrapposizione manca o non è leggibile. Controlla la cronologia di protezione o quarantena del software di sicurezza e le autorizzazioni del file, quindi ripara o reinstalla con il pacchetto ufficiale. Puoi anche scegliere una finestra di sovrapposizione separata nelle impostazioni di visualizzazione del cruscotto.",
     "componentBlocked": "Windows ha bloccato l’accesso a un componente della sovrapposizione. Controlla le autorizzazioni del file e la cronologia di protezione o quarantena del software di sicurezza; se necessario, ripara o reinstalla con il pacchetto ufficiale. Puoi anche scegliere una finestra di sovrapposizione separata nelle impostazioni di visualizzazione del cruscotto.",
     "componentInvalid": "Un componente della sovrapposizione è danneggiato o incompatibile. Ripara o reinstalla con il pacchetto ufficiale corretto. Puoi anche scegliere una finestra di sovrapposizione separata nelle impostazioni di visualizzazione del cruscotto.",

@@ -26,7 +26,8 @@ public class DiagnosticsViewTest
         Assert.Equal(failed, DiagnosticsViewVM.PrerequisiteLabelKey("UNRECOGNIZED_CODE"));
         Assert.DoesNotContain(failed, setup);
         Assert.DoesNotContain("diagnostics.gameStateUnknown", dashboard);
-        var keys = setup.Concat(dashboard).Append(failed).Append(DiagnosticsViewVM.PrerequisiteLabelKey("NotSelected"));
+        var access = new[] { "normal", "how", "help", "continue", "restart", "failed", "update" }.Select(key => "gameAccess." + key);
+        var keys = setup.Concat(dashboard).Concat(access).Append(failed).Append(DiagnosticsViewVM.PrerequisiteLabelKey("NotSelected"));
         var languages = Directory.GetFiles(LanguageFolder, "??-??.json");
         Assert.NotEmpty(languages);
         foreach (var language in languages)

@@ -22,12 +22,14 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.RBR;
 
-public class RBRGamePrerequisiteChecker : IGamePrerequisiteChecker
+public class RBRGamePrerequisiteChecker : ProcessGamePrerequisites
 {
     private NLog.Logger _logger = NLog.LogManager.GetCurrentClassLogger();
 
     public string RBRRootDir { set; get; } = "";
-    public PrerequisitesCheckResult CheckPrerequisites(IGame game)
+    protected override bool QueryRequired => false;
+
+    protected override PrerequisitesCheckResult CheckConfiguration(IGame game)
     {
         _logger.Info("Checking RBR Prerequisites");
 
@@ -111,7 +113,7 @@ public class RBRGamePrerequisiteChecker : IGamePrerequisiteChecker
         }
     }
 
-    public void ForceFix(IGame game)
+    public override void ForceFix(IGame game)
     {
         if (!RBRGameInstallPathResolver.TryResolveRoot(game, out var rootDirectory, out _))
         {

@@ -982,6 +982,20 @@
     "suspension_speed_rear_left": "Vel. susp. TI",
     "suspension_speed_rear_right": "Vel. susp. TD"
   },
+  "gameAccess": {
+    "denied": "Windows ha bloqueado el acceso a los datos del juego.",
+    "elevated": "El juego se ejecuta como administrador. ZTMZ no puede leer los datos.",
+    "optionalDenied": "Windows ha bloqueado el acceso a algunos datos del vehículo.",
+    "optionalElevated": "El juego se ejecuta como administrador. Faltan algunos datos del vehículo.",
+    "unsupported": "Esta versión del juego aún no es compatible.",
+    "update": "Busca actualizaciones de ZTMZ.",
+    "help": "Ver opciones",
+    "continue": "Deja el juego abierto y conserva los ajustes de Steam. Pulsa «Reiniciar ZTMZ como administrador» y elige «Sí» en Windows. Solo se aplica a esta sesión.",
+    "restart": "Reiniciar ZTMZ como administrador",
+    "how": "¿Prefieres el inicio normal?",
+    "normal": "1. Cierra el juego. En Steam, arriba a la izquierda, pulsa Steam → Salir.\n2. Abre Steam con un doble clic y pulsa Jugar. Si no usas Steam, haz doble clic en el juego.\n\nSi Windows siempre pide permiso, haz clic derecho en el icono de Steam o del juego. En Propiedades → Compatibilidad, desmarca «Ejecutar este programa como administrador» y pulsa Aceptar.",
+    "failed": "No se pudo reiniciar ZTMZ. Vuelve a intentarlo en «Ver opciones» en Inicio."
+  },
   "diagnostics": {
     "title": "Diagnóstico",
     "application": "Aplicación",
@@ -1171,7 +1185,7 @@
     }
   },
   "overlayBackend": {
-    "gameAccessDenied": "ZTMZ no puede acceder al proceso del juego. Compruebe si el juego y ZTMZ se ejecutan con distintos privilegios de administrador y revise las restricciones del software de seguridad. La reproducción de notas de copiloto sigue disponible.",
+    "gameAccessDenied": "ZTMZ no puede acceder al proceso del juego. Compruebe si el juego y ZTMZ se ejecutan con distintos privilegios de administrador y revise las restricciones del software de seguridad. Las notas siguen disponibles en los juegos que no requieren este acceso.",
     "componentMissing": "Falta un componente de la superposición o no se puede leer. Revise el historial de protección o cuarentena del software de seguridad y los permisos del archivo; después, repare o reinstale con el paquete oficial. También puede elegir una ventana de superposición independiente en los ajustes de visualización del panel.",
     "componentBlocked": "Windows bloqueó el acceso a un componente de la superposición. Revise los permisos del archivo y el historial de protección o cuarentena del software de seguridad; repare o reinstale con el paquete oficial si es necesario. También puede elegir una ventana de superposición independiente en los ajustes de visualización del panel.",
     "componentInvalid": "Un componente de la superposición está dañado o es incompatible. Repare o reinstale con el paquete oficial adecuado. También puede elegir una ventana de superposición independiente en los ajustes de visualización del panel.",

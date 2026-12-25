@@ -19,10 +19,21 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
         nameof(PrerequisitesCheckResultCode.PORT_ACCESS_DENIED) => "diagnostics.portAccessDenied",
         nameof(PrerequisitesCheckResultCode.CONFIG_FILE_CORRUPTED) => "exception.configFileCorrupted.title",
         nameof(PrerequisitesCheckResultCode.CONFIG_FILE_ABNORMAL) => "exception.configFileAbnormal.title",
+        nameof(PrerequisitesCheckResultCode.GAME_ACCESS_DENIED) => "gameAccess.denied",
+        nameof(PrerequisitesCheckResultCode.GAME_ELEVATED) => "gameAccess.elevated",
+        nameof(PrerequisitesCheckResultCode.OPTIONAL_GAME_ACCESS_DENIED) => "gameAccess.optionalDenied",
+        nameof(PrerequisitesCheckResultCode.OPTIONAL_GAME_ELEVATED) => "gameAccess.optionalElevated",
+        nameof(PrerequisitesCheckResultCode.GAME_VERSION_UNSUPPORTED) => "gameAccess.unsupported",
         nameof(PrerequisitesCheckResultCode.UNKNOWN) => "exception.unknown.title",
         "NotSelected" => "diagnostics.notSelected",
         _ => "diagnostics.setupCheckFailed"
     };
+
+    public PrerequisitesCheckResultCode? ProcessIssue { get; init; }
+
+    public static bool IsProcessIssue(string code) => PrerequisiteLabelKey(code).StartsWith("gameAccess.", StringComparison.Ordinal);
+    public static bool CanRestartElevated(PrerequisitesCheckResultCode? code) =>
+        code is PrerequisitesCheckResultCode.GAME_ELEVATED or PrerequisitesCheckResultCode.OPTIONAL_GAME_ELEVATED;
 
     public bool IsFailure { get; init; }
 
@@ -50,6 +61,14 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
 
     public static GameSetupPrompt Create(IGame game, PrerequisitesCheckResult result, Func<string, string> text)
     {
+        if (IsProcessIssue(result.Code.ToString()))
+        {
+            var detail = text(PrerequisiteLabelKey(result.Code.ToString()));
+            var help = result.Code == PrerequisitesCheckResultCode.GAME_VERSION_UNSUPPORTED
+                ? text("gameAccess.update") : text("gameAccess.normal");
+            return new(game.Name, detail + "\n\n" + help) { IsFailure = true, ProcessIssue = result.Code };
+        }
+
         if (result.Code == PrerequisitesCheckResultCode.GAME_NOT_INSTALLED &&
             result.Params is ["game.rbr.installation.status.missing"])
             return new(game.Name, text("game.rbr.installation.status.missing")) { IsFailure = true };

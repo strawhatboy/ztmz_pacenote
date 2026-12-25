@@ -20,6 +20,11 @@ public enum PrerequisitesCheckResultCode
     PORT_ACCESS_DENIED = 403,
     CONFIG_FILE_CORRUPTED = 500,
     CONFIG_FILE_ABNORMAL = 501, // e.g. duplicate entries
+    GAME_ACCESS_DENIED = 600,
+    GAME_ELEVATED = 601,
+    OPTIONAL_GAME_ACCESS_DENIED = 602,
+    OPTIONAL_GAME_ELEVATED = 603,
+    GAME_VERSION_UNSUPPORTED = 604,
     UNKNOWN = 800,
 }
 public class PrerequisitesCheckResult

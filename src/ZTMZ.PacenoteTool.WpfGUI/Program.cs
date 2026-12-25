@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -9,7 +10,7 @@ internal static class Program
     public static int Main()
     {
         // A migration helper must not write to its parent's startup session.
-        if (Environment.GetCommandLineArgs().Contains("--move-data-folder"))
+        if (Environment.GetCommandLineArgs().Any(arg => arg is "--move-data-folder" or Services.GameAccessDialog.RestartArgument))
             Environment.SetEnvironmentVariable("ZTMZ_STARTUP_STATUS", null);
         StartupProgress.Report.Progress("managed_entry");
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>

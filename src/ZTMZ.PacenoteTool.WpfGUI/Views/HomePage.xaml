@@ -37,6 +37,12 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <StackPanel Grid.Row="0" Grid.ColumnSpan="2">
+            <ui:InfoBar IsOpen="{Binding ViewModel.Diagnostics.HasProcessIssue, Mode=OneWay}"
+                        IsClosable="False" Severity="Warning" Message="{Binding ViewModel.Diagnostics.PrerequisiteStatus}">
+                <ui:InfoBar.Content>
+                    <ui:Button Content="{DynamicResource gameAccess.help}" Command="{Binding ViewModel.ShowProcessHelpCommand}"/>
+                </ui:InfoBar.Content>
+            </ui:InfoBar>
             <ui:InfoBar
                         Title="{Binding ViewModel.InfoBarTitle}"
                         Message="{Binding ViewModel.InfoBarMessage}"

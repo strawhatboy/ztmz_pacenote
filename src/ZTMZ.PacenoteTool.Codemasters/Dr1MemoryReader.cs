@@ -10,8 +10,9 @@ internal sealed record Dr1Frame(Dr1RaceSnapshot Race, Dr1Identity Identity, bool
 }
 
 [SupportedOSPlatform("windows")]
-internal sealed class Dr1MemoryReader : IDisposable
+internal sealed class Dr1MemoryReader : IDisposable, IDirtProcessStatus
 {
+    public DirtProcessFailure? ProcessFailure => connection.ProcessFailure;
     internal const string SupportedHash = "0B0650F67045E360053FBE61F2F9619C48D7D81F19BB7358AE46438BB7624ED8";
     private readonly DirtProcessConnection connection = new("drt", SupportedHash);
     private readonly Dr1MotionMemory motion = new();

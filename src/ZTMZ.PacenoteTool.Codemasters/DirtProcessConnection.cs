@@ -26,6 +26,8 @@ internal sealed class DirtProcessConnection(string processName, string supported
     private int? lastProcessCount;
     private int? lastDiscoveryError;
     private (int, long) rejected;
+    private volatile DirtProcessFailure? failure;
+    public DirtProcessFailure? ProcessFailure => failure;
     public bool Verified => session is not null;
     public string? Error { get; private set; }
 
@@ -61,20 +63,22 @@ internal sealed class DirtProcessConnection(string processName, string supported
                 if (processes.Length != 1)
                     logger.Info("{0} telemetry waiting for one game process. Found {1}.", processName, processes.Length);
             }
-            if (processes.Length != 1) return null;
+            if (processes.Length != 1) { failure = null; return null; }
             var process = processes[0];
             var identity = (process.Id, process.StartTime.ToUniversalTime().Ticks);
-            if (identity == rejected) return null;
+            if (identity == rejected) { failure = new(process.Id, Unsupported: true); return null; }
             var module = process.MainModule ?? throw new IOException("Game executable unavailable.");
             using var binary = File.OpenRead(module.FileName);
             if (Convert.ToHexString(SHA256.HashData(binary)) != supportedHash)
             {
                 rejected = identity;
+                failure = new(process.Id, Unsupported: true);
                 Error = "Executable build not verified; memory telemetry unavailable.";
                 logger.Warn("{0} memory telemetry unavailable: executable build not verified.", processName);
                 return null;
             }
             var result = new Session(Process.GetProcessById(process.Id), (ulong)module.BaseAddress.ToInt64());
+            failure = null;
             Error = null;
             lastDiscoveryError = null;
             logger.Info("{0} telemetry connected. Game build verified.", processName);
@@ -83,6 +87,8 @@ internal sealed class DirtProcessConnection(string processName, string supported
         catch (Exception ex)
         {
             var code = ex is System.ComponentModel.Win32Exception win32 ? win32.NativeErrorCode : ex.HResult;
+            failure = processes.Length == 1 && ex is System.ComponentModel.Win32Exception { NativeErrorCode: 5 }
+                ? new(processes[0].Id, Unsupported: false) : null;
             if (lastDiscoveryError != code)
                 logger.Warn("{0} telemetry discovery failed ({1}, code={2}). Will retry.", processName, ex.GetType().Name, code);
             lastDiscoveryError = code;

@@ -5,7 +5,7 @@
       "title": "WRC Generations live pacenotes",
       "enable": "Enable experimental live pacenote bridge",
       "disabled": "Live pacenote bridge controls disabled",
-      "privilegeWarning": "On Windows, run ZTMZ and the game at the same privilege level. On Linux, run ZTMZ and Steam as the same normal user.",
+      "privilegeWarning": "If the game requires administrator access, ZTMZ needs matching permissions to read game data. On Linux, run ZTMZ and Steam as the same normal user.",
       "limitations": "Single-player telemetry reads game memory on Windows and Linux/Proton. Connect the live pacenote bridge to hear ZTMZ calls. The original co-driver can still announce unmapped calls.",
       "inject": "Connect live pacenotes",
       "warning": "This experimental feature injects a DLL into WRC Generations and may affect game stability. Use offline. It remains loaded until the game exits. Continue?",

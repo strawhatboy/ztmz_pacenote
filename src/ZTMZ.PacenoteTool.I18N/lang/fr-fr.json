@@ -982,6 +982,20 @@
     "suspension_speed_rear_left": "Vitesse susp. ARG",
     "suspension_speed_rear_right": "Vitesse susp. ARD"
   },
+  "gameAccess": {
+    "denied": "Windows a bloqué l’accès aux données du jeu.",
+    "elevated": "Le jeu est lancé en tant qu’administrateur. ZTMZ ne peut pas lire ses données.",
+    "optionalDenied": "Windows bloque l’accès à certaines données du véhicule.",
+    "optionalElevated": "Le jeu est lancé en tant qu’administrateur. Certaines données du véhicule sont indisponibles.",
+    "unsupported": "Cette version du jeu n’est pas encore prise en charge.",
+    "update": "Vérifiez les mises à jour de ZTMZ.",
+    "help": "Voir les options",
+    "continue": "Gardez le jeu ouvert et conservez vos réglages Steam. Cliquez sur « Relancer ZTMZ en administrateur », puis sur « Oui » dans Windows. Cela vaut uniquement pour cette session.",
+    "restart": "Relancer ZTMZ en administrateur",
+    "how": "Vous préférez un lancement normal ?",
+    "normal": "1. Fermez le jeu. Dans Steam, cliquez en haut à gauche sur Steam → Quitter.\n2. Double-cliquez sur Steam et cliquez sur Jouer. Sans Steam, double-cliquez sur le jeu.\n\nSi Windows demande toujours une autorisation, faites un clic droit sur l’icône de Steam ou du jeu. Dans Propriétés → Compatibilité, décochez « Exécuter ce programme en tant qu’administrateur » et cliquez sur OK.",
+    "failed": "Échec du redémarrage. Réessayez via « Voir les options » sur l’accueil."
+  },
   "diagnostics": {
     "title": "Diagnostic",
     "application": "Application",
@@ -1171,7 +1185,7 @@
     }
   },
   "overlayBackend": {
-    "gameAccessDenied": "ZTMZ ne peut pas accéder au processus du jeu. Vérifiez si le jeu et ZTMZ utilisent des privilèges administrateur différents et examinez les restrictions du logiciel de sécurité. La lecture des notes de copilote reste disponible.",
+    "gameAccessDenied": "ZTMZ ne peut pas accéder au processus du jeu. Vérifiez si le jeu et ZTMZ utilisent des privilèges administrateur différents et examinez les restrictions du logiciel de sécurité. Les notes restent disponibles pour les jeux qui ne nécessitent pas cet accès.",
     "componentMissing": "Un composant de la surcouche est manquant ou illisible. Vérifiez l’historique de protection ou de quarantaine de votre logiciel de sécurité et les autorisations du fichier, puis réparez ou réinstallez avec le paquet officiel. Vous pouvez aussi choisir une fenêtre de surcouche séparée dans les paramètres d’affichage du tableau de bord.",
     "componentBlocked": "Windows a bloqué l’accès à un composant de la surcouche. Vérifiez les autorisations du fichier et l’historique de protection ou de quarantaine de votre logiciel de sécurité. Si nécessaire, réparez ou réinstallez avec le paquet officiel. Vous pouvez aussi choisir une fenêtre de surcouche séparée dans les paramètres d’affichage du tableau de bord.",
     "componentInvalid": "Un composant de la surcouche est endommagé ou incompatible. Réparez ou réinstallez avec le paquet officiel adapté. Vous pouvez aussi choisir une fenêtre de surcouche séparée dans les paramètres d’affichage du tableau de bord.",

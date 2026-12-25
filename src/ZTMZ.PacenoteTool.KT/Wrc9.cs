@@ -54,13 +54,13 @@ public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
         var result = await IntegrationProviders[0].ExecuteActionAsync("inject", GameConfigurations[Wrc9Config.Name], this, CancellationToken.None);
         return new(result.Succeeded, result.MessageIsResourceKey ? I18NLoader.Instance[result.Message] : result.Message);
     }
-    private sealed class Wrc9Prerequisites : IGamePrerequisiteChecker
+    private sealed class Wrc9Prerequisites : ProcessGamePrerequisites
     {
-        public PrerequisitesCheckResult CheckPrerequisites(IGame game) => new()
+        protected override PrerequisitesCheckResult CheckConfiguration(IGame game) => new()
         {
             Code = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? PrerequisitesCheckResultCode.OK : PrerequisitesCheckResultCode.SETUP_REQUIRED,
             IsOK = OperatingSystem.IsWindows() || OperatingSystem.IsLinux(), Msg = (OperatingSystem.IsWindows() || OperatingSystem.IsLinux()) ? "" : I18NLoader.Instance["game.wrc9.windowsOnly"]
         };
-        public void ForceFix(IGame game) { }
+        public override void ForceFix(IGame game) { }
     }
 }

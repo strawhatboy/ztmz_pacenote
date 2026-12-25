@@ -354,7 +354,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             {
                 DetachGameDataReaderHandlers(game);
                 _profileManager.ClearActiveGameAudioProvider(game);
-                this.onGameInitializeFailed?.Invoke(game, PrerequisitesCheckResultCode.UNKNOWN, null);
+                var access = (game.GamePrerequisiteChecker as ProcessGamePrerequisites)?.CheckAccess(game);
+                this.onGameInitializeFailed?.Invoke(game, access?.Code ?? PrerequisitesCheckResultCode.UNKNOWN, null);
                 return;
             }
 

@@ -1029,6 +1029,20 @@
     "dashboardClients": "{0} clients | {1} fps",
     "waitingData": "Waiting for telemetry"
   },
+  "gameAccess": {
+    "denied": "Windows blocked ZTMZ from reading game data.",
+    "elevated": "The game is running as administrator. ZTMZ can’t read game data.",
+    "optionalDenied": "Windows blocked access to some vehicle data.",
+    "optionalElevated": "The game is running as administrator. Some vehicle data is unavailable.",
+    "unsupported": "This game version isn’t supported yet.",
+    "update": "Check for a ZTMZ update.",
+    "help": "Show options",
+    "continue": "Leave the game open and keep your Steam settings. Click “Restart ZTMZ as administrator” and choose “Yes” when Windows asks. This applies only to this session.",
+    "restart": "Restart ZTMZ as administrator",
+    "how": "Prefer to start normally?",
+    "normal": "1. Close the game. In Steam, click Steam → Exit at the top left.\n2. Double-click Steam, then click Play. If you don’t use Steam, double-click the game icon.\n\nIf Windows always asks for permission, right-click the Steam or game icon. Open Properties → Compatibility, clear “Run this program as an administrator” and click OK.",
+    "failed": "ZTMZ couldn’t restart. Click “Show options” on Home to try again."
+  },
   "diagnostics": {
     "title": "Diagnostics",
     "application": "Application",
@@ -1227,7 +1241,7 @@
     }
   },
   "overlayBackend": {
-    "gameAccessDenied": "ZTMZ cannot access the game process. Check whether the game and ZTMZ run with different administrator privileges and review security-software restrictions. Pacenote playback remains available.",
+    "gameAccessDenied": "ZTMZ cannot access the game process. Check whether the game and ZTMZ run with different administrator privileges and review security-software restrictions. Pacenote playback remains available for games that do not require access to the game process.",
     "componentMissing": "An overlay component is missing or unreadable. Check your security software's protection/quarantine history and file permissions, then repair or reinstall using the official package. You can select Separate overlay window in the dashboard display settings.",
     "componentBlocked": "Windows blocked access to an overlay component. Check file permissions and your security software's protection/quarantine history; repair or reinstall using the official package if needed. You can select Separate overlay window in the dashboard display settings.",
     "componentInvalid": "An overlay component is damaged or incompatible. Repair or reinstall using the correct official package. You can select Separate overlay window in the dashboard display settings.",

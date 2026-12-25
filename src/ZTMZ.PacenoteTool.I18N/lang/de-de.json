@@ -982,6 +982,20 @@
     "suspension_speed_rear_left": "Fahrwerksgeschw. HL",
     "suspension_speed_rear_right": "Fahrwerksgeschw. HR"
   },
+  "gameAccess": {
+    "denied": "Windows blockiert den Zugriff auf die Spieldaten.",
+    "elevated": "Das Spiel läuft als Administrator. ZTMZ kann die Spieldaten nicht lesen.",
+    "optionalDenied": "Windows blockiert den Zugriff auf einige Fahrzeugdaten.",
+    "optionalElevated": "Das Spiel läuft als Administrator. Einige Fahrzeugdaten fehlen.",
+    "unsupported": "Diese Spielversion wird noch nicht unterstützt.",
+    "update": "Suche nach einem ZTMZ-Update.",
+    "help": "Optionen anzeigen",
+    "continue": "Lass das Spiel geöffnet. Die Steam-Einstellungen bleiben erhalten. Klicke unten auf „ZTMZ als Administrator neu starten“ und bestätige mit „Ja“. Das gilt nur für diese Sitzung.",
+    "restart": "ZTMZ als Administrator neu starten",
+    "how": "Lieber normal starten?",
+    "normal": "1. Schließe das Spiel. Klicke in Steam oben links auf Steam → Beenden.\n2. Öffne Steam per Doppelklick und klicke auf „Spielen“. Ohne Steam öffnest du das Spiel per Doppelklick.\n\nFragt Windows jedes Mal nach, klicke mit der rechten Maustaste auf das Steam- oder Spielsymbol. Deaktiviere unter Eigenschaften → Kompatibilität „Programm als Administrator ausführen“ und klicke auf OK.",
+    "failed": "Neustart fehlgeschlagen. Versuche es auf der Startseite unter „Optionen anzeigen“ erneut."
+  },
   "diagnostics": {
     "title": "Diagnose",
     "application": "Anwendung",
@@ -1171,7 +1185,7 @@
     }
   },
   "overlayBackend": {
-    "gameAccessDenied": "ZTMZ kann nicht auf den Spielprozess zugreifen. Prüfen Sie, ob das Spiel und ZTMZ mit unterschiedlichen Administratorrechten laufen, und prüfen Sie Einschränkungen durch Sicherheitssoftware. Die Wiedergabe der Streckenansagen bleibt verfügbar.",
+    "gameAccessDenied": "ZTMZ kann nicht auf den Spielprozess zugreifen. Prüfen Sie, ob das Spiel und ZTMZ mit unterschiedlichen Administratorrechten laufen, und prüfen Sie Einschränkungen durch Sicherheitssoftware. Bei Spielen ohne erforderlichen Prozesszugriff bleiben die Streckenansagen verfügbar.",
     "componentMissing": "Eine Overlay-Komponente fehlt oder ist nicht lesbar. Prüfen Sie den Schutz- oder Quarantäneverlauf Ihrer Sicherheitssoftware und die Dateiberechtigungen. Reparieren oder installieren Sie danach mit dem offiziellen Paket neu. Alternativ können Sie in den Dashboard-Anzeigeeinstellungen ein separates Overlay-Fenster auswählen.",
     "componentBlocked": "Windows hat den Zugriff auf eine Overlay-Komponente blockiert. Prüfen Sie die Dateiberechtigungen und den Schutz- oder Quarantäneverlauf Ihrer Sicherheitssoftware. Reparieren oder installieren Sie bei Bedarf mit dem offiziellen Paket neu. Alternativ können Sie in den Dashboard-Anzeigeeinstellungen ein separates Overlay-Fenster auswählen.",
     "componentInvalid": "Eine Overlay-Komponente ist beschädigt oder inkompatibel. Reparieren oder installieren Sie mit dem passenden offiziellen Paket neu. Alternativ können Sie in den Dashboard-Anzeigeeinstellungen ein separates Overlay-Fenster auswählen.",

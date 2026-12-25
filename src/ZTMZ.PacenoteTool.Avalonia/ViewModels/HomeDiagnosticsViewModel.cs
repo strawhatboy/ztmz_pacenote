@@ -82,6 +82,14 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
             TransportBrush = Failed;
         }
 
+        if (diagnostics?.Game.Prerequisite.Code is { } accessCode && GameSetupPrompt.IsProcessIssue(accessCode))
+        {
+            TransportStatus = Text(GameSetupPrompt.PrerequisiteLabelKey(accessCode));
+            TransportActivity = Text(accessCode == "GAME_VERSION_UNSUPPORTED" ? "gameAccess.update" : "gameAccess.normal");
+            TransportTooltip = TransportStatus + "\n" + TransportActivity;
+            TransportBrush = Failed;
+        }
+
         var audio = diagnostics?.Audio;
         var muted = snapshot.Controls?.IsMuted == true;
         var device = snapshot.Controls?.SelectedOutputDevice?.Name ?? Text("diagnostics.inactive");

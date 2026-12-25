@@ -21,6 +21,9 @@ public partial class DiagnosticsViewVM : ObservableObject
     private bool _isBusy;
 
     [ObservableProperty]
+    private bool _hasProcessIssue;
+
+    [ObservableProperty]
     private bool _hasBundle;
 
     [ObservableProperty]
@@ -110,7 +113,11 @@ public partial class DiagnosticsViewVM : ObservableObject
     {
         try
         {
-            ApplySnapshot(await _diagnosticsService.CaptureRuntimeAsync(), includePrerequisiteStatus: false);
+            var snapshot = await _diagnosticsService.CaptureRuntimeAsync();
+            if (HasProcessIssue && !GameSetupPrompt.IsProcessIssue(snapshot.Game.Prerequisite.Code))
+                await RefreshAsync();
+            else
+                ApplySnapshot(snapshot, includePrerequisiteStatus: false);
         }
         catch (Exception exception)
         {
@@ -188,6 +195,8 @@ public partial class DiagnosticsViewVM : ObservableObject
         GameStatus = selected
             ? string.Join(" | ", GameName, GetGameTransportLabel(game.Transport), GetGameStateLabel(game.State))
             : GameName;
+        HasProcessIssue = GameSetupPrompt.IsProcessIssue(game.Prerequisite.Code);
+        includePrerequisiteStatus |= HasProcessIssue;
         if (includePrerequisiteStatus || gameChanged)
         {
             // Runtime-only snapshots skip the check. Never carry a previous game's result across a switch.

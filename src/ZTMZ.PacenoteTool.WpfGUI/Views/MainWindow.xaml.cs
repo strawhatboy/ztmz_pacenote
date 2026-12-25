@@ -340,7 +340,7 @@ namespace ZTMZ.PacenoteTool.WpfGUI.Views
 
         public async void MainWindow_Closing(object sender, CancelEventArgs e)
         {
-            if (_isTrayExitRequested || App.IsDataFolderMigrationShutdownRequested)
+            if (_isTrayExitRequested || App.IsExplicitShutdownRequested)
                 return;
 
             if (Config.Instance.ShowClosePrompt)

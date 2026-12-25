@@ -24,8 +24,9 @@ internal sealed class Dr2ReadDiagnostics
 }
 
 [SupportedOSPlatform("windows")]
-internal sealed class Dr2VehicleMemoryReader : IDr2SupplementalReader
+internal sealed class Dr2VehicleMemoryReader : IDr2SupplementalReader, IDirtProcessStatus
 {
+    public DirtProcessFailure? ProcessFailure => connection.ProcessFailure;
     private readonly object gate = new();
     private readonly Logger logger = LogManager.GetCurrentClassLogger();
     private readonly DirtProcessConnection connection = new("dirtrally2", Dr2VehicleMemory.SupportedHash);

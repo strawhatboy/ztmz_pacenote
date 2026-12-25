@@ -126,7 +126,9 @@ public sealed class RuntimeDiagnosticsService
         var udpConfig = TryGetUdpConfig(game);
         var prerequisite = includePrerequisiteCheck
             ? CapturePrerequisite(game)
-            : new PrerequisiteDiagnosticsInfo(string.Empty, true, string.Empty);
+            : game?.GamePrerequisiteChecker is ProcessGamePrerequisites checker && checker.CheckAccess(game, allowCached: true) is { } access
+                ? new PrerequisiteDiagnosticsInfo(access.Code.ToString(), false, string.Empty)
+                : new PrerequisiteDiagnosticsInfo(string.Empty, true, string.Empty);
         var udp = game?.GameDataReader is UdpGameDataReader udpReader
             ? CreateUdpDiagnostics(udpReader)
             : null;

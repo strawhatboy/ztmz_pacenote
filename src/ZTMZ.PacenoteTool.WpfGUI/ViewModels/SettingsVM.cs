@@ -343,7 +343,7 @@ public partial class SettingsVM : ObservableObject, INavigationAware
                 destinationPath,
                 Environment.ProcessId,
                 Config.Instance.Language));
-            App.RequestDataFolderMigrationShutdown();
+            App.RequestExplicitShutdown();
             Application.Current.Shutdown();
         }
         catch (InsufficientDataFolderMigrationSpaceException exception)
