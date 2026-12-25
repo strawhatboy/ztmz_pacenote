@@ -89,7 +89,6 @@ internal interface IDesktopRuntime : IAsyncDisposable
     bool SetNativeOverlayFrameRateLock(bool enabled);
     bool SetNativeOverlayFrameRate(int frameRate);
     bool SetNativeOverlayTopMost(bool enabled);
-    bool SetMuted(bool muted);
     bool SetWebDashboardEnabled(bool enabled);
     bool ConfigureWebDashboard(int port, int targetFrameRate);
     bool TrySelectCodriver(string identity);
@@ -163,7 +162,6 @@ internal sealed class DesktopRuntime : IDesktopRuntime
         ? []
         : _tool.Games.OrderBy(game => game.Order).ToArray();
 
-    public bool SetMuted(bool muted) => _controls?.SetMuted(muted) ?? false;
     public bool SetWebDashboardEnabled(bool enabled) =>
         _controls?.SetWebDashboardEnabled(enabled) ?? false;
     public bool ConfigureWebDashboard(int port, int targetFrameRate) =>

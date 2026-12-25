@@ -410,21 +410,23 @@ public class MainWindowViewModelTest
         await using var viewModel = new MainWindowViewModel(runtime);
         await viewModel.InitializeAsync();
 
-        viewModel.IsMuted = true;
+        viewModel.PlaybackGainDb = PlaybackGain.MinimumDb;
+        Assert.True(viewModel.IsMuted);
+        Assert.Equal(PlaybackGain.MinimumDb, runtime.LastPlaybackGainDb);
         viewModel.PlaybackGainDb = -6;
 
-        Assert.Equal(true, runtime.LastMuted);
+        Assert.False(viewModel.IsMuted);
         Assert.Equal(-6, runtime.LastPlaybackGainDb);
         viewModel.ResetPlaybackGainCommand.Execute(null);
         Assert.Equal(0, runtime.LastPlaybackGainDb);
-        Assert.True(viewModel.IsMuted);
+        Assert.False(viewModel.IsMuted);
     }
 
     [AvaloniaFact]
     public async Task GainSliderPreservesMigratedLevelUntilTheUserChangesIt()
     {
         var gain = PlaybackGain.FromLegacy(500);
-        var controls = new SharedRuntimeControlsSnapshot([], null, [], null, false, true,
+        var controls = new SharedRuntimeControlsSnapshot([], null, [], null, false,
             gain, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false));
         var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls });
         await using var vm = new MainWindowViewModel(runtime);
@@ -437,12 +439,17 @@ public class MainWindowViewModelTest
         Assert.Equal(gain, slider.Value);
         Assert.Equal(gain, vm.PlaybackGainDb);
         Assert.Null(runtime.LastPlaybackGainDb);
+        slider.Value = slider.Minimum;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(vm.IsMuted);
+        Assert.Equal(AvaloniaLocalization.Get("audioStatus.muted"), vm.PlaybackGainText);
+        Assert.Equal(0f, PlaybackGain.ToLinear(runtime.LastPlaybackGainDb!.Value));
         slider.Value = -6;
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.Equal(-6, runtime.LastPlaybackGainDb);
         vm.ResetPlaybackGainCommand.Execute(null);
         Assert.Equal(0, runtime.LastPlaybackGainDb);
-        Assert.True(vm.IsMuted);
+        Assert.False(vm.IsMuted);
     }
 
     [AvaloniaTheory]
@@ -577,7 +584,6 @@ public class MainWindowViewModelTest
         public bool InitializeCalled { get; private set; }
         public Task Disposal { get; set; } = Task.CompletedTask;
         public int DisposeCalls { get; private set; }
-        public bool? LastMuted { get; private set; }
         public double? LastPlaybackGainDb { get; private set; }
         public Task InitializeAsync(CancellationToken cancellationToken = default)
         {
@@ -590,7 +596,6 @@ public class MainWindowViewModelTest
         public bool SetNativeOverlayFrameRateLock(bool enabled) => true;
         public bool SetNativeOverlayFrameRate(int frameRate) => true;
         public bool SetNativeOverlayTopMost(bool enabled) => true;
-        public bool SetMuted(bool muted) { LastMuted = muted; return true; }
         public bool SetWebDashboardEnabled(bool enabled) => true;
         public bool ConfigureWebDashboard(int port, int targetFrameRate) => true;
         public bool TrySelectCodriver(string identity) => true;

@@ -237,13 +237,6 @@ namespace ZTMZ.PacenoteTool.Base
             }
             get => this._UI_PlaybackGainDb;
         }
-        private bool _UI_Mute = false;
-        public bool UI_Mute
-        {
-            set { this._UI_Mute = value; this._userconfig["UI_Mute"] = value; }
-            get => this._UI_Mute;
-        }
-
         private bool _UI_ShowHud = true;
         public bool UI_ShowHud
         {
@@ -1485,6 +1478,8 @@ namespace ZTMZ.PacenoteTool.Base
         public void MergeFromUserConfig(Dictionary<string, dynamic> userConfig)
         {
             this._userconfig = new ConcurrentDictionary<string, dynamic>(userConfig);
+            // The volume slider now owns silence. Discard the obsolete tray toggle on the next save.
+            this._userconfig.TryRemove("UI_Mute", out _);
             var properties = ConfigJsonContext.Default.Config.Properties;
             foreach (var p in properties)
             {
@@ -1508,8 +1503,6 @@ namespace ZTMZ.PacenoteTool.Base
                 userConfig.ContainsKey(nameof(UI_PlaybackVolume)))
             {
                 UI_PlaybackGainDb = PlaybackGain.FromLegacy(UI_PlaybackVolume);
-                if (PlaybackGain.LegacyToLinear(UI_PlaybackVolume) == 0)
-                    UI_Mute = true;
             }
         }
 

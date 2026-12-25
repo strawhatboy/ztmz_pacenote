@@ -39,10 +39,10 @@ public sealed class ConfigStartupTest : IDisposable
         start.SetResult();
         var instances = await Task.WhenAll(tasks);
         Assert.All(instances, instance => Assert.Same(instances[0], instance));
-        instances[0].UI_Mute = true;
+        instances[0].UI_PlaybackGainDb = -6;
         instances[0].SaveUserConfig();
         using var file = JsonDocument.Parse(File.ReadAllText(Config.USER_CONFIG_FILE));
-        Assert.True(file.RootElement.GetProperty("UI_Mute").GetBoolean());
+        Assert.Equal(-6, file.RootElement.GetProperty("UI_PlaybackGainDb").GetDouble());
         Assert.False(file.RootElement.TryGetProperty("ReplaySave", out _));
     }
 
@@ -63,14 +63,15 @@ public sealed class ConfigStartupTest : IDisposable
     public void InvalidOverrideDoesNotDiscardOtherPreferencesOrDuplicateDashboardIds()
     {
         File.WriteAllText(Config.USER_CONFIG_FILE, """
-            {"UI_Mute":true,"ReplaySaveInterval":"invalid","DashboardOutputTargets":{"Pedals":1,"pedals":2}}
+            {"UI_Mute":true,"UI_PlaybackGainDb":-6,"ReplaySaveInterval":"invalid","DashboardOutputTargets":{"Pedals":1,"pedals":2}}
             """);
         var config = Config.Instance;
-        Assert.True(config.UI_Mute);
+        Assert.Equal(-6, config.UI_PlaybackGainDb);
         Assert.Equal(Config.Load(true).ReplaySaveInterval, config.ReplaySaveInterval);
         Assert.Equal(DashboardOutputTarget.Web, config.GetDashboardOutputTarget("PEDALS", false));
         config.SaveUserConfig();
         using var file = JsonDocument.Parse(File.ReadAllText(Config.USER_CONFIG_FILE));
+        Assert.False(file.RootElement.TryGetProperty("UI_Mute", out _));
         Assert.Equal("invalid", file.RootElement.GetProperty("ReplaySaveInterval").GetString());
     }
 

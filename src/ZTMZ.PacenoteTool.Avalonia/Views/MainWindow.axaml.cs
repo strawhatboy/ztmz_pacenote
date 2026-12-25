@@ -747,11 +747,6 @@ public sealed partial class MainWindow : FAAppWindow
                 IsEnabled: canPlayExample,
                 ToolTip: playExampleToolTip,
                 Activate: () => viewModel.PlayExampleCommand.Execute(null)),
-            new(
-                AvaloniaLocalization.Get("tray.muteAudio"),
-                IsChecked: viewModel.IsMuted,
-                ToggleType: TrayMenuToggleType.CheckBox,
-                Activate: () => viewModel.IsMuted = !viewModel.IsMuted),
             TrayMenuEntry.Separator(),
             new(
                 AvaloniaLocalization.Get("tray.webDashboard"),

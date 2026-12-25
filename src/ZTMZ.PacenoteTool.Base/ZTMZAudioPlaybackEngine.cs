@@ -65,7 +65,7 @@ namespace ZTMZ.PacenoteTool.Base
             mixer.AddMixerInput(sequential2);
             mixer.AddMixerInput(new AudioKeepAliveSampleProvider(ieeeFloatWaveFormat));
 
-            SetMuted(Config.Instance.UI_Mute);
+            SetMuted(PlaybackGain.IsMuted(Config.Instance.UI_PlaybackGainDb));
             try
             {
                 outputDevice.Start(outputVolume);

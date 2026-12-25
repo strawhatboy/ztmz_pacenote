@@ -195,7 +195,7 @@
                 <WrapPanel Grid.Row="1"
                            Grid.Column="1"
                            HorizontalAlignment="Stretch">
-                  <Button Margin="0,0,10,8" Command="{Binding PlayExampleCommand}">
+                  <Button Margin="0,0,10,8" Command="{Binding PlayExampleCommand}" ToolTip.Tip="{Binding PlayExampleTooltip}">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                       <materialIcons:MaterialIcon Kind="Play" Width="16" Height="16" />
                       <TextBlock Text="{DynamicResource ui.btn_playExample}" />

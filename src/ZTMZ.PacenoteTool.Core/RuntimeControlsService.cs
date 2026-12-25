@@ -42,14 +42,16 @@ public sealed record SharedRuntimeControlsSnapshot(
     IReadOnlyList<AudioOutputDeviceInfo> OutputDevices,
     AudioOutputDeviceInfo? SelectedOutputDevice,
     bool IsStageActive,
-    bool IsMuted,
     double PlaybackGainDb,
     double PlaybackAdjustSeconds,
     float PlaybackSpeed,
     int SilenceRemovalLevel,
     int IntercomEffect,
     bool IsWebDashboardEnabled,
-    RuntimeDashboardStatus WebDashboardStatus);
+    RuntimeDashboardStatus WebDashboardStatus)
+{
+    public bool IsMuted => PlaybackGain.IsMuted(PlaybackGainDb);
+}
 
 public sealed class SharedRuntimeControlsService
 {
@@ -70,7 +72,7 @@ public sealed class SharedRuntimeControlsService
         _dashboardController = dashboardController ??
             throw new ArgumentNullException(nameof(dashboardController));
 
-        _tool.onToolInitialized += OnToolInitialized;
+        _tool.onToolInitialized += RaiseStateChanged;
         _tool.onCodriversRefreshed += RaiseStateChanged;
         _tool.onOutputDevicesChanged += RaiseStateChanged;
         _tool.onRaceBegin += _ => SetStageActive(true);
@@ -113,7 +115,6 @@ public sealed class SharedRuntimeControlsService
             outputDevices,
             selectedOutputIndex >= 0 ? outputDevices[selectedOutputIndex] : null,
             IsStageActive,
-            Config.Instance.UI_Mute,
             Config.Instance.UI_PlaybackGainDb,
             Config.Instance.UI_PlaybackAdjustSeconds,
             Config.Instance.UI_PlaybackSpeed,
@@ -316,33 +317,6 @@ public sealed class SharedRuntimeControlsService
         return true;
     }
 
-    public bool SetMuted(bool muted)
-    {
-        var previous = Config.Instance.UI_Mute;
-        if (previous == muted)
-        {
-            _tool.SetMuted(muted);
-            return true;
-        }
-
-        Config.Instance.UI_Mute = muted;
-        _tool.SetMuted(muted);
-        try
-        {
-            Config.Instance.SaveUserConfig();
-        }
-        catch (Exception exception)
-        {
-            Logger.Error(exception, "Failed to persist the mute setting.");
-            Config.Instance.UI_Mute = previous;
-            _tool.SetMuted(previous);
-            return false;
-        }
-
-        RaiseStateChanged();
-        return true;
-    }
-
     public bool SetWebDashboardEnabled(bool enabled)
     {
         var previous = Config.Instance.WebDashboardEnabled;
@@ -396,12 +370,6 @@ public sealed class SharedRuntimeControlsService
     }
 
     private bool IsStageActive => Volatile.Read(ref _isStageActive) != 0;
-
-    private void OnToolInitialized()
-    {
-        _tool.SetMuted(Config.Instance.UI_Mute);
-        RaiseStateChanged();
-    }
 
     private void ConfigureDashboard(bool enabled) =>
         _dashboardController.Configure(

@@ -1391,7 +1391,6 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         SetOutputDevice(Config.Instance.UI_SelectedPlaybackDevice, rememberSelection: false);
         this.ApplyConfiguredCodriver();
         this.SetPlaybackGainDb(Config.Instance.UI_PlaybackGainDb);
-        this.SetMuted(Config.Instance.UI_Mute);
         // this.SetGame(Config.Instance.UI_SelectedGame);
     }
 
@@ -1744,13 +1743,11 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         this._scriptTiming = seconds;
     }
 
-    public void SetPlaybackGainDb(double decibels) {
-        this._profileManager.CurrentPlaybackGainDb = PlaybackGain.NormalizeDb(decibels);
-    }
-
-    public void SetMuted(bool muted)
+    public void SetPlaybackGainDb(double decibels)
     {
-        this._profileManager?.SetMuted(muted);
+        // A simultaneous endpoint change must apply the slider position to the new player.
+        lock (_audioDeviceSync)
+            _profileManager.CurrentPlaybackGainDb = decibels;
     }
 
 #endregion

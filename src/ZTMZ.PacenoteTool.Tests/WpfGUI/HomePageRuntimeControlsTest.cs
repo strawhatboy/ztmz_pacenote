@@ -260,7 +260,11 @@ public class HomePageRuntimeControlsTest
         ((ObservableCollection<CoDriverPackageInfo>)vm.CodriverPackageInfos).CollectionChanged += (_, _) => changes++;
         ((ObservableCollection<AudioOutputDeviceInfo>)vm.OutputDevices).CollectionChanged += (_, _) => changes++;
 
-        Apply(vm, snapshot with { IsMuted = true });
+        Apply(vm, snapshot with { PlaybackGainDb = PlaybackGain.MinimumDb });
+        Assert.False(vm.PlayExampleCommand.CanExecute(null));
+        Assert.Equal(I18NLoader.Instance["audioStatus.muted"], vm.PlaybackGainText);
+        Apply(vm, snapshot with { PlaybackGainDb = PlaybackGain.MinimumDb + 1 });
+        Assert.True(vm.PlayExampleCommand.CanExecute(null));
 
         Assert.Equal(0, changes);
         Assert.Same(package, vm.SelectedCodriver);
@@ -317,7 +321,7 @@ public class HomePageRuntimeControlsTest
         IReadOnlyList<AudioOutputDeviceInfo>? devices = null,
         AudioOutputDeviceInfo? selectedDevice = null) =>
         new(packages, selected, devices ?? [], selectedDevice,
-            false, false, false, false,
+            false, false, false,
             new RuntimeDashboardStatus("Stopped", 0, "", "", false));
 
     private static void Apply(HomePageVM vm, RuntimeControlsSnapshot snapshot)

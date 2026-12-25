@@ -8,7 +8,8 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 public sealed class PlaybackGainTest
 {
     [Theory]
-    [InlineData(-60, .001)]
+    [InlineData(-60, 0)]
+    [InlineData(-59, .00112201845)]
     [InlineData(-6.020599913, .5)]
     [InlineData(0, 1)]
     [InlineData(6.020599913, 2)]
@@ -39,14 +40,14 @@ public sealed class PlaybackGainTest
     {
         var config = ReadConfig(JsonSerializer.Serialize(new { UI_PlaybackVolume = legacy }));
         Assert.Equal(PlaybackGain.LegacyToLinear(legacy), PlaybackGain.ToLinear(config.UI_PlaybackGainDb));
-        Assert.False(config.UI_Mute);
+        Assert.False(PlaybackGain.IsMuted(config.UI_PlaybackGainDb));
 
         var json = (string)typeof(Config).GetMethod("SerializeUserConfigSnapshot",
             BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(config, null)!;
         Assert.Contains("UI_PlaybackGainDb", json);
         var reloaded = ReadConfig(json);
         Assert.Equal(config.UI_PlaybackGainDb, reloaded.UI_PlaybackGainDb);
-        Assert.Equal(config.UI_Mute, reloaded.UI_Mute);
+        Assert.DoesNotContain("UI_Mute", json);
     }
 
     [Theory]
@@ -55,8 +56,8 @@ public sealed class PlaybackGainTest
     public void OldZeroVolumeStaysSilentRegardlessOfOldMuteSetting(bool muted)
     {
         var config = ReadConfig(JsonSerializer.Serialize(new { UI_PlaybackVolume = -1000, UI_Mute = muted }));
-        Assert.True(config.UI_Mute);
-        Assert.Equal(0, config.UI_PlaybackGainDb);
+        Assert.Equal(PlaybackGain.MinimumDb, config.UI_PlaybackGainDb);
+        Assert.Equal(0f, PlaybackGain.ToLinear(config.UI_PlaybackGainDb));
     }
 
     [Fact]
@@ -70,18 +71,20 @@ public sealed class PlaybackGainTest
         {
             var config = ReadConfig(json);
             Assert.Equal(-6, config.UI_PlaybackGainDb);
-            Assert.False(config.UI_Mute);
+            Assert.False(PlaybackGain.IsMuted(config.UI_PlaybackGainDb));
         }
     }
 
-    [Fact]
-    public void DefaultAndResetGainAreUnityWithoutUnmuting()
+    [Theory]
+    [InlineData("{\"UI_Mute\":true}", 0)]
+    [InlineData("{\"UI_PlaybackGainDb\":-6,\"UI_Mute\":true}", -6)]
+    [InlineData("{\"UI_PlaybackGainDb\":-60,\"UI_Mute\":false}", -60)]
+    public void OnlySliderPositionControlsSilence(string settings, double expectedDb)
     {
-        Assert.Equal(0, ReadConfig("{}").UI_PlaybackGainDb);
-        var config = ReadConfig("{\"UI_PlaybackVolume\":500,\"UI_Mute\":true}");
-        Assert.True(config.UI_Mute);
+        var config = ReadConfig(settings);
+        Assert.Equal(expectedDb, config.UI_PlaybackGainDb);
+        Assert.Equal(expectedDb == PlaybackGain.MinimumDb, PlaybackGain.IsMuted(config.UI_PlaybackGainDb));
         config.UI_PlaybackGainDb = 0;
-        Assert.True(config.UI_Mute);
         Assert.Equal(1f, PlaybackGain.ToLinear(config.UI_PlaybackGainDb));
     }
 
@@ -93,9 +96,9 @@ public sealed class PlaybackGainTest
     [InlineData(int.MaxValue, 175)]
     public void ReadingLatencyPreservesOtherAudioSettings(int latency, int expected)
     {
-        var config = ReadConfig($$"""{"PlaybackDeviceDesiredLatency":{{latency}},"UI_Mute":true}""");
+        var config = ReadConfig($$"""{"PlaybackDeviceDesiredLatency":{{latency}},"UI_PlaybackGainDb":-6}""");
         Assert.Equal(expected, config.PlaybackDeviceDesiredLatency);
-        Assert.True(config.UI_Mute);
+        Assert.Equal(-6, config.UI_PlaybackGainDb);
     }
 
     private static Config ReadConfig(string json)

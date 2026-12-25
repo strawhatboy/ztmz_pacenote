@@ -19,6 +19,16 @@
     mc:Ignorable="d">
     <Page.Resources>
         <helpers:EnumToBooleanConverter x:Key="EnumToBooleanConverter" />
+        <Style x:Key="AboutStatus" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, RelativeSource={RelativeSource Self}}" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </Page.Resources>
 
     <StackPanel>
@@ -39,19 +49,19 @@
                 IsChecked="{Binding ViewModel.IsAutoUpdate, Mode=TwoWay}" />
             <ui:Button Margin="10,0,0,0" Content="{DynamicResource aboutVersion.check}" Command="{Binding ViewModel.CheckForUpdateCommand}"/>
         </StackPanel>
-        <TextBlock Text="{Binding ViewModel.UpdateCheckStatus}" HorizontalAlignment="Center" TextWrapping="Wrap"/>
-        <TextBlock Text="{Binding ViewModel.VersionCopyStatus}" HorizontalAlignment="Center"
-                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
+        <TextBlock Style="{StaticResource AboutStatus}" Text="{Binding ViewModel.UpdateCheckStatus}" />
+        <TextBlock Style="{StaticResource AboutStatus}" Text="{Binding ViewModel.VersionCopyStatus}"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
         
         <!-- data folder related -->
-        <StackPanel helpers:SettingsSearch.Anchor="ui.moveDataFolder" Margin="0,20,0,0" Orientation="Horizontal" HorizontalAlignment="Center"
+        <StackPanel helpers:SettingsSearch.Anchor="ui.moveDataFolder" Margin="0,12,0,0" Orientation="Horizontal" HorizontalAlignment="Center"
             VerticalAlignment="Center">
             <ui:TextBlock FontTypography="Caption" Text="{DynamicResource ui.data_folder_size}"
                 Margin="0 0 10 0" VerticalAlignment="Center" />
             <ui:TextBlock FontTypography="Caption" Text="{Binding ViewModel.DataFolderSize}"
                 Margin="0 0 10 0" VerticalAlignment="Center" />
             <ui:Button Icon="{ui:SymbolIcon AppFolder20}" Content="{DynamicResource ui.openDataFolder}" Command="{Binding ViewModel.OpenDataFolderCommand}" />
-            <ui:Button Icon="{ui:SymbolIcon FolderSwap20}" Content="{DynamicResource ui.moveDataFolder}" Command="{Binding ViewModel.MoveDataFolderCommand}" />
+            <ui:Button Margin="8,0,0,0" Icon="{ui:SymbolIcon FolderSwap20}" Content="{DynamicResource ui.moveDataFolder}" Command="{Binding ViewModel.MoveDataFolderCommand}" />
         </StackPanel>
 
         <Border Padding="0" Margin="0,20,0,0" Width="500">

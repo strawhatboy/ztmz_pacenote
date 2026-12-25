@@ -28,6 +28,32 @@ public sealed class AudioOutputRecoveryTest : IDisposable
         tool.SetOutputDevice(1);
     }
 
+    [Fact]
+    public void LeftEdgeSilencesMixerIncludingKeepAliveAcrossDeviceChanges()
+    {
+        var samples = new float[512];
+        void CheckOutput(bool silent)
+        {
+            Array.Fill(samples, float.NaN);
+            Assert.Equal(samples.Length, devices.Current.Source.Read(samples.AsSpan()));
+            Assert.All(samples, sample => Assert.True(float.IsFinite(sample)));
+            Assert.Equal(silent, samples.All(sample => sample == 0f));
+        }
+
+        tool.SetPlaybackGainDb(0);
+        CheckOutput(false);
+        tool.SetPlaybackGainDb(PlaybackGain.MinimumDb);
+        CheckOutput(true);
+        tool.SetOutputDevice(0);
+        CheckOutput(true);
+        tool.SetPlaybackGainDb(PlaybackGain.MinimumDb + 1);
+        CheckOutput(false);
+        tool.SetPlaybackGainDb(PlaybackGain.MinimumDb);
+        CheckOutput(true);
+        tool.SetPlaybackGainDb(0);
+        CheckOutput(false);
+    }
+
     private static string Format(int rate, int channels)
     {
         using var bytes = new MemoryStream();
@@ -178,7 +204,8 @@ public sealed class AudioOutputRecoveryTest : IDisposable
         public bool Disposed { get; private set; }
         public DateTimeOffset? LastErrorUtc => null;
         public string LastError => string.Empty;
-        public void Start(ISampleProvider source) { }
+        public ISampleProvider Source { get; private set; } = null!;
+        public void Start(ISampleProvider source) => Source = source;
         public void Dispose() => Disposed = true;
     }
 }

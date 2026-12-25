@@ -3,6 +3,7 @@
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              xmlns:own="using:ZTMZ.PacenoteTool.Avalonia.Views"
              xmlns:sys="using:System"
+             xmlns:conv="using:Avalonia.Data.Converters"
              x:DataType="own:AboutView" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.AboutView"
              FontFamily="{DynamicResource AppFontFamily}"
@@ -46,9 +47,10 @@
         <Button x:Name="CheckUpdateButton" Content="{DynamicResource aboutVersion.check}" Click="CheckUpdate_Click" />
       </StackPanel>
       <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}" Text="{Binding VersionCopyStatus}" HorizontalAlignment="Center" TextWrapping="Wrap"
+                 IsVisible="{Binding VersionCopyStatus, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
                  Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
 
-      <StackPanel Margin="0,20,0,0"
+      <StackPanel Margin="0,8,0,0"
                   HorizontalAlignment="Center"
                   Orientation="Horizontal"
                   Spacing="10">

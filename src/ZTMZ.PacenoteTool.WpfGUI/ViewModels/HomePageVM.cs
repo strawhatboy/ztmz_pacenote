@@ -167,10 +167,13 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
     #region QuickSettings
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlaybackGainText))]
+    [NotifyPropertyChangedFor(nameof(PlaybackGainText), nameof(PlayExampleTooltip))]
+    [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     private double _playbackGainDb;
 
-    public string PlaybackGainText => PlaybackGain.Format(PlaybackGainDb);
+    private bool CanPlayExample() => !PlaybackGain.IsMuted(PlaybackGainDb);
+    public string PlaybackGainText => CanPlayExample() ? PlaybackGain.Format(PlaybackGainDb) : I18NLoader.Instance["audioStatus.muted"];
+    public string PlayExampleTooltip => I18NLoader.Instance[CanPlayExample() ? "ui.tooltip.btn_playExample" : "tray.unmuteToPlayExample"];
 
     [RelayCommand]
     private void ResetPlaybackGain() => PlaybackGainDb = 0;
@@ -180,8 +183,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
     partial void OnPlaybackGainDbChanged(double value)
     {
-        if (!_isApplyingRuntimeControls)
-            _runtimeControls.SetPlaybackGainDb(value);
+        if (!_isApplyingRuntimeControls && !_runtimeControls.SetPlaybackGainDb(value))
+            ApplyRuntimeControls();
     }
 
     [ObservableProperty]
@@ -924,7 +927,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanPlayExample))]
     private void PlayExample() {
         _runtimeControls.TryPlayExample();
     }

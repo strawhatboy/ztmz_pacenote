@@ -467,6 +467,8 @@
                             <ui:Button Content="{DynamicResource ResourceKey=ui.btn_playExample}"
                                        Icon="{ui:SymbolIcon Play20}"
                                        Margin="0 0 10 0"
+                                       ToolTip="{Binding ViewModel.PlayExampleTooltip}"
+                                       ToolTipService.ShowOnDisabled="True"
                                        Command="{Binding ViewModel.PlayExampleCommand}"/>
                             <ui:Anchor Content="{DynamicResource ResourceKey=ui.tb_codriverLink}"
                                        Icon="{ui:SymbolIcon Link20}"

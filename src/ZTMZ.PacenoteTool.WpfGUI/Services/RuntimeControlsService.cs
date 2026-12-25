@@ -14,7 +14,6 @@ public sealed record RuntimeControlsSnapshot(
     IReadOnlyList<AudioOutputDeviceInfo> OutputDevices,
     AudioOutputDeviceInfo? SelectedOutputDevice,
     bool IsStageActive,
-    bool IsMuted,
     bool IsNativeHudVisible,
     bool IsWebDashboardEnabled,
     RuntimeDashboardStatus WebDashboardStatus)
@@ -29,7 +28,7 @@ public sealed record RuntimeControlsSnapshot(
                 ? string.Empty
                 : CoDriverSelectionIdentity.Create(SelectedCodriver),
             IsStageActive,
-            IsMuted,
+            PlaybackGain.IsMuted(PlaybackGainDb),
             IsNativeHudVisible,
             IsWebDashboardEnabled);
     }
@@ -62,7 +61,6 @@ public sealed class RuntimeControlsService
             shared.OutputDevices,
             shared.SelectedOutputDevice,
             shared.IsStageActive,
-            shared.IsMuted,
             Config.Instance.UI_ShowHud,
             shared.IsWebDashboardEnabled,
             shared.WebDashboardStatus) { PlaybackGainDb = shared.PlaybackGainDb };
@@ -77,8 +75,6 @@ public sealed class RuntimeControlsService
     public bool TryPlayExample() => _sharedControls.TryPlayExample();
 
     public bool SetPlaybackGainDb(double decibels) => _sharedControls.SetPlaybackGainDb(decibels);
-
-    public bool SetMuted(bool muted) => _sharedControls.SetMuted(muted);
 
     public bool SetWebDashboardEnabled(bool enabled) =>
         _sharedControls.SetWebDashboardEnabled(enabled);

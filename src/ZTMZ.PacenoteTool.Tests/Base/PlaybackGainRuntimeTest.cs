@@ -45,24 +45,24 @@ public sealed class PlaybackGainRuntimeTest : IDisposable
     }
 
     [Fact]
-    public void RuntimePersistsAndAppliesGainWithoutChangingMuteAndRollsBackFailedSave()
+    public void RuntimePersistsSliderGainAndRollsBackFailedSave()
     {
-        var tool = (ZTMZPacenoteTool)RuntimeHelpers.GetUninitializedObject(typeof(ZTMZPacenoteTool));
+        using var tool = new ZTMZPacenoteTool();
         var profile = (ProfileManager)RuntimeHelpers.GetUninitializedObject(typeof(ProfileManager));
-        typeof(ZTMZPacenoteTool).GetField("_profileManager", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(tool, profile);
+        tool.InitializeAudioDevices(profile, []);
         var controls = new SharedRuntimeControlsService(tool, new NoDashboard());
-        Config.Instance.UI_Mute = true;
+        Assert.True(controls.SetPlaybackGainDb(PlaybackGain.MinimumDb));
+        Assert.True(PlaybackGain.IsMuted(profile.CurrentPlaybackGainDb));
         Assert.True(controls.SetPlaybackGainDb(-6));
         Assert.Equal(-6, profile.CurrentPlaybackGainDb);
         using (var saved = JsonDocument.Parse(File.ReadAllText(Config.USER_CONFIG_FILE)))
         {
             Assert.Equal(-6, saved.RootElement.GetProperty("UI_PlaybackGainDb").GetDouble());
-            Assert.True(saved.RootElement.GetProperty("UI_Mute").GetBoolean());
+            Assert.False(saved.RootElement.TryGetProperty("UI_Mute", out _));
         }
         Assert.True(controls.SetPlaybackGainDb(0));
         Assert.Equal(0, profile.CurrentPlaybackGainDb);
-        Assert.True(Config.Instance.UI_Mute);
+        Assert.False(PlaybackGain.IsMuted(profile.CurrentPlaybackGainDb));
         Config.USER_CONFIG_FILE = root; // A directory cannot be overwritten as a settings file.
         Assert.False(controls.SetPlaybackGainDb(12));
         Assert.Equal(0, Config.Instance.UI_PlaybackGainDb);

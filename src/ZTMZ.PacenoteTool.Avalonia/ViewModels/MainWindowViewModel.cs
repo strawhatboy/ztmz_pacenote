@@ -445,9 +445,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     private bool _isStageActive;
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
-    private bool _isMuted;
+    public bool IsMuted => PlaybackGain.IsMuted(PlaybackGainDb);
 
     [ObservableProperty]
     private bool _isWebDashboardEnabled;
@@ -516,10 +514,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private AudioOutputChoice? _selectedOutputDevice;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlaybackGainText))]
+    [NotifyPropertyChangedFor(nameof(PlaybackGainText), nameof(IsMuted), nameof(PlayExampleTooltip))]
+    [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     private double _playbackGainDb;
 
-    public string PlaybackGainText => PlaybackGain.Format(PlaybackGainDb);
+    public string PlaybackGainText => IsMuted ? AvaloniaLocalization.Get("audioStatus.muted") : PlaybackGain.Format(PlaybackGainDb);
+    public string PlayExampleTooltip => AvaloniaLocalization.Get(IsMuted ? "tray.unmuteToPlayExample" : "ui.tooltip.btn_playExample");
 
     [RelayCommand]
     private void ResetPlaybackGain() => PlaybackGainDb = 0;
@@ -739,29 +739,16 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         }
     }
 
-    partial void OnIsMutedChanged(bool value)
+    partial void OnIsReadyChanged(bool value) => RefreshAudioStatus();
+
+    private void RefreshAudioStatus()
     {
-        AudioStatus = value
+        AudioStatus = IsMuted
             ? AvaloniaLocalization.Get("audioStatus.muted")
             : IsReady
                 ? AvaloniaLocalization.Get("runtime.ready")
                 : AvaloniaLocalization.Get("audioStatus.initializing");
-        AudioStatusBrush = value || !IsReady ? WaitingBrush : ConnectedBrush;
-
-        if (!_applyingSnapshot)
-        {
-            _runtime.SetMuted(value);
-        }
-    }
-
-    partial void OnIsReadyChanged(bool value)
-    {
-        AudioStatus = IsMuted
-            ? AvaloniaLocalization.Get("audioStatus.muted")
-            : value
-                ? AvaloniaLocalization.Get("runtime.ready")
-                : AvaloniaLocalization.Get("audioStatus.initializing");
-        AudioStatusBrush = IsMuted || !value ? WaitingBrush : ConnectedBrush;
+        AudioStatusBrush = IsMuted || !IsReady ? WaitingBrush : ConnectedBrush;
     }
 
     partial void OnIsWebDashboardEnabledChanged(bool value)
@@ -878,6 +865,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
     partial void OnPlaybackGainDbChanged(double value)
     {
+        RefreshAudioStatus();
         if (!_applyingSnapshot)
         {
             _runtime.SetPlaybackGainDb(value);
@@ -1080,7 +1068,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
                         controls.SelectedOutputDevice.Id,
                         StringComparison.OrdinalIgnoreCase));
                 IsStageActive = controls.IsStageActive;
-                IsMuted = controls.IsMuted;
                 PlaybackGainDb = controls.PlaybackGainDb;
                 PlaybackAdjustSeconds = controls.PlaybackAdjustSeconds;
                 PlaybackSpeed = controls.PlaybackSpeed;

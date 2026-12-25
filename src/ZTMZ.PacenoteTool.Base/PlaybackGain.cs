@@ -12,7 +12,11 @@ public static class PlaybackGain
     public static double NormalizeDb(double decibels) =>
         double.IsFinite(decibels) ? Math.Clamp(decibels, MinimumDb, MaximumDb) : 0;
 
-    public static float ToLinear(double decibels) => (float)Math.Pow(10, NormalizeDb(decibels) / 20);
+    // The leftmost slider position means silence, including the output mixer's keep-alive signal.
+    public static bool IsMuted(double decibels) => NormalizeDb(decibels) == MinimumDb;
+
+    public static float ToLinear(double decibels) =>
+        IsMuted(decibels) ? 0f : (float)Math.Pow(10, NormalizeDb(decibels) / 20);
 
     // The old 0..100 UI stored -1000..1000 and passed an integer to the audio engine.
     public static float LegacyToLinear(double amplification)
@@ -25,8 +29,7 @@ public static class PlaybackGain
     public static double FromLegacy(double amplification)
     {
         var gain = LegacyToLinear(amplification);
-        // Silence migrates to the separate mute setting, with unity gain on unmute.
-        return gain == 0 ? 0 : NormalizeDb(20 * Math.Log10(gain));
+        return gain == 0 ? MinimumDb : NormalizeDb(20 * Math.Log10(gain));
     }
 
     public static string Format(double decibels) =>

@@ -360,15 +360,6 @@ public partial class MainWindowVM : ObservableObject
         System.Windows.Controls.ToolTipService.SetShowOnDisabled(playExampleItem, true);
         menuItems.Add(playExampleItem);
 
-        menuItems.Add(new MenuItem
-        {
-            Header = I18NLoader.Instance["tray.muteAudio"],
-            Icon = new SymbolIcon { Symbol = state.IsMuted ? SymbolRegular.SpeakerMute20 : SymbolRegular.Speaker120 },
-            IsCheckable = true,
-            IsChecked = state.IsMuted,
-            Command = ToggleTrayMuteCommand
-        });
-
         menuItems.Add(new System.Windows.Controls.Separator());
         if (_pendingUpdate != null)
         {
@@ -428,12 +419,6 @@ public partial class MainWindowVM : ObservableObject
     private void PlayTrayExample()
     {
         _runtimeControls.TryPlayExample();
-    }
-
-    [RelayCommand]
-    private void ToggleTrayMute()
-    {
-        _runtimeControls.SetMuted(!Config.Instance.UI_Mute);
     }
 
     [RelayCommand]

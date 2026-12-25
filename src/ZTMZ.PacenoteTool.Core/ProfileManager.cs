@@ -67,7 +67,7 @@ namespace ZTMZ.PacenoteTool.Core
                     deviceIndex,
                     Config.Instance.UseSequentialMixerToHandleAudioConflict,
                     Config.Instance.PlaybackDeviceDesiredLatency));
-            nextPlayer.SetMuted(Config.Instance.UI_Mute);
+            nextPlayer.SetMuted(PlaybackGain.IsMuted(CurrentPlaybackGainDb));
 
             var previousPlayer = this.Player;
             this.Player = nextPlayer;
@@ -97,7 +97,17 @@ namespace ZTMZ.PacenoteTool.Core
             }
         }
 
-        public double CurrentPlaybackGainDb { set; get; } = 0;
+        private double playbackGainDb = Config.Instance.UI_PlaybackGainDb;
+        public double CurrentPlaybackGainDb
+        {
+            get => playbackGainDb;
+            set
+            {
+                playbackGainDb = PlaybackGain.NormalizeDb(value);
+                // Also silence calls that are already playing and the device keep-alive signal.
+                Player?.SetMuted(PlaybackGain.IsMuted(playbackGainDb));
+            }
+        }
 
         public float _currentPlaySpeed = 1.0f;
 
@@ -143,10 +153,6 @@ namespace ZTMZ.PacenoteTool.Core
 
         public IAudioPlaybackEngine Player { set; get; }
 
-        public void SetMuted(bool muted)
-        {
-            this.Player?.SetMuted(muted);
-        }
 
 
         public AudioFile CurrentAudioFile => AudioFiles != null && (uint)CurrentPlayIndex < (uint)AudioFiles.Count
@@ -504,9 +510,10 @@ namespace ZTMZ.PacenoteTool.Core
             AudioFiles = audioFiles.OrderBy(call => call.Distance).ToList();
             CurrentPlayIndex = 0;
             var playable = AudioFiles.Count(call => !call.Sound.IsEmpty);
-            _logger.Info("Pacenotes prepared for {0}: mode={1}, script notes={2}, recorded calls={3}, queued={4}, playable={5}, muted={6}, output active={7}.",
+            var gainDb = CurrentPlaybackGainDb;
+            _logger.Info("Pacenotes prepared for {0}: mode={1}, script notes={2}, recorded calls={3}, queued={4}, playable={5}, muted={6}, output active={7}, slider={8} dB.",
                 game.Name, playMode, ScriptPacenoteCount, AudioPacenoteCount, AudioFiles.Count, playable,
-                Config.Instance.UI_Mute, Player?.Status.IsActive == true);
+                PlaybackGain.IsMuted(gainDb), Player?.Status.IsActive == true, gainDb);
         }
 
         internal static IEnumerable<AudioFile> ReadRecordedCalls(string directory)
@@ -954,19 +961,16 @@ namespace ZTMZ.PacenoteTool.Core
 
         public void PlaySound(AutoResampledCachedSound sound, bool isSequential, bool isSystem = false)
         {
-            if (sound.IsEmpty) return;
-            if (!Config.Instance.UI_Mute)
+            if (sound.IsEmpty || PlaybackGain.IsMuted(CurrentPlaybackGainDb)) return;
+            var player = this.Player;
+            if (player == null)
             {
-                var player = this.Player;
-                if (player == null)
-                {
-                    _logger.Warn("Pacenote audio was skipped because no output device is available.");
-                    return;
-                }
-
-                player.PlaybackRate = this.CurrentPlaySpeed;
-                player.PlaySound(sound, isSequential, isSystem);
+                _logger.Warn("Pacenote audio was skipped because no output device is available.");
+                return;
             }
+
+            player.PlaybackRate = this.CurrentPlaySpeed;
+            player.PlaySound(sound, isSequential, isSystem);
         }
 
         public void ReIndex(float distance)

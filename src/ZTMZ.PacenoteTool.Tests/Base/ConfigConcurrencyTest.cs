@@ -19,7 +19,7 @@ public class ConfigConcurrencyTest
             {
                 config.UI_SelectedAudioPackage = index;
                 config.UI_SelectedAudioPackageIdentity = $"id:codriver-{index}";
-                config.UI_Mute = index % 2 == 0;
+                config.UI_PlaybackGainDb = -index;
                 return (string)serializeSnapshot.Invoke(config, null)!;
             }));
 
@@ -30,7 +30,7 @@ public class ConfigConcurrencyTest
             Assert.NotNull(savedValues);
             Assert.True(savedValues.ContainsKey(nameof(Config.UI_SelectedAudioPackage)));
             Assert.True(savedValues.ContainsKey(nameof(Config.UI_SelectedAudioPackageIdentity)));
-            Assert.True(savedValues.ContainsKey(nameof(Config.UI_Mute)));
+            Assert.True(savedValues.ContainsKey(nameof(Config.UI_PlaybackGainDb)));
         }
     }
 
