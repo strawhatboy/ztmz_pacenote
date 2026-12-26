@@ -13,6 +13,8 @@ std::wstring wide(const std::string& value);
 std::wstring quote(const std::wstring& argument);
 Json readJson(const fs::path& path, bool comments = false);
 void writeJson(const fs::path& path, const Json& value);
+struct RuntimeGuide { std::wstring title, instructions, downloadUrl; };
+RuntimeGuide runtimeGuide(const Json& config, bool avalonia, bool chinese, const std::wstring& diagnostic = {});
 struct DataLocation { fs::path path; std::string source; };
 DataLocation resolveData(const std::wstring& environment, const std::wstring& registry, const fs::path& documents);
 std::vector<fs::path> missingFiles(const fs::path& root, const Json& relatives);

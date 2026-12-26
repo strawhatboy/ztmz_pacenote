@@ -64,6 +64,11 @@ Name: "ztmz_ngptool"; Description: "ZTMZ Next Generation Pacenote Tool"; Types: 
 Name: "webview2"; Description: "Microsoft Edge WebView2 Runtime"; Types: full custom; ExtraDiskSpaceRequired: 50000000
 
 [Code]
+type
+  TDotNetRuntimes = record
+    Desktop, AspNetCore, Core: Int64;
+  end;
+
 var
   DownloadPage: TDownloadWizardPage;
   DirPage: TInputDirWizardPage;
@@ -130,15 +135,13 @@ begin
   end;
 end;
 
-function RuntimeListContains(const RuntimeName: String; const Output: TExecOutput;
-  ExitCode: Integer): Boolean;
+function LatestRuntimeVersion(const RuntimeName: String; const Output: TExecOutput): Int64;
 var
   I: Integer;
   Prefix, Line, Version: String;
   Packed: Int64;
 begin
-  Result := False;
-  if (ExitCode <> 0) or Output.Error then Exit;
+  Result := 0;
   Prefix := RuntimeName + ' ';
   for I := 0 to GetArrayLength(Output.StdOut) - 1 do
   begin
@@ -147,22 +150,54 @@ begin
     begin
       Delete(Line, 1, Length(Prefix));
       Version := Copy(Line, 1, Pos(' ', Line) - 1);
-      if (Pos('10.', Version) = 1) and StrToVersion(Version, Packed) then
-      begin
-        Result := True;
-        Exit;
-      end;
+      if (Pos('10.0.', Version) = 1) and StrToVersion(Version, Packed) and (Packed > Result) then
+        Result := Packed;
     end;
   end;
 end;
 
-function CheckDotNetRuntimeInstalled(const RuntimeName: String): Boolean;
+function ParseDotNetRuntimes(const Output: TExecOutput; ExitCode: Integer): TDotNetRuntimes;
+begin
+  Result.Desktop := 0;
+  Result.AspNetCore := 0;
+  Result.Core := 0;
+  if (ExitCode <> 0) or Output.Error then Exit;
+  Result.Desktop := LatestRuntimeVersion('Microsoft.WindowsDesktop.App', Output);
+  Result.AspNetCore := LatestRuntimeVersion('Microsoft.AspNetCore.App', Output);
+  Result.Core := LatestRuntimeVersion('Microsoft.NETCore.App', Output);
+end;
+
+function NeedsCoreRuntime(const Runtimes: TDotNetRuntimes): Boolean;
+begin
+  { Shared frameworks can require a newer base patch than the application itself. }
+  Result := (Runtimes.Core = 0) or (Runtimes.Core < Runtimes.Desktop) or
+    (Runtimes.Core < Runtimes.AspNetCore);
+end;
+
+function RuntimeVersionText(Packed: Int64): String;
+begin
+  if Packed = 0 then Result := '-'
+  else
+  begin
+    { VersionToStr adds a fourth component that dotnet --list-runtimes omits. }
+    Result := VersionToStr(Packed);
+    Delete(Result, Length(Result) - 1, 2);
+  end;
+end;
+
+function RuntimeSummary(const Runtimes: TDotNetRuntimes): String;
+begin
+  Result := 'Microsoft.NETCore.App ' + RuntimeVersionText(Runtimes.Core) + #13#10 +
+    'Microsoft.WindowsDesktop.App ' + RuntimeVersionText(Runtimes.Desktop) + #13#10 +
+    'Microsoft.AspNetCore.App ' + RuntimeVersionText(Runtimes.AspNetCore);
+end;
+
+function ReadDotNetRuntimes: TDotNetRuntimes;
 var
   Root, Host: String;
   ExitCode: Integer;
   Output: TExecOutput;
 begin
-  Result := False;
   { Match the launcher's host search. PATH may resolve an unrelated x86 SDK. }
   Root := GetEnv('DOTNET_ROOT_X64');
   if Root = '' then Root := GetEnv('DOTNET_ROOT');
@@ -170,10 +205,10 @@ begin
     RegQueryStringValue(HKLM64, 'SOFTWARE\dotnet\Setup\InstalledVersions\x64', 'InstallLocation', Root);
   if Root = '' then Root := ExpandConstant('{commonpf64}\dotnet');
   Host := AddBackslash(Root) + 'dotnet.exe';
-  if not FileExists(Host) then Exit;
-  if ExecAndCaptureOutput(Host, '--list-runtimes', '', SW_HIDE, ewWaitUntilTerminated,
-    ExitCode, Output) then
-    Result := RuntimeListContains(RuntimeName, Output, ExitCode);
+  if not FileExists(Host) or not ExecAndCaptureOutput(Host, '--list-runtimes', '', SW_HIDE,
+    ewWaitUntilTerminated, ExitCode, Output) then ExitCode := -1;
+  Result := ParseDotNetRuntimes(Output, ExitCode);
+  Log(Host + ': ' + RuntimeSummary(Result));
 end;
 
 function HasWebView2Version(RootKey: Integer): Boolean;
@@ -341,6 +376,35 @@ begin
     RaiseException(Format('%s (%d): %s', [FileName, ExitCode, SysErrorMessage(ExitCode)]));
 end;
 
+function EnsureDotNetRuntimes: Boolean;
+var
+  Runtimes: TDotNetRuntimes;
+begin
+  Result := False;
+  Runtimes := ReadDotNetRuntimes;
+  if Runtimes.Desktop = 0 then
+  begin
+    if not InstallPrerequisite('dotnet-desktop-10.exe', '/install /passive /norestart',
+      GetDotNetDesktopRuntimeDownloadUrl) then Exit;
+    Runtimes := ReadDotNetRuntimes;
+  end;
+  if Runtimes.AspNetCore = 0 then
+  begin
+    if not InstallPrerequisite('dotnet-aspnetcore-10.exe', '/install /passive /norestart',
+      GetAspNetCoreRuntimeDownloadUrl) then Exit;
+    Runtimes := ReadDotNetRuntimes;
+  end;
+  if (Runtimes.Desktop > 0) and (Runtimes.AspNetCore > 0) and NeedsCoreRuntime(Runtimes) then
+  begin
+    if not InstallPrerequisite('dotnet-runtime-10.exe', '/install /passive /norestart',
+      'https://aka.ms/dotnet/10.0/dotnet-runtime-win-x64.exe') then Exit;
+    Runtimes := ReadDotNetRuntimes;
+  end;
+  if (Runtimes.Desktop = 0) or (Runtimes.AspNetCore = 0) or NeedsCoreRuntime(Runtimes) then
+    RaiseException(FmtMessage(CustomMessage('IncompatibleDotNetRuntimes'), [RuntimeSummary(Runtimes)]));
+  Result := True;
+end;
+
 function NextButtonClick(CurPageID: Integer): Boolean;
 begin
   WizardForm.DirEdit.Text := DirPage.Values[0];
@@ -349,13 +413,7 @@ begin
   DownloadPage.Show;
   try
     try
-      if not CheckDotNetRuntimeInstalled('Microsoft.WindowsDesktop.App') then
-        Result := InstallPrerequisite('dotnet-desktop-10.exe', '/install /passive /norestart',
-          GetDotNetDesktopRuntimeDownloadUrl);
-      if not Result then Exit;
-      if not CheckDotNetRuntimeInstalled('Microsoft.AspNetCore.App') then
-        Result := InstallPrerequisite('dotnet-aspnetcore-10.exe', '/install /passive /norestart',
-          GetAspNetCoreRuntimeDownloadUrl);
+      Result := EnsureDotNetRuntimes;
       if not Result then Exit;
       if WizardIsComponentSelected('webview2') and not IsWebView2Installed() then
         Result := InstallPrerequisite('MicrosoftEdgeWebview2Setup.exe', '/silent /install',

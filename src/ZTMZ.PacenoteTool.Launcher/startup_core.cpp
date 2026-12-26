@@ -1,10 +1,82 @@
 #include "startup_core.h"
 #include <windows.h>
+#include <algorithm>
 #include <fstream>
 #include <memory>
 #include <stdexcept>
 
 namespace startup {
+RuntimeGuide runtimeGuide(const Json& config, bool avalonia, bool chinese, const std::wstring& diagnostic) {
+    // Only numeric version components from runtimeconfig can enter the Microsoft URL.
+    auto numeric = [](const std::string& text, int dots) {
+        return !text.empty() && text.size() <= 32 && text.front() != '.' && text.back() != '.' &&
+            text.find("..") == std::string::npos && text.find_first_not_of("0123456789.") == std::string::npos &&
+            std::count(text.begin(), text.end(), '.') == dots;
+    };
+    std::string core, desktop, asp, release;
+    auto readFramework = [&](const Json& item) {
+        if (!item.contains("name") || !item.contains("version") || !item["version"].is_string()) return;
+        auto value = item["version"].get<std::string>();
+        if (!numeric(value, 2)) return;
+        if (item["name"] == "Microsoft.NETCore.App") core = value;
+        if (item["name"] == "Microsoft.WindowsDesktop.App") desktop = value;
+        if (item["name"] == "Microsoft.AspNetCore.App") asp = value;
+    };
+    if (config.contains("runtimeOptions")) {
+        const auto& options = config["runtimeOptions"];
+        if (options.contains("framework")) readFramework(options["framework"]);
+        if (options.contains("frameworks") && options["frameworks"].is_array())
+            for (const auto& item : options["frameworks"]) readFramework(item);
+        if (options.contains("tfm") && options["tfm"].is_string()) {
+            auto tfm = options["tfm"].get<std::string>();
+            if (tfm.starts_with("net") && numeric(tfm.substr(3), 1)) release = tfm.substr(3);
+        }
+    }
+    // hostfxr may require a newer patch than the application declares, e.g.
+    // Desktop 10.0.10 depends on Core 10.0.10 even when the app targets 10.0.0.
+    std::wstring missing;
+    std::string required;
+    auto error = utf8(diagnostic);
+    auto match = [&](const std::string& name, const wchar_t* label) {
+        auto prefix = "Framework: '" + name + "', version '";
+        auto start = error.find(prefix);
+        if (start == std::string::npos || !missing.empty()) return;
+        start += prefix.size();
+        auto end = error.find("' (x64)", start);
+        if (end == std::string::npos) return;
+        auto version = error.substr(start, end - start);
+        if (numeric(version, 2)) { required = version; missing = label; }
+    };
+    match("Microsoft.NETCore.App", L".NET Runtime");
+    match("Microsoft.WindowsDesktop.App", L".NET Desktop Runtime");
+    match("Microsoft.AspNetCore.App", L"ASP.NET Core Runtime");
+    const auto& primary = avalonia || desktop.empty() ? core : desktop;
+    const auto& version = !required.empty() ? required : primary.empty() ? asp : primary;
+    if (!version.empty()) release = version.substr(0, version.rfind('.'));
+    const std::wstring page = release.empty() ? L".NET" : L".NET " + wide(release);
+    const std::wstring package = avalonia ? L".NET Runtime" : L".NET Desktop Runtime";
+    std::wstring title, instructions;
+    if (missing.empty()) {
+        title = chinese ? L"启动 ZTMZ 需要 Windows x64 版 .NET 运行时" : L"ZTMZ needs .NET for Windows x64";
+        const auto packages = L"\n    • " + package + L"\n    • ASP.NET Core Runtime";
+        instructions = chinese
+            ? L"1. 打开微软下载页，找到 " + page + L" 的最新版本。\n2. 下载并安装以下两个 Windows x64 组件。" + packages
+            : L"1. Find the latest " + page + L" release on the Microsoft download page.\n2. Install both Windows x64 packages." + packages;
+    } else {
+        title = chinese ? L"请安装 " + missing + L"（x64）" : L"ZTMZ needs " + missing + L" (x64)";
+        const auto minimum = required.ends_with(".0") ? std::wstring{} :
+            (chinese ? L"（至少 " + wide(required) + L"）" : L" (minimum " + wide(required) + L")");
+        instructions = chinese
+            ? L"1. 在微软 " + page + L" 下载页找到“" + missing + L"”。\n2. 选择 Windows x64，安装最新版本" + minimum + L"。"
+            : L"1. Find " + missing + L" on Microsoft’s " + page + L" download page.\n2. Choose Windows x64 and install the latest update" + minimum + L".";
+    }
+    instructions += chinese
+        ? L"\n3. 安装完成后，回到此窗口点击“重试”。\n\n如果仍无法启动，请重新运行 ZTMZ 安装程序。"
+        : L"\n3. Return here and select Retry.\n\nIf ZTMZ still won’t start, run the ZTMZ installer again.";
+    return {title, instructions, release.empty() ? L"https://dotnet.microsoft.com/download"
+        : L"https://dotnet.microsoft.com/download/dotnet/" + wide(release)};
+}
+
 std::string utf8(const std::wstring& value) {
     if (value.empty()) return {};
     int count = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), static_cast<int>(value.size()), nullptr, 0, nullptr, nullptr);

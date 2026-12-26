@@ -109,6 +109,27 @@ public class PacenoteDatabaseLoaderTest
     }
 
     [Fact]
+    public void EveryOfficialFilenameResolvesToItsPrimaryIcon()
+    {
+        var database = Path.Combine(FindRepositoryRoot(), "src", "ZTMZ.PacenoteTool.Base", "data.zdb");
+        using var connection = OpenDatabase(database, SqliteOpenMode.ReadOnly);
+        var catalog = PacenoteIconCatalog.Load();
+        var filenames = connection.Query<(string alias, string canonical)>(
+            """
+            SELECT f.filename, p.filename
+            FROM pacenote_filenames f
+            LEFT JOIN pacenote_filenames p ON p.id = f.id AND p.is_primary = 1
+            """).ToList();
+
+        Assert.Equal(filenames.Count, catalog.AliasCount);
+        foreach (var (alias, canonical) in filenames)
+        {
+            Assert.True(catalog.TryResolve(alias, out var icon), alias);
+            Assert.Equal(canonical, icon!.CanonicalToken);
+        }
+    }
+
+    [Fact]
     public void OfficialDatabaseContainsMechanicalDamageTokensAndFallbacks()
     {
         var databasePath = Path.Combine(

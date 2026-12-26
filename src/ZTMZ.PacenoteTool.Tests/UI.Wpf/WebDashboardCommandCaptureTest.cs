@@ -125,9 +125,8 @@ public class WebDashboardCommandCaptureTest
         Assert.Equal("image/x-icon", faviconResponse.Content.Headers.ContentType?.MediaType);
         var iconCacheControl = pacenoteIconResponse.Headers.CacheControl;
         Assert.NotNull(iconCacheControl);
-        Assert.True(iconCacheControl.Public);
-        Assert.Equal(TimeSpan.FromDays(365), iconCacheControl.MaxAge);
-        Assert.Contains(iconCacheControl.Extensions, directive => directive.Name == "immutable");
+        Assert.True(iconCacheControl.NoCache);
+        Assert.DoesNotContain(iconCacheControl.Extensions, directive => directive.Name == "immutable");
     }
 
     [Fact]
@@ -218,11 +217,17 @@ public class WebDashboardCommandCaptureTest
             using var package = JsonDocument.Parse(response);
             var rootElement = package.RootElement;
 
-            Assert.Equal(
-                "/pacenote-icons/v1/icons/caution.png",
-                rootElement.GetProperty("imageResources")
-                    .GetProperty("0:pacenote@caution")
-                    .GetString());
+            var iconUrl = rootElement.GetProperty("imageResources").GetProperty("0:pacenote@caution").GetString();
+            Assert.True(PacenoteIconCatalog.Load().TryResolve("caution", out var caution));
+            Assert.Equal(caution!.WebUrl, iconUrl);
+            using var iconResponse = await client.GetAsync($"http://127.0.0.1:{port}{iconUrl}");
+            iconResponse.EnsureSuccessStatusCode();
+            Assert.Equal(File.ReadAllBytes(caution.FilePath), await iconResponse.Content.ReadAsByteArrayAsync());
+            var cache = iconResponse.Headers.CacheControl;
+            Assert.NotNull(cache);
+            Assert.True(cache.Public);
+            Assert.Equal(TimeSpan.FromDays(365), cache.MaxAge);
+            Assert.Contains(cache.Extensions, directive => directive.Name == "immutable");
             Assert.Equal(
                 "caution",
                 rootElement.GetProperty("pacenoteIconTokenMap")

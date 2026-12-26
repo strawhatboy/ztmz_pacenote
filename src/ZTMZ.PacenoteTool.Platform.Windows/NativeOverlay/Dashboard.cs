@@ -203,7 +203,7 @@ public class Dashboard {
                     imageDescriptor.GetImage(args.Graphics, resourceKey, icon.FilePath));
                 this.ImageResourceSources.Add(
                     resourceKey,
-                    new DashboardImageResourceSource(icon.FilePath, null, icon.WebPath));
+                    new DashboardImageResourceSource(icon.FilePath, null, icon.WebUrl));
             }
         } else {
             _pacenoteIconCatalog = null;

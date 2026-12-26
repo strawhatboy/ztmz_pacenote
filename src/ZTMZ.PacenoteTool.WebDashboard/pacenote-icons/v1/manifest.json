@@ -53,11 +53,11 @@
     },
     "1_left": {
       "file": "icons/1_left.png",
-      "sha256": "ac5bc4b9d31578aab38e597cccf021a8fab11f378143914a5af363f23d7b6a4e"
+      "sha256": "8cf68d45068afcffdfe9b69f89449acfd833fd4db2b6ec9559f27e9a2f6707df"
     },
     "1_right": {
       "file": "icons/1_right.png",
-      "sha256": "2d09f18f9750666eec3ec6eaef12ab266dd5d2d33381c43b6a5fcbc9ff26c078"
+      "sha256": "7d5caca2c1db4aebda50e5cca5de68622ef309e20161183da32052f1e167286a"
     },
     "2": {
       "file": "icons/2.png",
@@ -109,11 +109,11 @@
     },
     "2_left": {
       "file": "icons/2_left.png",
-      "sha256": "6cddc69ecbbb4eb0a4c6b7163473414a81f35ed38067185e4e0ae4d26c2344e6"
+      "sha256": "cfa00fdf52ccc6f66ba152bd92cdb6482b71f4a95df990310baaeb7012c14d15"
     },
     "2_right": {
       "file": "icons/2_right.png",
-      "sha256": "0ea5ffbd8598640869cb1dfd8503d6216cf9733b769e495a3b48e2cb56728bf4"
+      "sha256": "f15b85ec0d007ae885e9e454ff2804aacb0bc05aa8c0266bef835066e4c51f91"
     },
     "3": {
       "file": "icons/3.png",
@@ -133,11 +133,11 @@
     },
     "3_left": {
       "file": "icons/3_left.png",
-      "sha256": "8aacad3f84c9cf311dd1dc66bf799617f7410ff81f63cf8326454288a18ca651"
+      "sha256": "257a4f01dcbb0a008906974bef42d4a1fd69f4d51c815fe714ebc4f4e094634f"
     },
     "3_right": {
       "file": "icons/3_right.png",
-      "sha256": "9e0f1e0a0cd2c4b23165397e6c699d16476c65e0cbd86199a063d69b137b290d"
+      "sha256": "05785a5f191c406c476a358de811203a02e7c446d4f982ab4256b46441640122"
     },
     "4": {
       "file": "icons/4.png",
@@ -157,11 +157,11 @@
     },
     "4_left": {
       "file": "icons/4_left.png",
-      "sha256": "e65920c6a01dec8e3a62ab642d3957116ba9ff1a2ca8c0e2acf64a76637c9a07"
+      "sha256": "00a8030b62d24e6cb2c02506fa79cb083f514d6a546b5b171d732978d440c3b0"
     },
     "4_right": {
       "file": "icons/4_right.png",
-      "sha256": "dbefb4d197d3b4f158878acd9d4add150bd80057006d1f0fdb00fa7b4e85de9e"
+      "sha256": "51339220350b00069db9f299d874721a9d7b46203008ad0d692ed5cf4467d157"
     },
     "5": {
       "file": "icons/5.png",
@@ -177,11 +177,11 @@
     },
     "5_left": {
       "file": "icons/5_left.png",
-      "sha256": "f6d81a14d2d632b37491015257ee8ee9272c43dcc919a38feace73189d20b915"
+      "sha256": "e1d03e58d9d9468dbb3caa706149b71b9a0e31fad6b406f1eef361b493f3f7b8"
     },
     "5_right": {
       "file": "icons/5_right.png",
-      "sha256": "75f6a6ca15a3099a45a2ea8ca634f3cd05c11c0056710eb5f3be615f8fa97394"
+      "sha256": "7692ad3cd580cefded4cf76ab232ed0a409fb739abe39599d4cf203ebca828a0"
     },
     "6": {
       "file": "icons/6.png",
@@ -197,11 +197,11 @@
     },
     "6_left": {
       "file": "icons/6_left.png",
-      "sha256": "3e33fcf49634a251a13a63b90a3ab9ae2c25cb0ea54e3da5092284fa097b8ac9"
+      "sha256": "aa4daa03a43c7e9a0c43c7edb114c33b96344087de124778ed9361d06fd38a2c"
     },
     "6_right": {
       "file": "icons/6_right.png",
-      "sha256": "43284917908086666f7528f1a9694fc042568556d2ba0ae3826c9681ff44e649"
+      "sha256": "ff44969fcb285e24604a9b38fb722ccf4822705b5be96d6e2ec1c9248f5f737f"
     },
     "7": {
       "file": "icons/7.png",
@@ -217,11 +217,11 @@
     },
     "7_left": {
       "file": "icons/7_left.png",
-      "sha256": "9f0d1ec3e3d6f7782e478ebbf71142d8de908e00bb8910319b7fbab15ae2b8c7"
+      "sha256": "e102cab0c4dac4a59274105e53000bea7207bf1bc2cd7ed40300a27cc3e08102"
     },
     "7_right": {
       "file": "icons/7_right.png",
-      "sha256": "4662adad9f26b1b1cbc0e59647add35ae4b129bb7d32f7a5252c42128c0b49ad"
+      "sha256": "4fadaa5bea8dacb1b6fb6288ba69594e6433dc9bff482b2633d451e3262dc95b"
     },
     "80": {
       "file": "icons/80.png",
@@ -337,7 +337,7 @@
     },
     "brake": {
       "file": "icons/brake.png",
-      "sha256": "5b8e40ae86efe20536d1b2b407e614e01a9032ab8a047b1fbb6443b8addd087f"
+      "sha256": "cf8b7fefb38e83a2a29427da66506b8d8d69699213af40e6c14076a499adee87"
     },
     "brave": {
       "file": "icons/brave.png",
@@ -358,6 +358,10 @@
     "camber": {
       "file": "icons/camber.png",
       "sha256": "3da12054cd784d6ef04a21e439ff9ed0ba2e8081ea6f0bf743521a1d3aacb94a"
+    },
+    "canyon": {
+      "file": "icons/canyon.png",
+      "sha256": "b1e7f054c12a149b72c6ef6e5745b9170f3d010ba7ca19a4fa4eacde80b2891f"
     },
     "care": {
       "file": "icons/care.png",
@@ -413,7 +417,7 @@
     },
     "dab": {
       "file": "icons/dab.png",
-      "sha256": "05b53739a54cdfee7d986fefa98abdd650dd0e06321a1be053c4e90d0f1f8516"
+      "sha256": "bd92016c2af19669b6a5475e28da2a7f92bf0d656a3c9ae164dedbb7abe91eb1"
     },
     "deceptive": {
       "file": "icons/deceptive.png",
@@ -473,7 +477,7 @@
     },
     "draws_in": {
       "file": "icons/draws_in.png",
-      "sha256": "8e83a48cea89e0a206f7dc0efbf4642b30dd24371e513c82c1cc12b229f9e05a"
+      "sha256": "ca976fe6db7df117cb4d2eb134b1ba258f771ff567bb31c4409227cbed4a0734"
     },
     "drops": {
       "file": "icons/drops.png",
@@ -493,7 +497,7 @@
     },
     "early": {
       "file": "icons/early.png",
-      "sha256": "428a4c08fbedfb3ed87845022c14c6c28988e918fdaf8d05869562e29f056da5"
+      "sha256": "829ac55c6be3aff2ec00dd15bf95f69f82295ce464ace13c1f95f03305ae7e73"
     },
     "easy": {
       "file": "icons/easy.png",
@@ -506,6 +510,10 @@
     "end_stage": {
       "file": "icons/end_stage.png",
       "sha256": "7d92f3684b571b2ce4b40e02cd8d5651e60d898dc2de42dcec5803fbbfe9aff9"
+    },
+    "engine_damage": {
+      "file": "icons/engine_damage.png",
+      "sha256": "1298dfb6138d2a66ec525c57421c65109e9e013627cc01f39f341e492cb86db2"
     },
     "entry": {
       "file": "icons/entry.png",
@@ -561,19 +569,23 @@
     },
     "flat": {
       "file": "icons/flat.png",
-      "sha256": "72d1a2b3bb3076c67d271d702b932a87d956d9472d12e043edd2a0c28b2f9632"
+      "sha256": "db4b8e8d382664a35a87a546edc91ac7c9019dfba8ebfe7555a35c1053cf1e89"
     },
     "flat_left": {
       "file": "icons/flat_left.png",
-      "sha256": "9f0d1ec3e3d6f7782e478ebbf71142d8de908e00bb8910319b7fbab15ae2b8c7"
+      "sha256": "8605353d8954a43e21047c5eff8819ab82d03463372d005adad37ac4b885e0de"
     },
     "flat_right": {
       "file": "icons/flat_right.png",
-      "sha256": "4662adad9f26b1b1cbc0e59647add35ae4b129bb7d32f7a5252c42128c0b49ad"
+      "sha256": "3b1a9f076b0996c1470ce7012d93f0db1f9d7b8784e1cc559af3dbc0ac1be03e"
     },
     "ford": {
       "file": "icons/ford.png",
       "sha256": "cc7d2624f412484d439cb3908073c83397d1e87fab75639bdfa38baa320028f5"
+    },
+    "forest": {
+      "file": "icons/forest.png",
+      "sha256": "7688dca0365d8cb6951c480030ab754501fe90127ecf420bbc27f1541e241d3b"
     },
     "from_left": {
       "file": "icons/from_left.png",
@@ -590,6 +602,10 @@
     "go": {
       "file": "icons/go.png",
       "sha256": "d2bc91d3bd92aa88495da2b3ab4684289b967f29b77be86c21f99f1f7860d61d"
+    },
+    "go_back": {
+      "file": "icons/go_back.png",
+      "sha256": "ad07c1549d8eef59ea49950e0db4c475fe9e560bd5ca0c9b4aeaa78aeaa1156e"
     },
     "go_straight": {
       "file": "icons/go_straight.png",
@@ -705,11 +721,11 @@
     },
     "late": {
       "file": "icons/late.png",
-      "sha256": "2d4f211c4218b6a7a8b720cc8a4a9353ccddbb3e1bd912ee480b152380f4090a"
+      "sha256": "43a25d5be34e1c72f2dc07a820b64479cf4b3075c6972d754e1ac444b5ae2fbf"
     },
     "left": {
       "file": "icons/left.png",
-      "sha256": "7697ee6e2fd18631312b7a34e53acfce8068a84e65f52413ff6b5ecf5622de61"
+      "sha256": "912f4097be82ffcba6a9f74de80f7bedfe1dbd6d8067e56fb44b405559eb2551"
     },
     "left_acute": {
       "file": "icons/left_acute.png",
@@ -721,7 +737,7 @@
     },
     "lift": {
       "file": "icons/lift.png",
-      "sha256": "83bf10f69d5ac87ccb237775d0c6dad2e6c999dc07dcad750d69a58964f6afca"
+      "sha256": "2147b30046696f1680558ace4790738b24342e77bda7a0f71fe485331fea691f"
     },
     "light": {
       "file": "icons/light.png",
@@ -785,7 +801,7 @@
     },
     "narrows": {
       "file": "icons/narrows.png",
-      "sha256": "dff81869bb64a7edf0947bb68f1e6055af5abb0b3165840106e5c418b53cfa25"
+      "sha256": "c1d1c8c1c1bf55ed0fc13ab123ab14dd320b1f1a1c168c29430de3de27929106"
     },
     "near": {
       "file": "icons/near.png",
@@ -857,7 +873,7 @@
     },
     "opens_to_flat": {
       "file": "icons/opens_to_flat.png",
-      "sha256": "5c27b5b4777c34bd94ba843e01b1b3c6c763b86faca7a9c5fa252bb07a3782f7"
+      "sha256": "b820aa896488ac440cc7e6214ad0ac59bf24217197ca5885477445077226719f"
     },
     "opens_to_hairpin": {
       "file": "icons/opens_to_hairpin.png",
@@ -995,6 +1011,10 @@
       "file": "icons/puncture_rear_right.png",
       "sha256": "7df511ab9c09dd9900864e2acce4a0bb12c7143b58b623e16f5b240610c52c46"
     },
+    "radiator_damage": {
+      "file": "icons/radiator_damage.png",
+      "sha256": "0c503effc95203a85bacffa3f81c39d2982227118fd3fddc04515dee9ddac2ae"
+    },
     "rails": {
       "file": "icons/rails.png",
       "sha256": "48d1ca42810ed88946b39f26732960926d5125d7f3603a4b423eea113232f32c"
@@ -1013,7 +1033,7 @@
     },
     "right": {
       "file": "icons/right.png",
-      "sha256": "9350c0ce6aa3b2cd8dbbebc79ee2787f08a85a048ba54f855ee357a097ee439e"
+      "sha256": "46c9fbe62d0ecacd82b41f3a3e9368abcce48b10f41c018f17309143eab626bc"
     },
     "right_acute": {
       "file": "icons/right_acute.png",
@@ -1069,11 +1089,11 @@
     },
     "slight_left": {
       "file": "icons/slight_left.png",
-      "sha256": "7697ee6e2fd18631312b7a34e53acfce8068a84e65f52413ff6b5ecf5622de61"
+      "sha256": "ec4109f0d66ff2df593c08ea37478fb9c343190ebffa80f6be57438bcfd1f06d"
     },
     "slight_right": {
       "file": "icons/slight_right.png",
-      "sha256": "9350c0ce6aa3b2cd8dbbebc79ee2787f08a85a048ba54f855ee357a097ee439e"
+      "sha256": "ca0478ec6541f08204b23abf6445570a1b68b3a0b63d0b8b03a57e6723a2334b"
     },
     "slightly": {
       "file": "icons/slightly.png",
@@ -1101,7 +1121,7 @@
     },
     "small_crest": {
       "file": "icons/small_crest.png",
-      "sha256": "096748e7b4fd91003a636c308c87215251b1c6f2b229e973853bed83956b6f8f"
+      "sha256": "c488055cafb6dc8258565e71a2f101dbf0439a1130f918550e0d180fe42bae38"
     },
     "small_cut": {
       "file": "icons/small_cut.png",
@@ -1109,7 +1129,7 @@
     },
     "small_jump": {
       "file": "icons/small_jump.png",
-      "sha256": "ca63a985c2c397c11f18a662e5f6d0ba990a0fb06e673cc3b913cca5a7514a06"
+      "sha256": "0bc212e0b300293fc632c8178677eca61190da602a2c76bf2a02c165ce07bdfb"
     },
     "snow": {
       "file": "icons/snow.png",
@@ -1343,6 +1363,14 @@
       "file": "icons/tyres.png",
       "sha256": "ab270fd94c5d6e5bcc04eb28677cb068e84801c25568554771c9a7ba542da22a"
     },
+    "under_arch": {
+      "file": "icons/under_arch.png",
+      "sha256": "ade9b9b4968029e70b6681d880c04b25c35712b5b70948ae3702b7cad2fa6b5a"
+    },
+    "under_bridge": {
+      "file": "icons/under_bridge.png",
+      "sha256": "f9294346409c559cccc2ffa9e9efd118cb72ab57921ce3b530ecb5eccefd4e97"
+    },
     "understeer": {
       "file": "icons/understeer.png",
       "sha256": "aec301f6ce7f6c2730e05f37afc2df12fd135d444bc709d9185b14aab6a343db"
@@ -1383,9 +1411,13 @@
       "file": "icons/wall_outside.png",
       "sha256": "7f4992ae383cffcd92de05189a065b3b1e9b58e633fe087d36500ccc33cff36e"
     },
+    "water_pump_damage": {
+      "file": "icons/water_pump_damage.png",
+      "sha256": "9ca677ea5b13eebfb02b4e8c41e90c8f0fd4c10289dca25367e0cfd3d6a1d66f"
+    },
     "widens": {
       "file": "icons/widens.png",
-      "sha256": "fe6ed9c6cee287d3267a76b7210697f4a0ca74c6a791171547e56dd5913c88d8"
+      "sha256": "4a953cfa1cecc1330a4a451a9df7c3bd0e6ce561243c5021b45eeb97ffbfb7a5"
     }
   },
   "aliases": {
@@ -1479,6 +1511,7 @@
     "bumps": "bumps",
     "bush": "bush",
     "camber": "camber",
+    "canyon": "canyon",
     "care": "care",
     "caution": "caution",
     "chicane": "chicane",
@@ -1815,6 +1848,7 @@
     "easy": "easy",
     "edge": "edge",
     "end_stage": "end_stage",
+    "engine_damage": "engine_damage",
     "entry": "entry",
     "exact": "exact",
     "exit": "exit",
@@ -1832,10 +1866,12 @@
     "flat_left": "flat_left",
     "flat_right": "flat_right",
     "ford": "ford",
+    "forest": "forest",
     "from_left": "from_left",
     "from_right": "from_right",
     "gate": "gate",
     "go": "go",
+    "go_back": "go_back",
     "go_straight": "go_straight",
     "good": "good",
     "gravel": "gravel",
@@ -1983,6 +2019,7 @@
     "puncture_front_right": "puncture_front_right",
     "puncture_rear_left": "puncture_rear_left",
     "puncture_rear_right": "puncture_rear_right",
+    "radiator_damage": "radiator_damage",
     "rails": "rails",
     "remember": "remember",
     "retired": "retired",
@@ -2038,13 +2075,16 @@
     "system_countdown_4": "4",
     "system_countdown_5": "5",
     "system_end_stage": "end_stage",
+    "system_engine_damage": "engine_damage",
     "system_go": "go",
     "system_puncture_front_left": "puncture_front_left",
     "system_puncture_front_right": "puncture_front_right",
     "system_puncture_rear_left": "puncture_rear_left",
     "system_puncture_rear_right": "puncture_rear_right",
+    "system_radiator_damage": "radiator_damage",
     "system_retired": "retired",
     "system_start_stage": "start_stage",
+    "system_water_pump_damage": "water_pump_damage",
     "take_speed": "take_speed",
     "tape": "tape",
     "tarmac": "tarmac",
@@ -2086,6 +2126,8 @@
     "twisty_left": "twisty_left",
     "twisty_right": "twisty_right",
     "tyres": "tyres",
+    "under_arch": "under_arch",
+    "under_bridge": "under_bridge",
     "understeer": "understeer",
     "unseen": "unseen",
     "until": "until",
@@ -2097,6 +2139,7 @@
     "wall": "wall",
     "wall_inside": "wall_inside",
     "wall_outside": "wall_outside",
+    "water_pump_damage": "water_pump_damage",
     "water_splash": "ford",
     "widens": "widens"
   }

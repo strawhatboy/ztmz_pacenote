@@ -132,7 +132,10 @@ public sealed partial class PacenoteIconCatalog
         return new PacenoteIconReference(
             canonical,
             Path.Combine(AssetRoot, relativePath),
-            $"{WebRequestPath}/{entry.File.Replace('\\', '/')}");
+            $"{WebRequestPath}/{entry.File.Replace('\\', '/')}")
+        {
+            ContentHash = entry.Sha256
+        };
     }
 
     private static string NormalizeToken(string? token)
@@ -169,10 +172,21 @@ public sealed partial class PacenoteIconCatalog
     {
         [JsonPropertyName("file")]
         public string File { get; set; } = string.Empty;
+
+        [JsonPropertyName("sha256")]
+        public string? Sha256 { get; set; }
     }
 }
 
 public sealed record PacenoteIconReference(
     string CanonicalToken,
     string FilePath,
-    string WebPath);
+    string WebPath)
+{
+    internal string? ContentHash { get; init; }
+
+    // Keep filesystem and route paths stable. Only browser URLs are content-versioned.
+    public string WebUrl => ContentHash is { Length: 64 } hash && hash.All(char.IsAsciiHexDigit)
+        ? $"{WebPath}?v={hash}"
+        : WebPath;
+}

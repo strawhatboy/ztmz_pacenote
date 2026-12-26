@@ -1,5 +1,7 @@
-using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text.Json;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using ZTMZ.PacenoteTool.Base;
 
 namespace ZTMZ.PacenoteTool.Tests.Base;
@@ -13,8 +15,8 @@ public class PacenoteIconCatalogTest
 
         Assert.Equal(1, catalog.Version);
         Assert.Equal(128, catalog.IconSize);
-        Assert.Equal(346, catalog.IconCount);
-        Assert.Equal(710, catalog.AliasCount);
+        Assert.Equal(354, catalog.IconCount);
+        Assert.Equal(721, catalog.AliasCount);
 
         Assert.True(catalog.TryResolve("rough", out var canonical));
         Assert.Equal("rough", canonical!.CanonicalToken);
@@ -36,23 +38,32 @@ public class PacenoteIconCatalogTest
     }
 
     [Fact]
-    public void EveryManifestIconIsA128PixelPng()
+    public void EveryCanonicalIconHasDistinctArtworkAndItsPublishedHashMatchesThePng()
     {
-        var assetRoot = PacenoteIconCatalog.GetAssetRoot(AppContext.BaseDirectory);
-        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(assetRoot, "manifest.json")));
+        var catalog = PacenoteIconCatalog.Load();
+        using var manifest = JsonDocument.Parse(File.ReadAllText(Path.Combine(catalog.AssetRoot, "manifest.json")));
         var icons = manifest.RootElement.GetProperty("icons");
-
-        Assert.Equal(346, icons.EnumerateObject().Count());
+        var artwork = new Dictionary<string, string>();
+        var pixels = new byte[128 * 128 * 4];
+        Assert.Equal(354, icons.EnumerateObject().Count());
         foreach (var icon in icons.EnumerateObject())
         {
-            var relativePath = icon.Value.GetProperty("file").GetString();
-            Assert.NotNull(relativePath);
-            var filePath = Path.Combine(assetRoot, relativePath!.Replace('/', Path.DirectorySeparatorChar));
-            var header = File.ReadAllBytes(filePath).AsSpan(0, 24);
+            Assert.True(catalog.TryResolve(icon.Name, out var reference), icon.Name);
+            Assert.Equal(icon.Name, reference!.CanonicalToken);
+            var bytes = File.ReadAllBytes(reference.FilePath);
+            var digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            Assert.Equal(digest, icon.Value.GetProperty("sha256").GetString());
+            Assert.Equal($"{reference.WebPath}?v={digest}", reference.WebUrl);
 
-            Assert.True(header[..8].SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }));
-            Assert.Equal(128, BinaryPrimitives.ReadInt32BigEndian(header[16..20]));
-            Assert.Equal(128, BinaryPrimitives.ReadInt32BigEndian(header[20..24]));
+            // Compare decoded pixels so metadata or compression cannot mask a duplicate.
+            using var stream = new MemoryStream(bytes);
+            var frame = new PngBitmapDecoder(stream, BitmapCreateOptions.IgnoreColorProfile, BitmapCacheOption.OnLoad).Frames[0];
+            Assert.Equal(128, frame.PixelWidth);
+            Assert.Equal(128, frame.PixelHeight);
+            new FormatConvertedBitmap(frame, PixelFormats.Pbgra32, null, 0).CopyPixels(pixels, 128 * 4, 0);
+            var signature = Convert.ToHexStringLower(SHA256.HashData(pixels));
+            Assert.False(artwork.TryGetValue(signature, out var other), $"{icon.Name} duplicates {other}.");
+            artwork.Add(signature, icon.Name);
         }
     }
 }

@@ -24,6 +24,7 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
     let drag = null;
 
     function filter() {
+        cancel();
         if (panel.hidden) return;
         const query = search.value.trim().toLowerCase();
         const buttons = document.createDocumentFragment();
@@ -52,6 +53,7 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
     }
 
     toggle.onclick = () => {
+        cancel();
         panel.hidden = !panel.hidden;
         toggle.setAttribute('aria-expanded', String(!panel.hidden));
         if (!panel.hidden) {
@@ -184,10 +186,27 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
         return { edit, left: bounds.left + point.left, top: bounds.top + point.top, height: point.height };
     }
 
+    function preview(button) {
+        const ghost = document.createElement('span');
+        ghost.className = 'token-ghost';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.append(button.querySelector('.palette-icon').cloneNode(true), button.querySelector('strong').cloneNode(true));
+        document.body.append(ghost);
+        return ghost;
+    }
+
+    function positionPreview(ghost, x, y) {
+        const width = ghost.offsetWidth, height = ghost.offsetHeight;
+        const left = x + width + 16 <= window.innerWidth ? x + 12 : x - width - 12;
+        const top = y >= height + 16 ? y - height - 12 : y + 16;
+        ghost.style.transform = `translate(${Math.max(4, left)}px, ${Math.max(4, Math.min(top, window.innerHeight - height - 4))}px)`;
+    }
+
     function cancel() {
         if (!drag) return;
-        const id = drag.id;
+        const { id, ghost } = drag;
         drag = null;
+        ghost?.remove();
         if (list.hasPointerCapture(id)) list.releasePointerCapture(id);
         marker.hidden = true;
         document.body.classList.remove('token-dragging');
@@ -198,16 +217,20 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
         const button = event.target.closest('[data-token]');
         if (!button || !editable() || event.button !== 0 || !event.isPrimary) return;
         event.preventDefault();
-        drag = { id: event.pointerId, name: button.dataset.token, x: event.clientX, y: event.clientY };
+        drag = { id: event.pointerId, button, name: button.dataset.token, x: event.clientX, y: event.clientY };
         list.setPointerCapture(drag.id);
     });
     list.addEventListener('pointermove', event => {
         if (event.pointerId !== drag?.id) return;
         const { clientX: x, clientY: y } = event;
-        if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
-        drag.moved = true;
-        document.body.classList.add('token-dragging');
+        if (!drag.ghost) {
+            if (Math.hypot(x - drag.x, y - drag.y) < 5) return;
+            drag.ghost = preview(drag.button);
+            document.body.classList.add('token-dragging');
+        }
         const target = targetAt(x, y, drag.name);
+        positionPreview(drag.ghost, x, y);
+        drag.ghost.classList.toggle('valid', !!target);
         marker.hidden = !target;
         hint.textContent = target ? text('insertAtLine', 'Insert {0} · Line {1}', drag.name, target.edit.lineNumber) :
             text('dragTarget', 'Drag to a token, distance or code.');
@@ -219,7 +242,7 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
     });
     list.addEventListener('pointerup', event => {
         if (event.pointerId !== drag?.id) return;
-        const change = drag.moved ? targetAt(event.clientX, event.clientY, drag.name)?.edit :
+        const change = drag.ghost ? targetAt(event.clientX, event.clientY, drag.name)?.edit :
             editAt(editor.getPosition(), drag.name);
         cancel();
         insert(change);
@@ -229,6 +252,7 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
         const name = event.target.closest('[data-token]')?.dataset.token;
         if (name && event.detail === 0) insert(editAt(editor.getPosition(), name));
     });
+    list.addEventListener('pointercancel', cancel);
     list.addEventListener('lostpointercapture', cancel);
     window.addEventListener('blur', cancel);
     document.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); });

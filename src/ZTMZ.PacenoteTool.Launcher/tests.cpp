@@ -25,6 +25,39 @@ int main() {
         check(resolveData(L" \t", root.wstring(), L"C:\\ignored").path == root, "registry precedence");
         check(resolveData(L"", L"", root).path == root / L"My Games" / L"ZTMZClub_nextgen", "default path");
         checkWritable(root);
+        const auto requirements = Json::parse(R"({"runtimeOptions":{"frameworks":[
+            {"name":"Microsoft.NETCore.App","version":"10.0.2"},
+            {"name":"Microsoft.WindowsDesktop.App","version":"10.0.8"},
+            {"name":"Microsoft.AspNetCore.App","version":"10.0.6"}]}})");
+        const auto wpf = runtimeGuide(requirements, false, false);
+        check(wpf.instructions.find(L".NET Desktop Runtime") != std::wstring::npos &&
+            wpf.instructions.find(L"ASP.NET Core Runtime") != std::wstring::npos &&
+            wpf.instructions.find(L"minimum") == std::wstring::npos, "show both WPF packages without guessing a patch");
+        const auto nativeUi = runtimeGuide(requirements, true, true);
+        check(nativeUi.instructions.find(L".NET Runtime") != std::wstring::npos &&
+            nativeUi.instructions.find(L"ASP.NET Core Runtime") != std::wstring::npos &&
+            nativeUi.instructions.find(L"Desktop") == std::wstring::npos, "Avalonia runtime names and Chinese guidance");
+        const auto app = Json::parse(R"({"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"10.0.0"}}})");
+        auto mismatch = runtimeGuide(app, false, true, L"Framework: 'Microsoft.NETCore.App', version '10.0.10' (x64)\n"
+            L".NET location: C:\\Program Files\\dotnet\\\nThe following frameworks were found:\n10.0.1");
+        check(mismatch.title.find(L".NET Runtime") != std::wstring::npos &&
+            mismatch.instructions.find(L"10.0.10") != std::wstring::npos &&
+            mismatch.instructions.find(L"10.0.0") == std::wstring::npos, "nested Core dependency overrides application baseline");
+        check(runtimeGuide(app, false, false, L"Framework: 'Microsoft.WindowsDesktop.App', version '10.0.0' (x64)")
+            .title.find(L".NET Desktop Runtime") != std::wstring::npos, "desktop framework guidance");
+        check(runtimeGuide(app, false, false, L"Framework: 'Microsoft.AspNetCore.App', version '10.0.4' (x64)")
+            .title.find(L"ASP.NET Core Runtime") != std::wstring::npos, "ASP.NET framework guidance");
+        check(wpf.downloadUrl == L"https://dotnet.microsoft.com/download/dotnet/10.0", "Microsoft download release");
+        auto single = Json::parse(R"({"runtimeOptions":{"framework":{"name":"Microsoft.NETCore.App","version":"12.1.7"}}})");
+        check(runtimeGuide(single, true, false).downloadUrl == L"https://dotnet.microsoft.com/download/dotnet/12.1",
+            "select download channel from single-framework config");
+        single["runtimeOptions"]["framework"]["version"] = "12.1.0/../../other";
+        check(runtimeGuide(single, true, false).downloadUrl == L"https://dotnet.microsoft.com/download",
+            "never use untrusted runtime text in download links");
+        single["runtimeOptions"]["tfm"] = "net11.0";
+        check(runtimeGuide(single, false, false).downloadUrl.ends_with(L"/11.0"), "target framework fallback");
+        check(runtimeGuide(Json{}, false, false).downloadUrl == L"https://dotnet.microsoft.com/download",
+            "missing config uses generic Microsoft page");
         std::vector<std::wstring> args{L"", L"C:\\路书 工具\\", L"a\"b", L"end\\\\", L"a\\\" b"};
         std::wstring command = L"launcher.exe";
         for (const auto& arg : args) command += L" " + quote(arg);

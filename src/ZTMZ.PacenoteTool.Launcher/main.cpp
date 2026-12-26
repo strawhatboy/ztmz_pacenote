@@ -32,12 +32,16 @@ struct Issue {
     std::string kind;
     std::wstring summary, details;
     std::vector<fs::path> resetFiles;
+    std::optional<RuntimeGuide> runtime;
 };
 struct Run {
     fs::path app, session, statusPath, reportPath;
     DataLocation data;
     bool avalonia = false;
     const wchar_t* hostName() const { return avalonia ? L"com.ztmz.PacenoteTool.exe" : L"ZTMZ.PacenoteTool.WpfGUI.exe"; }
+    fs::path runtimeConfig() const {
+        return app / (avalonia ? L"com.ztmz.PacenoteTool.runtimeconfig.json" : L"ZTMZ.PacenoteTool.WpfGUI.runtimeconfig.json");
+    }
     Json report = Json::object();
     bool chinese = PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
     bool headless = false;
@@ -98,7 +102,8 @@ void openPath(const fs::path& path) { ShellExecuteW(nullptr, L"open", path.c_str
 void recordIssue(Run& run, const Issue& issue) {
     run.report["state"] = issue.kind;
     run.report["summary"] = utf8(issue.summary);
-    run.report["details"] = utf8(issue.details);
+    run.report["details"] = utf8(issue.runtime ? issue.runtime->instructions + L"\n\n" + issue.details : issue.details);
+    if (issue.runtime) run.report["runtimeDownloadUrl"] = utf8(issue.runtime->downloadUrl);
     run.save();
 }
 std::wstring pathList(const std::vector<fs::path>& files) {
@@ -155,7 +160,7 @@ bool runtimeAvailable(Run& run) {
         if (initialize && close && setWriter) {
             const auto previous = setWriter(hostErrorWriter);
             void* context = nullptr;
-            int code = initialize((run.app / (run.avalonia ? L"com.ztmz.PacenoteTool.runtimeconfig.json" : L"ZTMZ.PacenoteTool.WpfGUI.runtimeconfig.json")).c_str(), nullptr, &context);
+            int code = initialize(run.runtimeConfig().c_str(), nullptr, &context);
             if (context) close(context);
             setWriter(previous);
             run.report["runtimeResolverCode"] = code;
@@ -247,9 +252,15 @@ std::optional<Issue> preflight(Run& run) {
             run.t(L"Reinstall ZTMZ.\n", L"请重新安装 ZTMZ。\n") + wide(ex.what())};
     }
     run.report["stage"] = "runtime"; run.save();
-    if (!nativeAot && !runtimeAvailable(run)) return Issue{"runtime", run.t(L"The required .NET runtime is unavailable", L"所需的 .NET 运行时不可用"),
-        (run.avalonia ? run.t(L"Install the x64 .NET 10 and ASP.NET Core runtimes, then retry.\n\n", L"请安装 x64 .NET 10 和 ASP.NET Core 运行时后重试。\n\n") :
-        run.t(L"Install the x64 .NET 10 Desktop and ASP.NET Core runtimes, then retry. An x86 runtime is not sufficient. Re-running the ZTMZ installer can install both prerequisites.\n\n", L"请安装 x64 .NET 10 桌面运行时和 ASP.NET Core 运行时后重试。仅安装 x86 运行时不够。重新运行 ZTMZ 安装程序可安装这两个组件。\n\n")) + hostError};
+    if (!nativeAot && !runtimeAvailable(run)) {
+        Json config;
+        try { config = readJson(run.runtimeConfig(), true); }
+        catch (const std::exception& error) { hostError += wide(error.what()); }
+        auto guide = runtimeGuide(config, run.avalonia, run.chinese, hostError);
+        return Issue{"runtime", guide.title,
+            hostError.empty() ? run.t(L"No compatible x64 .NET host was found.", L"未找到兼容的 x64 .NET 主机。") : hostError,
+            {}, std::move(guide)};
+    }
     if (!run.avalonia && !webViewAvailable(run.app)) return Issue{"webview", run.t(L"Microsoft Edge WebView2 is unavailable", L"Microsoft Edge WebView2 不可用"),
         run.t(L"The embedded editor and web pages need WebView2. Install it, or continue with those features unavailable.", L"内嵌编辑器和网页需要 WebView2。请安装它，或继续启动（相关功能将不可用）。")};
     return {};
@@ -282,24 +293,45 @@ bool selectDataFolder(Run& run) {
     }
     return true;
 }
+struct DownloadPage {
+    std::wstring url, manual;
+    void open(HWND owner) const {
+        auto result = ShellExecuteW(owner, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        if (reinterpret_cast<INT_PTR>(result) <= 32)
+            MessageBoxW(owner, manual.c_str(), L"ZTMZ", MB_OK | MB_ICONWARNING);
+    }
+};
+HRESULT CALLBACK runtimeDialogEvent(HWND window, UINT notification, WPARAM button, LPARAM, LONG_PTR data) {
+    if (notification == TDN_BUTTON_CLICKED && button == runtimeButton) {
+        reinterpret_cast<const DownloadPage*>(data)->open(window);
+        // Keep Retry available while the browser and installers have focus.
+        return S_FALSE;
+    }
+    return S_OK;
+}
 int showIssue(Run& run, const Issue& issue, bool childRunning = false) {
     recordIssue(run, issue);
     if (run.headless) return IDCANCEL;
     std::vector<std::wstring> labels;
     std::vector<int> ids;
     auto add = [&](int id, std::wstring text) { ids.push_back(id); labels.push_back(std::move(text)); };
-    if (issue.kind == "slow") add(waitButton, run.t(L"Keep waiting", L"继续等待"));
+    if (issue.runtime) {
+        add(runtimeButton, run.t(L"Download .NET for Windows x64\nOpen the official Microsoft download page",
+            L"下载 Windows x64 版 .NET 运行时\n打开微软官方下载页面"));
+        add(retryButton, run.t(L"Retry after installation", L"安装完成后重试"));
+    }
+    else if (issue.kind == "slow") add(waitButton, run.t(L"Keep waiting", L"继续等待"));
     else if (!childRunning) add(retryButton, run.t(L"Retry", L"重试"));
     add(reportButton, run.t(L"Open startup report", L"打开启动报告"));
     if (!childRunning && issue.kind == "data_folder") add(folderButton, run.t(L"Choose existing data folder", L"选择已有的数据文件夹"));
-    if (issue.kind == "runtime" || issue.kind == "webview") add(runtimeButton, run.t(L"Open runtime download page", L"打开运行时下载页面"));
+    if (issue.kind == "webview") add(runtimeButton, run.t(L"Open runtime download page", L"打开运行时下载页面"));
     if (issue.kind == "webview") add(continueButton, run.t(L"Continue without WebView2", L"不使用 WebView2 继续启动"));
     if (!childRunning && !issue.resetFiles.empty()) add(resetButton, run.t(L"Back up and reset these settings", L"备份并重置这些设置"));
     std::vector<TASKDIALOG_BUTTON> buttons;
     for (size_t i = 0; i < ids.size(); ++i) buttons.push_back({ids[i], labels[i].c_str()});
     TASKDIALOGCONFIG config{sizeof(config)};
     config.dwFlags = TDF_SIZE_TO_CONTENT | TDF_ALLOW_DIALOG_CANCELLATION;
-    config.pszWindowTitle = L"ZTMZ — Startup";
+    config.pszWindowTitle = run.chinese ? L"ZTMZ — 启动检查" : L"ZTMZ — Startup";
     config.pszMainIcon = TD_WARNING_ICON;
     config.pszMainInstruction = issue.summary.c_str();
     auto details = issue.details + L"\n\n" + run.t(L"Report: ", L"报告：") + run.reportPath.wstring();
@@ -308,10 +340,35 @@ int showIssue(Run& run, const Issue& issue, bool childRunning = false) {
     config.cButtons = static_cast<UINT>(buttons.size()); config.pButtons = buttons.data();
     config.dwCommonButtons = TDCBF_CLOSE_BUTTON;
     config.nDefaultButton = IDCLOSE;
+    DownloadPage page;
+    if (issue.runtime || issue.kind == "webview") {
+        page.url = issue.runtime ? issue.runtime->downloadUrl : L"https://developer.microsoft.com/microsoft-edge/webview2/";
+        page.manual = run.t(L"Could not open the browser. Open this Microsoft address manually:\n\n",
+            L"无法打开浏览器。请在浏览器中手动打开以下微软网址：\n\n") + page.url;
+    }
+    if (issue.runtime) {
+        config.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION;
+        config.cxWidth = 295;
+        config.nDefaultButton = runtimeButton;
+        config.pszContent = issue.runtime->instructions.c_str();
+        config.pszExpandedInformation = details.c_str();
+        config.pszCollapsedControlText = run.chinese ? L"显示技术详情" : L"Show technical details";
+        config.pszExpandedControlText = run.chinese ? L"隐藏技术详情" : L"Hide technical details";
+        config.pfCallback = runtimeDialogEvent;
+        config.lpCallbackData = reinterpret_cast<LONG_PTR>(&page);
+    }
     int result = IDCANCEL;
-    if (FAILED(TaskDialogIndirect(&config, &result, nullptr, nullptr))) MessageBoxW(nullptr, details.c_str(), issue.summary.c_str(), MB_OK | MB_ICONERROR);
+    if (FAILED(TaskDialogIndirect(&config, &result, nullptr, nullptr))) {
+        if (issue.runtime) {
+            const auto fallback = issue.runtime->instructions + L"\n\n" + page.url + L"\n\n" +
+                run.t(L"Yes: Download .NET     No: Retry     Cancel: Close", L"是：下载 .NET    否：重试    取消：关闭") +
+                L"\n" + run.reportPath.wstring();
+            int answer = MessageBoxW(nullptr, fallback.c_str(), issue.summary.c_str(), MB_YESNOCANCEL | MB_ICONWARNING);
+            result = answer == IDYES ? runtimeButton : answer == IDNO ? retryButton : IDCANCEL;
+        } else MessageBoxW(nullptr, details.c_str(), issue.summary.c_str(), MB_OK | MB_ICONERROR);
+    }
     if (result == reportButton) openPath(run.reportPath);
-    if (result == runtimeButton) ShellExecuteW(nullptr, L"open", issue.kind == "webview" ? L"https://developer.microsoft.com/microsoft-edge/webview2/" : L"https://dotnet.microsoft.com/download/dotnet/10.0", nullptr, nullptr, SW_SHOWNORMAL);
+    if (result == runtimeButton) page.open(nullptr);
     return result;
 }
 bool handleIssue(Run& run, const Issue& issue) {

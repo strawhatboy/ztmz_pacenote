@@ -1,7 +1,7 @@
 #roadbook-pages { overflow: auto; min-height: 0; flex: 1; }
 #roadbook-pages .roadbook-line-gap { flex-grow: 1; }
 #roadbook-pages .roadbook-distance { white-space: nowrap; }
-#token-tools {
+#token-tools, .token-ghost {
     --palette-ink: #292f34;
     --palette-bg: #f6f7f8;
     --palette-hover: #e2f1ff;
@@ -9,9 +9,11 @@
     --palette-accent: #176da6;
     color: var(--palette-ink);
     font-size: 12px;
+}
+#token-tools {
     margin-bottom: 7px;
 }
-body[data-theme="dark"] #token-tools {
+body[data-theme="dark"] :is(#token-tools, .token-ghost) {
     --palette-ink: #f5f0df;
     --palette-bg: #252a2d;
     --palette-hover: #394b5e;
@@ -72,6 +74,20 @@ body[data-theme="dark"] #distance-error { color: #ffada2; }
 .palette-icon .roadbook-symbol { transform: scale(.6); }
 #token-hint { color: var(--palette-ink); font-size: 11px; margin: 6px 0 1px; }
 .token-dragging, .token-dragging * { cursor: copy !important; user-select: none; }
+.token-ghost {
+    position: fixed; top: 0; left: 0; z-index: 10001; pointer-events: none;
+    display: flex; align-items: center; gap: 7px; box-sizing: border-box;
+    width: max-content; max-width: min(240px, 100vw - 8px); overflow: hidden;
+    padding: 4px 10px 4px 4px; border-radius: 7px;
+    background: var(--palette-bg); border: 1px solid var(--palette-border);
+    box-shadow: 0 3px 10px #0004;
+}
+.token-ghost .palette-icon { flex: none; background: #f6f7f8; border-radius: 4px; }
+.token-ghost strong { font: 600 12px Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.token-ghost.valid {
+    background: var(--palette-hover); border-color: var(--palette-accent);
+    box-shadow: 0 0 0 1px var(--palette-accent), 0 3px 10px #0004;
+}
 #token-drop-marker {
     position: fixed;
     z-index: 10000;
@@ -83,7 +99,7 @@ body[data-theme="dark"] #distance-error { color: #ffada2; }
     pointer-events: none;
 }
 @media print {
-    #token-tools, #token-drop-marker { display: none !important; }
+    #token-tools, #token-drop-marker, .token-ghost { display: none !important; }
     #roadbook-pages { overflow: visible; }
     #roadbook-pages .roadbook-line-gap { flex-grow: 0; }
     #roadbook-pages .roadbook-line-gap:last-child { display: none; }

@@ -442,7 +442,7 @@ public class WebDashboardServer : IDisposable
                 {
                     FileProvider = new PhysicalFileProvider(pacenoteIconsPath),
                     RequestPath = PacenoteIconCatalog.WebRequestPath,
-                    OnPrepareResponse = EnableImmutableAssetCaching
+                    OnPrepareResponse = SetPacenoteIconCaching
                 });
             }
             else
@@ -585,7 +585,7 @@ public class WebDashboardServer : IDisposable
                     foreach (var icon in iconCatalog.GetCanonicalIcons())
                     {
                         var key = $"pacenote@{icon.CanonicalToken}";
-                        imageResources[GetDashboardImageCacheKey(id, key)] = icon.WebPath;
+                        imageResources[GetDashboardImageCacheKey(id, key)] = icon.WebUrl;
                     }
 
                     pacenoteIconTokenMap = iconCatalog.TokenMap;
@@ -662,9 +662,13 @@ public class WebDashboardServer : IDisposable
         DisableWebDashboardClientCaching(context.Context.Response);
     }
 
-    private static void EnableImmutableAssetCaching(StaticFileResponseContext context)
+    private static void SetPacenoteIconCaching(StaticFileResponseContext context)
     {
-        context.Context.Response.Headers.CacheControl = "public,max-age=31536000,immutable";
+        // Bare v1 paths and the manifest may change in place on app updates.
+        var version = context.Context.Request.Query["v"].ToString();
+        context.Context.Response.Headers.CacheControl = version.Length == 64 && version.All(char.IsAsciiHexDigit)
+            ? "public,max-age=31536000,immutable"
+            : "public,no-cache";
     }
 
     private static void DisableWebDashboardClientCaching(HttpResponse response)
