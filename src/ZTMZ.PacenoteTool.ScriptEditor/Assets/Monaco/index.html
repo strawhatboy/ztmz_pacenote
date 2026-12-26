@@ -203,9 +203,15 @@
         <aside id="roadbook">
             <section id="token-tools" hidden>
                 <div class="palette-bar">
-                    <button type="button" id="tokens-toggle" aria-controls="token-palette" aria-expanded="false"></button>
-                    <button type="button" id="distance-toggle" aria-controls="distance-form" aria-expanded="false"></button>
-                    <label><input type="checkbox" id="token-modifier"> / <span id="modifier-label"></span></label>
+                    <button type="button" id="tokens-toggle" aria-controls="token-palette" aria-expanded="false">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h4.5v4.5H2zM9.5 2H14v4.5H9.5zM2 9.5h4.5V14H2zM9.5 9.5H14V14H9.5z"/></svg>
+                        <span></span>
+                        <svg class="chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+                    </button>
+                    <button type="button" id="distance-toggle" aria-controls="distance-form" aria-expanded="false">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>
+                        <span></span>
+                    </button>
                 </div>
                 <form id="distance-form" hidden>
                     <div class="palette-filters">
@@ -425,17 +431,44 @@
                 return [lineNumber === selectedRoadbookLine ? 'selected' : '', lineNumber === playingRoadbookLine ? 'playing' : ''].filter(Boolean).join(' ');
             }
 
-            function renderRoadbookToken(tokenName, lineNumber, index) {
-                const token = tokenByFilename.get(tokenName);
-                const description = token?.description || tokenName;
-                const label = escapeHtml(tokenName + ' · ' + description);
+            function renderTokenControls(tokenName, description, side) {
+                const role = side === 'prefix' ? text('prefixModifier', 'Prefix modifier')
+                    : side === 'suffix' ? text('suffixModifier', 'Suffix modifier') : '';
+                const label = escapeHtml([role, tokenName, description].filter(Boolean).join(' · '));
                 const remove = escapeHtml(text('deleteToken', 'Delete {0}', tokenName));
                 const move = escapeHtml(text('moveToken', 'Drag to move {0}', tokenName));
-                return `<div class="roadbook-block roadbook-token-card ${roadbookLineStates(lineNumber)}" data-line="${lineNumber}" data-index="${index}">
-                    <span class="roadbook-symbol-wrap">${renderTokenIcon(tokenName)}</span>
+                const title = cards.editable() ? label + '\n' + move : label;
+                return `<button type="button" class="roadbook-select" aria-label="${label}" aria-pressed="false" title="${title}"></button>
+                    <button type="button" class="roadbook-delete" aria-label="${remove}" title="${remove}">×</button>`;
+            }
+
+            function renderBadgeStack(entry, side, indices) {
+                const badges = indices.map(index => {
+                    const name = entry.tokens[index].value;
+                    const description = tokenByFilename.get(name)?.description;
+                    return `<span class="roadbook-badge" data-side="${side}" data-line="${entry.lineNumber}" data-index="${index}" data-name="${escapeHtml(name)}">
+                        ${renderTokenIcon(name)}${renderTokenControls(name, description, side)}
+                    </span>`;
+                }).join('');
+                return `<span class="roadbook-badge-stack ${side}">${badges}</span>`;
+            }
+
+            function renderRoadbookToken(entry, index, group) {
+                const { lineNumber } = entry;
+                const tokenName = entry.tokens[index].value;
+                const description = tokenByFilename.get(tokenName)?.description || tokenName;
+                const before = group?.prefixes[0] ?? index;
+                const after = (group?.suffixes.at(-1) ?? index) + 1;
+                const icon = renderTokenIcon(tokenName);
+                const symbols = group
+                    ? `<span class="roadbook-group">${renderBadgeStack(entry, 'prefix', group.prefixes)}
+                        ${icon}${renderBadgeStack(entry, 'suffix', group.suffixes)}</span>`
+                    : `<span class="roadbook-symbol-wrap">${icon}</span>`;
+                return `<div class="roadbook-block roadbook-token-card ${group ? 'grouped' : ''} ${roadbookLineStates(lineNumber)}"
+                    data-line="${lineNumber}" data-index="${index}" data-name="${escapeHtml(tokenName)}" data-before="${before}" data-after="${after}">
+                    ${symbols}
                     <div class="roadbook-call-text"><div class="roadbook-token">${escapeHtml(tokenName)}</div><div class="roadbook-description">${escapeHtml(description)}</div></div>
-                    <button type="button" class="roadbook-select" aria-label="${label}" aria-pressed="false" title="${cards.editable() ? move : label}"></button>
-                    <button type="button" class="roadbook-delete" aria-label="${remove}" title="${remove}">×</button>
+                    ${renderTokenControls(tokenName, description)}
                 </div>`;
             }
 
@@ -456,7 +489,7 @@
                 const model = editor.getModel();
                 const entries = [];
                 for (let lineNumber = 1; lineNumber <= model.getLineCount(); lineNumber++) {
-                    const entry = ztmzRoadbook.parse(model.getLineContent(lineNumber), lineNumber);
+                    const entry = cards.rowAt(lineNumber);
                     if (entry) entries.push(entry);
                 }
                 const roadbookEntries = entries.map(entry => {
@@ -464,7 +497,11 @@
                     const edit = entry.distance && cards.editable()
                         ? ` title="${escapeHtml(text('editDistance', 'Edit distance in metres'))}" data-editable` : '';
                     const distanceBlock = `<div class="roadbook-block roadbook-distance-card ${roadbookLineStates(entry.lineNumber)}" data-line="${entry.lineNumber}" tabindex="0" role="button"${edit}><span class="roadbook-line">${entry.lineNumber}</span>${distance}</div>`;
-                    const tokenBlocks = entry.tokens.map((token, index) => renderRoadbookToken(token.value, entry.lineNumber, index)).join('');
+                    const groups = ztmzTokenEdits.modifierGroups(entry.code, cards.modifiersEnabled);
+                    const owners = new Map(groups.map(group => [group.base, group]));
+                    const folded = new Set(groups.flatMap(group => [...group.prefixes, ...group.suffixes]));
+                    const tokenBlocks = entry.tokens.map((_, index) =>
+                        folded.has(index) ? '' : renderRoadbookToken(entry, index, owners.get(index))).join('');
                     const lineGap = `<div class="roadbook-line-gap" data-line="${entry.lineNumber}" aria-hidden="true"></div>`;
                     return distanceBlock + tokenBlocks + lineGap;
                 }).join('');
@@ -512,12 +549,12 @@
                             [/#.*$/, 'comment'],
                             [/\b\d+(?:\.\d+)?\b/, 'number'],
                             [/[a-zA-Z_][\w]*/, 'identifier'],
-                            [/[,:/]/, 'delimiter']
+                            [/[,:/\\]/, 'delimiter']
                         ]
                     }
                 });
                 monaco.languages.registerCompletionItemProvider('pacenote', {
-                    triggerCharacters: [',', ':', '/', '@'],
+                    triggerCharacters: [',', ':', '/', '\\', '@'],
                     provideCompletionItems(model, position) {
                         const before = model.getLineContent(position.lineNumber).slice(0, position.column - 1);
                         const attributeMode = /@\w*$/.test(before);
@@ -541,12 +578,14 @@
                 });
                 monaco.languages.registerHoverProvider('pacenote', {
                     provideHover(model, position) {
-                        const word = model.getWordAtPosition(position);
-                        if (!word) return null;
-                        const token = tokenByFilename.get(word.word);
+                        const row = cards.rowAt(position.lineNumber);
+                        const field = row?.tokens.find(t => t.start < position.column && position.column <= t.end + 1);
+                        if (!field) return null;
+                        const token = tokenByFilename.get(field.value);
                         if (!token) return null;
                         const escapeMarkdown = value => value.replace(/([\\`*_{}[\]()<>#+.!|~-])/g, '\\$1');
-                        return { contents: [{ value: `**${escapeMarkdown(word.word)}**  \n${escapeMarkdown(typeLabel(token.type))}  \n${escapeMarkdown(tokenDocumentation(token))}` }] };
+                        const range = new monaco.Range(position.lineNumber, field.start + 1, position.lineNumber, field.end + 1);
+                        return { range, contents: [{ value: `**${escapeMarkdown(field.value)}**  \n${escapeMarkdown(typeLabel(token.type))}  \n${escapeMarkdown(tokenDocumentation(token))}` }] };
                     }
                 });
             }
@@ -578,20 +617,18 @@
                         if (!known) markers.push(marker(lineNumber, offset + 1, offset + name.length + 1, text('unknownAttribute', 'Unknown attribute: {0}', name), monaco.MarkerSeverity.Warning));
                         continue;
                     }
-                    const parts = content.replace(/:/g, ',').split(',');
-                    let searchFrom = offset;
-                    parts.forEach((part, index) => {
-                        const trimmed = normalize(part);
-                        const column = line.indexOf(part, searchFrom) + 1;
-                        searchFrom = column - 1 + part.length;
-                        if (!trimmed || (index === 0 && ztmzRoadbook.isDistance(trimmed))) return;
-                        trimmed.split('/').forEach(tokenName => {
-                            if (!tokenByFilename.has(tokenName)) {
-                                const tokenColumn = line.indexOf(tokenName, column - 1) + 1;
-                                markers.push(marker(lineNumber, tokenColumn, tokenColumn + tokenName.length, text('unknownToken', 'Unknown pacenote token: {0}', tokenName), monaco.MarkerSeverity.Error));
-                            }
-                        });
-                    });
+                    const row = cards.rowAt(lineNumber);
+                    if (!row) continue;
+                    if (row.distance && /[/\\]/.test(row.code) && (cards.modifiersEnabled || !row.code.includes('\\')) &&
+                        !ztmzTokenEdits.modifierGroups(row.code, true).length) {
+                        markers.push(marker(lineNumber, row.distance.end + 1, row.code.trimEnd().length + 1,
+                            text('invalidGroup', 'Use prefix\\call/suffix with a token on both sides of each separator.'),
+                            monaco.MarkerSeverity.Error));
+                    }
+                    for (const { value, start, end } of row.tokens) {
+                        if (!tokenByFilename.has(value)) markers.push(marker(lineNumber, start + 1, end + 1,
+                            text('unknownToken', 'Unknown pacenote token: {0}', value), monaco.MarkerSeverity.Error));
+                    }
                 }
                 monaco.editor.setModelMarkers(model, 'ztmz-pacenote', markers);
             }
@@ -604,7 +641,7 @@
                 for (let lineNumber = 1; lineNumber <= model.getLineCount(); lineNumber++) {
                     const content = model.getLineContent(lineNumber).split('#')[0].split('>')[0].replace(/:/g, ',').trim();
                     if (!content) continue;
-                    const parts = content.split(',').map(normalize);
+                    const parts = content.split(cards.modifiersEnabled ? /[,\\]/ : ',').map(normalize);
                     const tokens = ztmzRoadbook.isDistance(parts[0]) ? parts.slice(1) : parts;
                     if (tokens.length === expected.length && tokens.every((token, index) => token === expected[index])) {
                         matchedLine = lineNumber;
@@ -647,7 +684,7 @@
                         cards.syncSelection();
                     });
                     installRoadbookSplitter();
-                    palette = installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards);
+                    palette = installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards, name => tokenByFilename.get(name));
                     refreshLabels();
                     palette.setReadOnly(editor.getOption(monaco.editor.EditorOption.readOnly));
                     monaco.editor.defineTheme('ztmz-dark', {

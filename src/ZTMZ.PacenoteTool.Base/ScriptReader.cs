@@ -52,6 +52,7 @@ namespace ZTMZ.PacenoteTool.Base
 
     public class ScriptReader
     {
+        public const string ModifierDirective = "# ztmz:modifiers=1";
         public static string DEFAULT_AUTHOR = "???";
         public IList<string> Flags { set; get; } = new List<string>();
         public IDictionary<string, List<string>> FlagParameters { set; get; } = new Dictionary<string, List<string>>();
@@ -83,6 +84,9 @@ namespace ZTMZ.PacenoteTool.Base
         public static ScriptReader ReadFromLines(string[] lines)
         {
             ScriptReader reader = new ScriptReader();
+            // Editors append the directive to avoid changing existing line numbers.
+            // A mention in a spoken annotation or a trailing comment is not a flag.
+            var grouped = lines.Any(line => line.Trim() == ModifierDirective);
             for (int lineNo = 0; lineNo < lines.Length; lineNo++)
             {
                 var line = lines[lineNo];
@@ -109,7 +113,7 @@ namespace ZTMZ.PacenoteTool.Base
 
                 try
                 {
-                    var record = PacenoteRecord.GetFromLine(line);
+                    var record = PacenoteRecord.GetFromLine(line, grouped);
                     if (record != null)
                     {
                         reader.PacenoteRecords.Add(record);

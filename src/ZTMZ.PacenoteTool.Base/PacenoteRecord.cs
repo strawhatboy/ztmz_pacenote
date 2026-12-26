@@ -12,6 +12,9 @@ namespace ZTMZ.PacenoteTool.Base
     {
         public string Note { set; get; }
         public IList<string> Modifiers { set; get; } = new List<string>();
+        // Prefixes are ordinary playback calls in spoken order. Remember their
+        // separator when a script is written back without changing audio consumers.
+        internal bool IsPrefix { get; set; }
 
         public static Pacenote LoadFromString(string str)
         {
@@ -21,33 +24,14 @@ namespace ZTMZ.PacenoteTool.Base
             }
 
             var parts = str.Split('/');
-            if (parts.Length == 0)
-            {
-                return null;
-            }
-
-            Pacenote result = new Pacenote();
-            var note = parts[0].Trim();
-            if (!Script.ScriptResource.Instance.FilenameToIdDict.ContainsKey(note))
-            {
-                // throw new Exception(note); wont throw, let it be 
-                // we have no such token in database, but we can try to play it if there is such filename in the codriver package
-                // so do nothing here.
-            }
-
-            result.Note = parts[0].Trim();
+            // A voice pack can provide names absent from the catalog. Parsing
+            // only needs the spelling and order, never a database connection.
+            var result = new Pacenote { Note = parts[0].Trim() };
             for (int i = 1; i < parts.Length; i++)
             {
                 if (!string.IsNullOrWhiteSpace(parts[i]))
                 {
-                    var mod = parts[i].Trim();
-                    if (!Script.ScriptResource.Instance.FilenameToIdDict.ContainsKey(mod))
-                    {
-                        // throw new Exception(mod);
-                        // same reason like before, wont throw
-                    }
-
-                    result.Modifiers.Add(mod);
+                    result.Modifiers.Add(parts[i].Trim());
                 }
             }
 
@@ -81,6 +65,9 @@ namespace ZTMZ.PacenoteTool.Base
         public string Comment { set; get; }
 
         public static PacenoteRecord GetFromLine(string line)
+            => GetFromLine(line, false);
+
+        internal static PacenoteRecord GetFromLine(string line, bool grouped)
         {
             line = line.Trim();
             var commentParseResult = PacenoteRecord.ParseComment(line);
@@ -110,7 +97,20 @@ namespace ZTMZ.PacenoteTool.Base
 
             for (int i = 1; i < parts.Length; i++)
             {
-                var note = Pacenote.LoadFromString(parts[i].Trim());
+                var call = parts[i].Trim();
+                if (grouped && call.Contains('\\'))
+                {
+                    var fields = call.Split('\\', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                    if (fields.Length == 0) continue;
+                    for (int j = 0; j < fields.Length - 1; j++)
+                    {
+                        var prefix = Pacenote.LoadFromString(fields[j]);
+                        prefix.IsPrefix = true;
+                        result.Pacenotes.Add(prefix);
+                    }
+                    call = fields[^1];
+                }
+                var note = Pacenote.LoadFromString(call);
                 if (note != null)
                 {
                     result.Pacenotes.Add(note);
@@ -131,10 +131,17 @@ namespace ZTMZ.PacenoteTool.Base
                 sb.Append(this.Distance.Value.ToString("R", CultureInfo.InvariantCulture));
             }
 
+            var followsPrefix = false;
             foreach (var pacenote in Pacenotes)
             {
-                sb.Append(",");
+                sb.Append(followsPrefix ? '\\' : ',');
                 sb.Append(pacenote.ToString());
+                followsPrefix = pacenote.IsPrefix;
+            }
+
+            if (!string.IsNullOrEmpty(RawText))
+            {
+                sb.Append(" >").Append(RawText);
             }
 
             if (!string.IsNullOrEmpty(this.Comment))

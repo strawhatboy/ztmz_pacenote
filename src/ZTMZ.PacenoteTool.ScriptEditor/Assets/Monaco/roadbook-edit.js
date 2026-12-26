@@ -6,12 +6,12 @@ window.ztmzRoadbook = (() => {
             Number.isFinite(Math.fround(Number(text)));
     }
 
-    function parse(line, lineNumber) {
+    function parse(line, lineNumber, modifiersEnabled = false) {
         const code = line.split(/[>#]/, 1)[0];
         if (!code.trim() || /^\s*@/.test(code)) return null;
         const fields = [];
         let offset = 0;
-        for (const match of code.matchAll(/[,/:]|$/g)) {
+        for (const match of code.matchAll(modifiersEnabled ? /[,/:\\]|$/g : /[,/:]|$/g)) {
             const value = code.slice(offset, match.index).trim();
             const start = value ? code.indexOf(value, offset) : match.index;
             fields.push({ value, start, end: start + value.length, separator: code[offset - 1] });

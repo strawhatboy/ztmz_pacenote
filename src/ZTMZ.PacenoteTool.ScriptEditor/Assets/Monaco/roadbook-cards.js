@@ -6,6 +6,13 @@ function installRoadbookCards(editor, text) {
     let selected = null;
     let editing = null;
     let distanceCommit = null;
+    let modifiersEnabled = false;
+
+    function refreshModifiers() {
+        modifiersEnabled = ztmzTokenEdits.hasModifierFlag(editor.getModel().getLinesContent());
+    }
+    refreshModifiers();
+    editor.onDidChangeModelContent(refreshModifiers);
 
     function editable() {
         return !editor.getOption(monaco.editor.EditorOption.readOnly);
@@ -14,7 +21,7 @@ function installRoadbookCards(editor, text) {
     function rowAt(number) {
         const model = editor.getModel();
         if (number < 1 || number > model.getLineCount()) return null;
-        return ztmzRoadbook.parse(model.getLineContent(number), number);
+        return ztmzRoadbook.parse(model.getLineContent(number), number, modifiersEnabled);
     }
 
     function syncSelection() {
@@ -30,13 +37,13 @@ function installRoadbookCards(editor, text) {
         for (const card of [selected, next]) {
             if (!card) continue;
             card.classList.toggle('token-selected', card === next);
-            card.querySelector('.roadbook-select').setAttribute('aria-pressed', String(card === next));
+            card.querySelector(':scope > .roadbook-select').setAttribute('aria-pressed', String(card === next));
         }
         selected = next;
     }
 
     function reveal(card) {
-        (card?.querySelector('.roadbook-select') || card || pages).focus({ preventScroll: true });
+        (card?.querySelector(':scope > .roadbook-select') || card || pages).focus({ preventScroll: true });
         card?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         editor.revealPositionInCenterIfOutsideViewport(editor.getPosition());
     }
@@ -65,25 +72,52 @@ function installRoadbookCards(editor, text) {
             source.model.getVersionId() === source.version;
     }
 
-    function movePlan(source, lineNumber, slot) {
-        if (!current(source)) return null;
-        const toLine = lineNumber - 1;
-        source.lines[toLine] ??= source.model.getLineContent(lineNumber);
-        const result = ztmzTokenEdits.planTokenEdit(source.lines, { type: 'moveToken',
-            line: source.line, index: source.index, toLine, slot });
-        return result?.edits.length ? result : null;
+    function dropPlan(source, lineNumber, action) {
+        if (!editable() || (source && !current(source))) return null;
+        const line = lineNumber - 1;
+        const lines = source?.lines || [];
+        lines[line] ??= editor.getModel().getLineContent(lineNumber);
+        if (action.type === 'insertToken') action.line = line;
+        else action.toLine = line;
+        if (source) {
+            action.line = source.line;
+            action.index = source.index;
+        }
+        const result = ztmzTokenEdits.planTokenEdit(lines, action, modifiersEnabled);
+        // Dropping a legacy slash follower back onto its owner as a suffix
+        // needs only the file flag to turn it into a visible badge.
+        return result?.edits.length || (result && action.type === 'attachModifier' && !modifiersEnabled) ? result : null;
+    }
+
+    function appendModifierFlag(edits) {
+        const model = editor.getModel();
+        const last = model.getLineCount();
+        const column = model.getLineMaxColumn(last);
+        const eol = model.getEOL();
+        const flag = ztmzTokenEdits.MODIFIER_FLAG;
+        const suffix = column === 1 ? flag + eol : eol + flag;
+        // A suffix on the final token can use this exact insertion point.
+        const tail = edits.find(edit => edit.range.endLineNumber === last && edit.range.endColumn === column);
+        if (tail) tail.text += suffix;
+        else edits.push({ range: new monaco.Range(last, column, last, column), text: suffix });
     }
 
     function apply(source, plan, command) {
-        if (!plan?.edits.length || !current(source)) return;
-        const selection = new monaco.Selection(plan.line + 1, plan.start + 1, plan.line + 1, plan.end + 1);
+        if (!plan || !editable() || (source && !current(source))) return;
+        const start = command === 'insertToken' ? plan.end : plan.start;
+        const selection = new monaco.Selection(plan.line + 1, start + 1, plan.line + 1, plan.end + 1);
         const edits = plan.edits.map(({ line, start, end, text }) => ({
             range: new monaco.Range(line + 1, start + 1, line + 1, end + 1), text
         }));
+        if (command === 'attachModifier' && !modifiersEnabled) appendModifierFlag(edits);
+        if (!edits.length) return;
         editor.pushUndoStop();
         editor.executeEdits('ztmz.' + command, edits, [selection]);
         editor.pushUndoStop();
-        if (command !== 'editDistance') reveal(selected || pages.querySelector(
+        if (command === 'insertToken') {
+            editor.revealPositionInCenterIfOutsideViewport(editor.getPosition());
+            editor.focus();
+        } else if (command !== 'editDistance') reveal(selected || pages.querySelector(
             '.roadbook-distance-card[data-line="' + (plan.line + 1) + '"]'));
     }
 
@@ -92,7 +126,7 @@ function installRoadbookCards(editor, text) {
         const source = snapshot(card);
         const plan = ztmzTokenEdits.planTokenEdit(source.lines, {
             type: 'deleteToken', line: source.line, index: source.index
-        });
+        }, modifiersEnabled);
         apply(source, plan, 'deleteToken');
     }
 
@@ -109,7 +143,7 @@ function installRoadbookCards(editor, text) {
         const save = current(source) && (reason === 'enter' || reason === 'blur');
         const plan = save && ztmzTokenEdits.planTokenEdit(source.lines, {
             type: 'editDistance', line, value: input.value
-        });
+        }, modifiersEnabled);
         if (save && !plan && reason === 'enter') {
             input.setAttribute('aria-invalid', 'true');
             error.textContent = text('invalidDistance', 'Enter metres as a finite number, e.g. -3 or 42.5.');
@@ -179,7 +213,7 @@ function installRoadbookCards(editor, text) {
 
     pages.addEventListener('keydown', event => {
         if (event.target.closest('input') || event.isComposing || event.altKey) return;
-        const card = event.target.closest('.roadbook-block');
+        const card = event.target.closest('[data-line]');
         const key = event.key.toLowerCase();
         if (event.ctrlKey || event.metaKey) {
             if (!editable() || !['z', 'y'].includes(key)) return;
@@ -198,8 +232,8 @@ function installRoadbookCards(editor, text) {
     });
 
     return {
-        editable, snapshot, select, syncSelection, movePlan,
-        move(source, plan) { apply(source, plan, 'moveToken'); },
+        editable, snapshot, select, syncSelection, rowAt, dropPlan, apply,
+        get modifiersEnabled() { return modifiersEnabled; },
         blurDistance() { finishDistance('blur'); },
         updatedDistance() {
             if (!distanceCommit?.isConnected) return false;

@@ -8,7 +8,7 @@ const window = {};
 const source = path.join(__dirname, '../../src/ZTMZ.PacenoteTool.ScriptEditor/Assets/Monaco/roadbook-edit.js');
 vm.runInNewContext(fs.readFileSync(source, 'utf8'), { window });
 vm.runInNewContext(fs.readFileSync(path.join(path.dirname(source), 'token-edits.js'), 'utf8'), { window });
-const { planTokenEdit } = window.ztmzTokenEdits;
+const { planTokenEdit, MODIFIER_FLAG, hasModifierFlag, modifierGroups, canModify } = window.ztmzTokenEdits;
 const { parse, insertion, boundaryAt, distanceInsertion, distanceAdjustments } = window.ztmzRoadbook;
 
 function apply(line, boundary, modifier = false, cursor) {
@@ -120,8 +120,8 @@ test('shift distances ignores no-op input and never partially applies out-of-ran
     assert.equal(distanceAdjustments(['0'], -1.5)[0].text, '-1.5');
 });
 
-function applyTokenEdit(lines, action, selected) {
-    const plan = planTokenEdit(lines, action);
+function applyTokenEdit(lines, action, selected, enabled = false) {
+    const plan = planTokenEdit(lines, action, enabled);
     assert.ok(plan);
     const result = lines.slice();
     let previous;
@@ -134,6 +134,93 @@ function applyTokenEdit(lines, action, selected) {
     assert.equal(result[plan.line].slice(plan.start, plan.end), selected);
     return result;
 }
+
+test('Monaco splits prefixes only when opted in and exposes matching source ranges', () => {
+    const raw = '  120: caution \\ 5_left / dont_cut > raw\\text # read/only';
+    assert.deepEqual(Array.from(parse(raw, 1).tokens, token => token.value), ['caution \\ 5_left', 'dont_cut']);
+    const { tokens } = parse(raw, 1, true);
+    assert.deepEqual(Array.from(tokens, token => raw.slice(token.start, token.end)), ['caution', '5_left', 'dont_cut']);
+    assert.deepEqual(Array.from(tokens, token => token.separator), [':', '\\', '/']);
+    assert.equal(tokens[modifierGroups(raw, true)[0].base].value, '5_left');
+});
+
+test('only the standalone flag enables grouping and only opted-in rows accept prefixes', () => {
+    assert.equal(MODIFIER_FLAG, '# ztmz:modifiers=1');
+    assert.ok(hasModifierFlag(['@author', '  # ztmz:modifiers=1 \t', '1,go']));
+    assert.equal(hasModifierFlag(['1,go # ztmz:modifiers=1', '# ztmz:modifiers=10', '# ztmz:modifiers=1 extra']), false);
+    const raw = '120:caution\\slow\\5_left/dont_cut/long,into,5_right/short > x\\y # /more';
+    assert.equal(modifierGroups(raw).length, 0);
+    assert.equal(modifierGroups('120,5_left/long', false).length, 0);
+    assert.deepEqual(JSON.parse(JSON.stringify(modifierGroups(raw, true))), [
+        { base: 2, prefixes: [0, 1], suffixes: [3, 4] },
+        { base: 6, prefixes: [], suffixes: [7] }
+    ]);
+    assert.equal(planTokenEdit([raw], { type: 'deleteToken', line: 0, index: 1 }), null);
+    for (const type of ['MODIFIER', 'ADJECTIVES', 'CAUTIONS', 'LINE', 'DRIVING', 'SURFACE', 'ROAD', 'PREPOSITIONS']) {
+        assert.ok(canModify(type));
+    }
+    for (const type of ['CORNERS', 'LINKS', 'NUMBERS', 'SYSTEM', 'modifier', undefined]) assert.equal(canModify(type), false);
+    assert.equal(canModify('CORNERS', 'tightens_to_2'), true);
+    assert.equal(canModify('CORNERS', 'opens_to_flat'), true);
+    assert.equal(canModify('CORNERS', '5_left'), false);
+});
+
+test('the first attachment works without the flag and subsequent attachments append on either side', () => {
+    const action = { type: 'attachModifier', toLine: 0, base: 0, side: 'prefix', name: 'caution' };
+    const initial = [' 120: 5_left/dont_cut  > 中文 # 5_left', '200,crest/30'];
+    const flagged = applyTokenEdit(initial, action, 'caution');
+    assert.deepEqual(flagged, [' 120: caution\\5_left/dont_cut  > 中文 # 5_left', '200,crest/30']);
+    const more = applyTokenEdit(flagged, { ...action, name: 'slow', base: 1 }, 'slow', true);
+    const result = applyTokenEdit(more, { ...action, name: 'long', base: 2, side: 'suffix' }, 'long', true);
+    assert.deepEqual(result, [' 120: caution\\slow\\5_left/dont_cut/long  > 中文 # 5_left', '200,crest/30']);
+});
+
+test('move an existing call into a badge, change sides, reassign it, or detach to a plain call', () => {
+    const action = { type: 'attachModifier', line: 0, index: 0, toLine: 0, base: 1, side: 'prefix' };
+    assert.deepEqual(applyTokenEdit(['1: caution , 5_left'], action, 'caution'), ['1: caution \\ 5_left']);
+    assert.deepEqual(applyTokenEdit(['1: 5_left , long'], { ...action, base: 0, side: 'suffix', index: 1 }, 'long'),
+        ['1: 5_left / long']);
+    const rows = applyTokenEdit(['1,caution,5_left,turn', '2,3_right/long'], action, 'caution');
+    assert.deepEqual(rows, ['1,caution\\5_left,turn', '2,3_right/long']);
+    assert.equal(planTokenEdit(rows, action, true).edits.length, 0);
+    const flipped = applyTokenEdit(rows, { ...action, side: 'suffix' }, 'caution', true);
+    assert.deepEqual(flipped, ['1,5_left/caution,turn', '2,3_right/long']);
+    const moved = applyTokenEdit(flipped, { ...action, index: 1, base: 0, toLine: 1, side: 'suffix' }, 'caution', true);
+    assert.deepEqual(moved, ['1,5_left,turn', '2,3_right/long/caution']);
+    const detach = { type: 'moveToken', line: 1, index: 2, toLine: 1, slot: 3 };
+    assert.deepEqual(applyTokenEdit(moved, detach, 'caution', true), ['1,5_left,turn', '2,3_right/long,caution']);
+    assert.deepEqual(applyTokenEdit(moved, { ...detach, index: 1, toLine: 0, slot: 1 }, 'long', true),
+        ['1,5_left,long,turn', '2,3_right/caution']);
+});
+
+test('owner moves carry all badges, deletion ungroups each one, and badge removal touches only itself', () => {
+    const line = '1: go, care\\slow\\🟠/long/early, finish # check';
+    const move = { type: 'moveToken', line: 0, index: 3, toLine: 1, slot: 0 };
+    assert.deepEqual(applyTokenEdit([line, '2 > bare'], move, '🟠', true),
+        ['1: go, finish # check', '2,care\\slow\\🟠/long/early > bare']);
+    const remove = { type: 'deleteToken', line: 0, index: 3 };
+    assert.deepEqual(applyTokenEdit([line], remove, '', true), ['1: go, care,slow,long,early, finish # check']);
+    assert.deepEqual(applyTokenEdit([line], { ...remove, index: 2 }, '', true),
+        ['1: go, care\\🟠/long/early, finish # check']);
+    assert.deepEqual(applyTokenEdit([line], { ...remove, index: 4 }, '', true),
+        ['1: go, care\\slow\\🟠/early, finish # check']);
+});
+
+test('plain insertions cannot split a group and malformed or nested modifiers cannot be attached', () => {
+    const line = '1,care\\5_left/long,finish';
+    const insert = { type: 'insertToken', line: 0, slot: 3, name: 'into' };
+    assert.deepEqual(applyTokenEdit([line], insert, 'into', true), ['1,care\\5_left/long,into,finish']);
+    for (const slot of [1, 2]) assert.equal(planTokenEdit([line], { ...insert, slot }, true), null);
+    const attach = { type: 'attachModifier', toLine: 0, base: 1, side: 'prefix', name: 'bad' };
+    for (const change of [{ base: 0 }, { base: 2 }, { base: 5 }, { side: 'before' }, { name: 'a\\b' }, { name: 'x,y' }]) {
+        assert.equal(planTokenEdit([line], { ...attach, ...change }, true), null);
+    }
+    assert.equal(planTokenEdit([line], { ...attach, name: undefined, line: 0, index: 1, base: 3 }, true), null);
+    for (const bad of ['1\\a', '1,a/b\\c', '1,a\\', '1,a\\\\b', '1,a,\\b', '1,a/\\b', '1,a\\/b']) {
+        assert.equal(modifierGroups(bad, true).length, 0);
+        assert.equal(planTokenEdit([bad], { ...attach, base: 0 }, true), null);
+    }
+});
 
 test('reorder in either direction carries slash groups and selects the moved alias', () => {
     const line = '  -1.25 : 🟠 / long / cut , 3_left , finish  > 3_left # /long';

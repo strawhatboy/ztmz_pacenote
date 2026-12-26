@@ -1,11 +1,10 @@
 // Keep pointer gestures inside the shared WebView. WPF and Avalonia use
 // different native controls, but both host this page and Monaco together.
-function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
+function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards, findToken) {
     const get = id => document.getElementById(id);
     const tools = get('token-tools');
     const panel = get('token-palette');
     const toggle = get('tokens-toggle');
-    const modifier = get('token-modifier');
     const distanceToggle = get('distance-toggle');
     const distanceForm = get('distance-form');
     const distanceInput = get('distance-value');
@@ -107,25 +106,38 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
             return;
         }
         showDistanceForm(false);
-        modifier.checked = false;
         insert(change, 'ztmz.insertDistance');
         const line = change.targetLine ?? change.lineNumber;
         pages.querySelector('.roadbook-distance-card[data-line="' + line + '"]')?.scrollIntoView({ block: 'nearest' });
     };
 
-    function rowAt(lineNumber) {
-        return ztmzRoadbook.parse(editor.getModel().getLineContent(lineNumber), lineNumber);
-    }
-
     function editAt(position, name) {
         if (!position) return null;
-        const row = rowAt(position.lineNumber);
-        const index = ztmzRoadbook.boundaryAt(row, position.column - 1);
+        const row = cards.rowAt(position.lineNumber);
+        let index = ztmzRoadbook.boundaryAt(row, position.column - 1);
+        // A code drop or palette click must never split a folded token.
+        if (index >= 0 && cards.modifiersEnabled) {
+            for (const { base, prefixes, suffixes } of ztmzTokenEdits.modifierGroups(row.code, true)) {
+                const first = prefixes[0] ?? base;
+                const last = suffixes.at(-1) ?? base;
+                if (index > first && index <= last) {
+                    index = index <= base ? first : last + 1;
+                    break;
+                }
+            }
+        }
         return makeEdit(row, index, name, position.column - 1);
     }
 
     function makeEdit(row, index, name, cursor) {
-        const change = ztmzRoadbook.insertion(row, index, name, modifier.checked, cursor);
+        if (!row?.distance || index < 0) return null;
+        if (cards.modifiersEnabled) {
+            const plan = cards.dropPlan(null, row.lineNumber, { type: 'insertToken', slot: index, name });
+            if (!plan) return null;
+            const start = index ? row.tokens[index - 1].end : row.tokens[0]?.start ?? row.distance.end;
+            return { plan, lineNumber: row.lineNumber, start };
+        }
+        const change = ztmzRoadbook.insertion(row, index, name, false, cursor);
         if (!change) return null;
         return { ...change, lineNumber: row.lineNumber };
     }
@@ -133,8 +145,12 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
     function insert(change, source = 'ztmz.insertToken') {
         if (!editable()) return;
         if (!change) {
-            hint.textContent = modifier.checked ? text('modifierTarget', 'Choose a position after a base call.') :
-                text('invalidTarget', 'Choose a call or a line with a distance, before any > or #.');
+            hint.textContent = text('invalidTarget', 'Choose a call or a line with a distance, before any > or #.');
+            return;
+        }
+        if (change.plan) {
+            cards.apply(null, change.plan, 'insertToken');
+            hint.textContent = instructions;
             return;
         }
         const { lineNumber, start, end = start, caret = change.text.length, targetLine = lineNumber } = change;
@@ -149,13 +165,13 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
         hint.textContent = instructions;
     }
 
-    function targetAt(x, y, { name, source }) {
+    function targetAt(x, y, { name, source, canModify }) {
         const element = document.elementFromPoint(x, y);
         if (!element) return null;
         if (pages.contains(element)) {
-            let card = element.closest('[data-line]');
+            let card = element.closest('.roadbook-token-card') || element.closest('[data-line]');
             if (!card) return null;
-            const row = rowAt(Number(card.dataset.line));
+            const row = cards.rowAt(Number(card.dataset.line));
             if (!row?.distance) return null;
             let after = true;
             let index = 0;
@@ -164,10 +180,19 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
                 index = row.tokens.length;
             } else if (card.hasAttribute('data-index')) {
                 const rect = card.getBoundingClientRect();
-                after = x >= rect.left + rect.width / 2;
-                index = Number(card.dataset.index) + Number(after);
+                const fraction = (x - rect.left) / rect.width;
+                after = fraction >= .5;
+                if (canModify && fraction >= .2 && fraction <= .8) {
+                    const side = after ? 'suffix' : 'prefix';
+                    const action = { type: 'attachModifier', base: Number(card.dataset.index), side };
+                    if (!source) action.name = name;
+                    const edit = cards.dropPlan(source, row.lineNumber, action);
+                    return edit && { edit, side, card, lineNumber: row.lineNumber };
+                }
+                index = Number(after ? card.dataset.after : card.dataset.before);
             }
-            const edit = source ? cards.movePlan(source, row.lineNumber, index) : makeEdit(row, index, name);
+            const edit = source ? cards.dropPlan(source, row.lineNumber, { type: 'moveToken', slot: index })
+                : makeEdit(row, index, name);
             if (!edit) return null;
             const rect = card.getBoundingClientRect();
             return { edit, lineNumber: row.lineNumber, left: after ? rect.right : rect.left,
@@ -196,7 +221,11 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
         icon.innerHTML = renderTokenIcon(name);
         const label = document.createElement('strong');
         label.textContent = name;
-        ghost.append(icon, label);
+        const role = document.createElement('small');
+        role.hidden = true;
+        const details = document.createElement('span');
+        details.append(label, role);
+        ghost.append(icon, details);
         document.body.append(ghost);
         return ghost;
     }
@@ -210,26 +239,30 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
 
     function cancel() {
         if (!drag) return;
-        const { id, owner, source, ghost } = drag;
+        const { id, owner, source, ghost, targetCard } = drag;
         drag = null;
+        targetCard?.removeAttribute('data-attach');
         ghost?.remove();
         source?.card.classList.remove('token-moving');
         if (owner.hasPointerCapture(id)) owner.releasePointerCapture(id);
         marker.hidden = true;
         document.body.classList.remove('token-dragging', 'token-reordering');
+        hint.style.height = '';
         hint.textContent = instructions;
     }
 
     function beginDrag(event) {
         if (drag || !editable() || event.button !== 0 || !event.isPrimary) return;
         const owner = event.currentTarget;
-        const card = event.target.closest('.roadbook-token-card');
+        const card = event.target.closest('[data-index]');
         const button = event.target.closest('[data-token]');
         if ((!button && !card) || event.target.closest('.roadbook-delete')) return;
         event.preventDefault();
         cards.blurDistance();
-        const name = button?.dataset.token ?? card.querySelector('.roadbook-token').textContent;
-        drag = { id: event.pointerId, name, owner, source: card && cards.snapshot(card),
+        const name = button?.dataset.token ?? card.dataset.name;
+        const token = findToken(name);
+        const canModify = !!card?.dataset.side || ztmzTokenEdits.canModify(token?.type?.toUpperCase(), token?.primaryFilename);
+        drag = { id: event.pointerId, name, owner, canModify, source: card && cards.snapshot(card),
             x: event.clientX, y: event.clientY };
         owner.setPointerCapture(drag.id);
     }
@@ -240,6 +273,8 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
         if (!drag.ghost) {
             if (Math.hypot(x - drag.x, y - drag.y) < 5) return;
             drag.ghost = preview(drag.name);
+            // Keep the roadbook still when the localized hint changes length.
+            hint.style.height = hint.offsetHeight + 'px';
             document.body.classList.add('token-dragging');
             if (drag.source) {
                 drag.source.card.classList.add('token-moving');
@@ -247,17 +282,30 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
             }
         }
         const target = targetAt(x, y, drag);
-        positionPreview(drag.ghost, x, y);
+        if (drag.targetCard !== target?.card) {
+            drag.targetCard?.removeAttribute('data-attach');
+            drag.targetCard = target?.card;
+        }
         drag.ghost.classList.toggle('valid', !!target);
-        marker.hidden = !target;
-        if (drag.source) {
+        marker.hidden = !target || !!target.side;
+        const role = drag.ghost.querySelector('small');
+        role.hidden = !target?.side;
+        if (target?.side) {
+            target.card.dataset.attach = target.side;
+            const prefix = target.side === 'prefix';
+            role.textContent = prefix ? text('prefixModifier', 'Prefix modifier') : text('suffixModifier', 'Suffix modifier');
+            const base = target.card.dataset.name;
+            hint.textContent = prefix ? text('attachPrefix', 'Attach {0} before {1}', drag.name, base)
+                : text('attachSuffix', 'Attach {0} after {1}', drag.name, base);
+        } else if (drag.source) {
             hint.textContent = target ? text('moveAtLine', 'Move {0} · Line {1}', drag.name, target.lineNumber) :
                 text('moveTarget', 'Drag to a token or distance.');
         } else {
             hint.textContent = target ? text('insertAtLine', 'Insert {0} · Line {1}', drag.name, target.lineNumber) :
                 text('dragTarget', 'Drag to a token, distance or code.');
         }
-        if (target) {
+        positionPreview(drag.ghost, x, y);
+        if (!marker.hidden) {
             marker.style.left = target.left + 'px';
             marker.style.top = target.top + 'px';
             marker.style.height = target.height + 'px';
@@ -267,10 +315,11 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
     function endDrag(event) {
         if (event.pointerId !== drag?.id) return;
         const { ghost, source, name } = drag;
-        const change = ghost && targetAt(event.clientX, event.clientY, drag)?.edit;
+        const target = ghost && targetAt(event.clientX, event.clientY, drag);
         cancel();
-        if (!source) insert(ghost ? change : editAt(editor.getPosition(), name));
-        else if (ghost) cards.move(source, change);
+        if (target?.side) cards.apply(source, target.edit, 'attachModifier');
+        else if (!source) insert(ghost ? target?.edit : editAt(editor.getPosition(), name));
+        else if (ghost) cards.apply(source, target?.edit, 'moveToken');
         else cards.select(source.card);
     }
 
@@ -293,10 +342,8 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
     return {
         setTokens(tokens) {
             cancel();
-            toggle.textContent = text('tokens', 'Tokens');
-            distanceToggle.textContent = '+ ' + text('distance', 'Distance');
-            get('modifier-label').textContent = text('modifier', 'Modifier');
-            modifier.parentElement.title = text('modifierHelp', 'Apply the inserted token to the preceding call');
+            toggle.querySelector('span').textContent = text('tokens', 'Tokens');
+            distanceToggle.querySelector('span').textContent = text('distance', 'Distance');
             distanceInput.placeholder = text('distancePlaceholder', 'Distance (m)');
             distanceInput.setAttribute('aria-label', text('distanceLabel', 'Distance in metres'));
             get('distance-add').textContent = text('add', 'Add');
@@ -305,7 +352,7 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
             search.placeholder = text('searchPlaceholder', 'Name or alias');
             search.setAttribute('aria-label', text('findTokens', 'Find tokens'));
             category.setAttribute('aria-label', text('categoryLabel', 'Token category'));
-            instructions = text('instructions', 'Click to insert at the cursor or drag to a card or code.');
+            instructions = text('instructions', 'Click to insert at the cursor or drag to a card or code. Drag modifiers to the left or right half of a card to attach them.');
             choices = tokens.filter(token => token.primaryFilename && !/[,/\\#:>\r\n]/.test(token.primaryFilename));
             const previous = category.value;
             const types = [...new Set(choices.map(t => t.type).filter(Boolean))].sort();

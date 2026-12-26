@@ -22,8 +22,7 @@ body[data-theme="dark"] :is(#token-tools, .token-ghost) {
     color-scheme: dark;
 }
 .palette-bar, .palette-filters { display: flex; align-items: center; gap: 6px; }
-.palette-bar { justify-content: space-between; flex-wrap: wrap; }
-.palette-bar label { display: flex; align-items: center; gap: 2px; }
+.palette-bar { flex-wrap: wrap; justify-content: flex-start; }
 .palette-filters { margin: 7px 0; }
 #token-tools :is(button, input[type="search"], input[type="text"], select) {
     border-radius: 4px;
@@ -39,8 +38,22 @@ body[data-theme="dark"] :is(#token-tools, .token-ghost) {
     border-color: var(--palette-accent);
     background: var(--palette-hover);
 }
-#tokens-toggle::before { content: '▸'; margin-right: 6px; color: var(--palette-accent); }
-#tokens-toggle[aria-expanded="true"]::before { content: '▾'; }
+#token-tools .palette-bar button {
+    display: inline-flex; align-items: center; justify-content: center;
+    gap: 6px; min-height: 30px; padding: 5px 9px; border-radius: 6px;
+    font-weight: 600; line-height: 1.25; box-shadow: 0 1px 1px #0001;
+}
+.palette-bar svg {
+    width: 15px; height: 15px; flex: none; fill: none;
+    stroke: var(--palette-accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.palette-bar .chevron { width: 12px; height: 12px; stroke: currentColor; }
+.palette-bar [aria-expanded="true"] .chevron { transform: rotate(180deg); }
+#token-tools .palette-bar [aria-expanded="true"] {
+    color: var(--palette-accent); background: var(--palette-hover); border-color: var(--palette-accent);
+    box-shadow: inset 0 0 0 1px var(--palette-accent);
+}
+#token-tools .palette-bar button:focus-visible { outline: 2px solid var(--palette-accent); outline-offset: 1px; }
 #token-search, #distance-value { flex: 1; }
 #distance-form { margin: 0; }
 #distance-form .palette-filters { flex-wrap: wrap; }
@@ -72,7 +85,7 @@ body[data-theme="dark"] :is(#distance-error, #distance-edit-error) { color: #ffa
 .palette-icon { grid-row: span 2; display: grid; place-content: center; width: 34px; height: 34px; }
 .palette-icon .roadbook-icon { width: 34px; height: 34px; }
 .palette-icon .roadbook-symbol { transform: scale(.6); }
-#token-hint { color: var(--palette-ink); font-size: 11px; margin: 6px 0 1px; }
+#token-hint { color: var(--palette-ink); font-size: 11px; margin: 6px 0 1px; overflow: hidden; }
 .token-dragging, .token-dragging * { cursor: copy !important; user-select: none; }
 .token-reordering, .token-reordering * { cursor: grabbing !important; }
 .token-ghost {
@@ -84,7 +97,9 @@ body[data-theme="dark"] :is(#distance-error, #distance-edit-error) { color: #ffa
     box-shadow: 0 3px 10px #0004;
 }
 .token-ghost .palette-icon { flex: none; background: #f6f7f8; border-radius: 4px; }
-.token-ghost strong { font: 600 12px Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.token-ghost > span { min-width: 0; }
+.token-ghost strong { display: block; font: 600 12px Consolas, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.token-ghost small { color: var(--palette-accent); font-size: 11px; font-weight: 600; }
 .token-ghost.valid {
     background: var(--palette-hover); border-color: var(--palette-accent);
     box-shadow: 0 0 0 1px var(--palette-accent), 0 3px 10px #0004;
@@ -99,6 +114,34 @@ body[data-theme="dark"] :is(#distance-error, #distance-edit-error) { color: #ffa
     box-shadow: 0 0 0 1px white;
     pointer-events: none;
 }
+.roadbook-token-card.grouped {
+    --badge-size: 24px;
+    --badge-columns: 1;
+    --stack-width: calc((var(--badge-size) + 3px) * var(--badge-columns) - 3px);
+    flex-basis: calc(76px + 2 * var(--stack-width));
+    padding: 4px 3px;
+}
+.roadbook-token-card.grouped:has(.roadbook-badge:nth-child(9)) { --badge-columns: 2; }
+.roadbook-token-card.grouped:has(.roadbook-badge:nth-child(25)) { --badge-columns: 3; }
+.roadbook-token-card .roadbook-call-text { max-width: 100%; }
+.roadbook-group {
+    display: grid; grid-template-columns: var(--stack-width) minmax(0, 1fr) var(--stack-width);
+    width: 100%; min-height: 71px; align-items: start;
+}
+.roadbook-group > .roadbook-icon {
+    width: 100%; height: auto; aspect-ratio: 1; align-self: center;
+}
+.roadbook-group > .roadbook-symbol { align-self: center; justify-self: center; }
+.roadbook-badge-stack {
+    display: grid; grid-template-columns: repeat(var(--badge-columns), var(--badge-size)); gap: 3px;
+}
+.roadbook-badge {
+    display: grid; place-content: center; position: relative; z-index: 1;
+    box-sizing: border-box; width: var(--badge-size); height: var(--badge-size);
+    border-radius: 5px; background: #fffdf4; border: 1px solid #928c7d;
+}
+.roadbook-badge .roadbook-icon { width: calc(var(--badge-size) - 2px); height: calc(var(--badge-size) - 2px); }
+.roadbook-badge .roadbook-symbol { transform: scale(.41); }
 @media screen {
     #roadbook-pages { outline: none; }
     .roadbook-block { position: relative; user-select: none; }
@@ -107,14 +150,26 @@ body[data-theme="dark"] :is(#distance-error, #distance-edit-error) { color: #ffa
         position: absolute; inset: 0; border: none; padding: 0;
         background: transparent; cursor: grab; outline-offset: -4px;
     }
-    .roadbook-token-card.token-selected {
+    .roadbook-token-card.token-selected, .roadbook-badge.token-selected {
         outline: 3px solid #087bbd; outline-offset: -3px;
         background: #d1ecff;
     }
     body[data-theme="dark"] .roadbook-token-card.token-selected {
         outline-color: #80cdff; background: #203e53;
     }
-    .roadbook-token-card.token-moving { opacity: .55; }
+    .roadbook-badge.token-selected { outline-offset: 0; }
+    .roadbook-badge:is(:hover, :focus-within, .token-selected) { z-index: 2; }
+    .roadbook-token-card.token-moving, .roadbook-badge.token-moving { opacity: .55; }
+    .roadbook-token-card[data-attach]::after {
+        content: '+'; pointer-events: none; position: absolute; z-index: 3;
+        top: 0; bottom: 0; width: 50%; display: grid; place-items: center;
+        box-sizing: border-box; border: 2px dashed #087bbd; background: #71caff66;
+        color: #075e96; font: 700 26px/1 "Segoe UI", sans-serif;
+        text-shadow: 0 0 2px white, 0 0 5px white;
+    }
+    .roadbook-token-card[data-attach="prefix"]::after { left: 0; }
+    .roadbook-token-card[data-attach="suffix"]::after { right: 0; }
+    body[data-theme="dark"] .roadbook-token-card[data-attach]::after { border-color: #8fd8ff; }
     .roadbook-delete {
         visibility: hidden; position: absolute; top: 4px; right: 4px;
         display: grid; place-items: center; width: 21px; height: 21px;
@@ -122,7 +177,15 @@ body[data-theme="dark"] :is(#distance-error, #distance-edit-error) { color: #ffa
         color: #a13a36; background: #fff6f2; font: 600 17px/1 "Segoe UI", sans-serif;
         cursor: pointer;
     }
-    .roadbook-token-card:is(.token-selected, :hover, :focus-within) .roadbook-delete { visibility: visible; }
+    .roadbook-token-card.grouped > .roadbook-delete { top: auto; bottom: 4px; }
+    .roadbook-badge > .roadbook-delete {
+        top: -3px; right: -7px; width: 15px; height: 15px; font-size: 13px;
+    }
+    .roadbook-badge[data-side="suffix"] > .roadbook-delete { left: -7px; right: auto; }
+    .roadbook-token-card.token-selected > .roadbook-delete,
+    .roadbook-token-card > .roadbook-select:is(:hover, :focus-visible) + .roadbook-delete,
+    .roadbook-delete:is(:hover, :focus-visible),
+    .roadbook-badge:is(.token-selected, :hover, :focus-within) > .roadbook-delete { visibility: visible; }
     .roadbook-delete:is(:hover, :focus-visible) { color: white; background: #b83c30; }
     #token-tools[hidden] ~ #roadbook-pages .roadbook-delete, .token-dragging .roadbook-delete { display: none; }
     #token-tools[hidden] ~ #roadbook-pages .roadbook-select,
@@ -147,4 +210,6 @@ body[data-theme="dark"] :is(#distance-error, #distance-edit-error) { color: #ffa
     #roadbook-pages .roadbook-line-gap { flex-grow: 0; }
     #roadbook-pages .roadbook-line-gap:last-child { display: none; }
     #roadbook-pages .roadbook-distance { white-space: normal; overflow-wrap: anywhere; }
+    .roadbook-token-card.grouped { --badge-size: 5.5mm; }
+    .roadbook-badge .roadbook-symbol { transform: scale(.35); }
 }
