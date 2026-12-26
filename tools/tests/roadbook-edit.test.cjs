@@ -7,6 +7,8 @@ const vm = require('node:vm');
 const window = {};
 const source = path.join(__dirname, '../../src/ZTMZ.PacenoteTool.ScriptEditor/Assets/Monaco/roadbook-edit.js');
 vm.runInNewContext(fs.readFileSync(source, 'utf8'), { window });
+vm.runInNewContext(fs.readFileSync(path.join(path.dirname(source), 'token-edits.js'), 'utf8'), { window });
+const { planTokenEdit } = window.ztmzTokenEdits;
 const { parse, insertion, boundaryAt, distanceInsertion, distanceAdjustments } = window.ztmzRoadbook;
 
 function apply(line, boundary, modifier = false, cursor) {
@@ -116,4 +118,89 @@ test('shift distances ignores no-op input and never partially applies out-of-ran
         assert.equal(distanceAdjustments(['1,go', '2e38,finish'], value).length, 0);
     assert.equal(distanceAdjustments(['# no rows', '@dynamic'], -1).length, 0);
     assert.equal(distanceAdjustments(['0'], -1.5)[0].text, '-1.5');
+});
+
+function applyTokenEdit(lines, action, selected) {
+    const plan = planTokenEdit(lines, action);
+    assert.ok(plan);
+    const result = lines.slice();
+    let previous;
+    for (const { line, start, end, text } of plan.edits) {
+        assert.ok(!previous || line < previous.line || line === previous.line && end <= previous.start);
+        previous = { line, start };
+        result[line] = result[line].slice(0, start) + text + result[line].slice(end);
+    }
+    assert.equal(plan.line, action.toLine ?? action.line);
+    assert.equal(result[plan.line].slice(plan.start, plan.end), selected);
+    return result;
+}
+
+test('reorder in either direction carries slash groups and selects the moved alias', () => {
+    const line = '  -1.25 : 🟠 / long / cut , 3_left , finish  > 3_left # /long';
+    const move = { type: 'moveToken', line: 0, toLine: 0, index: 0, slot: 5 };
+    const [after] = applyTokenEdit([line], move, '🟠');
+    assert.equal(after, '  -1.25 : 3_left , finish , 🟠 / long / cut  > 3_left # /long');
+    const back = { ...move, index: 2, slot: 0 };
+    assert.deepEqual(applyTokenEdit([after], back, '🟠'), [line]);
+    for (const slot of [0, 1, 2, 3]) assert.equal(planTokenEdit([line], { ...move, slot }).edits.length, 0);
+    assert.equal(planTokenEdit(['1,go,go'], { ...move, slot: 2 }).edits.length, 0);
+});
+
+test('cross-row moves keep annotations at their own distances and fill bare rows', () => {
+    const move = { type: 'moveToken', line: 2, toLine: 0, index: 0, slot: 0 };
+    const source = '  20: 3_left/dont_cut  > 🟠/ # 3_left';
+    const empty = '  20  > 🟠/ # 3_left';
+    const rows = ['+1e1 # keep', '@author', source];
+    const moved = applyTokenEdit(rows, move, '3_left');
+    assert.deepEqual(moved, ['+1e1,3_left/dont_cut # keep', '@author', empty]);
+    const [filled] = applyTokenEdit(['11: > speech', , source], move, '3_left');
+    assert.equal(filled, '11:3_left/dont_cut > speech');
+    const [middle] = applyTokenEdit(['11,go,,finish', , source], { ...move, slot: 1 }, '3_left');
+    assert.equal(middle, '11,go,3_left/dont_cut,finish');
+});
+
+test('move a single modifier only to a valid owner and never split a different group', () => {
+    const rows = ['1,3_left/long/cut,finish', '2,go/early', '3'];
+    const move = { type: 'moveToken', line: 0, index: 1, toLine: 1, slot: 1 };
+    assert.deepEqual(applyTokenEdit(rows, move, 'long'), ['1,3_left/cut,finish', '2,go/long/early', '3']);
+    assert.deepEqual(applyTokenEdit(rows, { ...move, toLine: 0, slot: 4 }, 'long'),
+        ['1,3_left/cut,finish/long', '2,go/early', '3']);
+    for (const change of [{ slot: 0 }, { toLine: 2, slot: 0 }, { index: 0 }, { index: 3, toLine: 0 }]) {
+        assert.equal(planTokenEdit(rows, { ...move, ...change }), null);
+    }
+});
+
+test('delete exactly one token, promoting the first modifier when deleting its base', () => {
+    const remove = { type: 'deleteToken', line: 0 };
+    const row = ' 12: go, left / long / cut, finish # left';
+    for (const [index, expected] of [
+        [0, ' 12: left / long / cut, finish # left'],
+        [1, ' 12: go, long / cut, finish # left'],
+        [2, ' 12: go, left / cut, finish # left'],
+        [4, ' 12: go, left / long / cut # left']
+    ]) assert.deepEqual(applyTokenEdit([row], { ...remove, index }, ''), [expected]);
+    assert.deepEqual(applyTokenEdit([' 12 : go > go'], { ...remove, index: 0 }, ''), [' 12 > go']);
+});
+
+test('edit one distance in place with the script number grammar and no reordering', () => {
+    const edit = { type: 'editDistance', line: 1, value: ' +.25e+2 ' };
+    const rows = ['12,go', '  -10.030 : 3_left  > -10.030 # 3_left', '18,finish'];
+    assert.deepEqual(applyTokenEdit(rows, edit, '+.25e+2'),
+        ['12,go', '  +.25e+2 : 3_left  > -10.030 # 3_left', '18,finish']);
+    assert.equal(planTokenEdit(rows, { ...edit, value: '-10.030' }).edits.length, 0);
+    for (const value of ['', '0xFF', '1,2', '1e39', 'NaN', '1\n', null, 12]) {
+        assert.equal(planTokenEdit(rows, { ...edit, value }), null);
+    }
+});
+
+test('reject malformed source or target rows and stale coordinates', () => {
+    const move = { type: 'moveToken', line: 0, toLine: 1, index: 0, slot: 0 };
+    for (const bad of ['@author', '# 1,go', 'invalid,go', '1/go', '1,go//long', '1,go/', '1,go\\left', '2,,/long']) {
+        assert.equal(planTokenEdit([bad, '2'], move), null);
+        assert.equal(planTokenEdit(['1,go', bad], move), null);
+    }
+    for (const change of [{ index: -1 }, { index: 1 }, { line: '0' }, { slot: 0.5 }, { toLine: 2 },
+        { slot: -1 }, { slot: 1 }, { type: 'unknown' }]) {
+        assert.equal(planTokenEdit(['1,go', '2'], { ...move, ...change }), null);
+    }
 });

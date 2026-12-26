@@ -1,6 +1,6 @@
 // Keep pointer gestures inside the shared WebView. WPF and Avalonia use
 // different native controls, but both host this page and Monaco together.
-function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
+function installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards) {
     const get = id => document.getElementById(id);
     const tools = get('token-tools');
     const panel = get('token-palette');
@@ -149,7 +149,7 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
         hint.textContent = instructions;
     }
 
-    function targetAt(x, y, name) {
+    function targetAt(x, y, { name, source }) {
         const element = document.elementFromPoint(x, y);
         if (!element) return null;
         if (pages.contains(element)) {
@@ -167,12 +167,13 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
                 after = x >= rect.left + rect.width / 2;
                 index = Number(card.dataset.index) + Number(after);
             }
-            const edit = makeEdit(row, index, name);
+            const edit = source ? cards.movePlan(source, row.lineNumber, index) : makeEdit(row, index, name);
             if (!edit) return null;
             const rect = card.getBoundingClientRect();
-            return { edit, left: after ? rect.right : rect.left,
+            return { edit, lineNumber: row.lineNumber, left: after ? rect.right : rect.left,
                 top: rect.top, height: rect.height };
         }
+        if (source) return null;
         const root = editor.getDomNode();
         if (!root.contains(element)) return null;
         const target = editor.getTargetAtClientPoint(x, y);
@@ -183,14 +184,19 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
         const point = editor.getScrolledVisiblePosition({ lineNumber: edit.lineNumber, column: edit.start + 1 });
         if (!point) return null;
         const bounds = root.getBoundingClientRect();
-        return { edit, left: bounds.left + point.left, top: bounds.top + point.top, height: point.height };
+        return { edit, lineNumber: edit.lineNumber, left: bounds.left + point.left, top: bounds.top + point.top, height: point.height };
     }
 
-    function preview(button) {
+    function preview(name) {
         const ghost = document.createElement('span');
         ghost.className = 'token-ghost';
         ghost.setAttribute('aria-hidden', 'true');
-        ghost.append(button.querySelector('.palette-icon').cloneNode(true), button.querySelector('strong').cloneNode(true));
+        const icon = document.createElement('span');
+        icon.className = 'palette-icon';
+        icon.innerHTML = renderTokenIcon(name);
+        const label = document.createElement('strong');
+        label.textContent = name;
+        ghost.append(icon, label);
         document.body.append(ghost);
         return ghost;
     }
@@ -204,56 +210,82 @@ function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
 
     function cancel() {
         if (!drag) return;
-        const { id, ghost } = drag;
+        const { id, owner, source, ghost } = drag;
         drag = null;
         ghost?.remove();
-        if (list.hasPointerCapture(id)) list.releasePointerCapture(id);
+        source?.card.classList.remove('token-moving');
+        if (owner.hasPointerCapture(id)) owner.releasePointerCapture(id);
         marker.hidden = true;
-        document.body.classList.remove('token-dragging');
+        document.body.classList.remove('token-dragging', 'token-reordering');
         hint.textContent = instructions;
     }
 
-    list.addEventListener('pointerdown', event => {
+    function beginDrag(event) {
+        if (drag || !editable() || event.button !== 0 || !event.isPrimary) return;
+        const owner = event.currentTarget;
+        const card = event.target.closest('.roadbook-token-card');
         const button = event.target.closest('[data-token]');
-        if (!button || !editable() || event.button !== 0 || !event.isPrimary) return;
+        if ((!button && !card) || event.target.closest('.roadbook-delete')) return;
         event.preventDefault();
-        drag = { id: event.pointerId, button, name: button.dataset.token, x: event.clientX, y: event.clientY };
-        list.setPointerCapture(drag.id);
-    });
-    list.addEventListener('pointermove', event => {
+        cards.blurDistance();
+        const name = button?.dataset.token ?? card.querySelector('.roadbook-token').textContent;
+        drag = { id: event.pointerId, name, owner, source: card && cards.snapshot(card),
+            x: event.clientX, y: event.clientY };
+        owner.setPointerCapture(drag.id);
+    }
+
+    function moveDrag(event) {
         if (event.pointerId !== drag?.id) return;
         const { clientX: x, clientY: y } = event;
         if (!drag.ghost) {
             if (Math.hypot(x - drag.x, y - drag.y) < 5) return;
-            drag.ghost = preview(drag.button);
+            drag.ghost = preview(drag.name);
             document.body.classList.add('token-dragging');
+            if (drag.source) {
+                drag.source.card.classList.add('token-moving');
+                document.body.classList.add('token-reordering');
+            }
         }
-        const target = targetAt(x, y, drag.name);
+        const target = targetAt(x, y, drag);
         positionPreview(drag.ghost, x, y);
         drag.ghost.classList.toggle('valid', !!target);
         marker.hidden = !target;
-        hint.textContent = target ? text('insertAtLine', 'Insert {0} · Line {1}', drag.name, target.edit.lineNumber) :
-            text('dragTarget', 'Drag to a token, distance or code.');
+        if (drag.source) {
+            hint.textContent = target ? text('moveAtLine', 'Move {0} · Line {1}', drag.name, target.lineNumber) :
+                text('moveTarget', 'Drag to a token or distance.');
+        } else {
+            hint.textContent = target ? text('insertAtLine', 'Insert {0} · Line {1}', drag.name, target.lineNumber) :
+                text('dragTarget', 'Drag to a token, distance or code.');
+        }
         if (target) {
             marker.style.left = target.left + 'px';
             marker.style.top = target.top + 'px';
             marker.style.height = target.height + 'px';
         }
-    });
-    list.addEventListener('pointerup', event => {
+    }
+
+    function endDrag(event) {
         if (event.pointerId !== drag?.id) return;
-        const change = drag.ghost ? targetAt(event.clientX, event.clientY, drag.name)?.edit :
-            editAt(editor.getPosition(), drag.name);
+        const { ghost, source, name } = drag;
+        const change = ghost && targetAt(event.clientX, event.clientY, drag)?.edit;
         cancel();
-        insert(change);
-    });
+        if (!source) insert(ghost ? change : editAt(editor.getPosition(), name));
+        else if (ghost) cards.move(source, change);
+        else cards.select(source.card);
+    }
+
+    for (const owner of [list, pages]) {
+        owner.addEventListener('pointerdown', beginDrag);
+        owner.addEventListener('pointermove', moveDrag);
+        owner.addEventListener('pointerup', endDrag);
+        owner.addEventListener('pointercancel', cancel);
+        owner.addEventListener('lostpointercapture', cancel);
+    }
     // Native keyboard activation from Enter, Space or assistive technology.
     list.addEventListener('click', event => {
         const name = event.target.closest('[data-token]')?.dataset.token;
         if (name && event.detail === 0) insert(editAt(editor.getPosition(), name));
     });
-    list.addEventListener('pointercancel', cancel);
-    list.addEventListener('lostpointercapture', cancel);
     window.addEventListener('blur', cancel);
     document.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); });
     editor.onDidChangeModelContent(cancel);

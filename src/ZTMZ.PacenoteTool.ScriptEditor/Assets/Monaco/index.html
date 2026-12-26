@@ -223,11 +223,14 @@
                     <div id="token-list"></div>
                     <div id="token-hint" role="status"></div>
                 </div>
+                <div id="distance-edit-error" role="alert" hidden></div>
             </section>
-            <div id="roadbook-pages"></div>
+            <div id="roadbook-pages" tabindex="-1"></div>
         </aside>
     </div>
     <script src="./roadbook-edit.js"></script>
+    <script src="./token-edits.js"></script>
+    <script src="./roadbook-cards.js"></script>
     <script src="./token-palette.js"></script>
     <script src="./min/vs/loader.js"></script>
     <script>
@@ -249,6 +252,7 @@
             let roadbookScalePercent = 100;
             let printPageStyleElement;
             let palette;
+            let cards;
 
             const hostBridge = {
                 post(message) {
@@ -424,13 +428,31 @@
             function renderRoadbookToken(tokenName, lineNumber, index) {
                 const token = tokenByFilename.get(tokenName);
                 const description = token?.description || tokenName;
-                return `<div class="roadbook-block roadbook-token-card ${roadbookLineStates(lineNumber)}" data-line="${lineNumber}" data-index="${index}"><span class="roadbook-symbol-wrap">${renderTokenIcon(tokenName)}</span><div class="roadbook-call-text"><div class="roadbook-token" title="${escapeHtml(tokenName)}">${escapeHtml(tokenName)}</div><div class="roadbook-description">${escapeHtml(description)}</div></div></div>`;
+                const label = escapeHtml(tokenName + ' · ' + description);
+                const remove = escapeHtml(text('deleteToken', 'Delete {0}', tokenName));
+                const move = escapeHtml(text('moveToken', 'Drag to move {0}', tokenName));
+                return `<div class="roadbook-block roadbook-token-card ${roadbookLineStates(lineNumber)}" data-line="${lineNumber}" data-index="${index}">
+                    <span class="roadbook-symbol-wrap">${renderTokenIcon(tokenName)}</span>
+                    <div class="roadbook-call-text"><div class="roadbook-token">${escapeHtml(tokenName)}</div><div class="roadbook-description">${escapeHtml(description)}</div></div>
+                    <button type="button" class="roadbook-select" aria-label="${label}" aria-pressed="false" title="${cards.editable() ? move : label}"></button>
+                    <button type="button" class="roadbook-delete" aria-label="${remove}" title="${remove}">×</button>
+                </div>`;
             }
 
-            function renderRoadbook(selectedLine) {
+            function updateLineState(name, previous, next) {
+                if (previous === next) return;
+                const pages = document.getElementById('roadbook-pages');
+                for (const line of [previous, next]) {
+                    if (line) pages.querySelectorAll(`.roadbook-block[data-line="${line}"]`)
+                        .forEach(block => block.classList.toggle(name, line === next));
+                }
+            }
+
+            function renderRoadbook() {
                 const roadbook = document.querySelector('#roadbook-pages');
-                if (!roadbook || !editor) return;
-                selectedRoadbookLine = selectedLine || selectedRoadbookLine || editor.getPosition()?.lineNumber || 0;
+                if (!roadbook || !editor || !cards) return;
+                cards.reset();
+                selectedRoadbookLine = editor.getPosition()?.lineNumber || 0;
                 const model = editor.getModel();
                 const entries = [];
                 for (let lineNumber = 1; lineNumber <= model.getLineCount(); lineNumber++) {
@@ -439,13 +461,16 @@
                 }
                 const roadbookEntries = entries.map(entry => {
                     const distance = entry.distance ? `<span class="roadbook-distance">${escapeHtml(entry.distance.value)}<span class="roadbook-distance-unit">m</span></span>` : '<span class="roadbook-distance">-</span>';
-                    const distanceBlock = `<div class="roadbook-block roadbook-distance-card ${roadbookLineStates(entry.lineNumber)}" data-line="${entry.lineNumber}"><span class="roadbook-line">${entry.lineNumber}</span>${distance}</div>`;
+                    const edit = entry.distance && cards.editable()
+                        ? ` title="${escapeHtml(text('editDistance', 'Edit distance in metres'))}" data-editable` : '';
+                    const distanceBlock = `<div class="roadbook-block roadbook-distance-card ${roadbookLineStates(entry.lineNumber)}" data-line="${entry.lineNumber}" tabindex="0" role="button"${edit}><span class="roadbook-line">${entry.lineNumber}</span>${distance}</div>`;
                     const tokenBlocks = entry.tokens.map((token, index) => renderRoadbookToken(token.value, entry.lineNumber, index)).join('');
                     const lineGap = `<div class="roadbook-line-gap" data-line="${entry.lineNumber}" aria-hidden="true"></div>`;
                     return distanceBlock + tokenBlocks + lineGap;
                 }).join('');
                 const heading = escapeHtml(text('heading', 'ZTMZ ROADBOOK'));
                 roadbook.innerHTML = `<div class="roadbook-document"><header class="roadbook-heading"><span class="roadbook-heading-label">${heading}</span><span class="roadbook-heading-title">${escapeHtml(document.title)}</span></header>${roadbookEntries ? `<div class="roadbook-entries">${roadbookEntries}</div>` : '<div class="roadbook-empty"></div>'}</div>`;
+                cards.syncSelection();
             }
 
             function installRoadbookSplitter() {
@@ -473,16 +498,6 @@
                     };
                     document.addEventListener('pointermove', move);
                     document.addEventListener('pointerup', stop, { once: true });
-                });
-                roadbook.addEventListener('click', event => {
-                    const block = event.target.closest('.roadbook-block');
-                    const lineNumber = Number(block?.dataset.line);
-                    if (!lineNumber || !editor) return;
-                    const row = ztmzRoadbook.parse(editor.getModel().getLineContent(lineNumber), lineNumber);
-                    const target = row?.tokens[Number(block.dataset.index)] || row?.distance;
-                    editor.setPosition({ lineNumber, column: (target?.end ?? 0) + 1 });
-                    editor.revealLineInCenterIfOutsideViewport(lineNumber);
-                    editor.focus();
                 });
             }
 
@@ -601,8 +616,8 @@
                     options: { isWholeLine: true, className: 'ztmz-current-pacenote' }
                 }] : []);
                 if (matchedLine) editor.revealLineInCenterIfOutsideViewport(matchedLine);
+                updateLineState('playing', playingRoadbookLine, matchedLine);
                 playingRoadbookLine = matchedLine;
-                renderRoadbook();
             }
 
             window.ztmzEditor = {
@@ -618,15 +633,21 @@
                         fontSize: 15,
                         scrollBeyondLastLine: false
                     });
+                    cards = installRoadbookCards(editor, text);
                     editor.onDidChangeModelContent(() => {
                         validate();
                         refreshSemanticHighlights();
-                        renderRoadbook();
+                        if (!cards.updatedDistance()) renderRoadbook();
                         if (!applyingValue) hostBridge.post({ type: 'changed' });
                     });
-                    editor.onDidChangeCursorPosition(event => renderRoadbook(event.position.lineNumber));
+                    editor.onDidChangeCursorSelection(event => {
+                        const line = event.selection.positionLineNumber;
+                        updateLineState('selected', selectedRoadbookLine, line);
+                        selectedRoadbookLine = line;
+                        cards.syncSelection();
+                    });
                     installRoadbookSplitter();
-                    palette = installTokenPalette(editor, renderTokenIcon, text, typeLabel);
+                    palette = installTokenPalette(editor, renderTokenIcon, text, typeLabel, cards);
                     refreshLabels();
                     palette.setReadOnly(editor.getOption(monaco.editor.EditorOption.readOnly));
                     monaco.editor.defineTheme('ztmz-dark', {
@@ -666,8 +687,17 @@
                 setTheme(theme) { document.body.dataset.theme = theme === 'vs' ? 'light' : 'dark'; monaco.editor.setTheme(theme === 'vs' ? 'ztmz-light' : 'ztmz-dark'); },
                 setLanguage(language) { monaco.editor.setModelLanguage(editor.getModel(), language); },
                 setWordWrap(enabled) { editor.updateOptions({ wordWrap: enabled ? 'on' : 'off' }); },
-                setReadOnly(readOnly) { editor.updateOptions({ readOnly: !!readOnly }); palette.setReadOnly(!!readOnly); },
-                setRoadbookTitle(title) { roadbookTitle = title || ''; document.title = roadbookTitle || text('roadbook', 'Roadbook'); renderRoadbook(); },
+                setReadOnly(readOnly) {
+                    editor.updateOptions({ readOnly: !!readOnly });
+                    palette.setReadOnly(!!readOnly);
+                    renderRoadbook();
+                },
+                setRoadbookTitle(title) {
+                    roadbookTitle = title || '';
+                    document.title = roadbookTitle || text('roadbook', 'Roadbook');
+                    const heading = document.querySelector('.roadbook-heading-title');
+                    if (heading) heading.textContent = document.title;
+                },
                 setRoadbookScale(percent) { return applyRoadbookScale(percent); },
                 getRoadbookScale() { return roadbookScalePercent; },
                 setPrintPageStyle(css) {
