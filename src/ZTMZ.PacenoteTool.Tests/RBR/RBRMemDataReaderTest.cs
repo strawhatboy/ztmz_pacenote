@@ -1,4 +1,5 @@
 using System;
+using static ZTMZ.PacenoteTool.Tests.TestProcess;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -26,14 +27,7 @@ public class RBRMemDataReaderTest
         try
         {
             File.Copy(Path.Combine(Environment.SystemDirectory, "ping.exe"), processPath);
-            process = Process.Start(new ProcessStartInfo
-            {
-                FileName = processPath,
-                Arguments = "-t 127.0.0.1",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
-
+            process = StartPing(processPath);
             Assert.NotNull(process);
             var reader = new RBRMemDataReader();
             Assert.True(reader.OpenProcess(new TestGame(processName)));
@@ -46,24 +40,8 @@ public class RBRMemDataReaderTest
         }
         finally
         {
-            if (process != null)
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-
-                    await process.WaitForExitAsync();
-                }
-                finally
-                {
-                    process.Dispose();
-                }
-            }
-
-            File.Delete(processPath);
+            await StopProcessAsync(process);
+            await DeleteTestExecutableAsync(processPath);
         }
     }
 

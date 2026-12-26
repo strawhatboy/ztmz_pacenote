@@ -1,3 +1,13 @@
+v2.99.99.60-3.0-rc32
+
+* You can now switch co-drivers and click “Play Example” on Home during a stage. The new voice takes over on the next call, right where you left off.
+* When you switch co-drivers, ZTMZ loads upcoming calls in the background to reduce disk reads while you drive.
+* The volume slider on Home now controls mute. Drag it all the way left to mute, move it right to hear calls again, or click “0 dB” to restore the voice pack’s original volume.
+* Clip previews in the voice pack editor now follow the volume on Home. Fixed an issue that could swap the left and right channels when joining stereo clips.
+* ZTMZ now applies your saved speech speed on startup. With dynamic speed off, you can use the full range up to 1.5×.
+* If a game runs as administrator and ZTMZ can’t read its data, click “Restart ZTMZ as administrator” in the prompt. You can leave the game open and keep your Steam settings. This applies only to the current session.
+* Fixed an issue that could prevent ZTMZ from reconnecting when you closed and quickly restarted a game.
+
 v2.99.99.59-3.0-rc31
 
 * Fixed an issue in DiRT Rally 2.0 where ZTMZ could miss the start of events with large entry lists, including Career Rally, leaving you without pacenote calls.

@@ -233,6 +233,47 @@ public class MainWindowViewModelTest
         Assert.Equal("Connected", vm.GameConnectionStatus);
     }
 
+    [AvaloniaTheory]
+    [InlineData("GAME_ELEVATED", "gameAccess.elevated", true)]
+    [InlineData("GAME_ACCESS_DENIED", "gameAccess.denied", true)]
+    [InlineData("GAME_VERSION_UNSUPPORTED", "gameAccess.unsupported", true)]
+    [InlineData("OPTIONAL_GAME_ACCESS_DENIED", "gameAccess.optionalDenied", false)]
+    [InlineData("OPTIONAL_GAME_ELEVATED", "gameAccess.optionalElevated", false)]
+    public async Task AccessWarningTracksCurrentReaderAndOnlyBlocksRequiredData(string code, string messageKey, bool blocks)
+    {
+        I18NLoader.Instance.Initialize([Path.Combine(RepositoryRoot(), "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
+        I18NLoader.Instance.SetCulture("en-us");
+        var ready = CreateReadySnapshot();
+        var diagnostics = new SupportDiagnosticsSnapshot(DateTimeOffset.UtcNow,
+            new("test", "net10", "Windows", false),
+            new(ready.ActiveGame!.Name, true, true, "Reader", "", "", "Paused", new(code, false, ""), null),
+            null, new("Bridge", true, true, true, "Connected"), new(true, 0, 175, 0, null, null, ""),
+            new("Stopped", 8080, "", "", 0, 60, 0, null));
+        var runtime = new FakeDesktopRuntime(ready with { Diagnostics = diagnostics });
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        var home = new Views.HomeView { DataContext = vm };
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var warning = home.FindControl<Expander>("GameAccessWarning")!;
+        Assert.True(warning.IsVisible);
+        Assert.Equal(AvaloniaLocalization.Get(messageKey), vm.Diagnostics.ProcessWarning);
+        Assert.Equal(AvaloniaLocalization.Get(code == "GAME_VERSION_UNSUPPORTED" ? "gameAccess.update" : "gameAccess.normal"),
+            vm.Diagnostics.ProcessHelp);
+        Assert.Equal(AvaloniaLocalization.Get(blocks ? "gameSession.connectionFailed" : "gameSession.connected"),
+            vm.GameConnectionStatus);
+        Assert.DoesNotContain("\n", vm.Diagnostics.TransportActivity);
+        if (!blocks) Assert.Equal("Connected", vm.Diagnostics.TransportStatus);
+
+        runtime.SetSnapshot(ready with { Diagnostics = diagnostics with
+        {
+            Game = diagnostics.Game with { Prerequisite = new("", true, "") }
+        }});
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.False(warning.IsVisible);
+        Assert.Empty(vm.Diagnostics.ProcessHelp);
+        Assert.Equal("Connected", vm.GameConnectionStatus);
+    }
+
     private static string RepositoryRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
@@ -452,6 +493,99 @@ public class MainWindowViewModelTest
         Assert.False(vm.IsMuted);
     }
 
+    [AvaloniaFact]
+    public async Task ActiveStageAllowsPreviewAndImmediateCoDriverSwitchFromHomeAndTray()
+    {
+        I18NLoader.Instance.Initialize([Path.Combine(RepositoryRoot(), "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
+        I18NLoader.Instance.SetCulture("en-us");
+        var first = new CoDriverPackageInfo { id = "a", name = "First", version = "1" };
+        var second = new CoDriverPackageInfo { id = "b", name = "Second", version = "1", description = "Second voice" };
+        var controls = new SharedRuntimeControlsSnapshot([first, second], first, [], null, true,
+            0, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false));
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls });
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        var home = new Views.HomeView { DataContext = vm };
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var picker = home.FindControl<ComboBox>("CoDriverPicker")!;
+        IReadOnlyList<TrayMenuEntry> Tray() => Views.MainWindow.BuildTrayMenu(vm, () => { }, () => { });
+        Assert.True(vm.IsStageActive);
+        Assert.True(picker.IsEnabled);
+        Assert.True(vm.PlayExampleCommand.CanExecute(null));
+        vm.PlayExampleCommand.Execute(null);
+        var other = Tray()[0].Children![1];
+        Assert.True(other.IsEnabled);
+        Assert.Equal(second.description, other.ToolTip);
+        other.Activate!();
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(1, picker.SelectedIndex);
+        Assert.True(Tray()[0].Children![1].IsChecked);
+        Assert.True(Tray()[1].IsEnabled);
+        Tray()[1].Activate!();
+        Assert.Equal(2, runtime.PreviewRequests);
+
+        picker.SelectedIndex = 0;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.True(Tray()[0].Children![0].IsChecked);
+        Assert.Equal(new[] { CoDriverSelectionIdentity.Create(second), CoDriverSelectionIdentity.Create(first) },
+            runtime.SelectionRequests);
+        vm.PlaybackGainDb = PlaybackGain.MinimumDb;
+        Assert.False(vm.PlayExampleCommand.CanExecute(null));
+        Assert.False(Tray()[1].IsEnabled);
+        Assert.True(Tray()[0].Children![1].IsEnabled);
+        Assert.True(vm.IsStageActive);
+    }
+
+    [AvaloniaTheory]
+    [InlineData("CoDriverPicker")]
+    [InlineData("PlaybackDevicePicker")]
+    public async Task RejectedAudioSelectionRestoresPickerWithoutASecondWrite(string pickerName)
+    {
+        var first = new CoDriverPackageInfo { id = "a", name = "First", version = "1" };
+        var second = new CoDriverPackageInfo { id = "b", name = "Second", version = "1" };
+        var speakers = new AudioOutputDeviceInfo("speakers", "Speakers", true);
+        var headset = new AudioOutputDeviceInfo("headset", "Headset", false);
+        var controls = new SharedRuntimeControlsSnapshot([first, second], first, [speakers, headset], speakers,
+            false, 0, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false));
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls }) { RejectSelection = true };
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        var home = new Views.HomeView { DataContext = vm };
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var picker = home.FindControl<ComboBox>(pickerName)!;
+        Assert.Equal(0, picker.SelectedIndex);
+        picker.SelectedIndex = 1;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var expected = pickerName == "CoDriverPicker" ? CoDriverSelectionIdentity.Create(second) : headset.Id;
+        Assert.Equal(expected, Assert.Single(runtime.SelectionRequests));
+        Assert.Equal(0, picker.SelectedIndex);
+        Assert.Equal(CoDriverSelectionIdentity.Create(first), vm.SelectedCoDriver?.Identity);
+        Assert.Equal(speakers.Id, vm.SelectedOutputDevice?.Id);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(-60, 0)]
+    [InlineData(-6, -60)]
+    public async Task FailedGainWriteRestoresSliderAndMuteState(double original, double requested)
+    {
+        var controls = new SharedRuntimeControlsSnapshot([], null, [], null, false,
+            original, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false));
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls }) { RejectGain = true };
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        var home = new Views.HomeView { DataContext = vm };
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        var slider = home.FindControl<Slider>("PlaybackGainSlider")!;
+        var previousText = vm.PlaybackGainText;
+        slider.Value = requested;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(requested, runtime.LastPlaybackGainDb);
+        Assert.Equal(original, vm.PlaybackGainDb);
+        Assert.Equal(original, slider.Value);
+        Assert.Equal(previousText, vm.PlaybackGainText);
+        Assert.Equal(PlaybackGain.IsMuted(original), vm.IsMuted);
+    }
+
     [AvaloniaTheory]
     [InlineData("overlayBackend.componentMissing")]
     [InlineData("overlayBackend.componentBlocked")]
@@ -585,6 +719,10 @@ public class MainWindowViewModelTest
         public Task Disposal { get; set; } = Task.CompletedTask;
         public int DisposeCalls { get; private set; }
         public double? LastPlaybackGainDb { get; private set; }
+        public bool RejectGain { get; init; }
+        public bool RejectSelection { get; init; }
+        public List<string> SelectionRequests { get; } = [];
+        public int PreviewRequests { get; private set; }
         public Task InitializeAsync(CancellationToken cancellationToken = default)
         {
             InitializeCalled = true;
@@ -598,14 +736,14 @@ public class MainWindowViewModelTest
         public bool SetNativeOverlayTopMost(bool enabled) => true;
         public bool SetWebDashboardEnabled(bool enabled) => true;
         public bool ConfigureWebDashboard(int port, int targetFrameRate) => true;
-        public bool TrySelectCodriver(string identity) => true;
-        public bool TrySelectOutputDevice(string id) => true;
-        public bool SetPlaybackGainDb(double volume) { LastPlaybackGainDb = volume; return true; }
+        public bool TrySelectCodriver(string identity) { SelectionRequests.Add(identity); return !RejectSelection; }
+        public bool TrySelectOutputDevice(string id) { SelectionRequests.Add(id); return !RejectSelection; }
+        public bool SetPlaybackGainDb(double volume) { LastPlaybackGainDb = volume; return !RejectGain; }
         public bool SetPlaybackAdjustSeconds(double seconds) => true;
         public bool SetPlaybackSpeed(double speed) => true;
         public bool SetSilenceRemovalLevel(int level) => true;
         public bool SetIntercomEffect(int effect) => true;
-        public bool TryPlayExample() => true;
+        public bool TryPlayExample() { PreviewRequests++; return true; }
         public Task<IReadOnlyList<VoicePackageSnapshot>> GetVoicePackagesAsync(
             CancellationToken cancellationToken = default, bool checkOnline = true)
         {

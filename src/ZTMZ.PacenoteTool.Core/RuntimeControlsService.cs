@@ -2,7 +2,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -62,7 +61,7 @@ public sealed class SharedRuntimeControlsService
     private readonly object _codriverSnapshotLock = new();
     private IReadOnlyList<CoDriverPackageInfo> _lastKnownCodrivers = [];
     private int _isStageActive;
-    private int _isExamplePlaybackPending;
+    private long _exampleRequest;
 
     public SharedRuntimeControlsService(
         ZTMZPacenoteTool tool,
@@ -225,11 +224,6 @@ public sealed class SharedRuntimeControlsService
 
     public bool TrySelectCodriver(string identity)
     {
-        if (IsStageActive)
-        {
-            return false;
-        }
-
         var codrivers = GetCodriverSnapshot();
         var selectedIndex = CoDriverSelectionIdentity.ResolveIndex(codrivers, identity, -1);
         if (selectedIndex < 0)
@@ -260,6 +254,7 @@ public sealed class SharedRuntimeControlsService
             return false;
         }
 
+        Interlocked.Increment(ref _exampleRequest);
         RaiseStateChanged();
         return true;
     }
@@ -267,50 +262,23 @@ public sealed class SharedRuntimeControlsService
     public bool TryPlayExample()
     {
         var snapshot = GetSnapshot();
-        if (snapshot.IsStageActive || snapshot.IsMuted || snapshot.SelectedCodriver == null)
+        if (snapshot.IsMuted || snapshot.SelectedCodriver == null)
         {
             return false;
         }
 
-        if (Interlocked.CompareExchange(ref _isExamplePlaybackPending, 1, 0) != 0)
-        {
-            return false;
-        }
-
-        var requestedAt = Stopwatch.GetTimestamp();
+        // A newer click or voice change supersedes previews still waiting on decoding.
+        var request = Interlocked.Increment(ref _exampleRequest);
+        bool IsCurrent() => Volatile.Read(ref _exampleRequest) == request;
         _ = Task.Run(() =>
         {
             try
             {
-                Logger.Debug(
-                    "Codriver example playback worker started after {0:F1} ms.",
-                    Stopwatch.GetElapsedTime(requestedAt).TotalMilliseconds);
-                var current = GetSnapshot();
-                if (!current.IsStageActive && !current.IsMuted && current.SelectedCodriver != null)
-                {
-                    _tool.PlayExample();
-                    var requestDelay = Stopwatch.GetElapsedTime(requestedAt).TotalMilliseconds;
-                    if (requestDelay >= 250)
-                    {
-                        Logger.Info(
-                            "Codriver example playback was queued {0:F1} ms after the UI request.",
-                            requestDelay);
-                    }
-                    else
-                    {
-                        Logger.Debug(
-                            "Codriver example playback was queued {0:F1} ms after the UI request.",
-                            requestDelay);
-                    }
-                }
+                if (IsCurrent()) _tool.PlayExample(IsCurrent);
             }
             catch (Exception exception)
             {
                 Logger.Error(exception, "Failed to play the codriver example.");
-            }
-            finally
-            {
-                Volatile.Write(ref _isExamplePlaybackPending, 0);
             }
         });
 

@@ -1,4 +1,5 @@
 using System;
+using static ZTMZ.PacenoteTool.Tests.TestProcess;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
@@ -16,6 +17,43 @@ public class ProcessWatcherTest
     public ProcessWatcherTest(ITestOutputHelper testOutputHelper)
     {
         _testOutputHelper = testOutputHelper;
+    }
+
+    [Fact]
+    public void ReplacementBetweenScansEndsPreviousSessionBeforeStartingNext()
+    {
+        using var watcher = new ProcessWatcher();
+        using var process = Process.GetCurrentProcess();
+        var events = new List<string>();
+        watcher.AddToWatch(process.ProcessName);
+        watcher.onNewProcess += p => events.Add($"start {p.Id}");
+        watcher.onProcessExit += (_, _) => events.Add("exit");
+        watcher.RunningProcesses[process.ProcessName] = process.Id + 1;
+
+        watcher.Scan([process]);
+        watcher.Scan([Process.GetCurrentProcess()]);
+        Assert.Equal(process.Id, watcher.RunningProcesses[process.ProcessName]);
+        watcher.Scan([]);
+        Assert.Equal(new[] { "exit", $"start {process.Id}", "exit" }, events);
+        Assert.Empty(watcher.RunningProcesses);
+    }
+
+    [Fact]
+    public void FailedInitialNotificationIsRetriedOnNextScan()
+    {
+        using var watcher = new ProcessWatcher();
+        using var process = Process.GetCurrentProcess();
+        watcher.AddToWatch(process.ProcessName);
+        var starts = 0;
+        watcher.onNewProcess += _ =>
+        {
+            if (++starts == 1) throw new InvalidOperationException("Transient startup failure.");
+        };
+        watcher.Scan([process]);
+        Assert.Empty(watcher.RunningProcesses);
+        watcher.Scan([process]);
+        Assert.Equal(2, starts);
+        Assert.Equal(process.Id, watcher.RunningProcesses[process.ProcessName]);
     }
 
     [Fact]
@@ -55,14 +93,7 @@ public class ProcessWatcherTest
 
             watcher.AddToWatch(processName);
             watcher.StartWatching();
-            process = Process.Start(new ProcessStartInfo
-            {
-                FileName = processPath,
-                Arguments = "-t 127.0.0.1",
-                UseShellExecute = false,
-                CreateNoWindow = true
-            });
-
+            process = StartPing(processPath);
             Assert.NotNull(process);
             await processStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -74,23 +105,7 @@ public class ProcessWatcherTest
         {
             watcher.StopWatching();
 
-            if (process != null)
-            {
-                try
-                {
-                    if (!process.HasExited)
-                    {
-                        process.Kill(entireProcessTree: true);
-                    }
-
-                    await process.WaitForExitAsync();
-                }
-                finally
-                {
-                    process.Dispose();
-                }
-            }
-
+            await StopProcessAsync(process);
             await DeleteTestExecutableAsync(processPath);
         }
     }
@@ -191,58 +206,6 @@ public class ProcessWatcherTest
             await StopProcessAsync(secondProcess);
             await StopProcessAsync(firstProcess);
             await DeleteTestExecutableAsync(processPath);
-        }
-    }
-
-    private static Process StartPing(string processPath)
-    {
-        return Process.Start(new ProcessStartInfo
-        {
-            FileName = processPath,
-            Arguments = "-t 127.0.0.1",
-            UseShellExecute = false,
-            CreateNoWindow = true
-        })!;
-    }
-
-    private static async Task DeleteTestExecutableAsync(string path)
-    {
-        // Windows can briefly retain the image after the process has exited.
-        var elapsed = Stopwatch.StartNew();
-        while (true)
-        {
-            try
-            {
-                File.Delete(path);
-                return;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException &&
-                                       elapsed.Elapsed < TimeSpan.FromSeconds(2))
-            {
-                await Task.Delay(25);
-            }
-        }
-    }
-
-    private static async Task StopProcessAsync(Process? process)
-    {
-        if (process == null)
-        {
-            return;
-        }
-
-        try
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-            }
-
-            await process.WaitForExitAsync();
-        }
-        finally
-        {
-            process.Dispose();
         }
     }
 

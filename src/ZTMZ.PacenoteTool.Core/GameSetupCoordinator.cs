@@ -53,10 +53,15 @@ public sealed class GameSetupCoordinator : IDisposable
                 (result.Code == PrerequisitesCheckResultCode.OK && failure is { Code: not PrerequisitesCheckResultCode.OK } &&
                  !GameSetupPrompt.IsProcessIssue(failure.Code.ToString())))
                 result = failure;
-            if (result.Code == PrerequisitesCheckResultCode.OK && !manual)
+            if (result.Code == PrerequisitesCheckResultCode.OK)
             {
-                // Access can change after the first successful setup check.
-                lock (gate) { if (Current()) requests.Remove(game); }
+                // A clean check before launch must not suppress the first warning once the game starts.
+                lock (gate)
+                {
+                    if (!Current()) return;
+                    requests.Remove(game);
+                }
+                if (manual) await show(GameSetupPrompt.Create(game, result, text));
                 return;
             }
             int? blockedPort = GameSetupPrompt.CanSelectSafeUdpPort(game, result)

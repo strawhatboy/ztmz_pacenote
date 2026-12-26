@@ -2,7 +2,6 @@ using NAudio.Extras;
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -39,6 +38,8 @@ namespace ZTMZ.PacenoteTool.Base
             private set
             {
                 this._audioData = value;
+                _max = null;
+                _mean = null;
             }
         }
 
@@ -84,15 +85,15 @@ namespace ZTMZ.PacenoteTool.Base
 
         public void CutHeadAndTail(double cutRatio)
         {
+            if (IsEmpty) return;
             var max = this.Max;
-            List<float> newData = new List<float>(this._audioData);
             // head
             var headIndex = 0;
             for (int i = 0; i < this._audioData.Length; i++)
             {
                 if (Math.Abs(this._audioData[i]) >= max * cutRatio)
                 {
-                    headIndex = i;
+                    headIndex = FrameStart(i);
                     break;
                 }
             }
@@ -102,19 +103,13 @@ namespace ZTMZ.PacenoteTool.Base
             {
                 if (Math.Abs(this._audioData[i]) >= max * cutRatio)
                 {
-                    tailIndex = i;
+                    tailIndex = FrameEnd(i) - 1;
                     break;
                 }
             }
 
-            if (headIndex < tailIndex)
-            {
-                newData = newData.GetRange(headIndex, tailIndex - headIndex + 1);
-                this._audioData = newData.ToArray();
-                return;
-            }
-
-            this._audioData = new float[] { };
+            if (headIndex != 0 || tailIndex != _audioData.Length - 1)
+                AudioData = _audioData[headIndex..(tailIndex + 1)];
         }
 
         public AutoResampledCachedSound()
@@ -164,12 +159,17 @@ namespace ZTMZ.PacenoteTool.Base
             return 0;
         }
 
-        public float[] CutHeadAndTail(float cutSampleFloatLimit = 1e-3f) 
-        {
-            float[] a = this._audioData.Skip(GetHeadIndex(this._audioData, cutSampleFloatLimit * Gain)).ToArray();
-            a = a.Take(GetTailIndex(a, cutSampleFloatLimit * Gain) + 1).ToArray();
+        // Audio is interleaved. Both channels of each frame must stay together even
+        // when only one channel crosses the silence threshold.
+        private int FrameStart(int sample) => sample - sample % WaveFormat.Channels;
+        private int FrameEnd(int sample) => Math.Min(_audioData.Length, FrameStart(sample) + WaveFormat.Channels);
 
-            return a;
+        public float[] CutHeadAndTail(float cutSampleFloatLimit = 1e-3f)
+        {
+            var threshold = cutSampleFloatLimit * Gain;
+            var head = FrameStart(GetHeadIndex(_audioData, threshold));
+            var end = FrameEnd(GetTailIndex(_audioData, threshold));
+            return _audioData[head..end];
         }
 
         public void Append(AutoResampledCachedSound sound)
@@ -179,42 +179,22 @@ namespace ZTMZ.PacenoteTool.Base
 
         public void Append(float[] soundData) 
         {
+            if (soundData.Length == 0) return;
             if (Config.Instance.AudioProcessType == (int)AudioProcessType.MixTailAndHead)
             {
-                var tail = this._audioData.Length - GetTailIndex(this._audioData, Config.Instance.FactorToRemoveSpaceFromAudioFiles * Gain);
-                var head = GetHeadIndex(soundData, Config.Instance.FactorToRemoveSpaceFromAudioFiles * Gain);
-
-                var newAudioLength = 0;
-                var leftStart = 0;
-                var rightStart = 0;
-                if (head > this._audioData.Length - tail) {
-                    newAudioLength += head;
-                    leftStart = head - this._audioData.Length;
-                } else {
-                    newAudioLength += this._audioData.Length - tail;
-                    rightStart = this._audioData.Length - tail - head;
-                }
-                if (tail > soundData.Length - head) {
-                    newAudioLength += tail;
-                } else {
-                    newAudioLength += soundData.Length - head;
-                }
-
-                var newAudioData = new float[newAudioLength];
-                for (var i = 0; i < newAudioData.Length; i++)
-                {
-                    if (i >= leftStart && i < leftStart + this._audioData.Length)
-                    {
-                        newAudioData[i] += this._audioData[i - leftStart];
-                    }
-                    if (i >= rightStart && i < rightStart + soundData.Length)
-                    {
-                        newAudioData[i] += soundData[i - rightStart];
-                    }
-                }
-                this._audioData = newAudioData;
+                var threshold = Config.Instance.FactorToRemoveSpaceFromAudioFiles * Gain;
+                var end = FrameEnd(GetTailIndex(_audioData, threshold));
+                var head = FrameStart(GetHeadIndex(soundData, threshold));
+                // Align the second clip's first audible frame immediately after the first clip's last.
+                var leftStart = Math.Max(0, head - end);
+                var rightStart = Math.Max(0, end - head);
+                var mixed = new float[Math.Max(leftStart + _audioData.Length, rightStart + soundData.Length)];
+                Array.Copy(_audioData, 0, mixed, leftStart, _audioData.Length);
+                for (var i = 0; i < soundData.Length; i++)
+                    mixed[rightStart + i] += soundData[i];
+                AudioData = mixed;
             } else {
-                this._audioData = this._audioData.Concat(soundData).ToArray();
+                AudioData = this._audioData.Concat(soundData).ToArray();
             }
         }
         

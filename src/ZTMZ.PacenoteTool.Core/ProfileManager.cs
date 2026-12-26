@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
@@ -14,7 +15,7 @@ namespace ZTMZ.PacenoteTool.Core
 {
 
 
-    public class ProfileManager
+    public partial class ProfileManager
     {
         private readonly IAudioPlaybackEngineFactory _audioPlaybackEngineFactory;
         public static string DEFAULT_CODRIVER_PACKAGE_ID = "620ffdba-c437-54d4-897e-2bdba265148f";
@@ -28,15 +29,21 @@ namespace ZTMZ.PacenoteTool.Core
         public string CurrentScriptPath { set; get; }
         public ScriptReader CurrentScriptReader { get; private set; }
 
-        private string _currentCoDriverSoundPackagePath = string.Empty;
+        private volatile string _currentCoDriverSoundPackagePath = string.Empty;
         public string CurrentCoDriverSoundPackagePath
         {
-            set => _currentCoDriverSoundPackagePath = value ?? string.Empty;
+            set
+            {
+                _currentCoDriverSoundPackagePath = value ?? string.Empty;
+                RefreshScriptVoice();
+            }
             get => _currentCoDriverSoundPackagePath;
         }
 
-        public CoDriverPackageInfo CurrentCoDriverSoundPackageInfo =>
-            CoDriverPackages.TryGetValue(CurrentCoDriverSoundPackagePath, out var package) ? package.Info : null;
+        private CoDriverPackage SelectedVoice =>
+            CoDriverPackages.TryGetValue(CurrentCoDriverSoundPackagePath, out var package) ? package : null;
+
+        public CoDriverPackageInfo CurrentCoDriverSoundPackageInfo => SelectedVoice?.Info;
 
         public CoDriverPackage DefaultCoDriverSoundPackage => ResolveDefaultCoDriver(this.CoDriverPackages.Values);
 
@@ -48,9 +55,14 @@ namespace ZTMZ.PacenoteTool.Core
                 ?? available.FirstOrDefault(p => string.Equals(p.Info?.id, LEGACY_CODRIVER_PACKAGE_ID, StringComparison.OrdinalIgnoreCase));
         }
 
-        public int CurrentPlayIndex { set; get; } = 0;
+        private volatile int _currentPlayIndex;
+        public int CurrentPlayIndex { get => _currentPlayIndex; set => _currentPlayIndex = value; }
 
-        private ConcurrentDictionary<string, AutoResampledCachedSound> soundCache = new();
+        // Keep decoded takes across switches. A replacement package at the same path
+        // gets its own cache, even if an earlier decode is still finishing.
+        private readonly ConditionalWeakTable<CoDriverPackage, ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>>> _voiceClips = new();
+        private readonly ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>> _nativeClips = new();
+        private readonly object _playbackLock = new();
         private IGamePacenoteAudioProvider _activeGameAudioProvider;
         private readonly ConcurrentDictionary<ExampleAudioCacheKey, Lazy<AutoResampledCachedSound>>
             exampleAudioCache = new();
@@ -67,11 +79,14 @@ namespace ZTMZ.PacenoteTool.Core
                     deviceIndex,
                     Config.Instance.UseSequentialMixerToHandleAudioConflict,
                     Config.Instance.PlaybackDeviceDesiredLatency));
-            nextPlayer.SetMuted(PlaybackGain.IsMuted(CurrentPlaybackGainDb));
-
-            var previousPlayer = this.Player;
-            this.Player = nextPlayer;
-            this.CurrentPlayDevice = device;
+            IAudioPlaybackEngine previousPlayer;
+            lock (_playbackLock)
+            {
+                nextPlayer.SetMuted(PlaybackGain.IsMuted(CurrentPlaybackGainDb));
+                previousPlayer = Player;
+                Player = nextPlayer;
+                CurrentPlayDevice = device;
+            }
             try
             {
                 previousPlayer?.Dispose();
@@ -84,9 +99,13 @@ namespace ZTMZ.PacenoteTool.Core
 
         public void StopCurrentAudioOutput()
         {
-            var previousPlayer = this.Player;
-            this.Player = null;
-            this.CurrentPlayDevice = null;
+            IAudioPlaybackEngine previousPlayer;
+            lock (_playbackLock)
+            {
+                previousPlayer = Player;
+                Player = null;
+                CurrentPlayDevice = null;
+            }
             try
             {
                 previousPlayer?.Dispose();
@@ -103,9 +122,12 @@ namespace ZTMZ.PacenoteTool.Core
             get => playbackGainDb;
             set
             {
-                playbackGainDb = PlaybackGain.NormalizeDb(value);
-                // Also silence calls that are already playing and the device keep-alive signal.
-                Player?.SetMuted(PlaybackGain.IsMuted(playbackGainDb));
+                lock (_playbackLock)
+                {
+                    playbackGainDb = PlaybackGain.NormalizeDb(value);
+                    // Also silence calls that are already playing and the device keep-alive signal.
+                    Player?.SetMuted(PlaybackGain.IsMuted(playbackGainDb));
+                }
             }
         }
 
@@ -115,18 +137,12 @@ namespace ZTMZ.PacenoteTool.Core
         {
             set
             {
-                if (value < 0)
-                {
-                    _currentPlaySpeed = 1.0f;
-                }
-                else if (value > Config.Instance.DynamicPlaybackMaxSpeed)
-                {
-                    _currentPlaySpeed = Config.Instance.DynamicPlaybackMaxSpeed;
-                }
-                else
-                {
-                    _currentPlaySpeed = value;
-                }
+                var maximum = Config.Instance.UseDynamicPlaybackSpeed
+                    ? Config.Instance.DynamicPlaybackMaxSpeed
+                    : 1.5f; // The manual control's full range is available when dynamic speed is off.
+                _currentPlaySpeed = float.IsFinite(value) && value > 0
+                    ? Math.Min(value, maximum)
+                    : 1.0f;
             }
             get
             {
@@ -155,8 +171,6 @@ namespace ZTMZ.PacenoteTool.Core
 
 
 
-        public AudioFile CurrentAudioFile => AudioFiles != null && (uint)CurrentPlayIndex < (uint)AudioFiles.Count
-            ? AudioFiles[CurrentPlayIndex] : null;
         public AudioFile NextAudioFile => AudioFiles != null && CurrentPlayIndex >= 0 && CurrentPlayIndex < AudioFiles.Count - 1
             ? AudioFiles[CurrentPlayIndex + 1] : null;
 
@@ -221,7 +235,7 @@ namespace ZTMZ.PacenoteTool.Core
                 StringSplitOptions.RemoveEmptyEntries);
             foreach (var part in parts)
             {
-                var sound = this.getSoundByKeyword(part.Trim(), cacheKey.CoDriverPackagePath);
+                var sound = this.getSoundByKeyword(part.Trim(), cacheKey.Voice.Package);
                 exampleAudio.Append(sound);
             }
 
@@ -278,8 +292,8 @@ namespace ZTMZ.PacenoteTool.Core
         public async Task RefreshCodriverSounds()
         {
             await this.initCodriverSounds();
-            this.soundCache.Clear();
             this.exampleAudioCache.Clear();
+            RefreshScriptVoice();
         }
 
         public async Task AddCodriverSounds(string path)
@@ -288,11 +302,12 @@ namespace ZTMZ.PacenoteTool.Core
             if (package != null)
             {
                 this.CoDriverPackages[package.Info.Path] = package;
+                RefreshScriptVoice();
             }
         }
 
         private AutoResampledCachedSound getSoundFromCache(string path) =>
-            ProcessSound(soundCache.GetOrAdd(path, static audioPath => new AutoResampledCachedSound(audioPath)));
+            ProcessSound(DecodeOnce(_nativeClips, path));
 
         private static AutoResampledCachedSound ProcessSound(AutoResampledCachedSound cachedSound)
         {
@@ -301,12 +316,19 @@ namespace ZTMZ.PacenoteTool.Core
             return cachedSound;
         }
 
+        // ConcurrentDictionary alone can run the value factory twice on a cold miss.
+        // Share the decode between stage preparation, live calls and previews.
+        private static AutoResampledCachedSound DecodeOnce(
+            ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>> cache, string path) =>
+            cache.GetOrAdd(path, static file => new Lazy<AutoResampledCachedSound>(
+                () => CoDriverPackage.DecodeRecording(file))).Value;
+
         internal static AutoResampledCachedSound SelectVoiceTake<TKey>(
             TKey key,
             bool preload,
             ConcurrentDictionary<TKey, ConcurrentBag<AutoResampledCachedSound>> preloaded,
             ConcurrentDictionary<TKey, ConcurrentBag<string>> paths,
-            ConcurrentDictionary<string, AutoResampledCachedSound> cache)
+            ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>> cache)
         {
             if (preload && preloaded.TryGetValue(key, out var clips) && !clips.IsEmpty)
                 return clips.ElementAt(Random.Shared.Next(clips.Count));
@@ -319,7 +341,7 @@ namespace ZTMZ.PacenoteTool.Core
             {
                 // Cache failures until the next stage or package refresh. A damaged
                 // take must not silence the rest of the call or abort script loading.
-                var clip = cache.GetOrAdd(takes[(start + i) % takes.Length], CoDriverPackage.DecodeRecording);
+                var clip = DecodeOnce(cache, takes[(start + i) % takes.Length]);
                 if (!clip.IsEmpty) return clip;
             }
             return null;
@@ -410,10 +432,11 @@ namespace ZTMZ.PacenoteTool.Core
         public void StartReplaying(IGame game, string itinerary, int playMode = 1)
         {
             _logger.Trace("Start playing pacenotes: {0} {1}", game.Name, itinerary);
+            EndScriptAudio();
             SetActiveGameAudioProvider(game);
             if (!GamePacenoteSourcePolicy.AllowsDistancePlayback(game))
             {
-                this.AudioFiles.Clear();
+                AudioFiles = [];
                 this.AudioPacenoteCount = 0;
                 this.ScriptPacenoteCount = 0;
                 this.CurrentScriptReader = null;
@@ -423,28 +446,15 @@ namespace ZTMZ.PacenoteTool.Core
                 _logger.Info("Using live pacenotes only for {0}; distance scripts are disabled.", game.Name);
                 return;
             }
-            // bydefault playMode=1, script mode, only.
-            this.CurrentItineraryPath = this.GetRecordingsFolder(game, itinerary);
-            // this.CurrentScriptPath = this.GetScriptFile(itinerary);
-            this.CurrentScriptPath = game.GamePacenoteReader.GetScriptFileForReplaying(this.CurrentProfile, game, itinerary);
-            // also need to check flag from config file.
-            // if (string.IsNullOrEmpty(File.ReadAllText(this.CurrentScriptPath).Trim()))
-            // {
-            //     // fallback to default profile
-            //     this.CurrentScriptPath = this.GetScriptFile(itinerary, Constants.DEFAULT_PROFILE);
-            // }
-            List<AudioFile> audioFiles = new List<AudioFile>();
-
-            // clear lists
-            // this.Player?.Dispose();
-            //foreach (var f in this.AudioFiles)
-            //{
-            //f.AudioFileReader.Dispose();
-            //}
-            this.AudioPacenoteCount = 0;
-            this.ScriptPacenoteCount = 0;
-            this.AudioFiles.Clear();
-            this.soundCache.Clear();
+            _nativeClips.Clear();
+            _voiceClips.Clear();
+            CurrentItineraryPath = GetRecordingsFolder(game, itinerary);
+            CurrentScriptPath = game.GamePacenoteReader.GetScriptFileForReplaying(CurrentProfile, game, itinerary);
+            CurrentScriptReader = null;
+            var audioFiles = new List<AudioFile>();
+            AudioPacenoteCount = 0;
+            ScriptPacenoteCount = 0;
+            AudioFiles = [];
 
             if (playMode == 0 || playMode == 2)
             {
@@ -467,52 +477,22 @@ namespace ZTMZ.PacenoteTool.Core
             _logger.Trace("Start to get audios when starting playing pacenotes {0} {1} with {2} pacenotes", game.Name, itinerary, this.AudioPacenoteCount);
             if (playMode == 1 || playMode == 2)
             {
-                // script mode now!
-                // var reader = ScriptReader.ReadFromFile(this.CurrentScriptPath);
                 var reader = game.GamePacenoteReader.ReadPacenoteRecord(this.CurrentProfile, game, itinerary);
                 this.CurrentScriptReader = reader;
-                // filter out all empty pacenote records
-                var records = (from p in reader.PacenoteRecords
-                               where p.Distance.HasValue
-                               select p).ToList();
-                var gameAudioProvider = Volatile.Read(ref _activeGameAudioProvider);
-
-                for (int i = 0; i < records.Count; i++)
+                foreach (var record in reader.PacenoteRecords)
                 {
-                    try
-                    {
-                        var record = records[i];
-                        _logger.Trace("Processing pacenote record {0}", record.ToString());
-
-                        // always create new since there's no overlapping issue.
-                        var f = new AudioFile()
-                        {
-                            Distance = (int)record.Distance,
-                            PacenoteRecord = record
-                        };
-
-                        var sound = BuildPacenoteRecordSound(record, gameAudioProvider);
-
-                        f.Sound = sound;
-                        audioFiles.Add(f);
-                        this.ScriptPacenoteCount++;
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.Error("Error when processing pacenote record {0} {1} {2} {3}", i, game.Name, itinerary, ex.ToString());
-                    }
+                    if (!record.Distance.HasValue) continue;
+                    audioFiles.Add(new AudioFile { Distance = (int)record.Distance, PacenoteRecord = record });
+                    ScriptPacenoteCount++;
                 }
             }
 
-            _logger.Trace("Got {0} pacenotes from script", this.ScriptPacenoteCount);
-
-
             AudioFiles = audioFiles.OrderBy(call => call.Distance).ToList();
             CurrentPlayIndex = 0;
-            var playable = AudioFiles.Count(call => !call.Sound.IsEmpty);
+            if (ScriptPacenoteCount > 0) PrepareScriptAudio();
             var gainDb = CurrentPlaybackGainDb;
-            _logger.Info("Pacenotes prepared for {0}: mode={1}, script notes={2}, recorded calls={3}, queued={4}, playable={5}, muted={6}, output active={7}, slider={8} dB.",
-                game.Name, playMode, ScriptPacenoteCount, AudioPacenoteCount, AudioFiles.Count, playable,
+            _logger.Info("Pacenotes prepared for {0}: mode={1}, script notes={2}, recorded calls={3}, queued={4}, muted={5}, output active={6}, slider={7} dB.",
+                game.Name, playMode, ScriptPacenoteCount, AudioPacenoteCount, AudioFiles.Count,
                 PlaybackGain.IsMuted(gainDb), Player?.Status.IsActive == true, gainDb);
         }
 
@@ -527,12 +507,13 @@ namespace ZTMZ.PacenoteTool.Core
             }
         }
 
-        private AutoResampledCachedSound BuildPacenoteRecordSound(
+        private List<AutoResampledCachedSound> ResolvePacenoteClips(
             PacenoteRecord record,
-            IGamePacenoteAudioProvider gameAudioProvider)
+            CoDriverPackage package,
+            IGamePacenoteAudioProvider gameAudioProvider = null)
         {
-            var sound = new AutoResampledCachedSound();
-            var spansByStartIndex = record.SourceAudioCueSpans
+            var clips = new List<AutoResampledCachedSound>(record.Pacenotes.Count);
+            var spansByStartIndex = gameAudioProvider == null ? null : record.SourceAudioCueSpans
                 .Where(span => span.PacenoteCount > 0)
                 .GroupBy(span => span.PacenoteStartIndex)
                 .ToDictionary(group => group.Key, group => group.First());
@@ -541,25 +522,33 @@ namespace ZTMZ.PacenoteTool.Core
             {
                 if (gameAudioProvider != null &&
                     spansByStartIndex.TryGetValue(noteIndex, out var span) &&
-                    TryAppendNativePacenoteAudio(sound, gameAudioProvider, span.Cue))
+                    TryAppendNativePacenoteAudio(clips, gameAudioProvider, span.Cue))
                 {
                     noteIndex += span.PacenoteCount - 1;
                     continue;
                 }
 
                 var note = record.Pacenotes[noteIndex];
-                sound.Append(this.getSoundByKeyword(note.Note, this.CurrentCoDriverSoundPackagePath));
+                clips.Add(getSoundByKeyword(note.Note, package));
                 foreach (var modifier in note.Modifiers)
                 {
-                    sound.Append(this.getSoundByKeyword(modifier, this.CurrentCoDriverSoundPackagePath));
+                    clips.Add(getSoundByKeyword(modifier, package));
                 }
             }
 
+            return clips;
+        }
+
+        private static AutoResampledCachedSound MixClips(List<AutoResampledCachedSound> clips)
+        {
+            if (clips.Count == 1) return new AutoResampledCachedSound(clips[0].AudioData);
+            var sound = new AutoResampledCachedSound();
+            foreach (var clip in clips) sound.Append(clip);
             return sound;
         }
 
         private bool TryAppendNativePacenoteAudio(
-            AutoResampledCachedSound target,
+            List<AutoResampledCachedSound> target,
             IGamePacenoteAudioProvider provider,
             GamePacenoteAudioCue cue)
         {
@@ -572,11 +561,16 @@ namespace ZTMZ.PacenoteTool.Core
                     return false;
                 }
 
+                // Fallback replaces the entire cue, including any earlier segments.
+                var segments = new List<AutoResampledCachedSound>(resolution.Segments.Count);
                 foreach (var segment in resolution.Segments)
                 {
                     var path = segment.AlternativePaths[Random.Shared.Next(segment.AlternativePaths.Count)];
-                    target.Append(this.getSoundFromCache(path));
+                    var clip = getSoundFromCache(path);
+                    if (clip.IsEmpty) return false;
+                    segments.Add(clip);
                 }
+                target.AddRange(segments);
                 return true;
             }
             catch (Exception exception)
@@ -589,24 +583,13 @@ namespace ZTMZ.PacenoteTool.Core
                 return false;
             }
         }
-        //private AutoResampledCachedSound getSoundByKeywordTryTmp(string keyword)
-        //{
-        //    var sound = this.getSoundByKeyword(keyword);
-        //    if (sound.IsEmpty)
-        //    {
-        //        return this.getSoundByKeyword("tmp_" + keyword);
-        //    }
-        //}
-
-        // already cut sound
-        private AutoResampledCachedSound getSoundByKeyword(string keyword, string codriverPackage, bool isFinal = false)
+        private AutoResampledCachedSound getSoundByKeyword(string keyword, CoDriverPackage package)
         {
-            if (string.IsNullOrEmpty(keyword) || string.IsNullOrEmpty(codriverPackage) ||
-                !CoDriverPackages.TryGetValue(codriverPackage, out var package))
+            if (string.IsNullOrEmpty(keyword) || package == null)
             {
                 return new AutoResampledCachedSound();
             }
-            _logger.Trace("Getting sound by keyword {0} {1}", keyword, codriverPackage);
+            _logger.Trace("Getting sound by keyword {0} {1}", keyword, package.Info?.Path);
             // keyword is the filename used to find the correct audio file, in new sqlite3 based pacenote structure,
             // we first use this keyword to find the corresponding pacenote id (integer), then random select an audio file
             // related to the pacenote id
@@ -627,11 +610,11 @@ namespace ZTMZ.PacenoteTool.Core
             }
             else
             {
-                var take = SelectVoiceTake(keyword, Config.Instance.PreloadSounds, package.tokens, package.tokensPath, soundCache);
+                var take = SelectVoiceTake(keyword, Config.Instance.PreloadSounds, package.tokens, package.tokensPath, _voiceClips.GetOrCreateValue(package));
                 return take == null ? new AutoResampledCachedSound() : ProcessSound(take);
             }
 
-            return getSoundById(id, package, new HashSet<int>(), isFinal);
+            return getSoundById(id, package, new HashSet<int>());
         }
 
         private AutoResampledCachedSound getSoundById(int id, CoDriverPackage package, HashSet<int> visitedIds, bool isFinal = false)
@@ -646,7 +629,7 @@ namespace ZTMZ.PacenoteTool.Core
                 return new AutoResampledCachedSound();
             }
 
-            var take = SelectVoiceTake(id, Config.Instance.PreloadSounds, package.id2tokens, package.id2tokensPath, soundCache);
+            var take = SelectVoiceTake(id, Config.Instance.PreloadSounds, package.id2tokens, package.id2tokensPath, _voiceClips.GetOrCreateValue(package));
             if (take != null) return ProcessSound(take);
 
             // not found, visited, try fallbacks
@@ -718,8 +701,12 @@ namespace ZTMZ.PacenoteTool.Core
             }
 
             var sound = audioFile.Sound;
-            sound.PlaySpeed = this.CurrentPlaySpeed;
-            sound.Gain = PlaybackGain.ToLinear(this.CurrentPlaybackGainDb);
+            if (sound.IsEmpty)
+            {
+                _logger.Warn("No playable audio tokens were found for pacenote at {0}m: {1}",
+                    audioFile.Distance, audioFile.PacenoteRecord?.RawText);
+                return false;
+            }
             sound.Tension = this.CurrentTension;
             this.PlaySound(sound, Config.Instance.UseSequentialMixerToHandleAudioConflict);
             _logger.Trace("Playing {0}", this.CurrentPlayIndex);
@@ -727,7 +714,7 @@ namespace ZTMZ.PacenoteTool.Core
         }
 
         // need to be run in a non-UI thread
-        public void PlayExample()
+        public void PlayExample(float? playbackRate = null, Func<bool> isCurrent = null)
         {
             var stopwatch = Stopwatch.StartNew();
             if (!TryCreateExampleAudioCacheKey(out var cacheKey))
@@ -737,11 +724,10 @@ namespace ZTMZ.PacenoteTool.Core
             }
 
             var cachedExampleAudio = GetPreparedExampleAudio(cacheKey);
+            if (isCurrent?.Invoke() == false || cacheKey.Voice != CurrentVoiceSettings) return;
             var preparationMilliseconds = stopwatch.ElapsedMilliseconds;
             var exampleAudio = new AutoResampledCachedSound(cachedExampleAudio.AudioData);
-            exampleAudio.Gain = PlaybackGain.ToLinear(this.CurrentPlaybackGainDb);
-            exampleAudio.PlaySpeed = this.CurrentPlaySpeed;
-            this.PlaySound(exampleAudio, isSequential: false);
+            this.PlaySound(exampleAudio, isSequential: false, playbackRate: playbackRate);
             if (stopwatch.ElapsedMilliseconds >= 250)
             {
                 _logger.Info(
@@ -790,28 +776,23 @@ namespace ZTMZ.PacenoteTool.Core
 
         private bool TryCreateExampleAudioCacheKey(out ExampleAudioCacheKey cacheKey)
         {
-            var packagePath = this.CurrentCoDriverSoundPackagePath;
-            if (string.IsNullOrWhiteSpace(packagePath) ||
-                !this.CoDriverPackages.ContainsKey(packagePath))
-            {
-                cacheKey = default;
-                return false;
-            }
-
-            cacheKey = new ExampleAudioCacheKey(
-                packagePath,
-                Config.Instance.ExamplePacenoteString ?? string.Empty,
-                Config.Instance.AudioProcessType,
-                Config.Instance.FactorToRemoveSpaceFromAudioFiles,
-                Config.Instance.UseReversePacenote,
-                Config.Instance.RemoveIntoAndOnto,
-                Config.Instance.UseDefaultSoundPackageForFallback);
-            return true;
+            var voice = CurrentVoiceSettings;
+            cacheKey = new ExampleAudioCacheKey(voice, Config.Instance.ExamplePacenoteString ?? string.Empty);
+            return voice.Package != null;
         }
 
-        private readonly record struct ExampleAudioCacheKey(
-            string CoDriverPackagePath,
-            string PacenoteString,
+        private readonly record struct ExampleAudioCacheKey(VoiceSettings Voice, string PacenoteString);
+
+        private VoiceSettings CurrentVoiceSettings => new(
+            SelectedVoice,
+            Config.Instance.AudioProcessType,
+            Config.Instance.FactorToRemoveSpaceFromAudioFiles,
+            Config.Instance.UseReversePacenote,
+            Config.Instance.RemoveIntoAndOnto,
+            Config.Instance.UseDefaultSoundPackageForFallback);
+
+        private readonly record struct VoiceSettings(
+            CoDriverPackage Package,
             int AudioProcessType,
             float SilenceRemovalFactor,
             bool UseReversePacenote,
@@ -824,8 +805,6 @@ namespace ZTMZ.PacenoteTool.Core
             {
                 CurrentPlayIndex++;
                 var sound = call.Sound;
-                sound.PlaySpeed = CurrentPlaySpeed;
-                sound.Gain = PlaybackGain.ToLinear(CurrentPlaybackGainDb);
                 sound.Tension = CurrentTension;
                 PlaySound(sound, true, true);
             }
@@ -836,12 +815,11 @@ namespace ZTMZ.PacenoteTool.Core
             _logger.Trace(string.Format("Playing system sound : {0}", sound));
             var audio = TryGetNativeSystemSound(sound, out var nativeAudio)
                 ? nativeAudio
-                : this.getSoundByKeyword(sound, this.CurrentCoDriverSoundPackagePath);
+                : this.getSoundByKeyword(sound, SelectedVoice);
             if (audio.IsEmpty) return;
-            audio.PlaySpeed = this.CurrentPlaySpeed;
-            audio.Gain = PlaybackGain.ToLinear(this.CurrentPlaybackGainDb);
-            audio.Tension = this.CurrentTension;
-            this.PlaySound(audio, isSequential, isSystem);
+            // System sounds may point directly to a decoded take shared with the stage.
+            var playback = new AutoResampledCachedSound(audio.AudioData) { Tension = CurrentTension };
+            this.PlaySound(playback, isSequential, isSystem);
         }
 
         public void SetActiveGameAudioProvider(IGame game)
@@ -894,6 +872,7 @@ namespace ZTMZ.PacenoteTool.Core
 
                 var path = segment.AlternativePaths[Random.Shared.Next(segment.AlternativePaths.Count)];
                 audio = this.getSoundFromCache(path);
+                if (audio.IsEmpty) return false;
                 _logger.Debug(
                     "Using native game audio {0} for system sound {1}.",
                     path,
@@ -912,24 +891,18 @@ namespace ZTMZ.PacenoteTool.Core
 
         public bool PlayLivePacenote(PacenoteRecord record)
         {
-            if (record is null || record.Pacenotes.Count == 0 ||
-                string.IsNullOrWhiteSpace(this.CurrentCoDriverSoundPackagePath) ||
-                !this.CoDriverPackages.ContainsKey(this.CurrentCoDriverSoundPackagePath))
-            {
-                return false;
-            }
+            if (record is null || record.Pacenotes.Count == 0) return false;
 
             try
             {
-                var sound = new AutoResampledCachedSound();
-                foreach (var note in record.Pacenotes)
+                CoDriverPackage voice;
+                AutoResampledCachedSound sound;
+                do
                 {
-                    sound.Append(this.getSoundByKeyword(note.Note, this.CurrentCoDriverSoundPackagePath));
-                    foreach (var modifier in note.Modifiers)
-                    {
-                        sound.Append(this.getSoundByKeyword(modifier, this.CurrentCoDriverSoundPackagePath));
-                    }
-                }
+                    voice = SelectedVoice;
+                    if (voice == null) return false;
+                    sound = MixClips(ResolvePacenoteClips(record, voice));
+                } while (!ReferenceEquals(voice, SelectedVoice));
 
                 if (sound.IsEmpty)
                 {
@@ -945,8 +918,6 @@ namespace ZTMZ.PacenoteTool.Core
                     return false;
                 }
 
-                sound.PlaySpeed = this.CurrentPlaySpeed;
-                sound.Gain = PlaybackGain.ToLinear(this.CurrentPlaybackGainDb);
                 sound.Tension = this.CurrentTension;
                 this.PlaySound(sound, Config.Instance.UseSequentialMixerToHandleAudioConflict);
                 _logger.Trace("Playing live pacenote: {0}", record.RawText);
@@ -959,24 +930,34 @@ namespace ZTMZ.PacenoteTool.Core
             }
         }
 
-        public void PlaySound(AutoResampledCachedSound sound, bool isSequential, bool isSystem = false)
+        public void PlaySound(AutoResampledCachedSound sound, bool isSequential, bool isSystem = false, float? playbackRate = null)
         {
-            if (sound.IsEmpty || PlaybackGain.IsMuted(CurrentPlaybackGainDb)) return;
-            var player = this.Player;
-            if (player == null)
+            if (sound.IsEmpty) return;
+            // Preview and stage workers enqueue concurrently. Keep the rate with its
+            // input and prevent device swaps from disposing an output during enqueue.
+            lock (_playbackLock)
             {
-                _logger.Warn("Pacenote audio was skipped because no output device is available.");
-                return;
-            }
+                var gainDb = CurrentPlaybackGainDb;
+                if (PlaybackGain.IsMuted(gainDb)) return;
+                var player = Player;
+                if (player == null)
+                {
+                    _logger.Warn("Pacenote audio was skipped because no output device is available.");
+                    return;
+                }
 
-            player.PlaybackRate = this.CurrentPlaySpeed;
-            player.PlaySound(sound, isSequential, isSystem);
+                sound.Gain = PlaybackGain.ToLinear(gainDb);
+                sound.PlaySpeed = playbackRate ?? CurrentPlaySpeed;
+                player.PlaybackRate = sound.PlaySpeed;
+                player.PlaySound(sound, isSequential, isSystem);
+            }
         }
 
         public void ReIndex(float distance)
         {
             if (!float.IsFinite(distance)) return;
             CurrentPlayIndex = FindNextPacenote(AudioFiles, distance);
+            Volatile.Read(ref _scriptAudio)?.WarmFrom(CurrentPlayIndex, background: true);
             _logger.Info("reindex to {0}", this.CurrentPlayIndex);
         }
 

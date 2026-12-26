@@ -25,7 +25,6 @@ public static class TrayQuickControlMenuBuilder
     public static TrayQuickControlMenuState Build(
         IEnumerable<CoDriverPackageInfo> codrivers,
         string selectedIdentity,
-        bool isStageActive,
         bool isMuted,
         bool isNativeHudVisible,
         bool isWebDashboardEnabled)
@@ -46,7 +45,7 @@ public static class TrayQuickControlMenuBuilder
             })
             .ToList();
 
-        var canSelectCodriver = !isStageActive && options.Count > 0;
+        var canSelectCodriver = options.Count > 0;
         var canPlayExample = canSelectCodriver && !isMuted && options.Any(option => option.IsSelected);
 
         return new TrayQuickControlMenuState(

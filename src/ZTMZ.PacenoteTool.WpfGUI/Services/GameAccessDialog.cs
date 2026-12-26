@@ -55,7 +55,10 @@ internal static class GameAccessDialog
             var path = Environment.ProcessPath ?? throw new FileNotFoundException();
             if (!string.Equals(Path.GetFileNameWithoutExtension(path), typeof(App).Assembly.GetName().Name,
                     StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Unexpected apphost");
-            if (!StartReplacement(path, Process.Start)) return;
+            // The replacement can open the replay database as soon as the current instance exits.
+            // WPF does not wait for asynchronous Exit handlers.
+            await App.GetService<ReplayCatalogService>()!.FlushPendingSavesAsync();
+            if (!current() || !StartReplacement(path, Process.Start)) return;
         }
         catch (Exception error)
         {

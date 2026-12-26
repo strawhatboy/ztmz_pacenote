@@ -230,7 +230,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     {
         _processWatcher = new ProcessWatcher(p => {
             // new process
-            var g = _games.FirstOrDefault(g => g.Executable.ToLower().Equals(p.ProcessName.ToLower()));
+            var g = _games.FirstOrDefault(g => string.Equals(g.Executable, p.ProcessName, StringComparison.OrdinalIgnoreCase));
             if (g == null)
                 return;
 
@@ -244,7 +244,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 initializeGame(_currentGame);
             }
         }, (pName, pPath) => {
-            var g = _games.FirstOrDefault(g => g.Executable.ToLower().Equals(pName));
+            var g = _games.FirstOrDefault(g => string.Equals(g.Executable, pName, StringComparison.OrdinalIgnoreCase));
             if (g == null)
                 return;
 
@@ -780,6 +780,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     {
         _recheckStageWelcome = false;
         _externalPacenotes.Reset();
+        _profileManager?.EndScriptAudio();
     }
 
     private void gameDataAvailabilityChangedHandler(bool obj)
@@ -838,6 +839,12 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         });
     }
 
+    internal static float RequiredCallSpeed(float manual, float duration, float metersPerSecond, double remainingMeters)
+    {
+        if (!(remainingMeters > 0 && metersPerSecond > 0)) return manual;
+        return (float)Math.Max(manual, duration * metersPerSecond / remainingMeters);
+    }
+
     private void PlayDistancePacenote(float distance, float speed)
     {
         var audio = _profileManager.CurrentAudioFile;
@@ -849,14 +856,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             currentPoint += metersPerSecond * Config.Instance.ScriptMode_PlaySecondsAdvanced;
         if (!(currentPoint >= playPoint)) return;
 
-        _profileManager.CurrentPlaySpeed = 1.0f;
-        if (Config.Instance.UseDynamicPlaybackSpeed && _profileManager.NextAudioFile is { } next)
-        {
-            var remaining = next.Distance + _playpointAdjust - currentPoint;
-            if (remaining > 0 && metersPerSecond * audio.Sound.Duration / _playbackSpd >= remaining)
-                _profileManager.CurrentPlaySpeed = (audio.Sound.Duration / _playbackSpd) / ((float)remaining / metersPerSecond);
-        }
-        _profileManager.CurrentPlaySpeed *= _playbackSpd;
+        // The dynamic cap applies to the final speed, not to a multiplier of the manual setting.
+        _profileManager.CurrentPlaySpeed = Config.Instance.UseDynamicPlaybackSpeed && _profileManager.NextAudioFile is { } next
+            ? RequiredCallSpeed(_playbackSpd, audio.Sound.Duration, metersPerSecond, next.Distance + _playpointAdjust - currentPoint)
+            : _playbackSpd;
         if (Config.Instance.UseDynamicVolume)
             _profileManager.CurrentTension = speed / 200f;
 
@@ -907,6 +910,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                     return;
                 }
 
+                // Reapply the current manual rate if a scripted call or a settings change altered the cap.
+                _profileManager.CurrentPlaySpeed = _playbackSpd;
                 if (_profileManager.PlayLivePacenote(evt.Record))
                 {
                     _logger.Debug("Live pacenote played: game={0}, resource={1}, state={2}",
@@ -1391,6 +1396,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         SetOutputDevice(Config.Instance.UI_SelectedPlaybackDevice, rememberSelection: false);
         this.ApplyConfiguredCodriver();
         this.SetPlaybackGainDb(Config.Instance.UI_PlaybackGainDb);
+        this.SetPlayBackSpeed(Config.Instance.UI_PlaybackSpeed);
+        this.SetPlaybackAdjustSeconds((float)Config.Instance.UI_PlaybackAdjustSeconds);
         // this.SetGame(Config.Instance.UI_SelectedGame);
     }
 
@@ -1736,7 +1743,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     }
 
     public void SetPlayBackSpeed(float speed) {
-        this._playbackSpd = speed;
+        _playbackSpd = float.IsFinite(speed) && speed > 0 ? Math.Clamp(speed, 0.5f, 1.5f) : 1f;
+        // Live pacenotes don't go through the scripted stage's speed calculation.
+        if (_profileManager != null) _profileManager.CurrentPlaySpeed = _playbackSpd;
     }
 
     public void SetPlaybackAdjustSeconds(float seconds) {
@@ -1752,15 +1761,13 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
 #endregion
 
-    public void PlayExample() {
-        this._profileManager.CurrentPlaySpeed = this._playbackSpd;
-        this._profileManager.PlayExample();
-    }
+    public void PlayExample() => PlayExample(null);
 
-    public void PlaySound(string path) {
-        this._profileManager.CurrentPlaySpeed = this._playbackSpd;
-        this._profileManager.PlaySound(new AutoResampledCachedSound(path), isSequential: false);
-    }
+    internal void PlayExample(Func<bool> isCurrent) =>
+        _profileManager.PlayExample(_playbackSpd, isCurrent);
+
+    public void PlaySound(string path) =>
+        _profileManager.PlaySound(new AutoResampledCachedSound(path), isSequential: false, playbackRate: _playbackSpd);
 
     public void Dispose()
     {
@@ -1782,6 +1789,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         DeactivateCurrentGame();
         _damageSoundPlaybackQueue?.Dispose();
         _processWatcher?.Dispose();
+        _profileManager?.EndScriptAudio();
         _profileManager?.StopCurrentAudioOutput();
         GC.SuppressFinalize(this);
     }

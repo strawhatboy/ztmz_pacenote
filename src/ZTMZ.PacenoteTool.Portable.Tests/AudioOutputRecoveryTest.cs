@@ -29,6 +29,64 @@ public sealed class AudioOutputRecoveryTest : IDisposable
     }
 
     [Fact]
+    public void StartupAppliesSavedTimingAndManualSpeedWithoutTheDynamicLimit()
+    {
+        var config = Config.Instance;
+        var previous = (config.UI_PlaybackSpeed, config.UI_PlaybackAdjustSeconds,
+            config.UseDynamicPlaybackSpeed, config.DynamicPlaybackMaxSpeed);
+        try
+        {
+            config.UI_PlaybackSpeed = 1.5f;
+            config.UI_PlaybackAdjustSeconds = 1;
+            config.UseDynamicPlaybackSpeed = false;
+            config.DynamicPlaybackMaxSpeed = 1.2f;
+            tool.SetFromConfiguration();
+            var profile = tool.ProfileManager;
+            Assert.Equal(1.5f, profile.CurrentPlaySpeed);
+            profile.AudioFiles = [new AudioFile { Distance = 100, Sound = new AutoResampledCachedSound([.1f, -.1f]) }];
+
+            // A second of delay at 36 km/h moves the 100 m call to 110 m.
+            var dispatch = typeof(ZTMZPacenoteTool).GetMethod("PlayDistancePacenote",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            dispatch.Invoke(tool, [105f, 36f]);
+            Assert.NotNull(profile.CurrentAudioFile);
+            dispatch.Invoke(tool, [110f, 36f]);
+            Assert.Null(profile.CurrentAudioFile);
+            Assert.Equal(1.5f, profile.CurrentPlaySpeed);
+
+            config.UseDynamicPlaybackSpeed = true;
+            tool.SetPlayBackSpeed(1.5f);
+            Assert.Equal(1.2f, profile.CurrentPlaySpeed);
+        }
+        finally
+        {
+            (config.UI_PlaybackSpeed, config.UI_PlaybackAdjustSeconds,
+                config.UseDynamicPlaybackSpeed, config.DynamicPlaybackMaxSpeed) = previous;
+        }
+    }
+
+    [Fact]
+    public void DirectClipPreviewsRespectTheSliderAcrossMuteAndDeviceSwitches()
+    {
+        var profile = tool.ProfileManager;
+        var clip = new AutoResampledCachedSound([.1f, -.1f]);
+        tool.SetPlaybackGainDb(-12);
+        profile.PlaySound(clip, isSequential: false);
+        Assert.Equal(PlaybackGain.ToLinear(-12), clip.Gain);
+        Assert.Equal(1, profile.Player.Status.QueuedSoundCount);
+
+        tool.SetPlaybackGainDb(PlaybackGain.MinimumDb);
+        tool.SetOutputDevice(0);
+        profile.PlaySound(clip, isSequential: false);
+        Assert.Equal(0, profile.Player.Status.QueuedSoundCount);
+
+        tool.SetPlaybackGainDb(0);
+        profile.PlaySound(clip, isSequential: false);
+        Assert.Equal(1f, clip.Gain);
+        Assert.Equal(1, profile.Player.Status.QueuedSoundCount);
+    }
+
+    [Fact]
     public void LeftEdgeSilencesMixerIncludingKeepAliveAcrossDeviceChanges()
     {
         var samples = new float[512];

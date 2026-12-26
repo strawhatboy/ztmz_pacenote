@@ -442,7 +442,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private bool _isReady;
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     private bool _isStageActive;
 
     public bool IsMuted => PlaybackGain.IsMuted(PlaybackGainDb);
@@ -514,8 +513,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private AudioOutputChoice? _selectedOutputDevice;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlaybackGainText), nameof(IsMuted), nameof(PlayExampleTooltip))]
-    [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
+    [NotifyPropertyChangedFor(nameof(PlaybackGainText))]
     private double _playbackGainDb;
 
     public string PlaybackGainText => IsMuted ? AvaloniaLocalization.Get("audioStatus.muted") : PlaybackGain.Format(PlaybackGainDb);
@@ -585,8 +583,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         _diagnosticsTimer.Tick += (_, _) =>
         {
             var snapshot = _runtime.GetSnapshot();
-            ApplyActiveGame(snapshot.ActiveGame, snapshot.ActiveGameCount);
             Diagnostics.Apply(snapshot);
+            ApplyActiveGame(snapshot.ActiveGame, snapshot.ActiveGameCount);
         };
         _diagnosticsTimer.Start();
         _dashboardReloadTimer.Tick += (_, _) =>
@@ -849,27 +847,28 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
     partial void OnSelectedCoDriverChanged(CoDriverChoice? value)
     {
-        if (!_applyingSnapshot && value != null)
-        {
-            _runtime.TrySelectCodriver(value.Identity);
-        }
+        if (!_applyingSnapshot && value != null && !_runtime.TrySelectCodriver(value.Identity))
+            ScheduleSnapshotRefresh();
     }
 
     partial void OnSelectedOutputDeviceChanged(AudioOutputChoice? value)
     {
-        if (!_applyingSnapshot && value != null)
-        {
-            _runtime.TrySelectOutputDevice(value.Id);
-        }
+        if (!_applyingSnapshot && value != null && !_runtime.TrySelectOutputDevice(value.Id))
+            ScheduleSnapshotRefresh();
     }
 
-    partial void OnPlaybackGainDbChanged(double value)
+    partial void OnPlaybackGainDbChanged(double oldValue, double newValue)
     {
-        RefreshAudioStatus();
-        if (!_applyingSnapshot)
+        if (!_applyingSnapshot && !_runtime.SetPlaybackGainDb(newValue))
         {
-            _runtime.SetPlaybackGainDb(value);
+            ScheduleSnapshotRefresh();
+            return;
         }
+        if (PlaybackGain.IsMuted(oldValue) == IsMuted) return;
+        RefreshAudioStatus();
+        OnPropertyChanged(nameof(IsMuted));
+        OnPropertyChanged(nameof(PlayExampleTooltip));
+        PlayExampleCommand.NotifyCanExecuteChanged();
     }
 
     partial void OnPlaybackAdjustSecondsChanged(double value)
@@ -959,8 +958,14 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         }
     }
 
-    private void OnRuntimeSnapshotChanged(object? sender, EventArgs eventArgs) =>
-        Dispatcher.UIThread.Post(RefreshSnapshot);
+    private void OnRuntimeSnapshotChanged(object? sender, EventArgs eventArgs) => ScheduleSnapshotRefresh();
+
+    // Controls ignore source updates during their own two-way writes. After the write,
+    // read the latest state so a rejected change restores the actual selection or gain.
+    private void ScheduleSnapshotRefresh() => Dispatcher.UIThread.Post(() =>
+    {
+        if (Volatile.Read(ref _isDisposing) == 0) RefreshSnapshot();
+    });
 
     private void RefreshSnapshot()
     {
@@ -1150,7 +1155,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
         ActiveGameName = game.Name;
         ActiveGameDescription = game.Description;
-        GameConnectionStatus = AvaloniaLocalization.Get(game.ConnectionState switch
+        var connection = Diagnostics.GameAccessBlocked ? DesktopGameConnectionState.Failed : game.ConnectionState;
+        GameConnectionStatus = AvaloniaLocalization.Get(connection switch
         {
             DesktopGameConnectionState.Connected => "gameSession.connected",
             DesktopGameConnectionState.Waiting => "homeStatus.connectionPending",
@@ -1159,9 +1165,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         GameDetectionSummary = activeGameCount > 1
             ? AvaloniaLocalization.Format("gameSession.gamesDetectedUsing", activeGameCount, game.Name)
             : AvaloniaLocalization.Get("gameSession.selectedAutomatically");
-        GameStatusBrush = game.ConnectionState == DesktopGameConnectionState.Connected
+        GameStatusBrush = connection == DesktopGameConnectionState.Connected
             ? ConnectedBrush
-            : game.ConnectionState == DesktopGameConnectionState.Waiting ? WaitingBrush : FailedBrush;
+            : connection == DesktopGameConnectionState.Waiting ? WaitingBrush : FailedBrush;
         SetActiveGameImage(game.ImageFileName);
     }
 
@@ -1380,7 +1386,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private void PlayExample() => _runtime.TryPlayExample();
 
     private bool CanPlayExample() =>
-        IsReady && !IsStageActive && !IsMuted && SelectedCoDriver != null;
+        IsReady && !IsMuted && SelectedCoDriver != null;
 
     [RelayCommand(CanExecute = nameof(CanOpenCoDriverHomePage))]
     private void OpenCoDriverHomePage() => OpenExternal(SelectedCoDriver?.Homepage);
@@ -1733,6 +1739,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         Dispatcher.UIThread.Post(() =>
         {
             OnPropertyChanged(nameof(VoiceUpdateMessage));
+            OnPropertyChanged(nameof(PlaybackGainText));
+            OnPropertyChanged(nameof(PlayExampleTooltip));
+            RefreshAudioStatus();
             OnPropertyChanged(nameof(CoDriverPackageSummary));
             OnPropertyChanged(nameof(DashboardDisplayUrl));
             OnPropertyChanged(nameof(VoiceBreadcrumbItems));

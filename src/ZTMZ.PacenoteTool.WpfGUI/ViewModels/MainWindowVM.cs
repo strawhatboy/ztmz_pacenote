@@ -318,9 +318,7 @@ public partial class MainWindowVM : ObservableObject
                 var packageItem = new MenuItem
                 {
                     Header = option.Package.DisplayText,
-                    ToolTip = state.CanSelectCodriver
-                        ? option.Package.description
-                        : I18NLoader.Instance["tray.unavailableDuringStage"],
+                    ToolTip = option.Package.description,
                     IsCheckable = true,
                     IsChecked = option.IsSelected,
                     IsEnabled = state.CanSelectCodriver,
@@ -342,13 +340,8 @@ public partial class MainWindowVM : ObservableObject
         });
         menuItems.Add(codriverMenu);
 
-        var playExampleTooltip = state.CanPlayExample
-            ? I18NLoader.Instance["ui.tooltip.btn_playExample"]
-            : snapshot.IsStageActive
-                ? I18NLoader.Instance["tray.unavailableDuringStage"]
-                : state.IsMuted
-                    ? I18NLoader.Instance["tray.unmuteToPlayExample"]
-                    : I18NLoader.Instance["tray.noCodrivers"];
+        var playExampleTooltip = I18NLoader.Instance[state.SelectedCodriver == null ? "tray.noCodrivers"
+            : state.IsMuted ? "tray.unmuteToPlayExample" : "ui.tooltip.btn_playExample"];
         var playExampleItem = new MenuItem
         {
             Header = I18NLoader.Instance["ui.btn_playExample"],
@@ -412,7 +405,10 @@ public partial class MainWindowVM : ObservableObject
     [RelayCommand]
     private void SelectTrayCodriver(string identity)
     {
-        _runtimeControls.TrySelectCodriver(identity);
+        // MenuItem toggles its check mark before invoking the command. Restore the saved
+        // selection if the package disappeared or could not be loaded.
+        if (!_runtimeControls.TrySelectCodriver(identity))
+            Application.Current?.Dispatcher.BeginInvoke(RefreshTrayMenu);
     }
 
     [RelayCommand]

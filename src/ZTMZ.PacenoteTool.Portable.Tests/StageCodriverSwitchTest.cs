@@ -1,0 +1,383 @@
+using System.Collections.Concurrent;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Threading.Channels;
+using NAudio.Wave;
+using Xunit;
+using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Base.Game;
+using ZTMZ.PacenoteTool.Codemasters;
+using ZTMZ.PacenoteTool.Core;
+using ScriptResource = ZTMZ.PacenoteTool.Base.Script.ScriptResource;
+
+namespace ZTMZ.PacenoteTool.Portable.Tests;
+
+// Config, paths, the token dictionary and decoder are process-wide.
+[Collection("Audio output recovery")]
+public sealed class StageCodriverSwitchTest
+{
+    private const string Turn = "synthetic_turn";
+    private const string Modifier = "synthetic_modifier";
+    private const int TurnId = 42;
+    private const float A = .125f, B = .5f, C = .875f, Recording = .75f;
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SwitchingDuringRaceUsesNewVoiceForScriptLiveAndPreviewWithoutLosingPosition(bool preload)
+    {
+        using var data = new TestStage(preload);
+        var output = data.Output;
+        var manager = data.Manager;
+        var controls = data.Controls;
+        data.InstallVoice("a", A);
+        data.InstallVoice("b", B);
+
+        Assert.True(controls.TrySelectCodriver("id:a"));
+        // Await the initial warm-up as well, so no lazy decoder can outlive the temporary settings.
+        manager.PlayExample();
+        await output.Expect(A);
+        data.BeginRace();
+        var recording = new AudioFile { Distance = 100, Sound = new([Recording, -Recording]) };
+        manager.AudioFiles = [Script(-1), Script(100, withModifier: false), Script(100), recording, Script(200)];
+        manager.PrepareScriptAudio();
+        if (!preload) Assert.Equal(1, data.Reads["a-" + Modifier]);
+        manager.PlayMinusScript();
+        await output.Expect(A, A / 2);
+        Assert.True(manager.Play());
+        await output.Expect(A);
+        Assert.Equal(2, manager.CurrentPlayIndex);
+        // Stage timing already inspected the next call while voice A was selected.
+        Assert.Equal(new[] { A, -A, A / 2, -A / 2 }, manager.CurrentAudioFile.Sound.AudioData);
+
+        Assert.True(controls.TrySelectCodriver("id:b"));
+        Assert.Equal("b", controls.GetSnapshot().SelectedCodriver?.id);
+        Assert.Equal(2, manager.CurrentPlayIndex);
+        manager.CurrentPlaySpeed = 1.125f;
+        Assert.True(controls.TryPlayExample());
+        await output.Expect(B);
+        Assert.Equal(1.125f, manager.CurrentPlaySpeed);
+        Assert.True(manager.PlayLivePacenote(Record(42)));
+        await output.Expect(B, B / 2);
+        Assert.Equal(2, manager.CurrentPlayIndex);
+        Assert.True(manager.Play());
+        await output.Expect(B, B / 2);
+        Assert.Same(recording, manager.CurrentAudioFile);
+        Assert.True(manager.Play());
+        await output.Expect(Recording);
+        Assert.True(manager.Play());
+        await output.Expect(B, B / 2);
+        Assert.False(manager.Play());
+
+        manager.ReIndex(100);
+        Assert.Equal(1, manager.CurrentPlayIndex);
+        Assert.True(manager.Play());
+        await output.Expect(B);
+        Assert.True(controls.TrySelectCodriver("id:a"));
+        Assert.True(manager.Play());
+        await output.Expect(A, A / 2);
+        Assert.Same(recording, manager.CurrentAudioFile);
+        Assert.True(controls.GetSnapshot().IsStageActive);
+        manager.ReIndex(200);
+        Assert.True(manager.Play());
+        await output.Expect(A, A / 2);
+
+        if (preload)
+            Assert.Empty(data.Reads);
+        else
+        {
+            Assert.Equal(4, data.Reads.Count);
+            foreach (var id in new[] { "a", "b" })
+            {
+                Assert.Equal(1, data.Reads[id + "-" + Turn]);
+                Assert.Equal(1, data.Reads[id + "-" + Modifier]);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task ChangingVoiceDuringSlowPreviewPlaysNewCallsImmediatelyAndDiscardsOldPreview()
+    {
+        using var stage = new TestStage(preload: false);
+        stage.InstallVoice("a", A);
+        stage.InstallVoice("b", B);
+        stage.InstallVoice("c", C);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.BeginRace();
+        stage.Manager.AudioFiles = [Script(100, withModifier: false), Script(200, withModifier: false)];
+        stage.Manager.PrepareScriptAudio();
+        Assert.True(stage.Manager.Play());
+        await stage.Output.Expect(A);
+
+        Assert.True(stage.Controls.TrySelectCodriver("id:b"));
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(B);
+        // Neither read-ahead nor selection warm-up touches this preview-only clip.
+        Config.Instance.ExamplePacenoteString = Modifier;
+        var decoding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim(false);
+        stage.BeforeDecode = path =>
+        {
+            if (path != "b-" + Modifier) return;
+            decoding.TrySetResult();
+            release.Wait();
+        };
+
+        // Track the old preview task so its eventual completion is observable even when silent.
+        var oldPreview = Task.Run(() => stage.Manager.PlayExample());
+        var nextVoice = Task.CompletedTask;
+        try
+        {
+            await decoding.Task.WaitAsync(Timeout);
+            nextVoice = Task.Run(async () =>
+            {
+                Assert.True(stage.Controls.TrySelectCodriver("id:c"));
+                Assert.True(stage.Controls.TryPlayExample());
+                await stage.Output.Expect(C / 2);
+                Assert.True(stage.Manager.Play());
+                await stage.Output.Expect(C);
+            });
+            await nextVoice.WaitAsync(Timeout);
+            Assert.False(oldPreview.IsCompleted);
+        }
+        finally
+        {
+            release.Set();
+            await Task.WhenAll(oldPreview, nextVoice).WaitAsync(Timeout);
+        }
+
+        stage.Output.AssertEmpty();
+        Assert.Equal(2, stage.Manager.CurrentPlayIndex);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReplacingPackageAtSamePathRefreshesPreparedCallsAndExample(bool preload)
+    {
+        using var stage = new TestStage(preload);
+        stage.InstallVoice("a", A);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(A);
+        stage.BeginRace();
+        stage.Manager.AudioFiles = [Script(100), Script(200)];
+        stage.Manager.PrepareScriptAudio();
+        Assert.True(stage.Manager.Play());
+        await stage.Output.Expect(A, A / 2);
+        Assert.Equal(A, stage.Manager.CurrentAudioFile.Sound.AudioData[0]);
+
+        // The refreshed package and clip names are identical. Only the samples changed.
+        stage.InstallVoice("a", B);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        Assert.True(stage.Controls.TryPlayExample());
+        await stage.Output.Expect(B);
+        Assert.True(stage.Manager.Play());
+        await stage.Output.Expect(B, B / 2);
+        Assert.True(stage.Manager.PlayLivePacenote(Record(250)));
+        await stage.Output.Expect(B, B / 2);
+        if (!preload)
+        {
+            Assert.Equal(2, stage.Reads["a-" + Turn]);
+            Assert.Equal(2, stage.Reads["a-" + Modifier]);
+        }
+    }
+
+    [Fact]
+    public async Task VoiceSwitchWarmsOnlyRemainingScriptBeforeDrivingResumes()
+    {
+        using var stage = new TestStage(preload: false);
+        stage.InstallVoice("a", A);
+        stage.InstallVoice("b", B);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.BeginRace();
+        var manager = stage.Manager;
+        var past = Script(0, false);
+        past.PacenoteRecord.Pacenotes[0].Note = "past";
+        manager.AudioFiles = [past, .. Enumerable.Range(1, 1000).Select(i => Script(i, i == 1000))];
+        manager.PrepareScriptAudio();
+        manager.ReIndex(1);
+
+        // Only the last call uses this modifier. The preview contains the turn alone.
+        var lastClip = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stage.BeforeDecode = path =>
+        {
+            if (path == "b-" + Modifier) lastClip.TrySetResult();
+        };
+        Assert.True(stage.Controls.TrySelectCodriver("id:b"));
+        await lastClip.Task.WaitAsync(Timeout);
+        Assert.Equal(1, manager.CurrentPlayIndex);
+        Assert.DoesNotContain("b-past", stage.Reads.Keys);
+        Assert.Equal(1, stage.Reads["b-" + Turn]);
+        Assert.Equal(1, stage.Reads["b-" + Modifier]);
+        var readsBeforePlayback = stage.Reads.Values.Sum();
+        for (int i = 1; i <= 1000; i++)
+        {
+            var upcoming = manager.CurrentAudioFile;
+            Assert.Same(upcoming, manager.CurrentAudioFile);
+            Assert.True(manager.Play());
+            if (i == 1000) await stage.Output.Expect(B, B / 2);
+            else await stage.Output.Expect(B);
+        }
+        Assert.Equal(readsBeforePlayback, stage.Reads.Values.Sum());
+
+        var rewound = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stage.BeforeDecode = path =>
+        {
+            if (path == "b-past") rewound.TrySetResult();
+        };
+        manager.ReIndex(0);
+        await rewound.Task.WaitAsync(Timeout);
+        Assert.True(manager.Play());
+        await stage.Output.Expect(B);
+        Assert.Equal(readsBeforePlayback + 1, stage.Reads.Values.Sum());
+    }
+
+    private static PacenoteRecord Record(int distance, bool withModifier = true) => new()
+    {
+        Distance = distance,
+        Pacenotes = [new Pacenote { Note = Turn, Modifiers = withModifier ? [Modifier] : [] }]
+    };
+
+    private static AudioFile Script(int distance, bool withModifier = true) => new()
+    {
+        Distance = distance, PacenoteRecord = Record(distance, withModifier)
+    };
+
+    private sealed class CapturingEngine : IAudioPlaybackEngine
+    {
+        private readonly Channel<float[]> calls = Channel.CreateUnbounded<float[]>();
+        public AudioPlaybackStatus Status => AudioPlaybackStatus.NotAvailable with { IsActive = true };
+        public bool IsMuted { get; private set; }
+        public float PlaybackRate { get; set; } = 1;
+        public void SetMuted(bool muted) => IsMuted = muted;
+        public void PlaySound(AutoResampledCachedSound sound, bool isSequential = true, bool isSystem = false)
+            => calls.Writer.TryWrite(sound.AudioData.ToArray());
+        public async Task Expect(params float[] expected)
+        {
+            var samples = await calls.Reader.ReadAsync().AsTask().WaitAsync(Timeout);
+            Assert.Equal(expected.SelectMany(value => new[] { value, -value }).ToArray(), samples);
+        }
+        public void AssertEmpty() => Assert.False(calls.Reader.TryRead(out _));
+        public void Dispose() => calls.Writer.TryComplete();
+    }
+
+    private sealed class TestStage : IDisposable, IConfigurationLocation, IAudioFileDecoder
+    {
+        private static FieldInfo InstanceOf(Type type) => type.GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;
+        private readonly object? config = InstanceOf(typeof(Config)).GetValue(null);
+        private readonly object? paths = InstanceOf(typeof(AppLevelVariables)).GetValue(null);
+        private readonly object? resource = InstanceOf(typeof(ScriptResource)).GetValue(null);
+        private readonly string userConfig = Config.USER_CONFIG_FILE;
+        private readonly IAudioFileDecoder decoder = AudioDecodingServices.Decoder;
+        private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("ztmz-stage-voice-");
+        private readonly ConcurrentDictionary<string, float> samples = new();
+        private readonly ZTMZPacenoteTool tool;
+        public ProfileManager Manager { get; }
+        public SharedRuntimeControlsService Controls { get; }
+        public CapturingEngine Output { get; } = new();
+        public ConcurrentDictionary<string, int> Reads { get; } = new();
+        public Action<string>? BeforeDecode { get; set; }
+
+        public TestStage(bool preload)
+        {
+            try
+            {
+                InstallTestSettings(preload);
+                var audio = UnavailableAudioPlaybackEngineFactory.Instance;
+                Manager = new ProfileManager(audio) { Player = Output };
+                tool = new ZTMZPacenoteTool(EmptyAudioOutputDeviceEnumerator.Instance, audio);
+                tool.InitializeAudioDevices(Manager, []);
+                Controls = new SharedRuntimeControlsService(tool, new Dashboard());
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        private void InstallTestSettings(bool preload)
+        {
+            InstanceOf(typeof(AppLevelVariables)).SetValue(null, new AppLevelVariables(this));
+            InstanceOf(typeof(Config)).SetValue(null, new Config
+            {
+                PreloadSounds = preload,
+                ExamplePacenoteString = Turn,
+                AudioProcessType = (int)AudioProcessType.None
+            });
+            Config.USER_CONFIG_FILE = Path.Combine(root.FullName, "userconfig.json");
+            // Resolve the turn by ID and the custom modifier by filename without opening a user database.
+            var tokens = RuntimeHelpers.GetUninitializedObject(typeof(ScriptResource));
+            typeof(ScriptResource).GetProperty(nameof(ScriptResource.FilenameToIdDict))!
+                .SetValue(tokens, new Dictionary<string, int> { [Turn] = TurnId });
+            InstanceOf(typeof(ScriptResource)).SetValue(null, tokens);
+            AudioDecodingServices.Decoder = this;
+        }
+
+        public void BeginRace()
+        {
+            var raceBegin = typeof(ZTMZPacenoteTool).GetField(nameof(ZTMZPacenoteTool.onRaceBegin),
+                BindingFlags.NonPublic | BindingFlags.Instance)!;
+            ((Action<IGame>)raceBegin.GetValue(tool)!)(new DirtRally2());
+            Assert.True(Controls.GetSnapshot().IsStageActive);
+        }
+
+        public void InstallVoice(string id, float sample)
+        {
+            var package = new CoDriverPackage { Info = new() { id = id, name = id, Path = id } };
+            package.id2tokensPath[TurnId] = [id + "-" + Turn];
+            package.tokensPath[Modifier] = [id + "-" + Modifier];
+            package.tokensPath["past"] = [id + "-past"];
+            samples[id + "-past"] = sample;
+            samples[id + "-" + Turn] = sample;
+            samples[id + "-" + Modifier] = sample / 2;
+            if (Config.Instance.PreloadSounds)
+            {
+                package.id2tokens[TurnId] = [new AutoResampledCachedSound([sample, -sample])];
+                package.tokens[Modifier] = [new AutoResampledCachedSound([sample / 2, -sample / 2])];
+            }
+            var index = tool.CoDriverPackages.FindIndex(existing => existing.Info.Path == id);
+            if (index < 0) tool.CoDriverPackages.Add(package);
+            else tool.CoDriverPackages[index] = package;
+            Manager.CoDriverPackages[id] = package;
+        }
+
+        public DecodedAudio Decode(string fileName, int targetSampleRate, int targetChannelCount)
+        {
+            Reads.AddOrUpdate(fileName, 1, static (_, count) => count + 1);
+            BeforeDecode?.Invoke(fileName);
+            var sample = samples[fileName];
+            return new([sample, -sample], WaveFormat.CreateIeeeFloatWaveFormat(targetSampleRate, targetChannelCount));
+        }
+
+        public string GetConfiguredDataRoot() => root.FullName;
+        public void SetConfiguredDataRoot(string path) => throw new NotSupportedException();
+        public void Dispose()
+        {
+            try
+            {
+                Manager?.EndScriptAudio();
+                tool?.Dispose();
+            }
+            finally
+            {
+                AudioDecodingServices.Decoder = decoder;
+                InstanceOf(typeof(ScriptResource)).SetValue(null, resource);
+                InstanceOf(typeof(Config)).SetValue(null, config);
+                InstanceOf(typeof(AppLevelVariables)).SetValue(null, paths);
+                Config.USER_CONFIG_FILE = userConfig;
+                root.Delete(true);
+            }
+        }
+    }
+
+    private sealed class Dashboard : IRuntimeDashboardController
+    {
+        public event EventHandler? StatusChanged { add { } remove { } }
+        public RuntimeDashboardStatus Status { get; } = new("Stopped", 0, "", "", false);
+        public RuntimeDashboardDiagnostics Diagnostics => new(Status, 0, 0, 0, null);
+        public void Configure(bool enabled, int port, int targetFrameRate) { }
+    }
+}

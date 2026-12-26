@@ -20,6 +20,43 @@ public class GameSetupTests
     private static PrerequisitesCheckResult Ready() => new() { Code = PrerequisitesCheckResultCode.OK };
 
     [Fact]
+    public void OnlyASuccessfulPrerequisiteCodeCanReportHealthy()
+    {
+        foreach (var code in Enum.GetValues<PrerequisitesCheckResultCode>())
+        {
+            var result = new PrerequisitesCheckResult { Code = code };
+            Assert.Equal(code == PrerequisitesCheckResultCode.OK, result.IsOK);
+        }
+        Assert.False(new PrerequisitesCheckResult { Code = PrerequisitesCheckResultCode.OK, IsOK = false }.IsOK);
+    }
+
+    [Theory]
+    [InlineData(PrerequisitesCheckResultCode.GAME_ACCESS_DENIED, false)]
+    [InlineData(PrerequisitesCheckResultCode.GAME_ELEVATED, false)]
+    [InlineData(PrerequisitesCheckResultCode.GAME_VERSION_UNSUPPORTED, false)]
+    [InlineData(PrerequisitesCheckResultCode.OPTIONAL_GAME_ACCESS_DENIED, true)]
+    [InlineData(PrerequisitesCheckResultCode.OPTIONAL_GAME_ELEVATED, true)]
+    public async Task SuccessfulManualCheckDoesNotSuppressFirstRuntimeWarning(
+        PrerequisitesCheckResultCode code, bool optional)
+    {
+        var game = new DirtRally2();
+        var messages = new List<GameSetupPrompt>();
+        using var setup = new GameSetupCoordinator(
+            _ => game.IsRunning ? new() { Code = code, IsOK = false } : Ready(),
+            _ => Assert.Fail("No repair expected"), (_, _) => Task.FromResult(false),
+            message => { messages.Add(message); return Task.CompletedTask; }, Text);
+
+        await setup.RequestAsync(game, manual: true);
+        Assert.False(Assert.Single(messages).IsFailure);
+        game.IsRunning = true;
+        await setup.RequestAsync(game);
+        await setup.RequestAsync(game);
+        Assert.Equal(2, messages.Count);
+        Assert.Equal(code, messages[1].ProcessIssue);
+        Assert.Equal(optional, GameSetupPrompt.IsOptionalProcessIssue(code.ToString()));
+    }
+
+    [Fact]
     public async Task RuntimeFailureIsShownEvenWhenConfigurationIsCorrect()
     {
         var messages = new List<GameSetupPrompt>();

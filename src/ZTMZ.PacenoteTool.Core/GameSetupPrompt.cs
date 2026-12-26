@@ -32,6 +32,9 @@ public sealed record GameSetupPrompt(string Title, string Message, string? Actio
     public PrerequisitesCheckResultCode? ProcessIssue { get; init; }
 
     public static bool IsProcessIssue(string code) => PrerequisiteLabelKey(code).StartsWith("gameAccess.", StringComparison.Ordinal);
+    public static bool IsOptionalProcessIssue(string code) => code is
+        nameof(PrerequisitesCheckResultCode.OPTIONAL_GAME_ACCESS_DENIED) or nameof(PrerequisitesCheckResultCode.OPTIONAL_GAME_ELEVATED);
+
     public static bool CanRestartElevated(PrerequisitesCheckResultCode? code) =>
         code is PrerequisitesCheckResultCode.GAME_ELEVATED or PrerequisitesCheckResultCode.OPTIONAL_GAME_ELEVATED;
 

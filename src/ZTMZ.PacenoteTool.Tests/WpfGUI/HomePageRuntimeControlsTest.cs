@@ -12,6 +12,32 @@ namespace ZTMZ.PacenoteTool.Tests.WpfGUI;
 
 public class HomePageRuntimeControlsTest
 {
+    [Theory]
+    [InlineData(PrerequisitesCheckResultCode.GAME_ACCESS_DENIED, true, false)]
+    [InlineData(PrerequisitesCheckResultCode.GAME_ELEVATED, true, false)]
+    [InlineData(PrerequisitesCheckResultCode.GAME_VERSION_UNSUPPORTED, true, false)]
+    [InlineData(PrerequisitesCheckResultCode.OPTIONAL_GAME_ELEVATED, true, true)]
+    [InlineData(PrerequisitesCheckResultCode.OPTIONAL_GAME_ACCESS_DENIED, true, true)]
+    [InlineData(PrerequisitesCheckResultCode.OPTIONAL_GAME_ACCESS_DENIED, false, false)]
+    public void AccessWarningsTrackWhetherTheReaderCanRunAndClearOnExit(
+        PrerequisitesCheckResultCode issue, bool initialized, bool usable)
+    {
+        var home = CreateViewModel();
+        home.IsGameInitializeInProgress = true;
+        home.ApplyReaderStatus(initialized, issue);
+        Assert.Equal(usable, home.IsGameInitialized);
+        Assert.Equal(!usable, home.IsGameInitializedFailed);
+        Assert.False(home.IsGameInitializeInProgress);
+        home.ApplyReaderStatus(true);
+        Assert.True(home.IsGameInitialized);
+        Assert.False(home.IsGameInitializedFailed);
+        Assert.Empty(home.GameInitializeFailureMessage);
+        home.ApplyReaderStatus(false);
+        Assert.False(home.IsGameInitialized);
+        Assert.False(home.IsGameInitializedFailed);
+        Assert.Empty(home.GameInitializeFailureMessage);
+    }
+
     [Fact]
     public void StageMessageNeverBecomesTheSetupFailureTooltipOrClearsUnrelatedWarnings()
     {
@@ -186,6 +212,73 @@ public class HomePageRuntimeControlsTest
         Apply(vm, Snapshot([], null) with { PlaybackGainDb = decibels });
         Assert.Equal(decibels, vm.PlaybackGainDb);
         Assert.Equal(PlaybackGain.Format(decibels), vm.PlaybackGainText);
+        Assert.False(vm.PlayExampleCommand.CanExecute(null));
+        Assert.Equal(I18NLoader.Instance["tray.noCodrivers"], vm.PlayExampleTooltip);
+    }
+
+    [Fact]
+    public void ActiveStageKeepsHomeAndTrayInSyncWhenChangingVoiceAndPreviewing()
+    {
+        var vm = CreateViewModel();
+        vm.IsRacing = true;
+        var first = Package("first");
+        var second = Package("second");
+        var stage = Snapshot([first, second], first) with { IsStageActive = true };
+        Apply(vm, stage);
+        Assert.True(stage.ToTrayMenuState().CanSelectCodriver);
+        Assert.True(stage.ToTrayMenuState().CanPlayExample);
+        Assert.True(vm.PlayExampleCommand.CanExecute(null));
+
+        var switched = stage with { SelectedCodriver = second };
+        Apply(vm, switched);
+        Assert.Same(second, vm.SelectedCodriver);
+        Assert.Same(second, switched.ToTrayMenuState().SelectedCodriver.Package);
+        Assert.True(vm.PlayExampleCommand.CanExecute(null));
+        Assert.Equal(I18NLoader.Instance["ui.tooltip.btn_playExample"], vm.PlayExampleTooltip);
+
+        var muted = switched with { PlaybackGainDb = PlaybackGain.MinimumDb };
+        Apply(vm, muted);
+        Assert.True(muted.ToTrayMenuState().CanSelectCodriver);
+        Assert.False(muted.ToTrayMenuState().CanPlayExample);
+        Assert.False(vm.PlayExampleCommand.CanExecute(null));
+        Assert.Equal(I18NLoader.Instance["tray.unmuteToPlayExample"], vm.PlayExampleTooltip);
+
+        var removed = switched with { Codrivers = [first] };
+        Apply(vm, removed);
+        Assert.Null(vm.SelectedCodriver);
+        Assert.False(vm.PlayExampleCommand.CanExecute(null));
+        Assert.False(removed.ToTrayMenuState().CanPlayExample);
+        Assert.True(removed.ToTrayMenuState().CanSelectCodriver);
+    }
+
+    [Fact]
+    public void SelectingAPackageRemovedDuringTheStageRestoresTheRuntimeSelection()
+    {
+        using var tool = new ZTMZPacenoteTool();
+        var current = Package("current");
+        var removed = Package("removed");
+        tool.CoDriverPackages.Add(new CoDriverPackage { Info = current });
+        var controls = new RuntimeControlsService(new SharedRuntimeControlsService(tool, new NoDashboard()), null!);
+        var vm = CreateViewModel();
+        typeof(HomePageVM).GetField("_runtimeControls", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(vm, controls);
+        vm.IsRacing = true;
+        Apply(vm, Snapshot([current, removed], current) with { IsStageActive = true });
+        vm.SelectedCodriver = removed;
+
+        var actual = controls.GetSnapshot();
+        Assert.Same(current, Assert.Single(vm.CodriverPackageInfos));
+        Assert.Same(actual.SelectedCodriver, vm.SelectedCodriver);
+        Assert.Equal(actual.ToTrayMenuState().CanPlayExample, vm.PlayExampleCommand.CanExecute(null));
+        Assert.False(vm.InfoBarIsOpen);
+    }
+
+    private sealed class NoDashboard : IRuntimeDashboardController
+    {
+        public event EventHandler? StatusChanged { add { } remove { } }
+        public RuntimeDashboardStatus Status => new("Stopped", 0, "", "", false);
+        public RuntimeDashboardDiagnostics Diagnostics => new(Status, 0, 0, 0, null);
+        public void Configure(bool enabled, int port, int targetFrameRate) { }
     }
 
     [Fact]

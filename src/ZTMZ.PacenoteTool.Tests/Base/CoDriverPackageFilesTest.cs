@@ -116,23 +116,23 @@ public sealed class CoDriverPackageFilesTest
         var broken = fixture.WriteAudio("1_left/first.wav");
         File.WriteAllText(broken, "invalid audio");
         var package = await CoDriverPackage.Load(fixture.PackageDirectory);
-        var cache = new ConcurrentDictionary<string, AutoResampledCachedSound>();
+        var cache = new ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>>();
         var id = ScriptResource.Instance.FilenameToIdDict["1_left"];
         AutoResampledCachedSound? Select() =>
             ProfileManager.SelectVoiceTake(id, enablePreloadLater, package.id2tokens, package.id2tokensPath, cache);
 
         Assert.Null(Select());
-        Assert.True(cache[broken].IsEmpty);
+        Assert.True(cache[broken].Value.IsEmpty);
         var working = fixture.WriteAudio("1_left/second.wav");
         package.id2tokensPath[id].Add(working);
         Assert.False(Select()!.IsEmpty);
-        Assert.Same(cache[working], Select());
+        Assert.Same(cache[working].Value, Select());
 
         fixture.WriteAudio("1_left/first.wav");
         File.Delete(working);
         cache.Clear();
         Assert.False(Select()!.IsEmpty);
-        Assert.Same(cache[broken], Select());
+        Assert.Same(cache[broken].Value, Select());
     }
 
     [Fact]

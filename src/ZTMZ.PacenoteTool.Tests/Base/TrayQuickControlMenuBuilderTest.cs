@@ -15,7 +15,6 @@ public class TrayQuickControlMenuBuilderTest
                 Package("bravo", "Bravo")
             },
             "id:zulu",
-            isStageActive: false,
             isMuted: false,
             isNativeHudVisible: true,
             isWebDashboardEnabled: true);
@@ -30,17 +29,16 @@ public class TrayQuickControlMenuBuilderTest
     }
 
     [Fact]
-    public void BuildDisablesSelectionAndPreviewDuringAnActiveStage()
+    public void MissingSelectionLeavesAvailablePackagesSelectable()
     {
         var state = TrayQuickControlMenuBuilder.Build(
             new[] { Package("alpha", "Alpha") },
-            "id:alpha",
-            isStageActive: true,
+            "id:removed",
             isMuted: false,
             isNativeHudVisible: true,
             isWebDashboardEnabled: false);
 
-        Assert.False(state.CanSelectCodriver);
+        Assert.True(state.CanSelectCodriver);
         Assert.False(state.CanPlayExample);
     }
 
@@ -50,7 +48,6 @@ public class TrayQuickControlMenuBuilderTest
         var state = TrayQuickControlMenuBuilder.Build(
             new[] { Package("alpha", "Alpha") },
             "id:alpha",
-            isStageActive: false,
             isMuted: true,
             isNativeHudVisible: false,
             isWebDashboardEnabled: false);
@@ -66,7 +63,6 @@ public class TrayQuickControlMenuBuilderTest
         var state = TrayQuickControlMenuBuilder.Build(
             Array.Empty<CoDriverPackageInfo>(),
             string.Empty,
-            isStageActive: false,
             isMuted: false,
             isNativeHudVisible: false,
             isWebDashboardEnabled: false);

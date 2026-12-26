@@ -60,21 +60,21 @@ public static class AudioOutputDeviceEnumerator
         using var enumerator = new MMDeviceEnumerator();
         using var devices = enumerator.EnumerateAudioEndPoints(DataFlow.Render, DeviceState.Active);
 
-        var defaultDeviceId = enumerator.TryGetDefaultAudioEndpoint(
-            DataFlow.Render,
-            Role.Multimedia,
-            out var defaultDevice)
-            ? defaultDevice.ID
-            : string.Empty;
-        defaultDevice?.Dispose();
+        using var defaultDevice = enumerator.TryGetDefaultAudioEndpoint(
+            DataFlow.Render, Role.Multimedia, out var endpoint) ? endpoint : null;
+        var defaultDeviceId = defaultDevice?.ID;
 
-        var result = new List<AudioOutputDeviceInfo>(devices.Count);
-        foreach (var device in devices)
+        var count = devices.Count;
+        var result = new List<AudioOutputDeviceInfo>(count);
+        for (var i = 0; i < count; ++i)
         {
+            // Each lookup allocates its own endpoint wrapper, even during the periodic health check.
+            using var device = devices[i];
+            var id = device.ID;
             result.Add(new AudioOutputDeviceInfo(
-                device.ID,
+                id,
                 device.FriendlyName,
-                string.Equals(device.ID, defaultDeviceId, StringComparison.OrdinalIgnoreCase))
+                string.Equals(id, defaultDeviceId, StringComparison.OrdinalIgnoreCase))
             {
                 DeviceFormat = ReadDeviceFormat(device)
             });

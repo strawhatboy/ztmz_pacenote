@@ -3,6 +3,7 @@ using ZTMZ.PacenoteTool.Core;
 using Avalonia.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using ZTMZ.PacenoteTool.Avalonia.Services;
+using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Avalonia.ViewModels;
 
@@ -13,6 +14,9 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
     private static readonly IBrush Failed = new SolidColorBrush(Color.Parse("#C13D3D"));
     [ObservableProperty] private string _gameStatus = string.Empty;
     [ObservableProperty] private string _gameActivity = string.Empty;
+    [ObservableProperty] private string _processWarning = string.Empty;
+    [ObservableProperty] private string _processHelp = string.Empty;
+    public bool GameAccessBlocked { get; private set; }
     [ObservableProperty] private string _transportLabel = string.Empty;
     [ObservableProperty] private string _transportStatus = string.Empty;
     [ObservableProperty] private string _transportActivity = string.Empty;
@@ -37,7 +41,8 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         GameActivity = snapshot.ActiveGame == null ? Text("gameSession.noSupportedGameDetected") :
             Text("diagnostics.gameState" + state) +
             (string.IsNullOrWhiteSpace(snapshot.CurrentTrack) ? "" : " | " + snapshot.CurrentTrack);
-        if (snapshot.ActiveGame is { ConnectionState: DesktopGameConnectionState.Failed, SetupFailure: { } code })
+        if (snapshot.ActiveGame is { ConnectionState: DesktopGameConnectionState.Failed, SetupFailure: { } code }
+            && !GameSetupPrompt.IsProcessIssue(code))
             GameActivity = Text(GameSetupPrompt.PrerequisiteLabelKey(code));
         TransportLabel = Text("homeStatus.telemetry");
         TransportStatus = Text("homeStatus.waitingData");
@@ -82,11 +87,18 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
             TransportBrush = Failed;
         }
 
-        if (diagnostics?.Game.Prerequisite.Code is { } accessCode && GameSetupPrompt.IsProcessIssue(accessCode))
+        // A process error belongs to the live game. Stale initialization failures must not survive recovery.
+        var accessCode = diagnostics?.Game is { IsRunning: true } game && game.Name == snapshot.ActiveGame?.Name
+            && GameSetupPrompt.IsProcessIssue(game.Prerequisite.Code) ? game.Prerequisite.Code : null;
+        ProcessWarning = accessCode == null ? string.Empty : Text(GameSetupPrompt.PrerequisiteLabelKey(accessCode));
+        ProcessHelp = accessCode == null ? string.Empty :
+            Text(accessCode == nameof(PrerequisitesCheckResultCode.GAME_VERSION_UNSUPPORTED) ? "gameAccess.update" : "gameAccess.normal");
+        GameAccessBlocked = accessCode != null && !GameSetupPrompt.IsOptionalProcessIssue(accessCode);
+        if (GameAccessBlocked)
         {
-            TransportStatus = Text(GameSetupPrompt.PrerequisiteLabelKey(accessCode));
-            TransportActivity = Text(accessCode == "GAME_VERSION_UNSUPPORTED" ? "gameAccess.update" : "gameAccess.normal");
-            TransportTooltip = TransportStatus + "\n" + TransportActivity;
+            TransportStatus = Text("gameSession.connectionFailed");
+            TransportActivity = ProcessWarning;
+            TransportTooltip = ProcessWarning + "\n" + ProcessHelp;
             TransportBrush = Failed;
         }
 

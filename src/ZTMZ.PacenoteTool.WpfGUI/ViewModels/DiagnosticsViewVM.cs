@@ -22,6 +22,7 @@ public partial class DiagnosticsViewVM : ObservableObject
 
     [ObservableProperty]
     private bool _hasProcessIssue;
+    internal PrerequisitesCheckResultCode? ProcessIssue { get; private set; }
 
     [ObservableProperty]
     private bool _hasBundle;
@@ -195,7 +196,9 @@ public partial class DiagnosticsViewVM : ObservableObject
         GameStatus = selected
             ? string.Join(" | ", GameName, GetGameTransportLabel(game.Transport), GetGameStateLabel(game.State))
             : GameName;
-        HasProcessIssue = GameSetupPrompt.IsProcessIssue(game.Prerequisite.Code);
+        ProcessIssue = GameSetupPrompt.IsProcessIssue(game.Prerequisite.Code) &&
+            Enum.TryParse<PrerequisitesCheckResultCode>(game.Prerequisite.Code, out var issue) ? issue : null;
+        HasProcessIssue = ProcessIssue.HasValue;
         includePrerequisiteStatus |= HasProcessIssue;
         if (includePrerequisiteStatus || gameChanged)
         {
@@ -351,9 +354,8 @@ public partial class DiagnosticsViewVM : ObservableObject
 
         AudioStatus = string.Join(
             " | ",
-            snapshot.Audio.IsActive
-                ? I18NLoader.Instance["diagnostics.active"]
-                : I18NLoader.Instance["diagnostics.inactive"],
+            I18NLoader.Instance[!snapshot.Audio.IsActive ? "diagnostics.inactive"
+                : snapshot.Audio.IsMuted ? "audioStatus.muted" : "diagnostics.active"],
             $"Device {snapshot.Audio.DeviceId}",
             $"{snapshot.Audio.DesiredLatencyMilliseconds} ms");
         AudioActivity = $"{snapshot.Audio.QueuedSoundCount} | {FormatTime(snapshot.Audio.LastSoundQueuedUtc)}";
@@ -363,7 +365,7 @@ public partial class DiagnosticsViewVM : ObservableObject
         }
         AudioStatusBrush = !string.IsNullOrWhiteSpace(snapshot.Audio.LastError)
             ? Brushes.IndianRed
-            : snapshot.Audio.IsActive ? Brushes.ForestGreen : Brushes.Gray;
+            : snapshot.Audio.IsActive && !snapshot.Audio.IsMuted ? Brushes.ForestGreen : Brushes.Gray;
 
         WebDashboardStatus = string.Join(
             " | ",

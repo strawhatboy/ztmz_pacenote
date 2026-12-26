@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:audio="clr-namespace:ZTMZ.PacenoteTool.Base;assembly=ZTMZ.PacenoteTool.Base"
+             xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:fa="using:FluentAvalonia.UI.Controls"
              xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
@@ -17,6 +18,17 @@
                   Message="{Binding ErrorMessage}" />
     <fa:FAInfoBar Margin="42,0" IsOpen="{Binding HasGameMessage, Mode=OneWay}"
                   Severity="{Binding GameMessageSeverity}" Message="{Binding GameMessage}" />
+    <Expander x:Name="GameAccessWarning" Margin="42,4" HorizontalAlignment="Stretch"
+              IsVisible="{Binding Diagnostics.ProcessWarning, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}">
+      <Expander.Header>
+        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+          <materialIcons:MaterialIcon Kind="AlertOutline" Width="20" Height="20" />
+          <TextBlock Grid.Column="1" Text="{Binding Diagnostics.ProcessWarning}" TextWrapping="Wrap" VerticalAlignment="Center" />
+          <TextBlock Grid.Column="2" Text="{DynamicResource gameAccess.help}" VerticalAlignment="Center" />
+        </Grid>
+      </Expander.Header>
+      <TextBlock Text="{Binding Diagnostics.ProcessHelp}" TextWrapping="Wrap" />
+    </Expander>
     </StackPanel>
 
     <ScrollViewer Grid.Row="1"
@@ -162,7 +174,7 @@
                              TextAlignment="Center" />
                 </StackPanel>
 
-                <ComboBox Grid.Column="1"
+                <ComboBox x:Name="CoDriverPicker" Grid.Column="1"
                           ItemsSource="{Binding CoDrivers}"
                           SelectedItem="{Binding SelectedCoDriver, Mode=TwoWay}"
                           ToolTip.Tip="{Binding SelectedCoDriverDescription}"
@@ -263,7 +275,7 @@
                              Text="{Binding PlaybackGainText}"
                              HorizontalAlignment="Center"
                              VerticalAlignment="Center" />
-                  <Grid Grid.Row="2" Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <Grid Grid.Row="2" Grid.Column="2" ColumnDefinitions="*,Auto" ColumnSpacing="8" IsEnabled="{Binding IsReady}">
                     <Slider x:Name="PlaybackGainSlider"
                             Minimum="{x:Static audio:PlaybackGain.MinimumDb}"
                             Maximum="{x:Static audio:PlaybackGain.MaximumDb}"

@@ -663,7 +663,6 @@ public sealed partial class MainWindow : FAAppWindow
     {
         if (eventArgs.PropertyName is nameof(MainWindowViewModel.SelectedCoDriver) or
             nameof(MainWindowViewModel.IsReady) or
-            nameof(MainWindowViewModel.IsStageActive) or
             nameof(MainWindowViewModel.IsMuted) or
             nameof(MainWindowViewModel.IsWebDashboardEnabled) or
             nameof(MainWindowViewModel.DashboardUrl) or
@@ -689,6 +688,11 @@ public sealed partial class MainWindow : FAAppWindow
             return;
         }
 
+        _trayService.UpdateMenu(viewModel.WindowTitle, BuildTrayMenu(viewModel, OnTrayShow, RequestTrayExit));
+    }
+
+    internal static IReadOnlyList<TrayMenuEntry> BuildTrayMenu(MainWindowViewModel viewModel, Action show, Action exit)
+    {
         var selectedName = viewModel.SelectedCoDriver?.DisplayName ??
             AvaloniaLocalization.Get("tray.noCodrivers");
         var codriverItems = new List<TrayMenuEntry>();
@@ -705,15 +709,12 @@ public sealed partial class MainWindow : FAAppWindow
                 var option = codriver;
                 codriverItems.Add(new TrayMenuEntry(
                     option.DisplayName,
-                    IsEnabled: !viewModel.IsStageActive,
                     IsChecked: string.Equals(
                         option.Identity,
                         viewModel.SelectedCoDriver?.Identity,
                         StringComparison.Ordinal),
                     ToggleType: TrayMenuToggleType.Radio,
-                    ToolTip: viewModel.IsStageActive
-                        ? AvaloniaLocalization.Get("tray.unavailableDuringStage")
-                        : option.Description,
+                    ToolTip: option.Description,
                     Activate: () => viewModel.SelectedCoDriver = option));
             }
         }
@@ -724,20 +725,16 @@ public sealed partial class MainWindow : FAAppWindow
             Activate: () => viewModel.MoreCoDriverSettingsCommand.Execute(null)));
 
         var canPlayExample = viewModel.PlayExampleCommand.CanExecute(null);
-        var playExampleToolTip = canPlayExample
-            ? AvaloniaLocalization.Get("ui.tooltip.btn_playExample")
-            : viewModel.IsStageActive
-                ? AvaloniaLocalization.Get("tray.unavailableDuringStage")
-                : viewModel.IsMuted
-                    ? AvaloniaLocalization.Get("tray.unmuteToPlayExample")
-                    : AvaloniaLocalization.Get("tray.noCodrivers");
+        var playExampleToolTip = canPlayExample || viewModel.IsMuted
+            ? viewModel.PlayExampleTooltip
+            : AvaloniaLocalization.Get("tray.noCodrivers");
         var dashboardToolTip = !viewModel.IsWebDashboardEnabled
             ? AvaloniaLocalization.Get("tray.webDashboardStopped")
             : !string.IsNullOrWhiteSpace(viewModel.DashboardUrl)
                 ? AvaloniaLocalization.Get("tray.webDashboardRunning")
                 : viewModel.DashboardStatus;
 
-        var entries = new List<TrayMenuEntry>
+        return new List<TrayMenuEntry>
         {
             new(
                 AvaloniaLocalization.Format("tray.codriver", selectedName),
@@ -757,13 +754,11 @@ public sealed partial class MainWindow : FAAppWindow
             TrayMenuEntry.Separator(),
             new(
                 AvaloniaLocalization.Get("ui.showMainUI"),
-                Activate: OnTrayShow),
+                Activate: show),
             new(
                 AvaloniaLocalization.Get("ui.closeToExit"),
-                Activate: RequestTrayExit)
+                Activate: exit)
         };
-
-        _trayService.UpdateMenu(viewModel.WindowTitle, entries);
     }
 
     private void OnTrayShow()

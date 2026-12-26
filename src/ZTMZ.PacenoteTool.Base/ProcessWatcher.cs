@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Threading.Tasks;
-using System.Threading;
 using System.Linq;
 
 namespace ZTMZ.PacenoteTool.Base;
@@ -22,15 +21,15 @@ public class WatchedProcess {
         if (string.IsNullOrEmpty(Executable))
             return false;
 
-        if (p.ProcessName.ToLower() != Executable.ToLower())
+        if (!string.Equals(p.ProcessName, Executable, StringComparison.OrdinalIgnoreCase))
             return false;
 
         if (!string.IsNullOrEmpty(WindowName)) {
             try {
                 // match the window name
-                if (!p.MainWindowTitle.ToLower().Contains(WindowName.ToLower()))
+                if (!p.MainWindowTitle.Contains(WindowName, StringComparison.OrdinalIgnoreCase))
                     return false;
-            } catch (Exception ex) {
+            } catch (Exception) {
                 return false;
             }
         }
@@ -41,7 +40,7 @@ public class WatchedProcess {
                 if (p.PrivateMemorySize64 < MemoryThreshold * 1024L) {
                     return false;
                 }
-            } catch (Exception ex) {
+            } catch (Exception) {
                 return false;
             }
         }
@@ -52,20 +51,17 @@ public class WatchedProcess {
 
 public class ProcessWatcher : IDisposable
 {
-    private NLog.Logger _logger = NLog.LogManager.GetCurrentClassLogger();
+    private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     public event Action<Process> onNewProcess;
     public event Action<string, string> onProcessExit;
-    public ConcurrentDictionary<string, WatchedProcess> WatchingProcesses { get; } = new ();
-
-    public ConcurrentDictionary<string, byte> RunningProcesses { get; } = new ();
-    Task _worker;
-    bool _isWatching = false;
-    object _lock = new ();
-
-    int _refreshInterval = 2000;    // ms
+    public ConcurrentDictionary<string, WatchedProcess> WatchingProcesses { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public ConcurrentDictionary<string, int> RunningProcesses { get; } = new(StringComparer.OrdinalIgnoreCase);
+    private readonly object _lock = new();
+    private object _session;
+    private readonly int _refreshInterval;
 
     public ProcessWatcher(int refreshInterval = 2000) {
-        this._refreshInterval = refreshInterval;
+        _refreshInterval = refreshInterval > 0 ? refreshInterval : 2000;
     }
     public ProcessWatcher(Action<Process> newProcessHandler, Action<string, string> processExitHandler, int refreshInterval = 2000) : this(refreshInterval)
     {
@@ -78,131 +74,113 @@ public class ProcessWatcher : IDisposable
         if (string.IsNullOrEmpty(executable))
             return;
 
-        WatchingProcesses[executable.ToLower()] = new WatchedProcess() { Executable = executable, WindowName = windowName, MemoryThreshold = memoryThreshold };
+        WatchingProcesses[executable.ToLowerInvariant()] = new WatchedProcess
+        {
+            Executable = executable, WindowName = windowName, MemoryThreshold = memoryThreshold
+        };
     }
 
-    public Process IsWatchedProcessRunning(string executable, string windowName = "", int memoryThreshold = 0) {
-        if (string.IsNullOrEmpty(executable))
+    public Process IsWatchedProcessRunning(string executable, string windowName = "", int memoryThreshold = 0)
+    {
+        if (string.IsNullOrEmpty(executable) || !WatchingProcesses.TryGetValue(executable, out var watched))
             return null;
 
-        // process in in Watched Processes and is running by checking MatchProcess
-        if (WatchingProcesses.ContainsKey(executable.ToLower())) {
-            foreach (var p in Process.GetProcesses()) {
-                if (WatchingProcesses[executable.ToLower()].MatchProcess(p)) {
-                    return p;
-                }
-            }
+        var processes = Process.GetProcessesByName(executable);
+        Process selected = null;
+        try
+        {
+            selected = processes.FirstOrDefault(watched.MatchProcess);
+            return selected;
         }
-
-        return null;
+        finally
+        {
+            foreach (var process in processes)
+                if (process != selected) process.Dispose();
+        }
     }
 
     public void StartWatching()
     {
-        lock(_lock) {
-            if (_isWatching)
+        var session = new object();
+        lock (_lock)
+        {
+            if (_session != null) return;
+            _session = session;
+        }
+        _ = WatchAsync(session);
+    }
+
+    private async Task WatchAsync(object session)
+    {
+        while (true)
+        {
+            await Task.Delay(_refreshInterval).ConfigureAwait(false);
+            lock (_lock)
             {
-                return;
+                if (_session != session) return;
             }
-            _isWatching = true;
+            // Use the same guarded scan at startup, including after a restart with the game open.
+            try { Scan(Process.GetProcesses()); }
+            catch (Exception error) { Logger.Error(error, "Process watcher scan failed."); }
+        }
+    }
+
+    internal void Scan(IEnumerable<Process> processes)
+    {
+        var matches = new Dictionary<string, List<Process>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in processes)
+        {
+            var name = process.ProcessName;
+            if (!WatchingProcesses.ContainsKey(name))
+            {
+                process.Dispose();
+                continue;
+            }
+            if (!matches.TryGetValue(name, out var candidates)) matches.Add(name, candidates = new());
+            candidates.Add(process);
         }
 
-        _worker = Task.Run(() => {
-            
-            Thread.Sleep(this._refreshInterval);
-            // Apply the same validation to processes already running when the watcher starts.
-            // A game that has created its process but not its main window remains pending and
-            // is retried by the regular polling loop below.
-            foreach (var p in Process.GetProcesses()) 
+        foreach (var (name, watched) in WatchingProcesses)
+        {
+            matches.TryGetValue(name, out var candidates);
+            Process selected = null;
+            try
             {
-                var processName = p.ProcessName.ToLower();
-                var isWatched = WatchingProcesses.TryGetValue(processName, out var watchedProcess);
-                var isValidWatchedProcess = isWatched && watchedProcess.MatchProcess(p);
-
-                if (isWatched && isValidWatchedProcess)
+                if (RunningProcesses.TryGetValue(name, out var pid))
                 {
-                    onNewProcess?.Invoke(p);
+                    // A replacement can appear between scans. End the old session even when the
+                    // new executable has the same name, and wait for its own window to be ready.
+                    if (candidates?.Any(process => process.Id == pid) == true) continue;
+                    RunningProcesses.TryRemove(name, out _);
+                    try { onProcessExit?.Invoke(name, null); }
+                    catch (Exception error) { Logger.Error(error, "Process exit handler failed for {0}", name); }
                 }
 
-                if (!isWatched || isValidWatchedProcess)
-                {
-                    RunningProcesses.AddOrUpdate(processName, 1, (k, v) => 1);
-                }
+                selected = candidates?.FirstOrDefault(watched.MatchProcess);
+                if (selected == null) continue;
+                var processId = selected.Id;
+                onNewProcess?.Invoke(selected);
+                RunningProcesses[name] = processId;
             }
-
-            while (true) {
-                    
-                lock(_lock) {
-                    if (!_isWatching)
-                    {
-                        break;
-                    }
-                }
-                try {
-                    // _logger.Debug("ProcessWatcher: checking processes");
-                    var processes = Process.GetProcesses();
-                    // _logger.Debug("ProcessWatcher: got processes");
-
-                    // loop the processes, to raise new process event and exit event
-                    foreach (var p in processes) 
-                    {
-                        if (!RunningProcesses.ContainsKey(p.ProcessName.ToLower()))
-                        {
-                            _logger.Debug($"ProcessWatcher: new process {p.ProcessName.ToLower()}");
-                            var isWatched = WatchingProcesses.TryGetValue(p.ProcessName.ToLower(), out var watchedProcess);
-                            var isValidWatchedProcess = isWatched && watchedProcess.MatchProcess(p);
-                            if (isValidWatchedProcess) {
-                                onNewProcess?.Invoke(p);
-                            }
-                            if (!isWatched || isValidWatchedProcess) {
-                                RunningProcesses.AddOrUpdate(p.ProcessName.ToLower(), 1, (k, v) => 1);
-                                _logger.Debug($"ProcessWatcher: new process {p.ProcessName.ToLower()} added.");
-                            }
-                        }
-                    }
-
-                    // loop the running processes, to raise exit event
-                    foreach (var p in RunningProcesses.Keys.ToList())
-                    {
-                        if (!processes.Any(x => x.ProcessName.ToLower() == p))
-                        {
-                            try
-                            {
-                                if (WatchingProcesses.ContainsKey(p)) {
-                                    // Raise only when watching. A consumer failure must not leave this process stuck.
-                                    onProcessExit?.Invoke(p, null);
-                                }
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.Error(ex, "ProcessWatcher: process exit handler failed for {0}", p);
-                            }
-                            finally
-                            {
-                                RunningProcesses.TryRemove(p, out _);
-                                _logger.Debug($"ProcessWatcher: process exit {p}");
-                            }
-                        }
-                    }
-                } catch (Exception ex) {
-                    _logger.Error(ex, "ProcessWatcher: error");
-                }
-                Thread.Sleep(this._refreshInterval);
+            catch (Exception error)
+            {
+                // Do not mark it as running until the consumer has successfully handled the start.
+                Logger.Error(error, "Process start failed for {0}. Will retry.", name);
             }
-        });
+            finally
+            {
+                // A consumer can retain the selected process until its overlay is initialized.
+                if (candidates != null)
+                    foreach (var process in candidates)
+                        if (process != selected) process.Dispose();
+            }
+        }
     }
 
     public void StopWatching()
     {
-        // stop all tasks
-        lock(_lock) {
-            _isWatching = false;
-        }
+        lock (_lock) _session = null;
     }
 
-    public void Dispose()
-    {
-        // Task instances do not require disposal; the worker exits after observing this flag.
-        StopWatching();
-    }
+    public void Dispose() => StopWatching();
 }

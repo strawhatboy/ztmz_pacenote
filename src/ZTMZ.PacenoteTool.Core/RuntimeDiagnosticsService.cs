@@ -89,7 +89,10 @@ public sealed record AudioDiagnosticsInfo(
     long QueuedSoundCount,
     DateTimeOffset? LastSoundQueuedUtc,
     DateTimeOffset? LastErrorUtc,
-    string LastError);
+    string LastError)
+{
+    public bool IsMuted { get; init; }
+}
 
 public sealed record WebDashboardDiagnosticsInfo(
     string State,
@@ -165,7 +168,7 @@ public sealed class RuntimeDiagnosticsService
                 audio.QueuedSoundCount,
                 audio.LastSoundQueuedUtc,
                 audio.LastErrorUtc,
-                audio.LastError),
+                audio.LastError) { IsMuted = profileManager?.Player?.IsMuted == true },
             new WebDashboardDiagnosticsInfo(
                 dashboard.Status.State,
                 dashboard.Status.Port,

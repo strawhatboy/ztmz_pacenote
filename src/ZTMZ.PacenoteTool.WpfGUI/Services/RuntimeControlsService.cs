@@ -27,7 +27,6 @@ public sealed record RuntimeControlsSnapshot(
             SelectedCodriver == null
                 ? string.Empty
                 : CoDriverSelectionIdentity.Create(SelectedCodriver),
-            IsStageActive,
             PlaybackGain.IsMuted(PlaybackGainDb),
             IsNativeHudVisible,
             IsWebDashboardEnabled);

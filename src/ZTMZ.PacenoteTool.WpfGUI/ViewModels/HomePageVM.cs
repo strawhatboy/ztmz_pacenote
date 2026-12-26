@@ -67,6 +67,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayExampleTooltip))]
+    [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     private CoDriverPackageInfo? _selectedCodriver;
 
     [ObservableProperty]
@@ -171,9 +173,11 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     private double _playbackGainDb;
 
-    private bool CanPlayExample() => !PlaybackGain.IsMuted(PlaybackGainDb);
-    public string PlaybackGainText => CanPlayExample() ? PlaybackGain.Format(PlaybackGainDb) : I18NLoader.Instance["audioStatus.muted"];
-    public string PlayExampleTooltip => I18NLoader.Instance[CanPlayExample() ? "ui.tooltip.btn_playExample" : "tray.unmuteToPlayExample"];
+    private bool CanPlayExample() => SelectedCodriver != null && !PlaybackGain.IsMuted(PlaybackGainDb);
+    public string PlaybackGainText => PlaybackGain.IsMuted(PlaybackGainDb)
+        ? I18NLoader.Instance["audioStatus.muted"] : PlaybackGain.Format(PlaybackGainDb);
+    public string PlayExampleTooltip => I18NLoader.Instance[SelectedCodriver == null ? "tray.noCodrivers"
+        : PlaybackGain.IsMuted(PlaybackGainDb) ? "tray.unmuteToPlayExample" : "ui.tooltip.btn_playExample"];
 
     [RelayCommand]
     private void ResetPlaybackGain() => PlaybackGainDb = 0;
@@ -325,6 +329,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             }
 
             Volatile.Write(ref _gameSelectionInProgress, game.Game);
+            ApplyReaderStatus(false);
             IsGameInitializeInProgress = true;
             var isGameRunning = await Tool.SetGame(game.Game);
             if (IsCurrentGameSelection(game.Game, generation))
@@ -338,6 +343,9 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         }
         finally
         {
+            // A reader waiting for the game to launch emits no initialized/failed event.
+            if (IsCurrentGameSelection(game.Game, generation))
+                IsGameInitializeInProgress = false;
             if (ReferenceEquals(Volatile.Read(ref _gameSelectionInProgress), game.Game))
             {
                 Volatile.Write(ref _gameSelectionInProgress, null);
@@ -538,43 +546,33 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             _ = _gameSetup.GameStoppedAsync(game);
             ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
             IsGameRunning = false;
-            IsGameInitialized = false;
+            ApplyReaderStatus(false);
             IsRacing = false; 
 
             UninitializeGameOverlay();
         };
 
         _tool.onGameInitialized += (game) => {
-            IsGameInitialized = true;
-            IsGameInitializeInProgress = false;
-            IsGameInitializedFailed = false;
-            GameInitializeFailureMessage = string.Empty;
+            ApplyReaderStatus(true);
             game.onCustomMessage += this._gameCustomMessage;
             ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
             ScheduleLocalBridgeInjectionPrompt(game);
         };
         _tool.onGameUninitialized += (game) => {
-            IsGameInitialized = false;
-            IsGameInitializedFailed = false;
-            IsRacing = false; 
+            ApplyReaderStatus(false);
+            IsRacing = false;
             game.onCustomMessage -= this._gameCustomMessage;
             ClearStageMessage();
-            GameInitializeFailureMessage = string.Empty;
             ScheduleDiagnosticsRefresh(includePrerequisiteCheck: false);
         };
 
         _tool.onGameInitializeFailed += (game, code, parameters) => {
-            IsGameInitialized = false;
-            IsGameInitializeInProgress = false;
+            ApplyReaderStatus(game.IsInitialized, code);
             if (Core.GameSetupPrompt.IsProcessIssue(code.ToString()))
             {
-                ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
+                if (!game.IsInitialized) ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
                 return;
             }
-            IsGameInitializedFailed = code != PrerequisitesCheckResultCode.OK;
-            GameInitializeFailureMessage = IsGameInitializedFailed
-                ? I18NLoader.Instance[DiagnosticsViewVM.PrerequisiteLabelKey(code.ToString())]
-                : string.Empty;
             if (IsGameInitializedFailed) {
                 _logger.Warn($"Game {game.Name} initialize failed. Code: {code}");
             }
@@ -617,6 +615,19 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             updateConfigSetter.SetConfiguration(_tool);
             RunOnUiThread(ApplyInitializedTool);
         };
+    }
+
+    internal void ApplyReaderStatus(bool initialized, PrerequisitesCheckResultCode code = PrerequisitesCheckResultCode.OK)
+    {
+        IsGameInitializeInProgress = false;
+        // Optional vehicle telemetry can fail while the game reader continues to work.
+        var failed = code != PrerequisitesCheckResultCode.OK &&
+            !(initialized && Core.GameSetupPrompt.IsOptionalProcessIssue(code.ToString()));
+        IsGameInitialized = initialized && !failed;
+        IsGameInitializedFailed = failed;
+        GameInitializeFailureMessage = failed
+            ? I18NLoader.Instance[DiagnosticsViewVM.PrerequisiteLabelKey(code.ToString())]
+            : string.Empty;
     }
 
     private void ApplyInitializedTool()
@@ -928,9 +939,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     }
 
     [RelayCommand(CanExecute = nameof(CanPlayExample))]
-    private void PlayExample() {
-        _runtimeControls.TryPlayExample();
-    }
+    private void PlayExample() => _runtimeControls.TryPlayExample();
 
     [RelayCommand]
     private void OpenCodriverFolder() {
@@ -1007,11 +1016,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
             var selectedIdentity = CoDriverSelectionIdentity.Create(snapshot.SelectedCodriver);
             SelectedCodriver = CodriverPackageInfos.FirstOrDefault(package =>
-                                  string.Equals(
-                                      CoDriverSelectionIdentity.Create(package),
-                                      selectedIdentity,
-                                      StringComparison.OrdinalIgnoreCase))
-                              ?? snapshot.SelectedCodriver;
+                string.Equals(CoDriverSelectionIdentity.Create(package), selectedIdentity, StringComparison.OrdinalIgnoreCase));
         }
         finally
         {
@@ -1139,6 +1144,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
         try
         {
+            var hadProcessIssue = Diagnostics.HasProcessIssue;
             if (includePrerequisiteCheck)
             {
                 await Diagnostics.RefreshAsync();
@@ -1147,8 +1153,17 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             {
                 await Diagnostics.RefreshRuntimeAsync();
             }
-            if (Diagnostics.HasProcessIssue && Tool.CurrentGame is { IsRunning: true } game && game.Name == Diagnostics.GameName)
-                _gameSetup.Request(game);
+            if (Tool.CurrentGame is { IsRunning: true } game && game.Name == Diagnostics.GameName &&
+                (SelectedGame == null || SelectedGame.Game == game))
+            {
+                if (Diagnostics.ProcessIssue is { } issue)
+                {
+                    ApplyReaderStatus(game.IsInitialized, issue);
+                    _gameSetup.Request(game);
+                }
+                else if (hadProcessIssue)
+                    ApplyReaderStatus(game.IsInitialized);
+            }
         }
         finally
         {

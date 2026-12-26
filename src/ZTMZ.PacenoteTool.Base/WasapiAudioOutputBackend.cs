@@ -133,9 +133,9 @@ public sealed class WasapiAudioOutputBackend : IAudioOutputBackend
     {
         try
         {
-            using var sessionManager = device.AudioSessionManager;
-            using var sessionControl = sessionManager.AudioSessionControl;
-            sessionControl.SetDuckingPreference(true);
+            // MMDevice owns and caches both objects. WasapiPlayer.SessionVolume
+            // needs the same manager for the mixer check after Play().
+            device.AudioSessionManager.AudioSessionControl.SetDuckingPreference(true);
         }
         catch (Exception exception)
         {

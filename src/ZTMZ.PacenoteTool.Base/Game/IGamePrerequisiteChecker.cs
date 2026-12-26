@@ -30,7 +30,13 @@ public enum PrerequisitesCheckResultCode
 public class PrerequisitesCheckResult
 {
     public PrerequisitesCheckResultCode Code { set; get; }
-    public bool IsOK { set; get; } = true;
+    // Some game providers only populate Code. Never report a setup error as healthy.
+    private bool isOk = true;
+    public bool IsOK
+    {
+        get => isOk && Code == PrerequisitesCheckResultCode.OK;
+        set => isOk = value;
+    }
     public bool? RepairAvailable { get; set; }
     public string SetupInstructionsKey { get; set; }
     public string Msg { set; get; } = "";

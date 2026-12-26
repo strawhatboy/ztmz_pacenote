@@ -10,8 +10,13 @@ namespace ZTMZ.PacenoteTool.Tests.Base;
 public sealed class PlaybackGainRuntimeCollection;
 
 [Collection("PlaybackGainRuntime")]
-public sealed class PlaybackGainRuntimeTest : IDisposable
+public sealed class PlaybackGainRuntimeTest : IDisposable, IConfigurationLocation
 {
+    private readonly FieldInfo pathsField = typeof(AppLevelVariables).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;
+    private readonly object? previousPaths;
+    public string GetConfiguredDataRoot() => root;
+    public void SetConfiguredDataRoot(string path) => throw new NotSupportedException();
+
     private readonly FieldInfo configField = typeof(Config).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;
     private readonly object? previousConfig;
     private readonly string previousConfigPath;
@@ -23,8 +28,54 @@ public sealed class PlaybackGainRuntimeTest : IDisposable
         previousConfigPath = Config.USER_CONFIG_FILE;
         configField.SetValue(null, Activator.CreateInstance(typeof(Config), nonPublic: true));
         Directory.CreateDirectory(root);
+        previousPaths = pathsField.GetValue(null);
+        pathsField.SetValue(null, new AppLevelVariables(this));
         Config.USER_CONFIG_FILE = Path.Combine(root, "userconfig.json");
         Config.Instance.UseDynamicVolume = false;
+    }
+
+    [Theory]
+    [InlineData(0.5f, 2f, 10f, 20f, 1f)]
+    [InlineData(0.5f, 2f, 10f, 10f, 1.2f)]
+    [InlineData(1.1f, 1f, 10f, 20f, 1.1f)]
+    [InlineData(0.8f, 2f, 0f, 10f, 0.8f)]
+    [InlineData(0.8f, 2f, 10f, 0f, 0.8f)]
+    public void DynamicSpeedCapsTheFinalRateOnce(float manual, float duration, float speed, float distance, float expected)
+    {
+        Config.Instance.UseDynamicPlaybackSpeed = true;
+        Config.Instance.DynamicPlaybackMaxSpeed = 1.2f;
+        var profile = new ProfileManager(UnavailableAudioPlaybackEngineFactory.Instance);
+        profile.CurrentPlaySpeed = ZTMZPacenoteTool.RequiredCallSpeed(manual, duration, speed, distance);
+        Assert.Equal(expected, profile.CurrentPlaySpeed, 5);
+    }
+
+    [Fact]
+    public void MixingKeepsCompleteStereoFramesAndAllAudibleSamples()
+    {
+        Config.Instance.AudioProcessType = (int)AudioProcessType.MixTailAndHead;
+        Config.Instance.FactorToRemoveSpaceFromAudioFiles = .01f;
+        var clip = new AutoResampledCachedSound([.1f, .2f]);
+        Assert.Equal(.2f, clip.Max);
+        clip.Append(new float[] { .3f, .4f });
+        Assert.Equal(new float[] { .1f, .2f, .3f, .4f }, clip.AudioData);
+        Assert.Equal(.4f, clip.Max);
+
+        var padded = new AutoResampledCachedSound([.1f, 0, 0, 0]);
+        padded.Append(new float[] { 0, 0, 0, .4f });
+        Assert.Equal(new float[] { .1f, 0, 0, .4f }, padded.AudioData);
+    }
+
+    [Fact]
+    public void TrimmingKeepsBothChannelsAtAsymmetricClipEdges()
+    {
+        var clip = new AutoResampledCachedSound([0, 0, 0, .4f, .2f, 0, 0, 0]);
+        float[] expected = [0, .4f, .2f, 0];
+        Assert.Equal(expected, clip.CutHeadAndTail(.1f));
+        clip.CutHeadAndTail(.1d);
+        Assert.Equal(expected, clip.AudioData);
+        var empty = new AutoResampledCachedSound();
+        empty.CutHeadAndTail(.1d);
+        Assert.Empty(empty.CutHeadAndTail(.1f));
     }
 
     [Theory]
@@ -48,7 +99,7 @@ public sealed class PlaybackGainRuntimeTest : IDisposable
     public void RuntimePersistsSliderGainAndRollsBackFailedSave()
     {
         using var tool = new ZTMZPacenoteTool();
-        var profile = (ProfileManager)RuntimeHelpers.GetUninitializedObject(typeof(ProfileManager));
+        var profile = new ProfileManager(UnavailableAudioPlaybackEngineFactory.Instance);
         tool.InitializeAudioDevices(profile, []);
         var controls = new SharedRuntimeControlsService(tool, new NoDashboard());
         Assert.True(controls.SetPlaybackGainDb(PlaybackGain.MinimumDb));
@@ -69,10 +120,58 @@ public sealed class PlaybackGainRuntimeTest : IDisposable
         Assert.Equal(0, profile.CurrentPlaybackGainDb);
     }
 
+    [Theory]
+    [InlineData(-6, -60)]
+    [InlineData(-60, 0)]
+    public void FailedSaveRestoresBoundSliderAsWellAsRuntime(double previous, double requested)
+    {
+        Config.Instance.UI_PlaybackGainDb = previous;
+        Config.USER_CONFIG_FILE = root;
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var tool = new ZTMZPacenoteTool();
+                var profile = new ProfileManager(UnavailableAudioPlaybackEngineFactory.Instance);
+                tool.InitializeAudioDevices(profile, []);
+                var controls = new ZTMZ.PacenoteTool.WpfGUI.Services.RuntimeControlsService(
+                    new SharedRuntimeControlsService(tool, new NoDashboard()), null!);
+                var home = (ZTMZ.PacenoteTool.WpfGUI.ViewModels.HomePageVM)RuntimeHelpers.GetUninitializedObject(typeof(ZTMZ.PacenoteTool.WpfGUI.ViewModels.HomePageVM));
+                var flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                home.GetType().GetField("_runtimeControls", flags)!.SetValue(home, controls);
+                home.CodriverPackageInfos = new List<CoDriverPackageInfo>();
+                home.OutputDevices = new List<AudioOutputDeviceInfo>();
+                home.GetType().GetMethod("ApplyRuntimeControls", flags, Type.EmptyTypes)!.Invoke(home, null);
+                var slider = new System.Windows.Controls.Slider
+                {
+                    Minimum = PlaybackGain.MinimumDb,
+                    Maximum = PlaybackGain.MaximumDb,
+                    DataContext = home
+                };
+                slider.SetBinding(System.Windows.Controls.Slider.ValueProperty,
+                    new System.Windows.Data.Binding(nameof(home.PlaybackGainDb)) { Mode = System.Windows.Data.BindingMode.TwoWay });
+                Assert.Equal(previous, slider.Value);
+                slider.SetCurrentValue(System.Windows.Controls.Slider.ValueProperty, requested);
+                slider.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                Assert.Equal(previous, profile.CurrentPlaybackGainDb);
+                Assert.Equal(previous, home.PlaybackGainDb);
+                Assert.Equal(previous, slider.Value);
+            }
+            catch (Exception ex) { failure = ex; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.IsBackground = true;
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(20)));
+        if (failure != null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
     public void Dispose()
     {
         Config.USER_CONFIG_FILE = previousConfigPath;
         configField.SetValue(null, previousConfig);
+        pathsField.SetValue(null, previousPaths);
         Directory.Delete(root, true);
     }
 

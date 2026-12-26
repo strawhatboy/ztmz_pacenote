@@ -13,12 +13,12 @@ public class ProfileManagerFallbackTest
         package.id2tokensPath[42] = new() { "corner.ogg" };
         package.tokensPath["custom"] = new() { "custom.ogg" };
 
-        var cache = new ConcurrentDictionary<string, AutoResampledCachedSound>();
-        cache["corner.ogg"] = new(new[] { 1f });
-        cache["custom.ogg"] = new(new[] { 2f });
+        var cache = new ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>>();
+        cache["corner.ogg"] = new(() => new(new[] { 1f }));
+        cache["custom.ogg"] = new(() => new(new[] { 2f }));
 
-        Assert.Same(cache["corner.ogg"], ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
-        Assert.Same(cache["custom.ogg"], ProfileManager.SelectVoiceTake("custom", true, package.tokens, package.tokensPath, cache));
+        Assert.Same(cache["corner.ogg"].Value, ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
+        Assert.Same(cache["custom.ogg"].Value, ProfileManager.SelectVoiceTake("custom", true, package.tokens, package.tokensPath, cache));
     }
 
     [Fact]
@@ -28,13 +28,13 @@ public class ProfileManagerFallbackTest
         var clip = new AutoResampledCachedSound(new[] { 1f });
         package.id2tokensPath[42] = new() { "corner.ogg" };
         package.id2tokens[42] = new() { clip };
-        var cache = new ConcurrentDictionary<string, AutoResampledCachedSound>();
-        cache["corner.ogg"] = new(new[] { 2f });
+        var cache = new ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>>();
+        cache["corner.ogg"] = new(() => new(new[] { 2f }));
 
         Assert.Same(clip, ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
-        Assert.Same(cache["corner.ogg"], ProfileManager.SelectVoiceTake(42, false, package.id2tokens, package.id2tokensPath, cache));
+        Assert.Same(cache["corner.ogg"].Value, ProfileManager.SelectVoiceTake(42, false, package.id2tokens, package.id2tokensPath, cache));
         package.id2tokens[42] = new();
-        Assert.Same(cache["corner.ogg"], ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
+        Assert.Same(cache["corner.ogg"].Value, ProfileManager.SelectVoiceTake(42, true, package.id2tokens, package.id2tokensPath, cache));
     }
 
     [Fact]
