@@ -5,9 +5,9 @@ one main call. The small icons on the left play before it, and the ones on the
 right play after it. Each stack plays from top to bottom.
 
 ```text
+@modifiers
 120,caution\5_left/dont_cut/tightens_to_2,care\4_right/long
 210,brake\caution\3_left/cut
-# ztmz:modifiers=1
 ```
 
 At 120 metres the first card reads `caution`, `5_left`, `dont_cut`, then
@@ -25,12 +25,20 @@ At 120 metres the first card reads `caution`, `5_left`, `dont_cut`, then
   each suffix. Use commas between independent calls. Separators inside
   spoken text after `>` and comments after `#` have no grouping effect.
 
+## Roadbook dashboard
+
+During playback, the roadbook dashboard keeps each turn and its small icons
+together in both the current row and history. The main call stays in the
+middle. With labels enabled, the caption follows the spoken order. Scripts
+without the switch and live game calls retain their original layout.
+
 ## Compatibility
 
-The first attachment adds `# ztmz:modifiers=1` at the end of the script.
-One undo reverses both changes. The directive must be on its own line and
+The first attachment adds `@modifiers` before the first distance row.
+One undo reverses both changes. The switch takes no value. It goes on its own line and
 applies to the entire file, including earlier uses of `/`. Review old slash
 groups after enabling it and use commas for calls that should remain separate.
+The previous standalone comment `# ztmz:modifiers=1` still enables grouping.
 Opening an unflagged script leaves its existing layout and playback intact.
 
 Older versions of ZTMZ may skip calls linked with `\`. Before sharing a file

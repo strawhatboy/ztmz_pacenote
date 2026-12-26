@@ -13,6 +13,7 @@ namespace ZTMZ.PacenoteTool.Base
     {
         public static readonly string DYNAMIC = "dynamic";
         public static readonly string AUTHOR = "author";
+        public const string MODIFIERS = "modifiers";
     }
 
 
@@ -34,7 +35,8 @@ namespace ZTMZ.PacenoteTool.Base
 
         public static string ToString(string flag, IList<string> parameters, string comment)
         {
-            return string.Format("@{0} {1}\t{2}", flag, string.Join(' ', parameters), comment);
+            var text = parameters.Count == 0 ? "@" + flag : $"@{flag} {string.Join(' ', parameters)}";
+            return string.IsNullOrEmpty(comment) ? text : text + "\t" + comment;
         }
     }
 
@@ -52,7 +54,8 @@ namespace ZTMZ.PacenoteTool.Base
 
     public class ScriptReader
     {
-        public const string ModifierDirective = "# ztmz:modifiers=1";
+        public const string ModifierDirective = "@" + ScriptFlags.MODIFIERS;
+        private const string LegacyModifierDirective = "# ztmz:modifiers=1";
         public static string DEFAULT_AUTHOR = "???";
         public IList<string> Flags { set; get; } = new List<string>();
         public IDictionary<string, List<string>> FlagParameters { set; get; } = new Dictionary<string, List<string>>();
@@ -81,12 +84,20 @@ namespace ZTMZ.PacenoteTool.Base
             return ReadFromLines(lines);
         }
 
+        private static bool EnablesModifiers(string line)
+        {
+            var text = line.AsSpan().Trim();
+            if (text.SequenceEqual(LegacyModifierDirective)) return true;
+            if (!text.StartsWith(ModifierDirective, StringComparison.Ordinal)) return false;
+            var tail = text[ModifierDirective.Length..].TrimStart();
+            return tail.IsEmpty || tail[0] == '#';
+        }
+
         public static ScriptReader ReadFromLines(string[] lines)
         {
             ScriptReader reader = new ScriptReader();
-            // Editors append the directive to avoid changing existing line numbers.
-            // A mention in a spoken annotation or a trailing comment is not a flag.
-            var grouped = lines.Any(line => line.Trim() == ModifierDirective);
+            // A file-wide flag can follow the calls it applies to.
+            var grouped = lines.Any(EnablesModifiers);
             for (int lineNo = 0; lineNo < lines.Length; lineNo++)
             {
                 var line = lines[lineNo];
@@ -95,6 +106,9 @@ namespace ZTMZ.PacenoteTool.Base
                 var flag = ScriptFlagParser.ParseFlag(line, out comment);
                 if (flag != null && flag.Count > 0)
                 {
+                    // This switch takes no arguments. Merging a malformed copy
+                    // with a valid one would disable grouping on the next read.
+                    if (flag[0] == ScriptFlags.MODIFIERS && !EnablesModifiers(line)) continue;
                     if (reader.Flags.Contains(flag[0]))
                     {
                         reader.FlagParameters[flag[0]].AddRange(flag.Skip(1).ToList());

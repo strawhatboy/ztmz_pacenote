@@ -136,6 +136,123 @@ public sealed class RoadbookDispatchTest
         Assert.Equal("6_left,long|2_right", (string)env.CallMember("displayedTokens")[0]);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ModifierColumnsStayWithTheirOwnerAndFadeWithHistory(bool serialized)
+    {
+        using var lua = new Lua();
+        var env = Load(lua, CaptureDrawing);
+        var context = new GameContext();
+        context.CurrentPacenote = Call("5_left", 100) with
+        {
+            GroupedModifiers = true,
+            Tokens = [new("caution", []) { IsPrefix = true }, new("care", []) { IsPrefix = true },
+                new("5_left", ["dont_cut", "tightens_to_2"]), new("4_right", ["long"])]
+        };
+        Render(env, context, serialized);
+        Assert.Equal("5_left,4_right", (string)env.CallMember("displayedTokens")[0]);
+        env.DoChunk("""
+            local images, labels = captureRow(false, true, 320)
+            local prefix, prefix2, owner, suffix, suffix2, nextOwner, last = table.unpack(images)
+            assert(#images == 7 and prefix.name == 'caution' and prefix2.name == 'care')
+            assert(owner.name == '5_left' and nextOwner.name == '4_right')
+            assert(suffix.name == 'dont_cut' and suffix2.name == 'tightens_to_2' and last.name == 'long')
+            assert(prefix.right <= owner.left and owner.right <= suffix.left)
+            assert(prefix.bottom <= prefix2.top and suffix.bottom <= suffix2.top)
+            assert(suffix.right <= nextOwner.left and nextOwner.right <= last.left)
+            assert(owner.size > prefix.size * 2 and nextOwner.size > last.size * 2)
+            assert(#labels == 2 and labels[1] == 'caution · care · left five · dont cut · tightens to 2')
+            assert(labels[2] == '4 right · long')
+            local compactImages, compactLabels = captureRow(false, true, 130)
+            assert(#compactImages == 7 and compactLabels[1] == 'left five')
+            """, "grouped-icons.lua");
+
+        context.CurrentPacenote = Call("crest", 200);
+        Render(env, context, serialized);
+        env.DoChunk("""
+            local images, labels = captureRow(true, false, 240)
+            assert(#labels == 0 and #images == 7 * 12)
+            for i = 1, #images, 7 do
+                assert(images[i].name == 'caution' and images[i+2].name == '5_left')
+                assert(images[i].opacity == images[i+2].opacity and images[i].opacity == images[i+4].opacity)
+                if i > 1 then assert(images[i].opacity > images[i-7].opacity) end
+            end
+            """, "grouped-history.lua");
+    }
+
+    [Fact]
+    public void DenseStacksAndUnknownBadgesStayInsideTheirRowAndUnflaggedCallsStayFlat()
+    {
+        using var lua = new Lua();
+        var env = Load(lua, CaptureDrawing);
+        var context = new GameContext();
+        context.CurrentPacenote = Call("5_left", 100) with
+        {
+            GroupedModifiers = true,
+            Tokens = [new("custom_call", []) { IsPrefix = true },
+                new("5_left", Enumerable.Repeat("long", 9).ToArray()), new("care", []) { IsPrefix = true }]
+        };
+        Render(env, context, false);
+        Assert.Equal("5_left,care", (string)env.CallMember("displayedTokens")[0]);
+        env.DoChunk("""
+            local images, labels = captureRow(false, false, 175)
+            assert(#labels == 1 and labels[1] == 'custom call')
+            assert(#images == 11 and images[1].name == '5_left' and images[11].name == 'care')
+            for i = 2, 10 do
+                assert(images[i].left >= images[1].right and images[i].right <= images[11].left)
+                assert(images[i].bottom <= images[1].bottom)
+                if i > 2 then assert(images[i-1].bottom <= images[i].top) end
+            end
+            """, "dense-badges.lua");
+
+        context.CurrentPacenote = Call("5_left", 200) with
+        {
+            Tokens = [new("caution", []) { IsPrefix = true }, new("5_left", ["dont_cut", "tightens_to_2"])]
+        };
+        Render(env, context, false);
+        env.DoChunk("""
+            local images, labels = captureRow(false, true, 320)
+            assert(#labels == 4 and #images == 4)
+            for i = 2, 4 do assert(images[i].size == images[1].size and images[i].top == images[1].top) end
+            """, "flat-icons.lua");
+    }
+
+    private const string CaptureDrawing = """
+        local images, labels
+        local gfx = {
+            CreateFont = function() return {} end,
+            CreateSolidBrush = function(r,g,b,a) return a end,
+            DrawImage = function(image, left, top, right, bottom, opacity)
+                table.insert(images, { name = image, left = left, right = right, top = top, bottom = bottom,
+                    size = right - left, opacity = opacity })
+            end,
+            MeasureString = function(font, size, text) return { X = #text * size / 2 } end,
+            DrawText = function(font, size, brush, x, y, text) table.insert(labels, text) end,
+            ClipRegionStart = function() end,
+            ClipRegionEnd = function() end
+        }
+        args.Graphics = gfx
+        args.Self.ResolvePacenoteDisplayName = function(t) return t == '5_left' and 'left five' or t end
+        args.Self.ImageResources = {}
+        for _, name in ipairs({'caution','care','5_left','dont_cut','tightens_to_2','4_right','long'}) do
+            args.Self.ImageResources['pacenote@' .. name] = name
+        end
+        onInit(args)
+        function captureRow(previous, showLabels, width)
+            images, labels = {}, {}
+            if previous then
+                drawHistoryRow(gfx, args.Self, history[1], 0, 0, width, 100, 0, 100, 1, true, showLabels, -0.25)
+            else
+                drawRow(gfx, args.Self, currentRow, 0, 0, width, 100, 1, nil, showLabels, -0.25)
+            end
+            for _, image in ipairs(images) do
+                assert(image.left >= 0 and image.right <= width and image.top >= 0 and image.bottom <= 100)
+            end
+            return images, labels
+        end
+        """;
+
     private static void Render(LuaGlobal env, GameContext context, bool serialized)
     {
         if (!serialized)
@@ -186,7 +303,7 @@ public sealed class RoadbookDispatchTest
         new DateTimeOffset(2026, 10, 17, 12, 0, 0, TimeSpan.Zero).AddMilliseconds(milliseconds),
         "script", "rbr", "");
 
-    private static LuaGlobal Load(Lua lua)
+    private static LuaGlobal Load(Lua lua, string extra = "")
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         string script;
@@ -215,7 +332,7 @@ public sealed class RoadbookDispatchTest
                 if currentRow ~= nil then table.insert(tokens, rowTokens(currentRow)) end
                 return table.concat(tokens, '|')
             end
-            """, "roadbook-dispatch.lua");
+            """ + "\n" + extra, "roadbook-dispatch.lua");
         return env;
     }
 }

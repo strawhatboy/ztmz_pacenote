@@ -56,6 +56,9 @@ namespace ZTMZ.PacenoteTool.Base
 
     public class PacenoteRecord
     {
+        // The script directive also applies to calls with only /suffixes.
+        // Their spelling alone cannot distinguish them from legacy calls.
+        internal bool GroupedModifiers { get; init; }
         public float? Distance { set; get; }
         public List<Pacenote> Pacenotes { set; get; } = new List<Pacenote>();
         public List<Game.GamePacenoteAudioCueSpan> SourceAudioCueSpans { set; get; } = new();
@@ -88,7 +91,7 @@ namespace ZTMZ.PacenoteTool.Base
                 return null;
             }
 
-            var result = new PacenoteRecord();
+            var result = new PacenoteRecord { GroupedModifiers = grouped };
             // Commas separate tokens in a script. The decimal point is always a dot.
             if (float.TryParse(parts[0], NumberStyles.Float, CultureInfo.InvariantCulture, out var dis) && float.IsFinite(dis))
             {

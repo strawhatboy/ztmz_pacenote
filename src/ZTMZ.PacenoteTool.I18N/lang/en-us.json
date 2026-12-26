@@ -278,6 +278,7 @@
       "unknownToken": "Unknown pacenote token: {0}",
       "authorDescription": "Author of this pacenote script.",
       "dynamicDescription": "Play this script using dynamic timing.",
+      "modifiersDescription": "Enable prefix and suffix modifiers for the entire script.",
       "category": {
         "corners": "Corners",
         "modifier": "Modifiers",

@@ -142,6 +142,11 @@ public static class PacenoteLanguageCatalogProvider
         {
             Name = $"@{ScriptFlags.DYNAMIC}",
             Description = labels.GetValueOrDefault("dynamicDescription", "Play this script using dynamic timing.")
+        },
+        new PacenoteLanguageAttribute
+        {
+            Name = ScriptReader.ModifierDirective,
+            Description = labels.GetValueOrDefault("modifiersDescription", "Enable prefix and suffix modifiers for the entire script.")
         }
     ];
 }

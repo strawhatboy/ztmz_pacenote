@@ -278,6 +278,7 @@
       "unknownToken": "Repère de notes inconnu : {0}",
       "authorDescription": "Auteur de ce script de notes.",
       "dynamicDescription": "Lire ce script avec un minutage dynamique.",
+      "modifiersDescription": "Activer les modificateurs en préfixe et en suffixe dans tout le script.",
       "category": {
         "corners": "Virages",
         "modifier": "Modificateurs",

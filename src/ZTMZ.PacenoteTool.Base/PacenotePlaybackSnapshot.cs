@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Serialization;
 
 namespace ZTMZ.PacenoteTool.Base;
 
@@ -20,6 +21,10 @@ public sealed record PacenotePlaybackSnapshot(
     public string DispatchId { get; init; } = Guid.NewGuid().ToString("N");
     public string GroupId { get; init; } = string.Empty;
 
+    // Keep older, flat snapshots unchanged on the dashboard wire.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool GroupedModifiers { get; init; }
+
     public static readonly PacenotePlaybackSnapshot Empty = new(
         null,
         Array.Empty<PacenotePlaybackToken>(),
@@ -34,20 +39,25 @@ public sealed record PacenotePlaybackSnapshot(
         string scriptPath = "",
         string stageId = "")
     {
+        var grouped = source == "script" && record.GroupedModifiers;
         return new PacenotePlaybackSnapshot(
             record.Distance,
             record.Pacenotes
                 .Select(note => new PacenotePlaybackToken(
                     note.Note,
-                    note.Modifiers.ToArray()))
+                    note.Modifiers.ToArray()) { IsPrefix = grouped && note.IsPrefix })
                 .ToArray(),
             DateTimeOffset.UtcNow,
             source,
             scriptPath ?? string.Empty,
-            stageId ?? string.Empty);
+            stageId ?? string.Empty) { GroupedModifiers = grouped };
     }
 }
 
 public sealed record PacenotePlaybackToken(
     string Token,
-    IReadOnlyList<string> Modifiers);
+    IReadOnlyList<string> Modifiers)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsPrefix { get; init; }
+}

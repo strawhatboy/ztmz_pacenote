@@ -10,6 +10,7 @@ local whRatio = 3.0;
 local historyFadeSlices = 12;
 local historyFadeTopOpacity = 0.06;
 local historyFadeBottomOpacity = 0.62;
+local badgeColumnWidth = 0.44;
 
 function onInit(args)
     local gfx = args.Graphics;
@@ -56,30 +57,54 @@ function appendToken(items, self, token)
         return;
     end
     local canonical = self.ResolvePacenoteIconToken(raw);
-    table.insert(items, {
+    local item = {
         token = raw,
         canonical = canonical,
         label = self.ResolvePacenoteDisplayName(raw),
         imageKey = canonical ~= "" and ("pacenote@" .. canonical) or nil
-    });
+    };
+    table.insert(items, item);
+    return item;
 end
 
 function createRow(snapshot, self)
     local items = {};
+    local grouped = snapshot.GroupedModifiers == true;
+    local prefixes = {};
+    local badgeColumns = 0;
     local tokens = snapshot.Tokens;
     local tokenCount = getCollectionCount(tokens);
     for tokenIndex = 0, tokenCount - 1 do
         local entry = getCollectionItem(tokens, tokenIndex);
         if entry ~= nil then
-            appendToken(items, self, entry.Token);
+            local isPrefix = grouped and entry.IsPrefix == true;
+            local item = appendToken(isPrefix and prefixes or items, self, entry.Token);
             local modifiers = entry.Modifiers;
             local modifierCount = getCollectionCount(modifiers);
+            local destination = items;
+            if isPrefix then
+                destination = prefixes;
+            elseif grouped and item ~= nil then
+                if #prefixes > 0 then
+                    item.prefixes = prefixes;
+                    prefixes = {};
+                    badgeColumns = badgeColumns + 1;
+                end
+                if modifierCount > 0 then
+                    item.suffixes = {};
+                    destination = item.suffixes;
+                    badgeColumns = badgeColumns + 1;
+                end
+            end
             for modifierIndex = 0, modifierCount - 1 do
-                appendToken(items, self, getCollectionItem(modifiers, modifierIndex));
+                appendToken(destination, self, getCollectionItem(modifiers, modifierIndex));
             end
         end
     end
-    return { items = items, groupId = snapshot.GroupId };
+    -- Never lose an unfinished prefix or let it attach to the next dispatch.
+    for _, item in ipairs(prefixes) do table.insert(items, item); end
+    return { items = items, groupId = snapshot.GroupId,
+        hasBadges = badgeColumns > 0, units = #items + badgeColumns * badgeColumnWidth };
 end
 
 function dispatchSignature(snapshot)
@@ -209,13 +234,56 @@ function displayLabel(item)
     return string.gsub(label, "_", " ");
 end
 
-function drawCenteredText(gfx, font, fontSize, brush, centerX, top, text, maxWidth)
+local function groupLabel(item)
+    if item.prefixes == nil and item.suffixes == nil then return displayLabel(item); end
+    if item.groupLabel == nil then
+        local labels = {};
+        for _, badge in ipairs(item.prefixes or {}) do labels[#labels + 1] = displayLabel(badge); end
+        labels[#labels + 1] = displayLabel(item);
+        for _, badge in ipairs(item.suffixes or {}) do labels[#labels + 1] = displayLabel(badge); end
+        item.groupLabel = table.concat(labels, " · ");
+    end
+    return item.groupLabel;
+end
+
+function drawCenteredText(gfx, font, fontSize, brush, centerX, top, text, maxWidth, owner)
     local textSize = gfx.MeasureString(font, fontSize, text);
+    if owner ~= nil and fontSize * maxWidth < 5 * textSize.X then
+        -- Keep the owner readable when the complete phrase cannot fit even
+        -- at the minimum font size. Its badges still show the modifiers.
+        text = displayLabel(owner);
+        textSize = gfx.MeasureString(font, fontSize, text);
+    end
     if maxWidth ~= nil and maxWidth > 0 and textSize.X > maxWidth then
         fontSize = math.max(5, fontSize * maxWidth / textSize.X);
         textSize = gfx.MeasureString(font, fontSize, text);
     end
+    local clip = maxWidth ~= nil and textSize.X > maxWidth + 0.5;
+    if clip then
+        gfx.ClipRegionStart(centerX - maxWidth * 0.5, top, centerX + maxWidth * 0.5, top + fontSize * 2);
+    end
     gfx.DrawText(font, fontSize, brush, centerX - textSize.X * 0.5, top, text);
+    if clip then gfx.ClipRegionEnd(); end
+end
+
+local function drawIcon(gfx, self, item, centerX, top, size, opacity, maxWidth)
+    local image = item.imageKey ~= nil and self.ImageResources[item.imageKey] or nil;
+    if image ~= nil then
+        gfx.DrawImage(image, centerX - size * 0.5, top, centerX + size * 0.5, top + size, opacity);
+    else
+        local fallbackSize = math.max(10, math.min(22, size * 0.20));
+        drawCenteredText(gfx, resources.font, fallbackSize, getUnknownTextBrush(gfx, opacity),
+            centerX, top + size * 0.38, displayLabel(item), maxWidth);
+    end
+end
+
+local function drawBadges(gfx, self, badges, centerX, top, size, opacity)
+    if badges == nil or #badges == 0 then return; end
+    local step = math.min(size * badgeColumnWidth, size / #badges);
+    for index, badge in ipairs(badges) do
+        drawIcon(gfx, self, badge, centerX, top + (index - 1) * step, step * 0.94,
+            opacity, size * badgeColumnWidth);
+    end
 end
 
 function drawRow(gfx, self, row, left, top, width, height, opacity, textBrush, showLabels, iconLabelGapRatio)
@@ -223,17 +291,22 @@ function drawRow(gfx, self, row, left, top, width, height, opacity, textBrush, s
         return;
     end
 
-    local count = #row.items;
+    local units = row.units or #row.items;
     local horizontalPadding = math.max(8, height * 0.08);
     local availableWidth = math.max(1, width - horizontalPadding * 2);
-    local labelHeight = showLabels and height * 0.22 or 0;
+    local labelHeight = showLabels and math.max(row.hasBadges and 8 or 0, height * 0.22) or 0;
     local iconLabelGap = showLabels and height * iconLabelGapRatio or 0;
     local iconAreaHeight = math.max(1, height - labelHeight - iconLabelGap);
-    local cellWidth = math.min(iconAreaHeight, availableWidth / count);
-    local contentWidth = cellWidth * count;
+    local labelTop = top + iconAreaHeight + iconLabelGap + labelHeight * 0.18;
+    -- A negative label gap normally overlaps the transparent margin of the
+    -- main icon. A full badge stack needs clear space for its bottom badge.
+    if showLabels and row.hasBadges then
+        iconAreaHeight = math.min(iconAreaHeight, (labelTop - top) * 1.05);
+    end
+    local cellWidth = math.min(iconAreaHeight, availableWidth / units);
+    local contentWidth = cellWidth * units;
     local startX = left + (width - contentWidth) * 0.5;
     local iconSize = math.min(iconAreaHeight * 0.88, cellWidth * 0.86);
-    local iconTop = top + (iconAreaHeight - iconSize) * 0.5;
 
     local appendProgress = 1;
     if row.appendStartedAt ~= nil and self.AnimationTimeSeconds ~= nil then
@@ -243,7 +316,11 @@ function drawRow(gfx, self, row, left, top, width, height, opacity, textBrush, s
     local layout = {};
 
     for index, item in ipairs(row.items) do
-        local centerX = startX + (index - 0.5) * cellWidth;
+        local prefixWidth = item.prefixes ~= nil and cellWidth * badgeColumnWidth or 0;
+        local suffixWidth = item.suffixes ~= nil and cellWidth * badgeColumnWidth or 0;
+        local centerX = startX + prefixWidth + cellWidth * 0.5;
+        local groupWidth = prefixWidth + cellWidth + suffixWidth;
+        startX = startX + groupWidth;
         local itemSize = iconSize;
         local itemOpacity = 1;
         if row.fromLayout ~= nil and appendProgress < 1 then
@@ -259,39 +336,23 @@ function drawRow(gfx, self, row, left, top, width, height, opacity, textBrush, s
         layout[index] = { x = centerX - left, size = itemSize, opacity = itemOpacity };
         local drawOpacity = opacity * itemOpacity;
         local itemTop = top + (iconAreaHeight - itemSize) * 0.5;
-        local image = item.imageKey ~= nil and self.ImageResources[item.imageKey] or nil;
-        if image ~= nil then
-            gfx.DrawImage(
-                image,
-                centerX - itemSize * 0.5,
-                itemTop,
-                centerX + itemSize * 0.5,
-                itemTop + itemSize,
-                drawOpacity);
-        else
-            local fallbackSize = math.max(10, math.min(22, iconSize * 0.20));
-            drawCenteredText(
-                gfx,
-                resources.font,
-                fallbackSize,
-                getUnknownTextBrush(gfx, drawOpacity),
-                centerX,
-                iconTop + iconSize * 0.38,
-                displayLabel(item),
-                cellWidth * 0.92);
-        end
+        local badgeOffset = itemSize * (0.5 + badgeColumnWidth * 0.5);
+        drawBadges(gfx, self, item.prefixes, centerX - badgeOffset, itemTop, itemSize, drawOpacity);
+        drawIcon(gfx, self, item, centerX, itemTop, itemSize, drawOpacity, cellWidth * 0.92);
+        drawBadges(gfx, self, item.suffixes, centerX + badgeOffset, itemTop, itemSize, drawOpacity);
 
         if showLabels then
-            local labelSize = math.max(9, math.min(18, labelHeight * 0.52));
+            local labelSize = math.max(row.hasBadges and 5 or 9, math.min(18, labelHeight * 0.52));
             drawCenteredText(
                 gfx,
                 resources.font,
                 labelSize,
                 itemOpacity < 1 and getHistoryTextBrush(gfx, drawOpacity) or textBrush,
-                centerX,
-                top + iconAreaHeight + iconLabelGap + labelHeight * 0.18,
-                displayLabel(item),
-                cellWidth * 0.92);
+                centerX + (suffixWidth - prefixWidth) * 0.5,
+                labelTop,
+                groupLabel(item),
+                groupWidth * 0.92,
+                row.hasBadges and item or nil);
         end
     end
     row.layout = layout;
@@ -372,6 +433,13 @@ function onUpdate(args)
         local targetTop = currentTop - slot * (rowHeight + rowGap);
         local previousTop = targetTop + rowHeight + rowGap;
         local rowTop = previousTop + (targetTop - previousTop) * progress;
+        local historyHeight = rowHeight;
+        local below = slot == 1 and currentRow or history[slot - 1];
+        if rowGap < 0 and (history[slot].hasBadges or below.hasBadges) then
+            -- Reserve the corners of the next row for its badges. Ease the
+            -- outgoing row down to the actual space between adjacent rows.
+            historyHeight = rowHeight + rowGap * (slot == 1 and progress or 1);
+        end
         drawHistoryRow(
             gfx,
             self,
@@ -379,7 +447,7 @@ function onUpdate(args)
             left,
             rowTop,
             width,
-            rowHeight,
+            historyHeight,
             top,
             historyBottom,
             progress,

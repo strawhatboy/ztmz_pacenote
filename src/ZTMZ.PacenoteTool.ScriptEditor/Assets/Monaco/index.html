@@ -642,7 +642,8 @@
                     const content = model.getLineContent(lineNumber).split('#')[0].split('>')[0].replace(/:/g, ',').trim();
                     if (!content) continue;
                     const parts = content.split(cards.modifiersEnabled ? /[,\\]/ : ',').map(normalize);
-                    const tokens = ztmzRoadbook.isDistance(parts[0]) ? parts.slice(1) : parts;
+                    const tokens = (ztmzRoadbook.isDistance(parts[0]) ? parts.slice(1) : parts)
+                        .map(part => part.split('/').map(normalize).filter(Boolean).join('/')).filter(Boolean);
                     if (tokens.length === expected.length && tokens.every((token, index) => token === expected[index])) {
                         matchedLine = lineNumber;
                         break;
@@ -650,7 +651,8 @@
                 }
                 playbackDecorations = editor.deltaDecorations(playbackDecorations, matchedLine ? [{
                     range: new monaco.Range(matchedLine, 1, matchedLine, model.getLineMaxColumn(matchedLine)),
-                    options: { isWholeLine: true, className: 'ztmz-current-pacenote' }
+                    options: { isWholeLine: true, className: 'ztmz-current-pacenote',
+                        stickiness: monaco.editor.TrackedRangeStickiness.NeverGrowsWhenTypingAtEdges }
                 }] : []);
                 if (matchedLine) editor.revealLineInCenterIfOutsideViewport(matchedLine);
                 updateLineState('playing', playingRoadbookLine, matchedLine);
@@ -672,6 +674,11 @@
                     });
                     cards = installRoadbookCards(editor, text);
                     editor.onDidChangeModelContent(() => {
+                        // Inserting a header can shift the active call, including on undo.
+                        if (playbackDecorations.length) {
+                            const range = editor.getModel().getDecorationRange(playbackDecorations[0]);
+                            playingRoadbookLine = range && !range.isEmpty() ? range.startLineNumber : 0;
+                        }
                         validate();
                         refreshSemanticHighlights();
                         if (!cards.updatedDistance()) renderRoadbook();

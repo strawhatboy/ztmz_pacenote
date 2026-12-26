@@ -278,6 +278,7 @@
       "unknownToken": "알 수 없는 페이스노트 토큰: {0}",
       "authorDescription": "이 페이스노트 스크립트의 작성자입니다.",
       "dynamicDescription": "동적 타이밍으로 이 스크립트를 재생합니다.",
+      "modifiersDescription": "전체 스크립트에서 앞 수식어와 뒤 수식어를 사용합니다.",
       "category": {
         "corners": "코너",
         "modifier": "수식어",

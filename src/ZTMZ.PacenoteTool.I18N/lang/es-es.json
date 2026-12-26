@@ -278,6 +278,7 @@
       "unknownToken": "Marcador de notas desconocido: {0}",
       "authorDescription": "Autor de este script de notas.",
       "dynamicDescription": "Reproducir este script con temporización dinámica.",
+      "modifiersDescription": "Activa los modificadores anteriores y posteriores en todo el guion.",
       "category": {
         "corners": "Curvas",
         "modifier": "Modificadores",

@@ -278,6 +278,7 @@
       "unknownToken": "未知路书标记：{0}",
       "authorDescription": "此路书脚本的作者。",
       "dynamicDescription": "使用动态时机播报此路书。",
+      "modifiersDescription": "为整份路书启用前置和后置修饰符。",
       "category": {
         "corners": "弯道",
         "modifier": "修饰符",

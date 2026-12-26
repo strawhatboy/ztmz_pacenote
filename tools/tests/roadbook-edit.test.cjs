@@ -145,7 +145,10 @@ test('Monaco splits prefixes only when opted in and exposes matching source rang
 });
 
 test('only the standalone flag enables grouping and only opted-in rows accept prefixes', () => {
-    assert.equal(MODIFIER_FLAG, '# ztmz:modifiers=1');
+    assert.equal(MODIFIER_FLAG, '@modifiers');
+    assert.ok(hasModifierFlag(['@author Andy', '@modifiers', '1,go']));
+    assert.ok(hasModifierFlag(['1,go', '  @modifiers \t# badges']));
+    assert.equal(hasModifierFlag(['@modifiers 0', '@modifiersExtra', '# @modifiers', '1,go > @modifiers']), false);
     assert.ok(hasModifierFlag(['@author', '  # ztmz:modifiers=1 \t', '1,go']));
     assert.equal(hasModifierFlag(['1,go # ztmz:modifiers=1', '# ztmz:modifiers=10', '# ztmz:modifiers=1 extra']), false);
     const raw = '120:caution\\slow\\5_left/dont_cut/long,into,5_right/short > x\\y # /more';

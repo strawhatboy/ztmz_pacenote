@@ -130,13 +130,15 @@ $historyBrush = [System.Drawing.Drawing2D.LinearGradientBrush]::new(
 
 $historyTokens = @(
     @{ Name = "over_crest"; Label = "Over crest" },
-    @{ Name = "4_right"; Label = "4 right" },
-    @{ Name = "dont_cut"; Label = "Don't cut" }
-)
-$currentTokens = @(
     @{ Name = "into"; Label = "Into" },
-    @{ Name = "6_left"; Label = "6 left" },
-    @{ Name = "dont_cut"; Label = "Don't cut" }
+    @{ Name = "4_right"; Label = "4 right" }
+)
+# Show both sides of a grouped turn at the dashboard's preview scale.
+$currentTokens = @(
+    @{ Name = "caution"; Left = 261; Top = 164; Size = 29 },
+    @{ Name = "5_left"; Left = 293; Top = 164; Size = 70 },
+    @{ Name = "dont_cut"; Left = 366; Top = 164; Size = 29 },
+    @{ Name = "tightens_to_2"; Left = 366; Top = 196; Size = 29 }
 )
 $centers = @(238, 328, 418)
 
@@ -152,17 +154,17 @@ for ($index = 0; $index -lt $historyTokens.Count; $index++) {
     Draw-CenteredLabel -Graphics $graphics -Text $token.Label -CenterX $centers[$index] -Top 133 -Brush $historyBrush -Font $font
 }
 
-for ($index = 0; $index -lt $currentTokens.Count; $index++) {
-    $token = $currentTokens[$index]
+foreach ($token in $currentTokens) {
     $image = [System.Drawing.Image]::FromFile((Join-Path $iconRoot ($token.Name + ".png")))
     try {
-        Draw-ImageWithOpacity -Graphics $graphics -Image $image -Destination ([System.Drawing.RectangleF]::new($centers[$index] - 35, 164, 70, 70)) -Opacity 1
+        $rect = [System.Drawing.RectangleF]::new($token.Left, $token.Top, $token.Size, $token.Size)
+        Draw-ImageWithOpacity -Graphics $graphics -Image $image -Destination $rect -Opacity 1
     }
     finally {
         $image.Dispose()
     }
-    Draw-CenteredLabel -Graphics $graphics -Text $token.Label -CenterX $centers[$index] -Top 238 -Brush $currentBrush -Font $font
 }
+Draw-CenteredLabel -Graphics $graphics -Text "Caution · 5 left · Don't cut · Tightens to 2" -CenterX 328 -Top 238 -Brush $currentBrush -Font $font
 
 $historyBrush.Dispose()
 $currentBrush.Dispose()

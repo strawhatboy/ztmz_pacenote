@@ -278,6 +278,7 @@
       "unknownToken": "Unbekanntes Roadbook-Token: {0}",
       "authorDescription": "Autor dieses Roadbook-Skripts.",
       "dynamicDescription": "Dieses Skript mit dynamischem Timing abspielen.",
+      "modifiersDescription": "Voran- und nachgestellte Zusätze für das gesamte Skript aktivieren.",
       "category": {
         "corners": "Kurven",
         "modifier": "Zusätze",

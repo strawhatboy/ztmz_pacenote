@@ -42,6 +42,18 @@ public class GameContext
 
             if (!IsConnector(note.Token))
                 visible.Add(modifiers == note.Modifiers ? note : note with { Modifiers = modifiers });
+            else if (snapshot.GroupedModifiers)
+            {
+                // Removing an owner leaves its badges as ordinary calls. A hidden
+                // prefix, by contrast, must not break the other prefixes' group.
+                if (!note.IsPrefix)
+                {
+                    for (int i = visible.Count - 1; i >= 0 && visible[i].IsPrefix; i--)
+                        visible[i] = visible[i] with { IsPrefix = false };
+                }
+                foreach (var modifier in modifiers)
+                    visible.Add(new(modifier, []) { IsPrefix = note.IsPrefix });
+            }
             else if (modifiers.Count > 0)
                 visible.Add(new(modifiers[0], modifiers.Skip(1).ToArray()));
         }

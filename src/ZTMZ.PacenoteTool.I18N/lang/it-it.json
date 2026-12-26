@@ -278,6 +278,7 @@
       "unknownToken": "Indicatore di note sconosciuto: {0}",
       "authorDescription": "Autore di questo script di note.",
       "dynamicDescription": "Riproduci questo script con temporizzazione dinamica.",
+      "modifiersDescription": "Abilita i modificatori prima e dopo le note in tutto lo script.",
       "category": {
         "corners": "Curve",
         "modifier": "Modificatori",

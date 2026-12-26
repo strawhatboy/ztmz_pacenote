@@ -2,12 +2,18 @@
 // Shared by the desktop Monaco editor and VS Code. All offsets are zero-based
 // UTF-16, before the change for edits and after the change for the selection.
 (() => {
-    const MODIFIER_FLAG = '# ztmz:modifiers=1';
+    const MODIFIER_FLAG = '@modifiers';
+    const LEGACY_MODIFIER_FLAG = '# ztmz:modifiers=1';
     const modifierTypes = new Set(['MODIFIER', 'ADJECTIVES', 'CAUTIONS', 'LINE', 'DRIVING',
         'SURFACE', 'ROAD', 'PREPOSITIONS']);
 
     function hasModifierFlag(lines) {
-        return Array.isArray(lines) && lines.some(line => typeof line === 'string' && line.trim() === MODIFIER_FLAG);
+        return Array.isArray(lines) && lines.some(line => {
+            if (typeof line !== 'string') return false;
+            const trimmed = line.trim();
+            return trimmed === LEGACY_MODIFIER_FLAG ||
+                (trimmed.startsWith('@') && trimmed.split('#', 1)[0].trimEnd() === MODIFIER_FLAG);
+        });
     }
 
     function canModify(type, name = '') {

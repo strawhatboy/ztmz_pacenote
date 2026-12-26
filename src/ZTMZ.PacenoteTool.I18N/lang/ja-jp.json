@@ -278,6 +278,7 @@
       "unknownToken": "不明なペースノートトークン：{0}",
       "authorDescription": "このペースノートスクリプトの作成者。",
       "dynamicDescription": "このスクリプトを動的なタイミングで再生します。",
+      "modifiersDescription": "スクリプト全体で前置修飾語と後置修飾語を使えるようにします。",
       "category": {
         "corners": "コーナー",
         "modifier": "修飾語",

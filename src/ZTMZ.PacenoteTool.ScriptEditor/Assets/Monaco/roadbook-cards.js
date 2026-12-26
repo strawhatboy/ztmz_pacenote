@@ -85,32 +85,28 @@ function installRoadbookCards(editor, text) {
         }
         const result = ztmzTokenEdits.planTokenEdit(lines, action, modifiersEnabled);
         // Dropping a legacy slash follower back onto its owner as a suffix
-        // needs only the file flag to turn it into a visible badge.
+        // needs only the attribute to turn it into a visible badge.
         return result?.edits.length || (result && action.type === 'attachModifier' && !modifiersEnabled) ? result : null;
-    }
-
-    function appendModifierFlag(edits) {
-        const model = editor.getModel();
-        const last = model.getLineCount();
-        const column = model.getLineMaxColumn(last);
-        const eol = model.getEOL();
-        const flag = ztmzTokenEdits.MODIFIER_FLAG;
-        const suffix = column === 1 ? flag + eol : eol + flag;
-        // A suffix on the final token can use this exact insertion point.
-        const tail = edits.find(edit => edit.range.endLineNumber === last && edit.range.endColumn === column);
-        if (tail) tail.text += suffix;
-        else edits.push({ range: new monaco.Range(last, column, last, column), text: suffix });
     }
 
     function apply(source, plan, command) {
         if (!plan || !editable() || (source && !current(source))) return;
-        const start = command === 'insertToken' ? plan.end : plan.start;
-        const selection = new monaco.Selection(plan.line + 1, start + 1, plan.line + 1, plan.end + 1);
         const edits = plan.edits.map(({ line, start, end, text }) => ({
             range: new monaco.Range(line + 1, start + 1, line + 1, end + 1), text
         }));
-        if (command === 'attachModifier' && !modifiersEnabled) appendModifierFlag(edits);
+        let selectionLine = plan.line + 1;
+        if (command === 'attachModifier' && !modifiersEnabled) {
+            // A valid attachment always targets a distance row. Keep the header
+            // intact and shift only the post-edit selection, not the edit ranges.
+            let first = 1;
+            while (first < selectionLine && !rowAt(first)?.distance) first++;
+            edits.push({ range: new monaco.Range(first, 1, first, 1),
+                text: ztmzTokenEdits.MODIFIER_FLAG + editor.getModel().getEOL() });
+            selectionLine++;
+        }
         if (!edits.length) return;
+        const start = command === 'insertToken' ? plan.end : plan.start;
+        const selection = new monaco.Selection(selectionLine, start + 1, selectionLine, plan.end + 1);
         editor.pushUndoStop();
         editor.executeEdits('ztmz.' + command, edits, [selection]);
         editor.pushUndoStop();
@@ -118,7 +114,7 @@ function installRoadbookCards(editor, text) {
             editor.revealPositionInCenterIfOutsideViewport(editor.getPosition());
             editor.focus();
         } else if (command !== 'editDistance') reveal(selected || pages.querySelector(
-            '.roadbook-distance-card[data-line="' + (plan.line + 1) + '"]'));
+            '.roadbook-distance-card[data-line="' + selectionLine + '"]'));
     }
 
     function remove(card) {
