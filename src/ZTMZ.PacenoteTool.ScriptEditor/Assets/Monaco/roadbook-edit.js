@@ -44,7 +44,8 @@ window.ztmzRoadbook = (() => {
         const emptyCount = separators.length - (right ? 1 : 0);
         if (emptyCount > 0) {
             let i = 0;
-            while (i + 1 < emptyCount && separators[i + 1] < cursor) i++;
+            // A modifier must attach to the previous call, never an empty field.
+            while (!modifier && i + 1 < emptyCount && separators[i + 1] < cursor) i++;
             const sep = separators[i];
             if (modifier && row.code[sep] !== '/') return { start: sep, end: sep + 1, text: '/' + name };
             const end = separators[i + 1] ?? row.code.length;
@@ -85,5 +86,24 @@ window.ztmzRoadbook = (() => {
             targetLine: lines.length + 1, caret: value.length };
     }
 
-    return { isDistance, parse, boundaryAt, insertion, distanceInsertion };
+    // Use the same distance grammar as the graphical editor, including bare
+    // rows and rows whose only other content is a comment or spoken text.
+    function distanceAdjustments(lines, adjustment) {
+        if (!Number.isFinite(adjustment) || !adjustment) return [];
+        const edits = [];
+        for (let i = 0; i < lines.length; i++) {
+            const distance = parse(lines[i], i + 1)?.distance;
+            if (!distance) continue;
+            const value = Number(distance.value);
+            // Drop binary rounding noise (e.g. 0.1 + 0.2) without rounding
+            // fractional rows to a fixed number of decimal places.
+            const shifted = Number((value + adjustment).toPrecision(15));
+            if (!Number.isFinite(Math.fround(shifted))) return [];
+            if (shifted !== value) edits.push({ lineNumber: i + 1, start: distance.start,
+                end: distance.end, text: String(shifted) });
+        }
+        return edits;
+    }
+
+    return { isDistance, parse, boundaryAt, insertion, distanceInsertion, distanceAdjustments };
 })();

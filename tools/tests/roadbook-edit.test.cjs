@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const window = {};
 const source = path.join(__dirname, '../../src/ZTMZ.PacenoteTool.ScriptEditor/Assets/Monaco/roadbook-edit.js');
 vm.runInNewContext(fs.readFileSync(source, 'utf8'), { window });
-const { parse, insertion, boundaryAt, distanceInsertion } = window.ztmzRoadbook;
+const { parse, insertion, boundaryAt, distanceInsertion, distanceAdjustments } = window.ztmzRoadbook;
 
 function apply(line, boundary, modifier = false, cursor) {
     const row = parse(line, 1);
@@ -33,6 +33,12 @@ test('empty calls use existing delimiters and modifier mode needs a base', () =>
     assert.equal(apply('42,3_left,6_right', 1, true), '42,3_left/long,6_right');
     assert.equal(apply('42,', 0, true), null);
     assert.equal(apply('42,3_left', 0, true), null);
+});
+
+test('modifiers stay attached to the call before a run of empty fields', () => {
+    assert.equal(apply('120,go,,', null, true, 8), '120,go/long,');
+    assert.equal(apply('120,go/,,,80', null, true, 9), '120,go/long,,,80');
+    assert.equal(apply('120,go,,', null, false, 8), '120,go,,long');
 });
 
 test('cursor insertions snap to token edges and respect raw text boundaries', () => {
@@ -91,4 +97,23 @@ test('invalid distance input yields no edit', () => {
     for (const value of ['', ' ', '-', 'NaN', 'Infinity', '0x10', '1e40', '3,5', '3_left', '9\n2']) {
         assert.equal(addRow('1,go', value), null);
     }
+});
+
+test('shift distances includes bare rows, signs, decimals, raw text and comments', () => {
+    const lines = ['@author 123', '# 40,turn', '', ' -5.5', '+.5 # previous', '100,3_left/long,20', '20 > raw',
+        '0.1:go', '.0025', '12e1,5_left', 'not_a_distance,20'];
+    const edits = distanceAdjustments(lines, 0.2);
+    for (const { lineNumber, start, end, text } of edits) {
+        const line = lines[lineNumber - 1];
+        lines[lineNumber - 1] = line.slice(0, start) + text + line.slice(end);
+    }
+    assert.deepEqual(lines, ['@author 123', '# 40,turn', '', ' -5.3', '0.7 # previous', '100.2,3_left/long,20', '20.2 > raw',
+        '0.3:go', '0.2025', '120.2,5_left', 'not_a_distance,20']);
+});
+
+test('shift distances ignores no-op input and never partially applies out-of-range shifts', () => {
+    for (const value of [0, NaN, Infinity, 2e38])
+        assert.equal(distanceAdjustments(['1,go', '2e38,finish'], value).length, 0);
+    assert.equal(distanceAdjustments(['# no rows', '@dynamic'], -1).length, 0);
+    assert.equal(distanceAdjustments(['0'], -1.5)[0].text, '-1.5');
 });

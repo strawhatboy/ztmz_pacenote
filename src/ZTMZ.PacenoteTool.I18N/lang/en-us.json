@@ -222,6 +222,7 @@
     "downloadFailed": "The suggested font could not be downloaded or verified.\n\n{0}"
   },
   "scriptEditor": {
+    "profileChanged": "The file at {0} changed outside the editor. Reopen it or use Save As to keep both versions.",
     "personalCopy": "Profile · {0}",
     "personalConflict": "A profile copy already exists at {0}. Open it to edit, or choose a different file with Save As.",
     "unsafeProfilePath": "Cannot safely save this pacenote through a link or outside its profile. Choose a different file with Save As.",

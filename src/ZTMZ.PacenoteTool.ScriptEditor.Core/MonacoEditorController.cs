@@ -54,6 +54,10 @@ public sealed class MonacoEditorController : IDisposable
 
     public Task ValidateAsync() => ExecuteAsync("window.ztmzEditor.validate();");
 
+    public Task AdjustDistancesAsync(double metres) => double.IsFinite(metres) && metres != 0
+        ? ExecuteAsync($"window.ztmzEditor.adjustDistances({metres.ToString(CultureInfo.InvariantCulture)});")
+        : Task.CompletedTask;
+
     public Task SetWordWrapAsync(bool enabled) => ExecuteAsync(
         $"window.ztmzEditor.setWordWrap({enabled.ToString().ToLowerInvariant()});");
 

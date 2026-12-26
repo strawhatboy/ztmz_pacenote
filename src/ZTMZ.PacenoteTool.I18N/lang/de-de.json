@@ -222,6 +222,7 @@
     "downloadFailed": "Die empfohlene Schriftart konnte nicht heruntergeladen oder überprüft werden.\n\n{0}"
   },
   "scriptEditor": {
+    "profileChanged": "Die Datei unter {0} wurde außerhalb des Editors geändert. Öffne sie erneut oder wähle „Speichern unter“, um beide Versionen zu behalten.",
     "personalCopy": "Profil · {0}",
     "personalConflict": "Unter {0} gibt es bereits eine Profilkopie. Öffne sie zum Bearbeiten oder wähle mit „Speichern unter“ eine andere Datei.",
     "unsafeProfilePath": "Diese Streckennotizen können über eine Verknüpfung oder außerhalb des Profils nicht sicher gespeichert werden. Wähle mit „Speichern unter“ eine andere Datei.",

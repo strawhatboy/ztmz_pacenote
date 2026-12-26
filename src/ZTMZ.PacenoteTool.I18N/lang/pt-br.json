@@ -222,6 +222,7 @@
     "downloadFailed": "Não foi possível baixar ou verificar a fonte sugerida.\n\n{0}"
   },
   "scriptEditor": {
+    "profileChanged": "O arquivo {0} foi alterado fora do editor. Abra-o novamente ou escolha “Salvar como” para manter as duas versões.",
     "personalCopy": "Perfil · {0}",
     "personalConflict": "Já existe uma cópia do perfil em {0}. Abra-a para editar ou escolha outro arquivo com “Salvar como”.",
     "unsafeProfilePath": "Não é possível salvar estas notas com segurança por meio de um link ou fora do perfil. Escolha outro arquivo com “Salvar como”.",

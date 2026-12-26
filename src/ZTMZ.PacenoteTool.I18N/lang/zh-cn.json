@@ -222,6 +222,7 @@
     "downloadFailed": "无法下载或验证推荐字体。\n\n{0}"
   },
   "scriptEditor": {
+    "profileChanged": "文件 {0} 已在编辑器外更改。请重新打开该文件，或使用“另存为”保留两个版本。",
     "personalCopy": "配置 · {0}",
     "personalConflict": "配置中已有副本 {0}。请打开该副本进行编辑，或使用“另存为”选择其他文件。",
     "unsafeProfilePath": "不能通过链接或在配置目录外安全地保存此路书。请使用“另存为”选择其他文件。",

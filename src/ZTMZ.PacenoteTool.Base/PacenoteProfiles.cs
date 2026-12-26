@@ -34,9 +34,12 @@ public sealed partial class PacenoteProfiles(IApplicationPaths paths)
                     !json.RootElement.TryGetProperty("name", out var value) ||
                     value.ValueKind != JsonValueKind.String) return null;
                 var name = value.GetString();
-                return ValidName(name) ? name : null;
+                if (!ValidName(name)) return null;
+                // Personal is created lazily. Other folders can disappear while
+                // another editor is still running with the previous selection.
+                return name == Personal || Directory.Exists(Folder(name!)) ? name : null;
             }
-            catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException)
+            catch (Exception error) when (error is JsonException or InvalidOperationException or IOException or UnauthorizedAccessException)
             {
                 return null;
             }

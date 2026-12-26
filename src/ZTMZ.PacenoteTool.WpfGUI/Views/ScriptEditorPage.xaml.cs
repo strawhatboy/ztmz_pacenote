@@ -1,7 +1,5 @@
 using System;
-using System.Globalization;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -190,28 +188,8 @@ public partial class ScriptEditorPage : Page
 
     private async void AdjustDistance_Click(object sender, RoutedEventArgs e)
     {
-        var adjustment = DistanceAdjustment.Value ?? 0;
-        if (Math.Abs(adjustment) < double.Epsilon)
-        {
-            return;
-        }
-
-        var content = await Editor.GetTextAsync();
-        var updated = Regex.Replace(
-            content,
-            @"(?m)^(\s*)(-?\d+(?:\.\d+)?)(?=\s*[:,])",
-            match =>
-            {
-                if (!double.TryParse(match.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var distance))
-                {
-                    return match.Value;
-                }
-
-                return match.Groups[1].Value + (distance + adjustment).ToString("0.###", CultureInfo.InvariantCulture);
-            });
-        await Editor.SetTextAsync(updated);
-        _isDirty = true;
-        UpdateStatus();
+        if (_initialized && !_isReadOnly)
+            await Editor.AdjustDistancesAsync(DistanceAdjustment.Value ?? 0);
     }
 
     public async Task<bool> OpenScriptAsync(string fileName)
@@ -263,9 +241,21 @@ public partial class ScriptEditorPage : Page
         return true;
     }
 
-    private async Task<bool> ActivateProfileAsync(string name)
+    private async Task<bool> ActivateProfileAsync(string name, bool create = false, string? importPath = null)
     {
-        if (!await ConfirmDiscardChangesAsync()) return false;
+        // Only a profile-backed document can be replaced. Confirm before
+        // creating or importing anything so Cancel leaves the disk untouched.
+        if (_currentFile?.Profile != null && !await ConfirmDiscardChangesAsync()) return false;
+        if (create) _profiles.Create(name);
+        if (importPath != null)
+        {
+            var version = _editVersion;
+            name = await _profiles.ImportAsync(importPath, name);
+            // A large import can finish after the user resumes editing.
+            if (_editVersion != version && _currentFile?.Profile != null && !await ConfirmDiscardChangesAsync())
+                return false;
+        }
+
         var replacement = await _profiles.ActivateAsync(name, _currentFile, Editor.GetTextAsync, Editor.SetTextAsync);
         if (replacement != null)
         {

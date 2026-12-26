@@ -62,6 +62,20 @@ public sealed class MonacoEditorControllerTest
     }
 
     [Fact]
+    public async Task AdjustDistancesIssuesOneEditorCommandWithoutReloadingTheDocument()
+    {
+        var bridge = new FakeMonacoBridge();
+        using var controller = new MonacoEditorController(bridge);
+
+        await controller.AdjustDistancesAsync(0);
+        await controller.AdjustDistancesAsync(double.NaN);
+        await controller.AdjustDistancesAsync(double.PositiveInfinity);
+        await controller.AdjustDistancesAsync(-2.5);
+
+        Assert.Equal("window.ztmzEditor.adjustDistances(-2.5);", Assert.Single(bridge.Scripts));
+    }
+
+    [Fact]
     public async Task ControllerNormalizesWebViewScriptStringResults()
     {
         var bridge = new FakeMonacoBridge { NextResult = "\"line 1\\nline 2\"" };

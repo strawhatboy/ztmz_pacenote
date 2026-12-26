@@ -61,7 +61,9 @@ public sealed partial class PacenoteProfiles
             {
                 foreach (var file in FindScripts(entry, depth + 1)) yield return file;
             }
-            else if (entry.EndsWith(".pacenote", StringComparison.OrdinalIgnoreCase))
+            // A loose legacy file directly under the profile has no game.
+            // It cannot be played back or mapped to an imported stage.
+            else if (depth > 0 && entry.EndsWith(".pacenote", StringComparison.OrdinalIgnoreCase))
                 yield return entry;
         }
     }

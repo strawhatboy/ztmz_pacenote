@@ -78,6 +78,77 @@ public sealed class PacenoteProfileScriptsTest : IDisposable
     }
 
     [Fact]
+    public async Task StaleSavesCannotReplaceEditsByAnotherHost()
+    {
+        var bundled = Stage("default", "stock");
+        var personal = Stage("personal", "123,go");
+        var opened = _profiles.Open(bundled);
+        var lastWrite = File.GetLastWriteTimeUtc(personal);
+        File.WriteAllText(personal, "999,go");
+        File.SetLastWriteTimeUtc(personal, lastWrite);
+        await Assert.ThrowsAsync<IOException>(() => _profiles.SaveAsync(opened, "555,go"));
+        Assert.Equal("999,go", File.ReadAllText(personal));
+
+        var updated = await _profiles.SaveAsync(_profiles.Open(personal), "101,go");
+        updated = await _profiles.SaveAsync(updated, "102,go");
+        File.Delete(personal);
+        await Assert.ThrowsAsync<IOException>(() => _profiles.SaveAsync(updated, "103,go"));
+        Assert.False(File.Exists(personal));
+        Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(personal)!));
+        Assert.Equal("stock", File.ReadAllText(bundled));
+    }
+
+    [Fact]
+    public async Task RemovedProfileFallsBackWithoutBeingRecreatedByAnOldWindow()
+    {
+        var bundled = Stage("default", "stock");
+        _profiles.Create("old");
+        _profiles.Select("old");
+        var pending = _profiles.Open(bundled);
+        var folder = _profiles.Folder("old");
+        Directory.Delete(folder, true);
+        Assert.Equal("personal", _profiles.Active);
+        Assert.Equal(Stage("personal"), _profiles.Open(bundled).SavePath);
+        await Assert.ThrowsAsync<IOException>(() => _profiles.SaveAsync(pending, "changed"));
+        Assert.False(Directory.Exists(folder));
+        Assert.Equal("stock", File.ReadAllText(bundled));
+        _profiles.Select("personal");
+        Assert.Equal("personal", _profiles.Selected);
+        Assert.False(Directory.Exists(_profiles.Folder("personal")));
+    }
+
+    [Fact]
+    public void MalformedSelectionCannotStopPlayback()
+    {
+        var bundled = Stage("default", "stock");
+        File.WriteAllText(Path.Combine(_root, "profiles", "active-profile.json"), """{"name":"\ud803"}""");
+        Assert.Equal("personal", _profiles.Active);
+        Assert.Equal(bundled, _reader.GetScriptFileForReplaying("default", _game, "Stage"));
+    }
+
+    [Fact]
+    public async Task SaveAsRequiresAGameButKeepsExistingLooseFilesEditable()
+    {
+        var loose = Path.Combine(Directory.CreateDirectory(_profiles.Folder("personal")).FullName, "loose.pacenote");
+        await Assert.ThrowsAsync<IOException>(() => _profiles.SaveAsync(loose, "new"));
+        Assert.False(File.Exists(loose));
+        File.WriteAllText(loose, "old");
+        await _profiles.SaveAsync(_profiles.Open(loose), "edited");
+        Assert.Equal("edited", File.ReadAllText(loose));
+    }
+
+    [Fact]
+    public void ExactLookupsKeepProfilePunctuationAndCannotLeaveTheRequestedProfile()
+    {
+        var named = Stage("Driver!", "named");
+        Stage("Driver_", "wrong");
+        Assert.Equal(named, _reader.GetScriptFileForReplaying("Driver!", _game, "Stage", false));
+        var escaped = Path.Combine("..", "..", "Driver_", _game.Name, "Stage");
+        Assert.Empty(_reader.GetScriptFileForReplaying("default", _game, escaped));
+        Assert.Empty(_reader.GetScriptFileForReplaying("default", _game, escaped, false));
+    }
+
+    [Fact]
     public async Task SelectedProfileIsSparseAndAnOpenDocumentRetainsItsSaveDestination()
     {
         var bundled = Stage("default", "bundled");

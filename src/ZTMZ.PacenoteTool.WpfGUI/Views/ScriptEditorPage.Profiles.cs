@@ -80,8 +80,7 @@ public partial class ScriptEditorPage
         {
             var name = await AskProfileNameAsync("create", "");
             if (name == null) return;
-            _profiles.Create(name);
-            await ActivateProfileAsync(name);
+            await ActivateProfileAsync(name, create: true);
         });
 
     private static string ProfileFilter => ProfileText("title") + " (*.ztmzprofile)|*.ztmzprofile";
@@ -94,7 +93,7 @@ public partial class ScriptEditorPage
             var path = picker.FileName;
             var name = await AskProfileNameAsync("import", _profiles.SuggestImportName(path));
             if (name == null) return;
-            await ActivateProfileAsync(await _profiles.ImportAsync(path, name));
+            await ActivateProfileAsync(name, importPath: path);
         });
 
     private async void ExportProfile_Click(object? sender, RoutedEventArgs e) =>

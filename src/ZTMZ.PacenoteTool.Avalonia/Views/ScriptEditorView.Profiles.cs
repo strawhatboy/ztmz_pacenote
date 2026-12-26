@@ -87,8 +87,7 @@ public sealed partial class ScriptEditorView
         {
             var name = await AskProfileNameAsync("create", "");
             if (name == null) return;
-            _profiles.Create(name);
-            await ActivateProfileAsync(name);
+            await ActivateProfileAsync(name, create: true);
         });
 
     private static FilePickerFileType ProfileFileType => new(ProfileText("title")) { Patterns = ["*.ztmzprofile"] };
@@ -105,7 +104,7 @@ public sealed partial class ScriptEditorView
             if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
             var name = await AskProfileNameAsync("import", _profiles.SuggestImportName(path));
             if (name == null) return;
-            await ActivateProfileAsync(await _profiles.ImportAsync(path, name));
+            await ActivateProfileAsync(name, importPath: path);
         });
 
     private async void ExportProfile_Click(object? sender, RoutedEventArgs e) =>

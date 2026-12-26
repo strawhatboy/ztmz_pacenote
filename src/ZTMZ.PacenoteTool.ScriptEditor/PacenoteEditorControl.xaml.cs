@@ -103,6 +103,9 @@ public partial class PacenoteEditorControl : UserControl
         return _controller?.ValidateAsync() ?? Task.CompletedTask;
     }
 
+    public Task AdjustDistancesAsync(double metres) =>
+        _controller?.AdjustDistancesAsync(metres) ?? Task.CompletedTask;
+
     public Task SetWordWrapAsync(bool enabled)
     {
         return _controller?.SetWordWrapAsync(enabled) ?? Task.CompletedTask;

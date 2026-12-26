@@ -640,7 +640,28 @@
                         colors: { 'editor.lineHighlightBackground': '#00000008' }
                     });
                 },
-                setValue(value) { applyingValue = true; editor.setValue(value || ''); applyingValue = false; validate(); },
+                setValue(value) {
+                    applyingValue = true;
+                    try {
+                        playingRoadbookLine = 0;
+                        selectedRoadbookLine = 1;
+                        playbackDecorations = [];
+                        editor.setValue(value || '');
+                    } finally {
+                        applyingValue = false;
+                    }
+                },
+                adjustDistances(adjustment) {
+                    if (editor.getOption(monaco.editor.EditorOption.readOnly)) return;
+                    const changes = ztmzRoadbook.distanceAdjustments(editor.getModel().getLinesContent(), adjustment);
+                    if (!changes.length) return;
+                    editor.pushUndoStop();
+                    editor.executeEdits('ztmz.adjustDistances', changes.map(({ lineNumber, start, end, text }) => ({
+                        range: new monaco.Range(lineNumber, start + 1, lineNumber, end + 1), text
+                    })));
+                    editor.pushUndoStop();
+                    editor.focus();
+                },
                 getValue() { return editor.getValue(); },
                 setTheme(theme) { document.body.dataset.theme = theme === 'vs' ? 'light' : 'dark'; monaco.editor.setTheme(theme === 'vs' ? 'ztmz-light' : 'ztmz-dark'); },
                 setLanguage(language) { monaco.editor.setModelLanguage(editor.getModel(), language); },

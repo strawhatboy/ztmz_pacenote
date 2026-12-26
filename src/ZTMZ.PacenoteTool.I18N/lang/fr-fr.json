@@ -222,6 +222,7 @@
     "downloadFailed": "La police recommandée n’a pas pu être téléchargée ou vérifiée.\n\n{0}"
   },
   "scriptEditor": {
+    "profileChanged": "Le fichier {0} a été modifié en dehors de l’éditeur. Rouvrez-le ou choisissez « Enregistrer sous » pour conserver les deux versions.",
     "personalCopy": "Profil · {0}",
     "personalConflict": "Une copie du profil existe déjà dans {0}. Ouvrez-la pour la modifier ou choisissez un autre fichier avec « Enregistrer sous ».",
     "unsafeProfilePath": "Impossible d’enregistrer ces notes en toute sécurité via un lien ou hors du profil. Choisissez un autre fichier avec « Enregistrer sous ».",

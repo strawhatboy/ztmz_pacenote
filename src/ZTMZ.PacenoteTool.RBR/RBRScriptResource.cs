@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -35,18 +36,7 @@ public class RBRModifier2ZTMZ
 
 public class RBRScriptResource
 {
-    private static RBRScriptResource _instance;
-    public static RBRScriptResource Instance
-    {
-        get
-        {
-            if (_instance == null)
-            {
-                _instance = new RBRScriptResource();
-            }
-            return _instance;
-        }
-    }
+    public static RBRScriptResource Instance { get; } = new();
 
     private static readonly NLog.Logger logger = NLog.LogManager.GetCurrentClassLogger();
     public List<RBRPacenote> Pacenotes { get; private set; } = new();
@@ -85,7 +75,7 @@ public class RBRScriptResource
                 FROM pacenote
                 """, row => new RBRPacenote
                 {
-                    id = row.GetInt32(0),
+                    id = ReadInteger(row, 0),
                     name = row.GetString(1),
                     description = row.GetString(2),
                     category = row.GetString(3)
@@ -97,9 +87,9 @@ public class RBRScriptResource
                 WHERE id IS NOT NULL AND ztmz_id IS NOT NULL
                 """, row => new RBRPacenote2ZTMZ
                 {
-                    id = row.GetInt32(0),
-                    ztmz_id = row.GetInt32(1),
-                    order_id = row.GetInt32(2)
+                    id = ReadInteger(row, 0),
+                    ztmz_id = ReadInteger(row, 1),
+                    order_id = ReadInteger(row, 2)
                 }).ConfigureAwait(false);
             var modifierMappings = await ReadRowsAsync(connection,
                 """
@@ -108,9 +98,9 @@ public class RBRScriptResource
                 WHERE id IS NOT NULL AND ztmz_id IS NOT NULL
                 """, row => new RBRModifier2ZTMZ
                 {
-                    id = row.GetInt32(0),
-                    ztmz_id = row.GetInt32(1),
-                    order_id = row.GetInt32(2)
+                    id = ReadInteger(row, 0),
+                    ztmz_id = ReadInteger(row, 1),
+                    order_id = ReadInteger(row, 2)
                 }).ConfigureAwait(false);
             if (pacenoteMappings.Count == 0)
                 throw new InvalidDataException("RBR pacenote definition contains no pacenote mappings.");
@@ -145,6 +135,16 @@ public class RBRScriptResource
             return false;
         }
     }
+
+    // SQLite's GetInt32 can coerce invalid text to zero or truncate fractions.
+    // Keep compatible custom definitions that store integer values as text.
+    private static int ReadInteger(SqliteDataReader row, int ordinal) => row.GetValue(ordinal) switch
+    {
+        long value and >= int.MinValue and <= int.MaxValue => (int)value,
+        double value and >= int.MinValue and <= int.MaxValue when value == Math.Truncate(value) => (int)value,
+        string text when int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) => value,
+        _ => throw new InvalidDataException($"Invalid integer in RBR definition column '{row.GetName(ordinal)}'.")
+    };
 
     private static async Task<List<T>> ReadRowsAsync<T>(
         SqliteConnection connection, string query, Func<SqliteDataReader, T> readRow)

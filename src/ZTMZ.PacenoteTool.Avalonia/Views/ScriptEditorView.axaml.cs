@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -292,27 +290,7 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
             return;
         }
 
-        var adjustment = (double)(_distanceAdjustment.Value ?? 0m);
-        if (Math.Abs(adjustment) < double.Epsilon)
-        {
-            return;
-        }
-
-        var content = await _controller!.GetContentAsync();
-        var updated = Regex.Replace(
-            content,
-            @"(?m)^(\s*)(-?\d+(?:\.\d+)?)(?=\s*[:,])",
-            match => double.TryParse(
-                match.Groups[2].Value,
-                NumberStyles.Float,
-                CultureInfo.InvariantCulture,
-                out var distance)
-                    ? match.Groups[1].Value +
-                      (distance + adjustment).ToString("0.###", CultureInfo.InvariantCulture)
-                    : match.Value);
-        await _controller.SetContentAsync(updated);
-        _isDirty = true;
-        UpdateStatus();
+        await _controller!.AdjustDistancesAsync((double)(_distanceAdjustment.Value ?? 0m));
     }
 
     private async void RoadbookScale_ValueChanged(
@@ -345,9 +323,22 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
         }
     }
 
-    private async Task<bool> ActivateProfileAsync(string name)
+    private async Task<bool> ActivateProfileAsync(string name, bool create = false, string? importPath = null)
     {
-        if (!await EnsureReadyAsync() || !await ConfirmDiscardChangesAsync()) return false;
+        if (!await EnsureReadyAsync()) return false;
+        // Only a profile-backed document can be replaced. Confirm before
+        // creating or importing anything so Cancel leaves the disk untouched.
+        if (_currentFile?.Profile != null && !await ConfirmDiscardChangesAsync()) return false;
+        if (create) _profiles.Create(name);
+        if (importPath != null)
+        {
+            var version = _editVersion;
+            name = await _profiles.ImportAsync(importPath, name);
+            // A large import can finish after the user resumes editing.
+            if (_editVersion != version && _currentFile?.Profile != null && !await ConfirmDiscardChangesAsync())
+                return false;
+        }
+
         var replacement = await _profiles.ActivateAsync(name, _currentFile,
             _controller!.GetContentAsync, _controller!.SetContentAsync);
         if (replacement != null)

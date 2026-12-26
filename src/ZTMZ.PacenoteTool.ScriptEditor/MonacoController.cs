@@ -46,6 +46,8 @@ public sealed class MonacoController : IDisposable
 
     public Task ValidateAsync() => _controller.ValidateAsync();
 
+    public Task AdjustDistancesAsync(double metres) => _controller.AdjustDistancesAsync(metres);
+
     public Task SetWordWrapAsync(bool enabled) => _controller.SetWordWrapAsync(enabled);
 
     public Task SetReadOnlyAsync(bool readOnly) => _controller.SetReadOnlyAsync(readOnly);

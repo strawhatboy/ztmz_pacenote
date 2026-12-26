@@ -32,6 +32,10 @@ public sealed class RBRScriptResourceTest : IDisposable
     [InlineData("no-tables")]
     [InlineData("missing-last-table")]
     [InlineData("empty-mapping")]
+    [InlineData("null-pacenote-id")]
+    [InlineData("out-of-range-id")]
+    [InlineData("non-numeric-token")]
+    [InlineData("fractional-order")]
     public async Task InvalidDefinitionClearsPreviouslyLoadedMappings(string failure)
     {
         var valid = CreateDatabase("valid.zdb");
@@ -49,6 +53,10 @@ public sealed class RBRScriptResourceTest : IDisposable
             {
                 "no-tables" => "DROP TABLE pacenote; DROP TABLE pacenote_ztmz; DROP TABLE modifier_ztmz;",
                 "missing-last-table" => "DROP TABLE modifier_ztmz;",
+                "null-pacenote-id" => "UPDATE pacenote SET id = NULL;",
+                "out-of-range-id" => "UPDATE modifier_ztmz SET id = 4294967304;",
+                "non-numeric-token" => "UPDATE pacenote_ztmz SET ztmz_id = 'invalid';",
+                "fractional-order" => "UPDATE pacenote_ztmz SET order_id = 0.5;",
                 _ => "DELETE FROM pacenote_ztmz;"
             });
         }
@@ -57,6 +65,21 @@ public sealed class RBRScriptResourceTest : IDisposable
         AssertUnavailable(resource);
         // A failed read must release the database, even after some tables succeeded.
         using var exclusive = new FileStream(invalid, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+    }
+
+    [Fact]
+    public async Task CustomMappingWithIntegerValuesStoredAsTextLoads()
+    {
+        var path = CreateDatabase("custom.zdb");
+        using (var connection = OpenDatabase(path))
+            connection.Execute("""
+                DROP TABLE pacenote_ztmz;
+                CREATE TABLE pacenote_ztmz (id TEXT, ztmz_id TEXT, order_id REAL);
+                INSERT INTO pacenote_ztmz VALUES ('7', '13', 2), ('7', '12', 1);
+                """);
+        var resource = new RBRScriptResource();
+        Assert.True(await resource.LoadData(path));
+        Assert.Equal(new[] { 12, 13 }, resource.PacenoteId2ZTMZIds[7]);
     }
 
     [Fact]

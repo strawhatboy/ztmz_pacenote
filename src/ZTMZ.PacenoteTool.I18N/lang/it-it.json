@@ -222,6 +222,7 @@
     "downloadFailed": "Non è stato possibile scaricare o verificare il carattere consigliato.\n\n{0}"
   },
   "scriptEditor": {
+    "profileChanged": "Il file {0} è stato modificato al di fuori dell’editor. Riaprilo o scegli «Salva con nome» per conservare entrambe le versioni.",
     "personalCopy": "Profilo · {0}",
     "personalConflict": "Esiste già una copia del profilo in {0}. Aprila per modificarla o scegli un altro file con «Salva con nome».",
     "unsafeProfilePath": "Non è possibile salvare queste note in modo sicuro tramite un collegamento o fuori dal profilo. Scegli un altro file con «Salva con nome».",

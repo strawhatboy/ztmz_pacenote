@@ -24,6 +24,7 @@ public sealed class PacenoteProfileExchangeTest : IDisposable
         const string script = "@author 李\r\n0,go\r\n42.5,3_right # 🔴\r\n";
         await File.WriteAllTextAsync(Path.Combine(folder.FullName, "弯.pacenote"), script);
         await File.WriteAllTextAsync(Path.Combine(folder.FullName, "notes.txt"), "private");
+        await File.WriteAllTextAsync(Path.Combine(profiles.Folder("personal"), "loose.pacenote"), "private");
         var path = Path.Combine(_root, "road.ztmzprofile");
         await profiles.ExportAsync("personal", path);
         var text = await File.ReadAllTextAsync(path);
