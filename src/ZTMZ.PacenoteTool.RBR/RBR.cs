@@ -57,6 +57,9 @@ namespace ZTMZ.PacenoteTool.RBR
     {
         internal const string UseInstalledCodriverAudioConfigKey =
             "game.rbr.additional_settings.useInstalledCodriverAudio";
+        internal const string PacenoteDefinitionConfigKey = "game.rbr.additional_settings.additional_pacenote_def";
+        private readonly string _bundledDefinition;
+        private bool _definitionRepaired;
 
         private readonly RBRInstalledCodriverAudioProvider _installedCodriverAudioProvider = new();
         public string WindowTitle => "Richard Burns Rally";
@@ -90,11 +93,20 @@ namespace ZTMZ.PacenoteTool.RBR
                     ((RBRGamePacenoteReader)GamePacenoteReader).Configure(
                         installationConfiguration as RBRGameInstallationConfig);
                 }
-                // load script resource
                 var commonConfiguration = (CommonGameConfigs)_gameConfigurations[CommonGameConfigs.Name];
-                var pacenoteDef = Convert.ToString(
-                    commonConfiguration["game.rbr.additional_settings.additional_pacenote_def"]) ?? string.Empty;
-                RBRScriptResource.Instance.LoadData(pacenoteDef).GetAwaiter().GetResult();
+                var configured = Convert.ToString(commonConfiguration[PacenoteDefinitionConfigKey]) ?? string.Empty;
+                var repair = RBRGameConfigurationMigration.IsMissingBundledDefinition(configured, _bundledDefinition);
+                var loaded = RBRScriptResource.Instance.LoadData(repair ? _bundledDefinition : configured)
+                    .GetAwaiter().GetResult();
+                // Stage selection reads this setting again. Publish the replacement only
+                // after the mapping tables have been validated by the normal loader.
+                _definitionRepaired = repair && loaded;
+                if (_definitionRepaired)
+                {
+                    commonConfiguration[PacenoteDefinitionConfigKey] = _bundledDefinition;
+                    NLog.LogManager.GetCurrentClassLogger().Info(
+                        "Restored relocated RBR pacenote definition from '{0}' to '{1}'.", configured, _bundledDefinition);
+                }
                 _installedCodriverAudioProvider.Configure(
                     installationConfiguration as RBRGameInstallationConfig,
                     commonConfiguration[UseInstalledCodriverAudioConfigKey] is true);
@@ -120,7 +132,9 @@ namespace ZTMZ.PacenoteTool.RBR
 
         public IGameModManager ModManager { get; } = new RBRModManager();
 
-        public Dictionary<string, IGameConfig> DefaultGameConfigurations { get; } = new() {
+        public Dictionary<string, IGameConfig> DefaultGameConfigurations { get; }
+
+        private static Dictionary<string, IGameConfig> CreateDefaults(string bundledDefinition) => new() {
             { UdpGameConfig.Name, new UdpGameConfig() { IPAddress = System.Net.IPAddress.Loopback.ToString(), Port = 30001 } },
             { MemoryGameConfig.Name, new MemoryGameConfig() { RefreshRate = 60f } },    // use 60Hz as default
             { RBRGameInstallationConfig.Name, new RBRGameInstallationConfig() },
@@ -128,13 +142,13 @@ namespace ZTMZ.PacenoteTool.RBR
             { 
                 PropertyName = new() {
                     { "game.rbr.additional_settings.playPacenotesWhenReplaying", "game.rbr.additional_settings.tooltip.playPacenotesWhenReplaying" },
-                    { "game.rbr.additional_settings.additional_pacenote_def", "game.rbr.additional_settings.tooltip.additional_pacenote_def" },
+                    { PacenoteDefinitionConfigKey, "game.rbr.additional_settings.tooltip.additional_pacenote_def" },
                     { "game.rbr.additional_settings.autoSwitchPacenoteDef", "game.rbr.additional_settings.tooltip.autoSwitchPacenoteDef"},
                     { UseInstalledCodriverAudioConfigKey, "game.rbr.additional_settings.tooltip.useInstalledCodriverAudio" }
                 },
                 PropertyValue = new() {
                     true,
-                    AppLevelVariables.Instance.GetPath(Path.Combine(Constants.PATH_GAMES, "jannemod_v3.zdb")),   // custom pacenote
+                    bundledDefinition,
                     true,
                     false
                 },
@@ -147,8 +161,14 @@ namespace ZTMZ.PacenoteTool.RBR
             }},
         };
 
-        public RBR() 
+        public RBR() : this(AppLevelVariables.Instance.GetPath(Path.Combine(Constants.PATH_GAMES, "jannemod_v3.zdb")))
         {
+        }
+
+        internal RBR(string bundledDefinition)
+        {
+            _bundledDefinition = bundledDefinition;
+            DefaultGameConfigurations = CreateDefaults(bundledDefinition);
             this.Description = I18NLoader.Instance["game.rbr.description"];
             GameConfigurations = DefaultGameConfigurations;
         }
@@ -162,7 +182,9 @@ namespace ZTMZ.PacenoteTool.RBR
                 return false;
             }
 
-            return RBRGameConfigurationMigration.Migrate(commonConfig, defaultConfig);
+            var changed = RBRGameConfigurationMigration.Migrate(commonConfig, defaultConfig) || _definitionRepaired;
+            _definitionRepaired = false;
+            return changed;
         }
 
         public void OnCustomMessage(int level, string message)
@@ -187,6 +209,32 @@ namespace ZTMZ.PacenoteTool.RBR
     internal static class RBRGameConfigurationMigration
     {
         internal const string DamageTelemetryDiagnosticsConfigKey = "game.rbr.additional_settings.damageTelemetryDiagnostics";
+
+        internal static bool IsMissingBundledDefinition(string configured, string bundled)
+        {
+            // Older installs persisted an absolute data directory. A custom file with
+            // the same name elsewhere, or a temporarily inaccessible file, is not ours.
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            if (string.Equals(configured, bundled, comparison) || !Path.IsPathFullyQualified(configured) ||
+                !string.Equals(Path.GetFileName(configured), Path.GetFileName(bundled), comparison) ||
+                !string.Equals(Path.GetFileName(Path.GetDirectoryName(configured)), Constants.PATH_GAMES, comparison) ||
+                !File.Exists(bundled))
+                return false;
+
+            try
+            {
+                File.GetAttributes(configured);
+                return false;
+            }
+            catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return true;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                return false;
+            }
+        }
 
         public static bool Migrate(CommonGameConfigs commonConfig, CommonGameConfigs defaultConfig)
         {

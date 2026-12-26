@@ -214,7 +214,7 @@ public class RBRGamePacenoteReader : BasePacenoteReader
             if (selection.ShowMessage)
                 game.OnCustomMessage(selection.MessageLevel, string.Format(I18NLoader.Instance[selection.MessageKey], track, selection.LoadedTitle, selection.DirectoryPath));
             var pacenoteDef = selection.UseCustomDefinition
-                ? Convert.ToString(((CommonGameConfigs)game.GameConfigurations[CommonGameConfigs.Name])["game.rbr.additional_settings.additional_pacenote_def"])
+                ? Convert.ToString(((CommonGameConfigs)game.GameConfigurations[CommonGameConfigs.Name])[RBR.PacenoteDefinitionConfigKey])
                 : AppLevelVariables.Instance.GetPath(Path.Combine(Constants.PATH_GAMES, "default.zdb"));
             if (!EnsurePacenoteDefinition(game, pacenoteDef))
                 return null;

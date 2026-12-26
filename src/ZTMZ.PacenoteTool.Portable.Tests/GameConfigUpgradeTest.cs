@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Xunit;
 using ZTMZ.PacenoteTool.Base;
 using ZTMZ.PacenoteTool.Base.Game;
+using ZTMZ.PacenoteTool.Core;
 
 namespace ZTMZ.PacenoteTool.Portable.Tests;
 
@@ -67,6 +68,49 @@ public sealed class GameConfigUpgradeTest
             Assert.True(persisted.ContainsKey(MemoryGameConfig.Name));
             Assert.True(persisted.ContainsKey(CommonGameConfigs.Name));
         });
+    }
+
+    [Fact]
+    public void RbrDatabaseMigrationAddsMissingSettingWithoutMovingOtherValues()
+    {
+        const string database = "games/jannemod_v3.zdb";
+        var common = new CommonGameConfigs
+        {
+            PropertyName = new() { ["existing"] = "existing.tooltip" },
+            PropertyValue = [true],
+            PropertyType = ["bool"]
+        };
+
+        Assert.True(UpdateConfigurationMigrationService.MigrateRbrPacenoteDatabase(common, database));
+        Assert.Equal(database, common["game.rbr.additional_settings.additional_pacenote_def"]);
+        Assert.Equal([true, database], common.PropertyValue);
+        Assert.Equal(["bool", "file:zdb"], common.PropertyType);
+        Assert.False(UpdateConfigurationMigrationService.MigrateRbrPacenoteDatabase(common, database));
+    }
+
+    [Theory]
+    [InlineData(@"D:\旧目录\Jannemod V3.csv", true)]
+    [InlineData("old/jannemod v3.CSV", true)]
+    [InlineData("  ", true)]
+    [InlineData(@"D:\我的路书\custom; notes.zdb", false)]
+    [InlineData(@"D:\custom\jannemod_v3.zdb", false)]
+    [InlineData("games/default.zdb", false)]
+    public void RbrDatabaseMigrationRepairsMetadataAndPreservesUserSelections(string configured, bool replace)
+    {
+        const string key = "game.rbr.additional_settings.additional_pacenote_def";
+        const string bundled = "games/jannemod_v3.zdb";
+        var common = new CommonGameConfigs
+        {
+            PropertyName = new() { [key] = "old.tooltip", ["existing"] = "existing.tooltip" },
+            PropertyValue = [configured, false],
+            PropertyType = ["file:csv", "bool"]
+        };
+
+        Assert.True(UpdateConfigurationMigrationService.MigrateRbrPacenoteDatabase(common, bundled));
+        Assert.Equal("game.rbr.additional_settings.tooltip.additional_pacenote_def", common.PropertyName[key]);
+        Assert.Equal([replace ? bundled : configured, false], common.PropertyValue);
+        Assert.Equal(["file:zdb", "bool"], common.PropertyType);
+        Assert.False(UpdateConfigurationMigrationService.MigrateRbrPacenoteDatabase(common, bundled));
     }
 
     [Fact]

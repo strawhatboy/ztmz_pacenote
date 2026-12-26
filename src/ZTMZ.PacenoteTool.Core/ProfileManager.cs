@@ -479,7 +479,7 @@ namespace ZTMZ.PacenoteTool.Core
             {
                 var reader = game.GamePacenoteReader.ReadPacenoteRecord(this.CurrentProfile, game, itinerary);
                 this.CurrentScriptReader = reader;
-                foreach (var record in reader.PacenoteRecords)
+                foreach (var record in reader?.PacenoteRecords ?? [])
                 {
                     if (!record.Distance.HasValue) continue;
                     audioFiles.Add(new AudioFile { Distance = (int)record.Distance, PacenoteRecord = record });

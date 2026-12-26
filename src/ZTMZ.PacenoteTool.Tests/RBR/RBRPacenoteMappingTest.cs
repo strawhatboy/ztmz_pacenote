@@ -1,6 +1,9 @@
 using Dapper;
 using Microsoft.Data.Sqlite;
+using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.RBR;
+using RallyGame = ZTMZ.PacenoteTool.RBR.RBR;
 
 namespace ZTMZ.PacenoteTool.Tests.RBR;
 
@@ -56,6 +59,88 @@ public class RBRPacenoteMappingTest
             GetRbrDatabasePath("jannemod_v3.zdb")));
         Assert.NotEmpty(RBRScriptResource.Instance.PacenoteId2ZTMZIds);
         Assert.Single(warnings);
+    }
+
+    [Fact]
+    public void RelocatedBundledDefinitionIsValidatedSavedOnceAndReusedAfterRestart()
+    {
+        var root = Directory.CreateTempSubdirectory("ztmz-rbr-relocated-");
+        try
+        {
+            var games = root.CreateSubdirectory(Path.Combine("RBR", "路书配置", "games")).FullName;
+            var current = Path.Combine(games, "jannemod_v3.zdb");
+            var old = Path.Combine(root.FullName, "RBRL", "路书配置", "games", "jannemod_v3.zdb");
+            File.Copy(GetRbrDatabasePath("jannemod_v3.zdb"), current);
+            var configFile = Path.Combine(games, RallyGame.GameName + ".json");
+            var game = new RallyGame(current);
+            var settings = (CommonGameConfigs)game.GameConfigurations[CommonGameConfigs.Name];
+            settings[RallyGame.PacenoteDefinitionConfigKey] = old;
+            settings[RallyGame.UseInstalledCodriverAudioConfigKey] = true;
+            Config.SaveGameConfigToPath(game, configFile);
+
+            // Reproduce the startup order: load the built-in mapping, then read saved settings.
+            game = new RallyGame(current);
+            game.GameConfigurations = Config.LoadGameConfigFromPath(game, configFile);
+            Assert.Equal(current, RBRScriptResource.Instance.DBPath);
+            Assert.NotEmpty(RBRScriptResource.Instance.PacenoteId2ZTMZIds);
+            Assert.True(game.MigrateGameConfiguration());
+            Config.SaveGameConfigToPath(game, configFile);
+            Assert.False(game.MigrateGameConfiguration());
+            Assert.False(File.Exists(old));
+
+            var restarted = new RallyGame(current);
+            var persisted = Config.LoadGameConfigFromPath(restarted, configFile);
+            var common = (CommonGameConfigs)persisted[CommonGameConfigs.Name];
+            Assert.Equal(current, common[RallyGame.PacenoteDefinitionConfigKey]);
+            Assert.Equal(true, common[RallyGame.UseInstalledCodriverAudioConfigKey]);
+            restarted.GameConfigurations = persisted;
+            Assert.False(restarted.MigrateGameConfiguration());
+            Assert.True(RBRGamePacenoteReader.EnsurePacenoteDefinition(restarted, GetRbrDatabasePath("default.zdb")));
+            Assert.True(RBRGamePacenoteReader.EnsurePacenoteDefinition(restarted,
+                (string)common[RallyGame.PacenoteDefinitionConfigKey]));
+            Assert.Equal(current, RBRScriptResource.Instance.DBPath);
+        }
+        finally { root.Delete(recursive: true); }
+    }
+
+    [Theory]
+    [InlineData("missing replacement")]
+    [InlineData("invalid replacement")]
+    [InlineData("different filename")]
+    [InlineData("different directory")]
+    [InlineData("relative path")]
+    [InlineData("existing override")]
+    [InlineData("damaged override")]
+    public void DoesNotReplaceUserChoicesOrPersistUnusableMappings(string scenario)
+    {
+        var root = Directory.CreateTempSubdirectory("ztmz-rbr-override-");
+        try
+        {
+            var bundled = Path.Combine(root.CreateSubdirectory("games").FullName, "jannemod_v3.zdb");
+            var old = root.CreateSubdirectory(Path.Combine("other", "games")).FullName;
+            var configured = scenario switch
+            {
+                "different filename" => Path.Combine(old, "my-mapping.zdb"),
+                "different directory" => Path.Combine(root.FullName, "other", "jannemod_v3.zdb"),
+                "relative path" => Path.Combine(root.Name, "games", "jannemod_v3.zdb"),
+                _ => Path.Combine(old, "jannemod_v3.zdb")
+            };
+            if (scenario == "invalid replacement") File.WriteAllText(bundled, "invalid");
+            else if (scenario != "missing replacement") File.Copy(GetRbrDatabasePath("jannemod_v3.zdb"), bundled);
+            if (scenario == "existing override") File.Copy(GetRbrDatabasePath("default.zdb"), configured);
+            if (scenario == "damaged override") File.WriteAllText(configured, "invalid");
+
+            var game = new RallyGame(bundled);
+            var configurations = game.DefaultGameConfigurations;
+            var settings = (CommonGameConfigs)configurations[CommonGameConfigs.Name];
+            settings[RallyGame.PacenoteDefinitionConfigKey] = configured;
+            game.GameConfigurations = configurations;
+            Assert.False(game.MigrateGameConfiguration());
+            Assert.Equal(configured, settings[RallyGame.PacenoteDefinitionConfigKey]);
+            Assert.Equal(scenario == "existing override" ? configured : null, RBRScriptResource.Instance.DBPath);
+            if (scenario != "existing override") Assert.Empty(RBRScriptResource.Instance.PacenoteId2ZTMZIds);
+        }
+        finally { root.Delete(recursive: true); }
     }
 
     [Fact]

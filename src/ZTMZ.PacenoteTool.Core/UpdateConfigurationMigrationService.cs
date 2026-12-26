@@ -118,36 +118,29 @@ public sealed class UpdateConfigurationMigrationService
             return;
         }
 
+        var bundledPath = _paths.GetPath(Path.Combine(Constants.PATH_GAMES, "jannemod_v3.zdb"));
+        if (MigrateRbrPacenoteDatabase(common, bundledPath))
+            Config.Instance.SaveGameConfig(game);
+    }
+
+    internal static bool MigrateRbrPacenoteDatabase(CommonGameConfigs common, string bundledPath)
+    {
         const string propertyName = "game.rbr.additional_settings.additional_pacenote_def";
-        const string tooltip = "game.rbr.additional_settings.tooltip.additional_pacenote_def";
-        var index = common.PropertyName.Keys.ToList().IndexOf(propertyName);
-        if (index < 0)
+        var changed = common.Merge(new CommonGameConfigs
         {
-            common.PropertyName.Add(propertyName, tooltip);
-            common.PropertyValue.Add(
-                _paths.GetPath(Path.Combine(Constants.PATH_GAMES, "jannemod_v3.zdb")));
-            index = common.PropertyValue.Count - 1;
-        }
-        else
-        {
-            common.PropertyName[propertyName] = tooltip;
-            common.PropertyValue[index] =
-                _paths.GetPath(Path.Combine(Constants.PATH_GAMES, "jannemod_v3.zdb"));
-        }
+            PropertyName = new() { [propertyName] = "game.rbr.additional_settings.tooltip.additional_pacenote_def" },
+            PropertyValue = [bundledPath],
+            PropertyType = ["file:zdb"]
+        }, isOverride: false);
 
-        if (common.PropertyType.Count <= index)
-        {
-            var defaultConfiguration =
-                (CommonGameConfigs)game.DefaultGameConfigurations[CommonGameConfigs.Name];
-            common.PropertyType = defaultConfiguration.PropertyType.ToList();
-        }
+        // The old bundled default was <data root>/Jannemod V3.csv. A missing
+        // update flag says nothing about whether a selected database is custom.
+        var configured = Convert.ToString(common[propertyName]);
+        if (!string.IsNullOrWhiteSpace(configured) &&
+            !string.Equals(Path.GetFileName(configured.Replace('\\', '/')), "Jannemod V3.csv", StringComparison.OrdinalIgnoreCase))
+            return changed;
 
-        while (common.PropertyType.Count <= index)
-        {
-            common.PropertyType.Add(string.Empty);
-        }
-
-        common.PropertyType[index] = "file:zdb";
-        Config.Instance.SaveGameConfig(game);
+        common[propertyName] = bundledPath;
+        return true;
     }
 }

@@ -43,8 +43,16 @@ public sealed class GameCatalogService
             if (game is IGameConfigurationMigrator migrator &&
                 migrator.MigrateGameConfiguration())
             {
-                Config.Instance.SaveGameConfig(game);
-                _logger.Info("Migrated game configuration for {0}.", game.Name);
+                try
+                {
+                    Config.Instance.SaveGameConfig(game);
+                    _logger.Info("Migrated game configuration for {0}.", game.Name);
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // A read-only config should not prevent the repaired mapping from working this session.
+                    _logger.Warn(error, "Using migrated configuration for {0} in memory. Could not save it.", game.Name);
+                }
             }
         }
 
