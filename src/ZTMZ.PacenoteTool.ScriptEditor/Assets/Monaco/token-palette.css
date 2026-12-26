@@ -1,0 +1,91 @@
+#roadbook-pages { overflow: auto; min-height: 0; flex: 1; }
+#roadbook-pages .roadbook-line-gap { flex-grow: 1; }
+#roadbook-pages .roadbook-distance { white-space: nowrap; }
+#token-tools {
+    --palette-ink: #292f34;
+    --palette-bg: #f6f7f8;
+    --palette-hover: #e2f1ff;
+    --palette-border: #939da5;
+    --palette-accent: #176da6;
+    color: var(--palette-ink);
+    font-size: 12px;
+    margin-bottom: 7px;
+}
+body[data-theme="dark"] #token-tools {
+    --palette-ink: #f5f0df;
+    --palette-bg: #252a2d;
+    --palette-hover: #394b5e;
+    --palette-border: #6a7378;
+    --palette-accent: #74c0f0;
+    color-scheme: dark;
+}
+.palette-bar, .palette-filters { display: flex; align-items: center; gap: 6px; }
+.palette-bar { justify-content: space-between; flex-wrap: wrap; }
+.palette-bar label { display: flex; align-items: center; gap: 2px; }
+.palette-filters { margin: 7px 0; }
+#token-tools :is(button, input[type="search"], input[type="text"], select) {
+    border-radius: 4px;
+    border: 1px solid var(--palette-border);
+    padding: 5px 7px;
+    background: var(--palette-bg);
+    font: inherit;
+    color: inherit;
+    min-width: 0;
+}
+#token-tools button { cursor: pointer; }
+#token-tools button:hover, #token-tools button:focus-visible {
+    border-color: var(--palette-accent);
+    background: var(--palette-hover);
+}
+#tokens-toggle::before { content: '▸'; margin-right: 6px; color: var(--palette-accent); }
+#tokens-toggle[aria-expanded="true"]::before { content: '▾'; }
+#token-search, #distance-value { flex: 1; }
+#distance-form { margin: 0; }
+#distance-form .palette-filters { flex-wrap: wrap; }
+#distance-value { flex-basis: 90px; }
+#distance-error { color: #9e251d; }
+body[data-theme="dark"] #distance-error { color: #ffada2; }
+#token-category { max-width: 46%; }
+#token-list {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(auto-fill, minmax(min(128px, 100%), 1fr));
+    max-height: min(31vh, 270px);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+#token-list button[data-token] {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding: 4px;
+    text-align: left;
+    cursor: grab;
+    font-size: 11px;
+    column-gap: 4px;
+    user-select: none;
+    touch-action: pan-y;
+}
+#token-list :is(strong, span:not(.palette-icon)) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#token-list strong { font-family: Consolas, monospace; }
+.palette-icon { grid-row: span 2; display: grid; place-content: center; width: 34px; height: 34px; }
+.palette-icon .roadbook-icon { width: 34px; height: 34px; }
+.palette-icon .roadbook-symbol { transform: scale(.6); }
+#token-hint { color: var(--palette-ink); font-size: 11px; margin: 6px 0 1px; }
+.token-dragging, .token-dragging * { cursor: copy !important; user-select: none; }
+#token-drop-marker {
+    position: fixed;
+    z-index: 10000;
+    width: 4px;
+    margin-left: -2px;
+    background: #0987e2;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px white;
+    pointer-events: none;
+}
+@media print {
+    #token-tools, #token-drop-marker { display: none !important; }
+    #roadbook-pages { overflow: visible; }
+    #roadbook-pages .roadbook-line-gap { flex-grow: 0; }
+    #roadbook-pages .roadbook-line-gap:last-child { display: none; }
+    #roadbook-pages .roadbook-distance { white-space: normal; overflow-wrap: anywhere; }
+}

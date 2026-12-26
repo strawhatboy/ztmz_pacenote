@@ -28,7 +28,9 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
     private AvaloniaMonacoWebViewBridge? _bridge;
     private MonacoEditorController? _controller;
     private Uri? _editorUri;
-    private string _currentFile = string.Empty;
+    private readonly PacenoteProfiles _profiles = new(AppLevelVariables.Instance);
+    private PacenoteScriptFile? _currentFile;
+    private long _editVersion;
     private bool _initialized;
     private bool _initializing;
     private bool _isDirty;
@@ -145,6 +147,7 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
             try
             {
                 await RefreshCatalogAsync();
+                await UpdateRoadbookTitleAsync();
             }
             catch (Exception exception)
             {
@@ -168,6 +171,7 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
 
     private void OnEditorContentChanged(object? sender, EventArgs eventArgs)
     {
+        _editVersion++;
         _isDirty = true;
         UpdateStatus();
     }
@@ -235,7 +239,7 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
         {
             var script = ScriptReader.ReadFromJson(path).ToString();
             await _controller!.SetContentAsync(script);
-            _currentFile = string.Empty;
+            _currentFile = null;
             _isDirty = true;
             await UpdateRoadbookTitleAsync();
             UpdateStatus();
@@ -326,10 +330,12 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
     {
         try
         {
-            await _controller!.SetContentAsync(await File.ReadAllTextAsync(path));
-            _currentFile = Path.GetFullPath(path);
+            var file = _profiles.Open(path);
+            await _controller!.SetContentAsync(await File.ReadAllTextAsync(file.SourcePath));
+            _currentFile = file;
             _isDirty = false;
             await UpdateRoadbookTitleAsync();
+            RefreshProfiles();
             UpdateStatus();
         }
         catch (Exception exception)
@@ -339,6 +345,20 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
         }
     }
 
+    private async Task<bool> ActivateProfileAsync(string name)
+    {
+        if (!await EnsureReadyAsync() || !await ConfirmDiscardChangesAsync()) return false;
+        var replacement = await _profiles.ActivateAsync(name, _currentFile,
+            _controller!.GetContentAsync, _controller!.SetContentAsync);
+        if (replacement != null)
+        {
+            _currentFile = replacement;
+            _isDirty = false;
+        }
+        UpdateStatus();
+        return true;
+    }
+
     private async Task SaveAsync(bool saveAs)
     {
         if (!await EnsureReadyAsync())
@@ -346,8 +366,8 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
             return;
         }
 
-        var path = _currentFile;
-        if (saveAs || string.IsNullOrWhiteSpace(path))
+        var path = _currentFile?.SavePath;
+        if (saveAs || _currentFile == null)
         {
             var storageProvider = TopLevel.GetTopLevel(this)?.StorageProvider;
             if (storageProvider == null)
@@ -372,9 +392,12 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
 
         try
         {
-            await File.WriteAllTextAsync(path, await _controller!.GetContentAsync());
-            _currentFile = Path.GetFullPath(path);
-            _isDirty = false;
+            var version = _editVersion;
+            var content = await _controller!.GetContentAsync();
+            _currentFile = saveAs || _currentFile == null
+                ? await _profiles.SaveAsync(path!, content)
+                : await _profiles.SaveAsync(_currentFile, content);
+            _isDirty = _editVersion != version;
             await UpdateRoadbookTitleAsync();
             UpdateStatus();
         }
@@ -438,19 +461,20 @@ public sealed partial class ScriptEditorView : UserControl, IAsyncDisposable
 
     private async Task UpdateRoadbookTitleAsync()
     {
-        var title = string.IsNullOrWhiteSpace(_currentFile)
+        var title = _currentFile == null
             ? AvaloniaLocalization.Get("scriptEditor.newDocument")
-            : Path.GetFileNameWithoutExtension(_currentFile);
+            : Path.GetFileNameWithoutExtension(_currentFile.SourcePath);
         await _controller!.SetRoadbookTitleAsync(title);
     }
 
     private void UpdateStatus()
     {
-        var document = string.IsNullOrWhiteSpace(_currentFile)
+        ToolTip.SetTip(_statusText, _currentFile?.SavePath);
+        var document = _currentFile == null
             ? AvaloniaLocalization.Get("scriptEditor.newDocument")
-            : Path.GetFileName(_currentFile);
+            : _profiles.DisplayName(_currentFile);
         _statusText.Text = _isDirty
-            ? $"{document} - {AvaloniaLocalization.Get("scriptEditor.unsaved")}"
+            ? $"{AvaloniaLocalization.Get("scriptEditor.unsaved")} · {document}"
             : document;
     }
 

@@ -103,7 +103,7 @@
     <Grid Grid.Row="3"
           Height="32"
           Margin="0,2,0,0"
-          ColumnDefinitions="Auto,180,48"
+          ColumnDefinitions="Auto,180,48,*"
           ColumnSpacing="8">
       <TextBlock Text="{DynamicResource scriptEditor.roadbookScale}"
                  VerticalAlignment="Center" />
@@ -130,6 +130,23 @@
                  Text="100%"
                  HorizontalAlignment="Right"
                  VerticalAlignment="Center" />
+      <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+        <TextBlock Text="{DynamicResource scriptEditor.profiles.active}" VerticalAlignment="Center" />
+        <ComboBox Width="148" Loaded="ProfileBox_Loaded" DropDownOpened="ProfileBox_Opened"
+                  SelectionChanged="ProfileBox_Changed" ToolTip.Tip="{DynamicResource scriptEditor.profiles.hint}" />
+        <Button Click="NewProfile_Click" ToolTip.Tip="{DynamicResource scriptEditor.profiles.create}"
+                AutomationProperties.Name="{DynamicResource scriptEditor.profiles.create}">
+          <materialIcons:MaterialIcon Kind="Plus" Width="18" Height="18" />
+        </Button>
+        <Button Click="ImportProfile_Click" ToolTip.Tip="{DynamicResource scriptEditor.profiles.import}"
+                AutomationProperties.Name="{DynamicResource scriptEditor.profiles.import}">
+          <materialIcons:MaterialIcon Kind="Import" Width="18" Height="18" />
+        </Button>
+        <Button Click="ExportProfile_Click" ToolTip.Tip="{DynamicResource scriptEditor.profiles.export}"
+                AutomationProperties.Name="{DynamicResource scriptEditor.profiles.export}">
+          <materialIcons:MaterialIcon Kind="Export" Width="18" Height="18" />
+        </Button>
+      </StackPanel>
     </Grid>
   </Grid>
 </UserControl>

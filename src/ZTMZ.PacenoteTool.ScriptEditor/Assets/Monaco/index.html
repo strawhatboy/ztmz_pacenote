@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
     <meta charset="utf-8" />
     <link rel="stylesheet" data-name="vs/editor/editor.main" href="./min/vs/editor/editor.main.css" />
+    <link rel="stylesheet" href="./token-palette.css" />
     <style>
         html, body, #editor-shell, #root { height: 100%; margin: 0; overflow: hidden; }
         #editor-shell { display: flex; min-width: 0; }
@@ -20,8 +21,8 @@
             display: flex;
             flex: 0 0 330px;
             flex-direction: column;
-            overflow: auto;
-            padding: 12px;
+            overflow: hidden;
+            padding: 8px;
             color: #20262c;
             background: #cbd1d3;
             font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
@@ -58,7 +59,7 @@
         .roadbook-distance-card.selected { background: rgba(64, 134, 187, .18); }
         .roadbook-distance-card.playing { background: rgba(83, 158, 93, .2); }
         .roadbook-distance-card.selected.playing { background: rgba(61, 132, 129, .2); }
-        .roadbook-line-gap { flex: 0 0 18px; min-height: 126px; visibility: hidden; zoom: var(--roadbook-scale, 1); }
+        .roadbook-line-gap { flex: 0 0 18px; min-height: 126px; zoom: var(--roadbook-scale, 1); }
         .roadbook-line { color: #7d7569; font-size: 10px; }
         .roadbook-distance { font-family: "Segoe Print", "Microsoft YaHei", sans-serif; font-size: 15px; font-weight: 700; text-align: center; }
         .roadbook-distance-unit { font-size: 9px; font-weight: 600; }
@@ -199,8 +200,35 @@
         <div id="editor-shell">
         <div id="root"></div>
         <div id="roadbook-splitter" role="separator" aria-orientation="vertical"></div>
-        <aside id="roadbook" aria-label="Roadbook preview"></aside>
+        <aside id="roadbook">
+            <section id="token-tools" hidden>
+                <div class="palette-bar">
+                    <button type="button" id="tokens-toggle" aria-controls="token-palette" aria-expanded="false"></button>
+                    <button type="button" id="distance-toggle" aria-controls="distance-form" aria-expanded="false"></button>
+                    <label><input type="checkbox" id="token-modifier"> / <span id="modifier-label"></span></label>
+                </div>
+                <form id="distance-form" hidden>
+                    <div class="palette-filters">
+                        <input id="distance-value" type="text" autocomplete="off" aria-describedby="distance-error">
+                        <button type="submit" id="distance-add"></button>
+                        <button type="button" id="distance-cancel"></button>
+                    </div>
+                    <div id="distance-error" role="alert"></div>
+                </form>
+                <div id="token-palette" hidden>
+                    <div class="palette-filters">
+                        <input type="search" id="token-search">
+                        <select id="token-category"></select>
+                    </div>
+                    <div id="token-list"></div>
+                    <div id="token-hint" role="status"></div>
+                </div>
+            </section>
+            <div id="roadbook-pages"></div>
+        </aside>
     </div>
+    <script src="./roadbook-edit.js"></script>
+    <script src="./token-palette.js"></script>
     <script src="./min/vs/loader.js"></script>
     <script>
         require.config({ paths: { vs: './min/vs' } });
@@ -217,9 +245,10 @@
             let applyingValue = false;
             let selectedRoadbookLine = 0;
             let playingRoadbookLine = 0;
-            let roadbookTitle = 'Roadbook';
+            let roadbookTitle = '';
             let roadbookScalePercent = 100;
             let printPageStyleElement;
+            let palette;
 
             const hostBridge = {
                 post(message) {
@@ -259,6 +288,24 @@
                 return (token.filenames || '').split(',').map(normalize).filter(Boolean);
             }
 
+            function text(key, english, ...args) {
+                const label = catalog.labels?.[key] || english;
+                return label.replace(/\{(\d+)\}/g, (match, index) => args[index] ?? match);
+            }
+
+            function typeLabel(type) {
+                return type ? text('category.' + type.toLowerCase(), type) : '';
+            }
+
+            function refreshLabels() {
+                document.documentElement.lang = catalog.locale || 'en';
+                document.title = roadbookTitle || text('roadbook', 'Roadbook');
+                document.querySelector('#roadbook').setAttribute('aria-label', text('title', 'Roadbook editor'));
+                document.querySelector('#roadbook-splitter').setAttribute('aria-label', text('splitter', 'Resize roadbook'));
+                editor?.updateOptions({ ariaLabel: text('code', 'Pacenote script editor') });
+                palette?.setTokens(catalog.tokens || []);
+            }
+
             function setCatalog(nextCatalog) {
                 catalog = nextCatalog || { tokens: [], attributes: [] };
                 tokenByFilename = new Map();
@@ -267,6 +314,7 @@
                         tokenByFilename.set(filename, token);
                     }
                 }
+                refreshLabels();
                 validate();
                 refreshSemanticHighlights();
                 renderRoadbook();
@@ -307,15 +355,6 @@
 
             function escapeHtml(value) {
                 return String(value || '').replace(/[&<>'"]/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' })[character]);
-            }
-
-            function parseRoadbookLine(line, lineNumber) {
-                const clean = (line || '').split('#')[0].split('>')[0].replace(/:/g, ',').trim();
-                if (!clean || clean.startsWith('@')) return null;
-                const parts = clean.split(',').map(normalize).filter(Boolean);
-                const distance = /^\d+(?:\.\d+)?$/.test(parts[0]) ? parts.shift() : '';
-                const calls = parts.map(part => part.split('/').map(normalize).filter(Boolean)).filter(call => call.length);
-                return calls.length ? { lineNumber, distance, calls } : null;
             }
 
             function iconDirection(tokenName) {
@@ -382,30 +421,31 @@
                 return [lineNumber === selectedRoadbookLine ? 'selected' : '', lineNumber === playingRoadbookLine ? 'playing' : ''].filter(Boolean).join(' ');
             }
 
-            function renderRoadbookToken(tokenName, lineNumber) {
+            function renderRoadbookToken(tokenName, lineNumber, index) {
                 const token = tokenByFilename.get(tokenName);
                 const description = token?.description || tokenName;
-                return `<div class="roadbook-block roadbook-token-card ${roadbookLineStates(lineNumber)}" data-line="${lineNumber}"><span class="roadbook-symbol-wrap">${renderTokenIcon(tokenName)}</span><div class="roadbook-call-text"><div class="roadbook-token" title="${escapeHtml(tokenName)}">${escapeHtml(tokenName)}</div><div class="roadbook-description">${escapeHtml(description)}</div></div></div>`;
+                return `<div class="roadbook-block roadbook-token-card ${roadbookLineStates(lineNumber)}" data-line="${lineNumber}" data-index="${index}"><span class="roadbook-symbol-wrap">${renderTokenIcon(tokenName)}</span><div class="roadbook-call-text"><div class="roadbook-token" title="${escapeHtml(tokenName)}">${escapeHtml(tokenName)}</div><div class="roadbook-description">${escapeHtml(description)}</div></div></div>`;
             }
 
             function renderRoadbook(selectedLine) {
-                const roadbook = document.querySelector('#roadbook');
+                const roadbook = document.querySelector('#roadbook-pages');
                 if (!roadbook || !editor) return;
                 selectedRoadbookLine = selectedLine || selectedRoadbookLine || editor.getPosition()?.lineNumber || 0;
                 const model = editor.getModel();
                 const entries = [];
                 for (let lineNumber = 1; lineNumber <= model.getLineCount(); lineNumber++) {
-                    const entry = parseRoadbookLine(model.getLineContent(lineNumber), lineNumber);
+                    const entry = ztmzRoadbook.parse(model.getLineContent(lineNumber), lineNumber);
                     if (entry) entries.push(entry);
                 }
-                const roadbookEntries = entries.map((entry, index) => {
-                    const distance = entry.distance ? `<span class="roadbook-distance">${escapeHtml(String(Math.round(Number(entry.distance))))}<span class="roadbook-distance-unit">m</span></span>` : '<span class="roadbook-distance">-</span>';
+                const roadbookEntries = entries.map(entry => {
+                    const distance = entry.distance ? `<span class="roadbook-distance">${escapeHtml(entry.distance.value)}<span class="roadbook-distance-unit">m</span></span>` : '<span class="roadbook-distance">-</span>';
                     const distanceBlock = `<div class="roadbook-block roadbook-distance-card ${roadbookLineStates(entry.lineNumber)}" data-line="${entry.lineNumber}"><span class="roadbook-line">${entry.lineNumber}</span>${distance}</div>`;
-                    const tokenBlocks = entry.calls.flat().map(tokenName => renderRoadbookToken(tokenName, entry.lineNumber)).join('');
-                    const lineGap = index < entries.length - 1 ? '<div class="roadbook-line-gap" aria-hidden="true"></div>' : '';
+                    const tokenBlocks = entry.tokens.map((token, index) => renderRoadbookToken(token.value, entry.lineNumber, index)).join('');
+                    const lineGap = `<div class="roadbook-line-gap" data-line="${entry.lineNumber}" aria-hidden="true"></div>`;
                     return distanceBlock + tokenBlocks + lineGap;
                 }).join('');
-                roadbook.innerHTML = `<div class="roadbook-document"><header class="roadbook-heading"><span class="roadbook-heading-label">ZTMZ ROADBOOK</span><span class="roadbook-heading-title">${escapeHtml(roadbookTitle)}</span></header>${roadbookEntries ? `<div class="roadbook-entries">${roadbookEntries}</div>` : '<div class="roadbook-empty"></div>'}</div>`;
+                const heading = escapeHtml(text('heading', 'ZTMZ ROADBOOK'));
+                roadbook.innerHTML = `<div class="roadbook-document"><header class="roadbook-heading"><span class="roadbook-heading-label">${heading}</span><span class="roadbook-heading-title">${escapeHtml(document.title)}</span></header>${roadbookEntries ? `<div class="roadbook-entries">${roadbookEntries}</div>` : '<div class="roadbook-empty"></div>'}</div>`;
             }
 
             function installRoadbookSplitter() {
@@ -438,7 +478,9 @@
                     const block = event.target.closest('.roadbook-block');
                     const lineNumber = Number(block?.dataset.line);
                     if (!lineNumber || !editor) return;
-                    editor.setPosition({ lineNumber, column: 1 });
+                    const row = ztmzRoadbook.parse(editor.getModel().getLineContent(lineNumber), lineNumber);
+                    const target = row?.tokens[Number(block.dataset.index)] || row?.distance;
+                    editor.setPosition({ lineNumber, column: (target?.end ?? 0) + 1 });
                     editor.revealLineInCenterIfOutsideViewport(lineNumber);
                     editor.focus();
                 });
@@ -476,8 +518,8 @@
                                 label: filename,
                                 kind: monaco.languages.CompletionItemKind.Value,
                                 insertText: filename,
-                                detail: token.type,
-                                documentation: `${token.description}${token.fallbacks ? `\n\nFallbacks: ${token.fallbacks}` : ''}`
+                                detail: typeLabel(token.type),
+                                documentation: tokenDocumentation(token)
                             })));
                         return { suggestions };
                     }
@@ -488,10 +530,15 @@
                         if (!word) return null;
                         const token = tokenByFilename.get(word.word);
                         if (!token) return null;
-                        const fallbacks = token.fallbacks ? `\n\nFallbacks: ${token.fallbacks}` : '';
-                        return { contents: [{ value: `**${word.word}**  \n${token.type}  \n${token.description}${fallbacks}` }] };
+                        const escapeMarkdown = value => value.replace(/([\\`*_{}[\]()<>#+.!|~-])/g, '\\$1');
+                        return { contents: [{ value: `**${escapeMarkdown(word.word)}**  \n${escapeMarkdown(typeLabel(token.type))}  \n${escapeMarkdown(tokenDocumentation(token))}` }] };
                     }
                 });
+            }
+
+            function tokenDocumentation(token) {
+                const fallbacks = token.fallbacks ? '\n\n' + text('fallbacks', 'Fallbacks: {0}', token.fallbacks) : '';
+                return (token.description || '') + fallbacks;
             }
 
             function marker(lineNumber, startColumn, endColumn, message, severity) {
@@ -513,7 +560,7 @@
                     if (content.startsWith('@')) {
                         const name = content.split(/\s+/)[0];
                         const known = (catalog.attributes || []).some(attribute => attribute.name === name);
-                        if (!known) markers.push(marker(lineNumber, offset + 1, offset + name.length + 1, `Unknown attribute: ${name}`, monaco.MarkerSeverity.Warning));
+                        if (!known) markers.push(marker(lineNumber, offset + 1, offset + name.length + 1, text('unknownAttribute', 'Unknown attribute: {0}', name), monaco.MarkerSeverity.Warning));
                         continue;
                     }
                     const parts = content.replace(/:/g, ',').split(',');
@@ -522,11 +569,11 @@
                         const trimmed = normalize(part);
                         const column = line.indexOf(part, searchFrom) + 1;
                         searchFrom = column - 1 + part.length;
-                        if (!trimmed || (index === 0 && /^\d+(?:\.\d+)?$/.test(trimmed))) return;
+                        if (!trimmed || (index === 0 && ztmzRoadbook.isDistance(trimmed))) return;
                         trimmed.split('/').forEach(tokenName => {
                             if (!tokenByFilename.has(tokenName)) {
                                 const tokenColumn = line.indexOf(tokenName, column - 1) + 1;
-                                markers.push(marker(lineNumber, tokenColumn, tokenColumn + tokenName.length, `Unknown pacenote token: ${tokenName}`, monaco.MarkerSeverity.Error));
+                                markers.push(marker(lineNumber, tokenColumn, tokenColumn + tokenName.length, text('unknownToken', 'Unknown pacenote token: {0}', tokenName), monaco.MarkerSeverity.Error));
                             }
                         });
                     });
@@ -543,7 +590,7 @@
                     const content = model.getLineContent(lineNumber).split('#')[0].split('>')[0].replace(/:/g, ',').trim();
                     if (!content) continue;
                     const parts = content.split(',').map(normalize);
-                    const tokens = /^\d+(?:\.\d+)?$/.test(parts[0]) ? parts.slice(1) : parts;
+                    const tokens = ztmzRoadbook.isDistance(parts[0]) ? parts.slice(1) : parts;
                     if (tokens.length === expected.length && tokens.every((token, index) => token === expected[index])) {
                         matchedLine = lineNumber;
                         break;
@@ -579,6 +626,9 @@
                     });
                     editor.onDidChangeCursorPosition(event => renderRoadbook(event.position.lineNumber));
                     installRoadbookSplitter();
+                    palette = installTokenPalette(editor, renderTokenIcon, text, typeLabel);
+                    refreshLabels();
+                    palette.setReadOnly(editor.getOption(monaco.editor.EditorOption.readOnly));
                     monaco.editor.defineTheme('ztmz-dark', {
                         base: 'vs-dark', inherit: true,
                         rules: [],
@@ -595,8 +645,8 @@
                 setTheme(theme) { document.body.dataset.theme = theme === 'vs' ? 'light' : 'dark'; monaco.editor.setTheme(theme === 'vs' ? 'ztmz-light' : 'ztmz-dark'); },
                 setLanguage(language) { monaco.editor.setModelLanguage(editor.getModel(), language); },
                 setWordWrap(enabled) { editor.updateOptions({ wordWrap: enabled ? 'on' : 'off' }); },
-                setReadOnly(readOnly) { editor.updateOptions({ readOnly: !!readOnly }); },
-                setRoadbookTitle(title) { roadbookTitle = title || 'Roadbook'; document.title = roadbookTitle; renderRoadbook(); },
+                setReadOnly(readOnly) { editor.updateOptions({ readOnly: !!readOnly }); palette.setReadOnly(!!readOnly); },
+                setRoadbookTitle(title) { roadbookTitle = title || ''; document.title = roadbookTitle || text('roadbook', 'Roadbook'); renderRoadbook(); },
                 setRoadbookScale(percent) { return applyRoadbookScale(percent); },
                 getRoadbookScale() { return roadbookScalePercent; },
                 setPrintPageStyle(css) {

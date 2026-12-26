@@ -50,7 +50,7 @@
             <ui:NumberBox Grid.Column="9" x:Name="DistanceAdjustment" Width="160" Margin="8,0,8,0" Value="0" />
             <ui:Button Grid.Column="10" Icon="{ui:SymbolIcon ArrowSync20}" Click="AdjustDistance_Click"
                        ToolTip="{DynamicResource ResourceKey=scriptEditor.adjustDistance}" />
-            <TextBlock Grid.Column="11" x:Name="StatusText" HorizontalAlignment="Right" VerticalAlignment="Center"
+            <TextBlock Grid.Column="11" x:Name="StatusText" HorizontalAlignment="Right" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                        Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
         </Grid>
 
@@ -61,6 +61,7 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="180" />
                 <ColumnDefinition Width="48" />
+                <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <ui:TextBlock Grid.Column="0" Margin="0,0,10,0" VerticalAlignment="Center"
                           Text="{DynamicResource ResourceKey=scriptEditor.roadbookScale}" />
@@ -70,6 +71,17 @@
                     ToolTip="{DynamicResource ResourceKey=scriptEditor.roadbookScaleDescription}" />
             <ui:TextBlock Grid.Column="2" x:Name="RoadbookScaleValue" HorizontalAlignment="Right"
                           VerticalAlignment="Center" Text="100%" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="12,0,0,0">
+                <TextBlock VerticalAlignment="Center" Margin="0,0,8,0" Text="{DynamicResource scriptEditor.profiles.active}" />
+                <ComboBox Width="148" Loaded="ProfileBox_Loaded" DropDownOpened="ProfileBox_Opened"
+                          SelectionChanged="ProfileBox_Changed" ToolTip="{DynamicResource scriptEditor.profiles.hint}" />
+                <ui:Button Icon="{ui:SymbolIcon Add20}" Click="NewProfile_Click"
+                           ToolTip="{DynamicResource scriptEditor.profiles.create}" AutomationProperties.Name="{DynamicResource scriptEditor.profiles.create}" />
+                <ui:Button Icon="{ui:SymbolIcon ArrowImport20}" Click="ImportProfile_Click"
+                           ToolTip="{DynamicResource scriptEditor.profiles.import}" AutomationProperties.Name="{DynamicResource scriptEditor.profiles.import}" />
+                <ui:Button Icon="{ui:SymbolIcon ArrowExport20}" Click="ExportProfile_Click"
+                           ToolTip="{DynamicResource scriptEditor.profiles.export}" AutomationProperties.Name="{DynamicResource scriptEditor.profiles.export}" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Page>

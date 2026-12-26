@@ -22,7 +22,9 @@ public partial class ScriptEditorPage : Page
     private readonly ZTMZPacenoteTool _tool;
     private readonly IContentDialogService _contentDialogService;
     private PacenoteEditorControl Editor { get; }
-    private string _currentFile = string.Empty;
+    private readonly PacenoteProfiles _profiles = new(AppLevelVariables.Instance);
+    private PacenoteScriptFile? _currentFile;
+    private long _editVersion;
     private string _playbackScriptPath = string.Empty;
     private string _documentName = string.Empty;
     private bool _isDirty;
@@ -39,6 +41,7 @@ public partial class ScriptEditorPage : Page
         EditorHost.Content = Editor;
         Editor.ContentChanged += (_, _) =>
         {
+            _editVersion++;
             _isDirty = true;
             UpdateStatus();
         };
@@ -50,6 +53,8 @@ public partial class ScriptEditorPage : Page
         if (_initialized)
         {
             await Editor.RefreshPacenoteLanguageAsync();
+            await UpdateRoadbookTitleAsync();
+            UpdateStatus();
             return;
         }
 
@@ -117,7 +122,7 @@ public partial class ScriptEditorPage : Page
             var script = ScriptReader.ReadFromJson(dialog.FileName).ToString();
             await Editor.SetReadOnlyAsync(false);
             await Editor.SetTextAsync(script);
-            _currentFile = string.Empty;
+            _currentFile = null;
             _playbackScriptPath = string.Empty;
             _documentName = string.Empty;
             _isReadOnly = false;
@@ -218,14 +223,17 @@ public partial class ScriptEditorPage : Page
 
         try
         {
+            var file = _profiles.Open(fileName);
+            var text = await File.ReadAllTextAsync(file.SourcePath);
             await Editor.SetReadOnlyAsync(false);
-            await Editor.SetTextAsync(await File.ReadAllTextAsync(fileName));
-            _currentFile = Path.GetFullPath(fileName);
-            _playbackScriptPath = _currentFile;
+            await Editor.SetTextAsync(text);
+            _currentFile = file;
+            _playbackScriptPath = file.SourcePath;
             _documentName = string.Empty;
             _isReadOnly = false;
             _isDirty = false;
             await UpdateRoadbookTitleAsync();
+            RefreshProfiles();
             UpdateStatus();
             return true;
         }
@@ -245,12 +253,26 @@ public partial class ScriptEditorPage : Page
 
         await Editor.SetTextAsync(contents);
         await Editor.SetReadOnlyAsync(true);
-        _currentFile = string.Empty;
+        _currentFile = null;
         _playbackScriptPath = playbackScriptPath ?? string.Empty;
         _documentName = displayName ?? string.Empty;
         _isReadOnly = true;
         _isDirty = false;
         await UpdateRoadbookTitleAsync();
+        UpdateStatus();
+        return true;
+    }
+
+    private async Task<bool> ActivateProfileAsync(string name)
+    {
+        if (!await ConfirmDiscardChangesAsync()) return false;
+        var replacement = await _profiles.ActivateAsync(name, _currentFile, Editor.GetTextAsync, Editor.SetTextAsync);
+        if (replacement != null)
+        {
+            _currentFile = replacement;
+            _playbackScriptPath = replacement.SourcePath;
+            _isDirty = false;
+        }
         UpdateStatus();
         return true;
     }
@@ -262,7 +284,8 @@ public partial class ScriptEditorPage : Page
             return false;
         }
 
-        if (saveAs || string.IsNullOrWhiteSpace(_currentFile))
+        string? savePath = null;
+        if (saveAs || _currentFile == null)
         {
             var dialog = new SaveFileDialog { Filter = PacenoteFilter, DefaultExt = ".pacenote" };
             if (dialog.ShowDialog() != true)
@@ -270,16 +293,21 @@ public partial class ScriptEditorPage : Page
                 return false;
             }
 
-            _currentFile = dialog.FileName;
+            savePath = dialog.FileName;
         }
 
         try
         {
-            await File.WriteAllTextAsync(_currentFile, await Editor.GetTextAsync());
-            _isDirty = false;
+            var version = _editVersion;
+            var content = await Editor.GetTextAsync();
+            _currentFile = savePath == null
+                ? await _profiles.SaveAsync(_currentFile!, content)
+                : await _profiles.SaveAsync(savePath, content);
+            _playbackScriptPath = _currentFile.SourcePath;
+            _isDirty = _editVersion != version;
             await UpdateRoadbookTitleAsync();
             UpdateStatus();
-            return true;
+            return !_isDirty;
         }
         catch (Exception exception)
         {
@@ -325,19 +353,19 @@ public partial class ScriptEditorPage : Page
 
     private void UpdateStatus()
     {
-        StatusText.Text = _isReadOnly
+        StatusText.ToolTip = _currentFile?.SavePath;
+        var document = _isReadOnly
             ? string.Format(I18NLoader.Instance["scriptEditor.readOnly"], _documentName)
-            : _isDirty
-            ? I18NLoader.Instance["scriptEditor.unsaved"]
-            : string.IsNullOrEmpty(_currentFile)
+            : _currentFile == null
                 ? I18NLoader.Instance["scriptEditor.newDocument"]
-                : Path.GetFileName(_currentFile);
+                : _profiles.DisplayName(_currentFile);
+        StatusText.Text = _isDirty ? $"{I18NLoader.Instance["scriptEditor.unsaved"]} · {document}" : document;
     }
 
     private Task UpdateRoadbookTitleAsync()
     {
-        var title = !string.IsNullOrEmpty(_currentFile)
-            ? Path.GetFileNameWithoutExtension(_currentFile)
+        var title = _currentFile != null
+            ? Path.GetFileNameWithoutExtension(_currentFile.SourcePath)
             : !string.IsNullOrEmpty(_documentName)
                 ? _documentName
                 : I18NLoader.Instance["scriptEditor.newDocument"];

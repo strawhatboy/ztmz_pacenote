@@ -1,0 +1,267 @@
+// Keep pointer gestures inside the shared WebView. WPF and Avalonia use
+// different native controls, but both host this page and Monaco together.
+function installTokenPalette(editor, renderTokenIcon, text, typeLabel) {
+    const get = id => document.getElementById(id);
+    const tools = get('token-tools');
+    const panel = get('token-palette');
+    const toggle = get('tokens-toggle');
+    const modifier = get('token-modifier');
+    const distanceToggle = get('distance-toggle');
+    const distanceForm = get('distance-form');
+    const distanceInput = get('distance-value');
+    const distanceError = get('distance-error');
+    const search = get('token-search');
+    const category = get('token-category');
+    const list = get('token-list');
+    const hint = get('token-hint');
+    const pages = get('roadbook-pages');
+    const marker = document.createElement('div');
+    marker.id = 'token-drop-marker';
+    marker.hidden = true;
+    document.body.append(marker);
+    let instructions;
+    let choices = [];
+    let drag = null;
+
+    function filter() {
+        if (panel.hidden) return;
+        const query = search.value.trim().toLowerCase();
+        const buttons = document.createDocumentFragment();
+        for (const token of choices) {
+            if (category.value && token.type !== category.value) continue;
+            const name = token.primaryFilename;
+            const label = token.description || name;
+            if (query && !(name + ' ' + label + ' ' + token.filenames).toLowerCase().includes(query)) continue;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.token = name;
+            button.title = label + '\n' + token.filenames;
+            const image = document.createElement('span');
+            image.className = 'palette-icon';
+            image.innerHTML = renderTokenIcon(name);
+            const title = document.createElement('strong');
+            title.textContent = name;
+            const description = document.createElement('span');
+            description.textContent = label;
+            button.append(image, title, description);
+            buttons.append(button);
+        }
+        list.replaceChildren(buttons);
+        list.scrollTop = 0;
+        hint.textContent = list.childElementCount ? instructions : text('noMatches', 'No matching tokens.');
+    }
+
+    toggle.onclick = () => {
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        if (!panel.hidden) {
+            filter();
+            search.focus();
+        }
+    };
+    search.oninput = category.onchange = filter;
+
+    function editable() {
+        return !tools.hidden && !editor.getOption(monaco.editor.EditorOption.readOnly);
+    }
+
+    function showDistanceForm(open) {
+        distanceForm.hidden = !open;
+        distanceToggle.setAttribute('aria-expanded', String(open));
+        distanceInput.value = '';
+        distanceInput.removeAttribute('aria-invalid');
+        distanceError.textContent = '';
+        if (open) distanceInput.focus();
+    }
+
+    distanceToggle.onclick = () => showDistanceForm(distanceForm.hidden);
+    get('distance-cancel').onclick = () => {
+        showDistanceForm(false);
+        distanceToggle.focus();
+    };
+    distanceForm.onkeydown = event => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            get('distance-cancel').click();
+        }
+    };
+    distanceInput.oninput = () => {
+        distanceInput.removeAttribute('aria-invalid');
+        distanceError.textContent = '';
+    };
+    function showDistanceError() {
+        distanceError.textContent = text('invalidDistance', 'Enter metres as a finite number, e.g. -3 or 42.5.');
+        distanceInput.setAttribute('aria-invalid', 'true');
+    }
+
+    distanceForm.onsubmit = event => {
+        event.preventDefault();
+        if (!editable() || distanceForm.hidden) return;
+        const model = editor.getModel();
+        const change = ztmzRoadbook.distanceInsertion(model.getLinesContent(), model.getEOL(), distanceInput.value);
+        if (!change) {
+            showDistanceError();
+            distanceInput.focus();
+            return;
+        }
+        showDistanceForm(false);
+        modifier.checked = false;
+        insert(change, 'ztmz.insertDistance');
+        const line = change.targetLine ?? change.lineNumber;
+        pages.querySelector('.roadbook-distance-card[data-line="' + line + '"]')?.scrollIntoView({ block: 'nearest' });
+    };
+
+    function rowAt(lineNumber) {
+        return ztmzRoadbook.parse(editor.getModel().getLineContent(lineNumber), lineNumber);
+    }
+
+    function editAt(position, name) {
+        if (!position) return null;
+        const row = rowAt(position.lineNumber);
+        const index = ztmzRoadbook.boundaryAt(row, position.column - 1);
+        return makeEdit(row, index, name, position.column - 1);
+    }
+
+    function makeEdit(row, index, name, cursor) {
+        const change = ztmzRoadbook.insertion(row, index, name, modifier.checked, cursor);
+        if (!change) return null;
+        return { ...change, lineNumber: row.lineNumber };
+    }
+
+    function insert(change, source = 'ztmz.insertToken') {
+        if (!editable()) return;
+        if (!change) {
+            hint.textContent = modifier.checked ? text('modifierTarget', 'Choose a position after a base call.') :
+                text('invalidTarget', 'Choose a call or a line with a distance, before any > or #.');
+            return;
+        }
+        const { lineNumber, start, end = start, caret = change.text.length, targetLine = lineNumber } = change;
+        const range = new monaco.Range(lineNumber, start + 1, lineNumber, end + 1);
+        const column = (targetLine === lineNumber ? start : 0) + caret + 1;
+        const position = new monaco.Selection(targetLine, column, targetLine, column);
+        editor.pushUndoStop();
+        editor.executeEdits(source, [{ range, text: change.text }], [position]);
+        editor.pushUndoStop();
+        editor.revealPositionInCenterIfOutsideViewport(editor.getPosition());
+        editor.focus();
+        hint.textContent = instructions;
+    }
+
+    function targetAt(x, y, name) {
+        const element = document.elementFromPoint(x, y);
+        if (!element) return null;
+        if (pages.contains(element)) {
+            let card = element.closest('[data-line]');
+            if (!card) return null;
+            const row = rowAt(Number(card.dataset.line));
+            if (!row?.distance) return null;
+            let after = true;
+            let index = 0;
+            if (card.classList.contains('roadbook-line-gap')) {
+                card = card.previousElementSibling;
+                index = row.tokens.length;
+            } else if (card.hasAttribute('data-index')) {
+                const rect = card.getBoundingClientRect();
+                after = x >= rect.left + rect.width / 2;
+                index = Number(card.dataset.index) + Number(after);
+            }
+            const edit = makeEdit(row, index, name);
+            if (!edit) return null;
+            const rect = card.getBoundingClientRect();
+            return { edit, left: after ? rect.right : rect.left,
+                top: rect.top, height: rect.height };
+        }
+        const root = editor.getDomNode();
+        if (!root.contains(element)) return null;
+        const target = editor.getTargetAtClientPoint(x, y);
+        const types = monaco.editor.MouseTargetType;
+        if (!target || ![types.CONTENT_TEXT, types.CONTENT_EMPTY].includes(target.type) || target.detail?.isAfterLines) return null;
+        const edit = editAt(target.position, name);
+        if (!edit) return null;
+        const point = editor.getScrolledVisiblePosition({ lineNumber: edit.lineNumber, column: edit.start + 1 });
+        if (!point) return null;
+        const bounds = root.getBoundingClientRect();
+        return { edit, left: bounds.left + point.left, top: bounds.top + point.top, height: point.height };
+    }
+
+    function cancel() {
+        if (!drag) return;
+        const id = drag.id;
+        drag = null;
+        if (list.hasPointerCapture(id)) list.releasePointerCapture(id);
+        marker.hidden = true;
+        document.body.classList.remove('token-dragging');
+        hint.textContent = instructions;
+    }
+
+    list.addEventListener('pointerdown', event => {
+        const button = event.target.closest('[data-token]');
+        if (!button || !editable() || event.button !== 0 || !event.isPrimary) return;
+        event.preventDefault();
+        drag = { id: event.pointerId, name: button.dataset.token, x: event.clientX, y: event.clientY };
+        list.setPointerCapture(drag.id);
+    });
+    list.addEventListener('pointermove', event => {
+        if (event.pointerId !== drag?.id) return;
+        const { clientX: x, clientY: y } = event;
+        if (!drag.moved && Math.hypot(x - drag.x, y - drag.y) < 5) return;
+        drag.moved = true;
+        document.body.classList.add('token-dragging');
+        const target = targetAt(x, y, drag.name);
+        marker.hidden = !target;
+        hint.textContent = target ? text('insertAtLine', 'Insert {0} · Line {1}', drag.name, target.edit.lineNumber) :
+            text('dragTarget', 'Drag to a token, distance or code.');
+        if (target) {
+            marker.style.left = target.left + 'px';
+            marker.style.top = target.top + 'px';
+            marker.style.height = target.height + 'px';
+        }
+    });
+    list.addEventListener('pointerup', event => {
+        if (event.pointerId !== drag?.id) return;
+        const change = drag.moved ? targetAt(event.clientX, event.clientY, drag.name)?.edit :
+            editAt(editor.getPosition(), drag.name);
+        cancel();
+        insert(change);
+    });
+    // Native keyboard activation from Enter, Space or assistive technology.
+    list.addEventListener('click', event => {
+        const name = event.target.closest('[data-token]')?.dataset.token;
+        if (name && event.detail === 0) insert(editAt(editor.getPosition(), name));
+    });
+    list.addEventListener('lostpointercapture', cancel);
+    window.addEventListener('blur', cancel);
+    document.addEventListener('keydown', event => { if (event.key === 'Escape') cancel(); });
+    editor.onDidChangeModelContent(cancel);
+
+    return {
+        setTokens(tokens) {
+            cancel();
+            toggle.textContent = text('tokens', 'Tokens');
+            distanceToggle.textContent = '+ ' + text('distance', 'Distance');
+            get('modifier-label').textContent = text('modifier', 'Modifier');
+            modifier.parentElement.title = text('modifierHelp', 'Apply the inserted token to the preceding call');
+            distanceInput.placeholder = text('distancePlaceholder', 'Distance (m)');
+            distanceInput.setAttribute('aria-label', text('distanceLabel', 'Distance in metres'));
+            get('distance-add').textContent = text('add', 'Add');
+            get('distance-cancel').textContent = text('cancel', 'Cancel');
+            if (distanceInput.hasAttribute('aria-invalid')) showDistanceError();
+            search.placeholder = text('searchPlaceholder', 'Name or alias');
+            search.setAttribute('aria-label', text('findTokens', 'Find tokens'));
+            category.setAttribute('aria-label', text('categoryLabel', 'Token category'));
+            instructions = text('instructions', 'Click to insert at the cursor or drag to a card or code.');
+            choices = tokens.filter(token => token.primaryFilename && !/[,/\\#:>\r\n]/.test(token.primaryFilename));
+            const previous = category.value;
+            const types = [...new Set(choices.map(t => t.type).filter(Boolean))].sort();
+            category.replaceChildren(new Option(text('allCategories', 'All categories'), ''),
+                ...types.map(type => new Option(typeLabel(type), type)));
+            if (types.includes(previous)) category.value = previous;
+            filter();
+        },
+        setReadOnly(readOnly) {
+            cancel();
+            showDistanceForm(false);
+            tools.hidden = readOnly;
+        }
+    };
+}

@@ -84,6 +84,7 @@ public sealed class ZtmzRuntime
 
         reportStatus?.Invoke("Loading profiles...");
         var profiles = profileManager.GetAllProfiles();
+        _profileCatalog.RestoreScriptProfile(profiles, Config.Instance.UI_SelectedProfile);
         reportStatus?.Invoke($"{profiles.Count} profiles loaded.");
 
         reportStatus?.Invoke("Loading codrivers...");

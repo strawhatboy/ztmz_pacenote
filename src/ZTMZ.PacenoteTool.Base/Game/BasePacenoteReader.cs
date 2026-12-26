@@ -5,6 +5,12 @@ namespace ZTMZ.PacenoteTool.Base.Game
 {
     public class BasePacenoteReader : IGamePacenoteReader
     {
+        private readonly IApplicationPaths _paths;
+        private IApplicationPaths Paths => _paths ?? AppLevelVariables.Instance;
+
+        public BasePacenoteReader() { }
+        public BasePacenoteReader(IApplicationPaths paths) => _paths = paths;
+
         public virtual ScriptReader ReadPacenoteRecord(string profile, IGame game, string track)
         {
             var scriptFile = GetScriptFileForReplaying(profile, game, track);
@@ -18,27 +24,22 @@ namespace ZTMZ.PacenoteTool.Base.Game
 
         public virtual string GetScriptFileForReplaying(string profile, IGame game, string track, bool fallbackToDefault = true)
         {
-            string filePath = AppLevelVariables.Instance.GetPath(
-                Path.Combine(Constants.PATH_PROFILES, profile, game.Name, $"{track}.pacenote"));
-            if (!File.Exists(filePath))
+            if (fallbackToDefault)
             {
-                if (fallbackToDefault) 
-                {
-                    // when replaying, if not exist, create new
-                    return GetScriptFileForReplaying(Constants.DEFAULT_PROFILE, game, track, false);
-                } else {
-                    // not found, create new
-                    return "";
-                }
+                var script = new PacenoteProfiles(Paths).FindStage(profile, game.Name, track);
+                // Retain virtual dispatch for game-specific bundled aliases and native fallbacks.
+                return script ?? GetScriptFileForReplaying(Constants.DEFAULT_PROFILE, game, track, false);
             }
 
-            return filePath;
+            var filePath = Paths.GetPath(
+                Path.Combine(Constants.PATH_PROFILES, profile, game.Name, $"{track}.pacenote"));
+            return File.Exists(filePath) ? filePath : string.Empty;
         }
 
         // If not exist, ask user to create one or readonly open the replay script.
         public virtual string GetScriptFileForRecording(string profile, IGame game, string track)
         {
-            string filePath = AppLevelVariables.Instance.GetPath(
+            string filePath = Paths.GetPath(
                 Path.Combine(Constants.PATH_PROFILES, profile, game.Name, $"{track}.pacenote"));
             return filePath;
         }

@@ -5,6 +5,8 @@ namespace ZTMZ.PacenoteTool.ScriptEditor;
 
 public sealed class PacenoteLanguageCatalog
 {
+    public string Locale { get; init; } = I18NLoader.FallbackCultureName;
+    public IReadOnlyDictionary<string, string> Labels { get; init; } = new Dictionary<string, string>();
     public IReadOnlyList<PacenoteLanguageToken> Tokens { get; init; } = [];
     public IReadOnlyList<PacenoteLanguageAttribute> Attributes { get; init; } = [];
 }
@@ -76,19 +78,33 @@ public static class PacenoteLanguageCatalogProvider
                 .OrderBy(item => item.PrimaryFilename, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             AttachIconUris(tokens, assetUriResolver);
-            return new PacenoteLanguageCatalog
-            {
-                Tokens = tokens,
-                Attributes = GetAttributes()
-            };
+            return CreateCatalog(tokens);
         }
         catch (Exception exception)
         {
             NLog.LogManager.GetCurrentClassLogger().Error(
                 exception,
                 "Could not load the pacenote editor catalog.");
-            return new PacenoteLanguageCatalog { Attributes = GetAttributes() };
+            return CreateCatalog([]);
         }
+    }
+
+    private static PacenoteLanguageCatalog CreateCatalog(IReadOnlyList<PacenoteLanguageToken> tokens)
+    {
+        // The effective culture already includes the English fallback. Send only the
+        // editor namespace, skipping the loader's case-insensitive duplicate keys.
+        const string prefix = "scriptEditor.graphical.";
+        var loader = I18NLoader.Instance;
+        var labels = loader.CurrentCulture?
+            .Where(pair => pair.Key.StartsWith(prefix, StringComparison.Ordinal))
+            .ToDictionary(pair => pair.Key[prefix.Length..], pair => pair.Value) ?? [];
+        return new PacenoteLanguageCatalog
+        {
+            Locale = loader.CurrentCultureName ?? I18NLoader.FallbackCultureName,
+            Labels = labels,
+            Tokens = tokens,
+            Attributes = GetAttributes(labels)
+        };
     }
 
     internal static void AttachIconUris(
@@ -111,21 +127,21 @@ public static class PacenoteLanguageCatalogProvider
         {
             NLog.LogManager.GetCurrentClassLogger().Warn(
                 exception,
-                "Pacenote editor icons are unavailable; the roadbook preview will use fallback symbols.");
+                "Pacenote editor icons are unavailable. The roadbook editor will use fallback symbols.");
         }
     }
 
-    private static IReadOnlyList<PacenoteLanguageAttribute> GetAttributes() =>
+    private static IReadOnlyList<PacenoteLanguageAttribute> GetAttributes(IReadOnlyDictionary<string, string> labels) =>
     [
         new PacenoteLanguageAttribute
         {
             Name = $"@{ScriptFlags.AUTHOR}",
-            Description = "Author of this pacenote script."
+            Description = labels.GetValueOrDefault("authorDescription", "Author of this pacenote script.")
         },
         new PacenoteLanguageAttribute
         {
             Name = $"@{ScriptFlags.DYNAMIC}",
-            Description = "Play this script using dynamic timing."
+            Description = labels.GetValueOrDefault("dynamicDescription", "Play this script using dynamic timing.")
         }
     ];
 }

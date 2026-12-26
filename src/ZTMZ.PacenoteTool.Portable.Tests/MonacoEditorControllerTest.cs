@@ -36,6 +36,32 @@ public sealed class MonacoEditorControllerTest
     }
 
     [Fact]
+    public async Task ControllerSendsEditorLabelsAsEscapedCatalogData()
+    {
+        var bridge = new FakeMonacoBridge();
+        using var controller = new MonacoEditorController(bridge);
+        await controller.ConfigurePacenoteLanguageAsync(new PacenoteLanguageCatalog
+        {
+            Locale = "zh-cn",
+            Labels = new Dictionary<string, string>
+            {
+                ["category.corners"] = "弯道",
+                ["insertAtLine"] = "第 {1} 行 <{0}>"
+            }
+        });
+
+        var script = Assert.Single(bridge.Scripts);
+        Assert.DoesNotContain("<{0}>", script);
+        var start = script.IndexOf('{');
+        var end = script.LastIndexOf('}');
+        using var message = System.Text.Json.JsonDocument.Parse(script[start..(end + 1)]);
+        var catalog = message.RootElement.GetProperty("catalog");
+        Assert.Equal("zh-cn", catalog.GetProperty("locale").GetString());
+        Assert.Equal("弯道", catalog.GetProperty("labels").GetProperty("category.corners").GetString());
+        Assert.Equal("第 {1} 行 <{0}>", catalog.GetProperty("labels").GetProperty("insertAtLine").GetString());
+    }
+
+    [Fact]
     public async Task ControllerNormalizesWebViewScriptStringResults()
     {
         var bridge = new FakeMonacoBridge { NextResult = "\"line 1\\nline 2\"" };
