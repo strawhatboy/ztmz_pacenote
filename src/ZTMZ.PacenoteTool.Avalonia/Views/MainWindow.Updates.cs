@@ -16,7 +16,6 @@ namespace ZTMZ.PacenoteTool.Avalonia.Views;
 public sealed partial class MainWindow
 {
     private static readonly AvaloniaUpdateService Updates = new(new HttpClient { Timeout = TimeSpan.FromMinutes(15) });
-    private readonly CancellationTokenSource _updateLifetime = new();
     private bool _checkingUpdate;
     private bool _manualUpdate;
 
@@ -29,10 +28,11 @@ public sealed partial class MainWindow
 
     internal async Task CheckApplicationUpdateAsync(bool manual)
     {
+        if (_windowLifetime.IsCancellationRequested) return;
         _manualUpdate |= manual;
         if (_checkingUpdate) return;
         _checkingUpdate = true;
-        var token = _updateLifetime.Token;
+        var token = _windowLifetime.Token;
         var about = (AboutView)_pages["about"];
         about.SetUpdateCheckBusy(true);
         bool accepted = false;

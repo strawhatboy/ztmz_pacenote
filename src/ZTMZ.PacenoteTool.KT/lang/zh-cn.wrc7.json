@@ -13,6 +13,8 @@
     "telemetryReady": "Proton 中继已就绪。请在游戏设置中连接实时路书。",
     "connected": "实时路书桥接已连接",
     "unsupportedVoice": "当前版本的 WRC 7 暂不支持实时路书。",
+    "voiceDefinitions": "无法读取游戏路书。请验证游戏文件完整性，然后重启游戏。",
+    "voiceReceiver": "实时路书连接中断。请重启 ZTMZ 后重新连接。",
     "voiceOnly": "实时路书已连接，暂时无法读取遥测数据。",
     "disconnected": "实时路书桥接未连接",
     "windowsOnly": "WRC 7 实时路书桥接需要 Windows，或使用 Steam Proton 的 Linux。",

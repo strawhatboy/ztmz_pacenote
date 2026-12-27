@@ -58,6 +58,31 @@ public sealed class KtProtonTests
         finally { Directory.Delete(root, true); }
     }
 
+    [Theory]
+    [InlineData("wrc7")]
+    [InlineData("wrc9")]
+    [InlineData("wrcg")]
+    public void ReconnectInvalidatesOldCallsAndKeepsLocalizedVoiceOnlyStatus(string id)
+    {
+        using var relay = new KtProtonSession(KtProtonGame.FromId(id), 50);
+        var live = new KtProtonMessage("status") { Connected = true, TelemetryUnavailable = true };
+        relay.ApplyStatus(live);
+        var original = relay.ConnectionId;
+        Assert.NotNull(original);
+        relay.ApplyStatus(live with { Detail = "ready" });
+        Assert.Same(original, relay.ConnectionId);
+        Assert.Equal($"game.{id}.voiceOnly", relay.StatusKey);
+        var result = relay.ConnectionResult(new("inject-result") { Succeeded = true, Detail = "Raw status" });
+        Assert.True(result.MessageIsResourceKey);
+        Assert.Equal(relay.StatusKey, result.Message);
+        relay.ApplyStatus(live);
+        Assert.NotSame(original, relay.ConnectionId);
+        relay.ApplyStatus(live with { Connected = false });
+        Assert.Null(relay.ConnectionId);
+        relay.ApplyStatus(live with { TelemetryUnavailable = false });
+        Assert.Equal($"game.{id}.connected", relay.StatusKey);
+    }
+
     [Fact]
     public async Task SessionCapabilitiesSurviveProtonTransportWithoutAnActiveStage()
     {
@@ -67,6 +92,14 @@ public sealed class KtProtonTests
         var other = await RoundTrip(new("status") { GameId = "wrc7", VoiceUnavailable = true });
         Assert.True(other.VoiceUnavailable);
         Assert.False(other.TelemetryUnavailable);
+        using var relay = new KtProtonSession(KtProtonGame.Wrc7, 50);
+        relay.ApplyStatus(other);
+        Assert.Equal("game.wrc7.unsupportedVoice", relay.StatusKey);
+        relay.ApplyStatus(await RoundTrip(other with { VoiceFailure = KtVoiceFailure.Definitions }));
+        Assert.Equal("game.wrc7.voiceDefinitions", relay.StatusKey);
+        Assert.True(relay.VoiceUnavailable);
+        Assert.False(relay.TelemetryUnavailable);
+        Assert.False(relay.Connected);
     }
 
     [Theory]
@@ -75,7 +108,7 @@ public sealed class KtProtonTests
     public void VoiceOnlyRequiresEnabledConnectedAudioAndNoPriorStage(string id)
     {
         var session = new KtSessionStatus(KtProtonGame.FromId(id));
-        session.SetCapabilities(noVoice: false, noTelemetry: true);
+        session.SetCapabilities(KtVoiceFailure.None, noTelemetry: true);
         Assert.Equal($"game.{id}.voiceOnly", session.StatusKey(true, null));
         Assert.True(session.CanPlayWithoutTelemetry(true, true, GameState.Unknown));
         Assert.False(session.CanPlayWithoutTelemetry(false, true, GameState.Unknown));
@@ -83,7 +116,7 @@ public sealed class KtProtonTests
         Assert.False(session.CanPlayWithoutTelemetry(true, true, GameState.Paused));
         Assert.False(session.CanPlayWithoutTelemetry(true, true, GameState.RaceEnd));
 
-        session.SetCapabilities(noVoice: true, noTelemetry: false);
+        session.SetCapabilities(KtVoiceFailure.Unsupported, noTelemetry: false);
         Assert.Equal($"game.{id}.unsupportedVoice", session.StatusKey(false, null));
         Assert.False(session.CanPlayWithoutTelemetry(true, true, GameState.Unknown));
 

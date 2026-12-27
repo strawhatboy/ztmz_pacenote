@@ -20,6 +20,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
     public event Action? onCarReset { add { } remove { } }
 
     public bool BridgeConnected => live?.Connected == true || proton?.Connected == true;
+    public object? LivePacenoteSession => ControlsEnabled(activeGame) ? live?.ConnectionId ?? proton?.ConnectionId : null;
     public bool CanPlayWithoutTelemetry => AllowsVoiceOnlyPlayback(activeGame, BridgeConnected);
 
     internal bool AllowsVoiceOnlyPlayback(IGame? game, bool connected) =>
@@ -31,6 +32,15 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
 
     public string? BridgeError => proton?.Error ?? live?.Error;
     internal string? ProtonStatusKey => proton?.StatusKey;
+    internal string? VoiceFailureKey => KtSessionStatus.FailureKey(KtProtonGame.Generations,
+        proton?.VoiceFailure ?? live?.Failure ?? KtVoiceFailure.None);
+    internal string StatusKey => VoiceFailureKey ?? ResolveStatusKey(BridgeConnected);
+    internal string ResolveStatusKey(bool connected)
+    {
+        if (!connected) return ProtonStatusKey ?? "game.wrcg.disconnected";
+        return metadataIncompatible || proton?.TelemetryUnavailable == true ? "game.wrcg.voiceOnly" : "game.wrcg.connected";
+    }
+
     internal Task<GameIntegrationActionResult> InjectProtonAsync(CancellationToken token) => proton?.InjectAsync(token)
         ?? Task.FromResult(new GameIntegrationActionResult(false, "WRCG Proton receiver is not initialized."));
     public event Action<LivePacenoteEvent>? onLivePacenote;
@@ -39,6 +49,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
     private readonly object dataLock = new();
     private IWrcGenerationsSessionSource? metadata;
     private WrcGenerationsSessionSnapshot? snapshot;
+    private volatile bool metadataIncompatible;
     private bool metadataLoading, resultArmed;
     private long nextDiscovery, lifetime, runGeneration;
     private float? pendingFinish;
@@ -108,9 +119,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
                             lock (dataLock)
                             {
                                 if (protonLifetime != cancellation || cancellation.IsCancellationRequested) return;
-                                source.Update(message?.Generations);
-                                if (message?.Generations?.Snapshot is { } session)
-                                    ProcessMemoryFrame(session, message.Generations.Telemetry);
+                                ApplyProtonMessage(source, message);
                             }
                         }, evt =>
                         {
@@ -131,6 +140,23 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
                     }
                 }
             });
+        }
+    }
+
+    internal void ApplyProtonMessage(KtProtonGenerationsSource source, KtProtonMessage? message)
+    {
+        source.Update(message?.Generations);
+        // Only a null message ends the relay session. A missing sample during
+        // a race still gets the normal grace period in CheckTelemetrySilence.
+        if (message is null)
+        {
+            ClearStage();
+            silentTicks = 0;
+            RefreshAvailability();
+        }
+        else if (message.Generations?.Snapshot is { } session)
+        {
+            ProcessMemoryFrame(session, message.Generations.Telemetry);
         }
     }
 
@@ -198,11 +224,16 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
             if (activeGame is null || generation != lifetime) return;
             try { CheckTelemetrySilence(); }
             catch (Exception error) { Log.Warn(error, "WRCG session status unavailable"); }
-            var fresh = HasFreshTelemetry();
-            if (available == fresh) return;
-            available = fresh;
-            onGameDataAvailabilityChanged?.Invoke(fresh);
+            RefreshAvailability();
         }
+    }
+
+    internal void RefreshAvailability()
+    {
+        var fresh = HasFreshTelemetry();
+        if (available == fresh) return;
+        available = fresh;
+        onGameDataAvailabilityChanged?.Invoke(fresh);
     }
 
     private void PollMemory(long generation)
@@ -418,7 +449,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
             metadata?.Dispose(); metadata = null; snapshot = null;
             preparedIdentity = null;
             stageVisit.Reset();
-            metadataLoading = false; nextDiscovery = 0;
+            metadataLoading = metadataIncompatible = false; nextDiscovery = 0;
             LastGameData = CurrentGameData = default;
             rawLapTime = 0;
             GameState = GameState.Unknown;
@@ -446,12 +477,19 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenot
             return Task.Run(() =>
             {
                 IWrcGenerationsSessionSource? source = null;
+                var incompatible = false;
                 try { source = create(); }
-                catch (Exception error) { Log.Warn(error, "WRCG session metadata unavailable; retrying in 5 seconds"); }
+                catch (Exception error)
+                {
+                    // A slow game launch or a busy file is not evidence of an incompatible edition.
+                    incompatible = error is NotSupportedException or InvalidDataException;
+                    Log.Warn(error, "WRCG session metadata unavailable; retrying in 5 seconds");
+                }
                 lock (dataLock)
                 {
                     if (generation != lifetime) { source?.Dispose(); return; }
                     metadata = source;
+                    metadataIncompatible = incompatible;
                     metadataLoading = false;
                     if (source is null) nextDiscovery = clock() + 5000;
                     if (source is not null) Log.Info("WRCG read-only session metadata attached");

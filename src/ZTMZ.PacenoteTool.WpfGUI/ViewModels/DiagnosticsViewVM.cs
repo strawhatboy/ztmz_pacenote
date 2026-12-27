@@ -334,7 +334,9 @@ public partial class DiagnosticsViewVM : ObservableObject
             // packet details in the tooltip and expose bridge health on the card.
             UdpTooltip = string.Join(Environment.NewLine, UdpTooltip, UdpActivity,
                 GetLocalBridgeLabel(localBridge.Name), localBridge.Detail);
-            UdpActivity = $"{GetLocalBridgeActivity(localBridge)} | {GetLocalBridgeLabel(localBridge.Name)}";
+            var activity = GetLocalBridgeActivity(localBridge);
+            UdpActivity = string.IsNullOrEmpty(activity) ? GetLocalBridgeLabel(localBridge.Name)
+                : $"{activity} | {GetLocalBridgeLabel(localBridge.Name)}";
             if (snapshot.Game.IsRunning && localBridge.IsEnabled && !localBridge.IsInjected && UdpStatusBrush != Brushes.IndianRed)
                 UdpStatusBrush = Brushes.Gray;
         }
@@ -342,7 +344,7 @@ public partial class DiagnosticsViewVM : ObservableObject
         if (snapshot.BridgeActionKey() is { } action)
         {
             UdpStatus = I18NLoader.Instance[action];
-            UdpTooltip = UdpStatus + Environment.NewLine + UdpTooltip;
+            if (UdpStatus != UdpTooltip) UdpTooltip = UdpStatus + Environment.NewLine + UdpTooltip;
             UdpStatusBrush = Brushes.IndianRed;
         }
         if (snapshot.FailedRequiredListener() is { } stopped)
@@ -424,18 +426,24 @@ public partial class DiagnosticsViewVM : ObservableObject
         };
     }
 
-    private static string GetLocalBridgeLabel(string name)
+    private static string GetLocalBridgeLabel(string name) => name switch
     {
-        if (string.Equals(name, "WRCG live bridge", StringComparison.Ordinal))
-            return I18NLoader.Instance["game.wrcg.title"];
-        return string.Equals(name, "ACR live bridge", StringComparison.Ordinal)
-            ? I18NLoader.Instance["game.acr.diagnostics.liveBridge"]
-            : name;
-    }
+        "WRC7 live bridge" => I18NLoader.Instance["game.wrc7.title"],
+        "WRC9 live bridge" => I18NLoader.Instance["game.wrc9.title"],
+        "WRCG live bridge" => I18NLoader.Instance["game.wrcg.title"],
+        "ACR live bridge" => I18NLoader.Instance["game.acr.diagnostics.liveBridge"],
+        _ => name
+    };
 
-    private static string GetLocalBridgeActivity(LocalBridgeDiagnosticsInfo bridge) =>
-        I18NLoader.Instance[bridge.IsInjected ? "game.acr.diagnostics.bridgeInjected"
-            : bridge.IsEnabled ? "game.acr.diagnostics.bridgeNotInjected" : "game.acr.diagnostics.bridgeDisabled"];
+    private static string GetLocalBridgeActivity(LocalBridgeDiagnosticsInfo bridge)
+    {
+        if (bridge.UnavailableReasonKey != null) return string.Empty;
+        if (!bridge.IsEnabled) return I18NLoader.Instance["game.acr.diagnostics.bridgeDisabled"];
+        if (bridge.IsInjected && bridge.Name is "WRC7 live bridge" or "WRC9 live bridge" or "WRCG live bridge")
+            return bridge.Detail;
+        return I18NLoader.Instance[bridge.IsInjected ? "game.acr.diagnostics.bridgeInjected"
+            : "game.acr.diagnostics.bridgeNotInjected"];
+    }
 
     private static string GetUdpEndpoint(UdpListenerDiagnosticsInfo listener, string primaryFallbackEndpoint)
     {

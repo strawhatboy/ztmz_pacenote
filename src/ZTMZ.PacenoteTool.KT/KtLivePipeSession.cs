@@ -11,18 +11,31 @@ internal sealed class KtLivePipeSession : IDisposable
     private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
     private readonly CancellationTokenSource cancellation = new();
     private readonly Task worker;
-    public TaskCompletionSource Ready { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public bool Connected { get; private set; }
+    private volatile TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    public TaskCompletionSource Ready => ready;
+    public object? ConnectionId
+    {
+        get
+        {
+            var current = ready;
+            return current.Task.IsCompletedSuccessfully && !cancellation.IsCancellationRequested ? current : null;
+        }
+    }
+    public bool Connected => ConnectionId != null;
     public string? Error { get; private set; }
+    private volatile KtVoiceFailure failure;
+    public KtVoiceFailure Failure => failure;
 
     public KtLivePipeSession(string game, int pid, Func<Action<long, string>> createDecoder,
         Action<LivePacenoteEvent> publish, bool rejectMalformed = true)
     {
         worker = Task.Run(async () =>
         {
+            var initializing = true;
             try
             {
                 var decode = createDecoder();
+                initializing = false;
                 while (!cancellation.IsCancellationRequested)
                 {
                     await using var pipe = new NamedPipeServerStream($"ZTMZ.{game}.Live.v1.{pid}", PipeDirection.In, 1,
@@ -33,7 +46,6 @@ internal sealed class KtLivePipeSession : IDisposable
                         using var reader = new StreamReader(pipe, Encoding.UTF8);
                         if (await ReadLineAsync(reader, cancellation.Token) != "READY")
                             throw new InvalidDataException($"Missing {game} READY handshake");
-                        Connected = true;
                         Ready.TrySetResult();
                         Log.Info("{0} bridge ready for process {1}", game, pid);
                         while (await ReadLineAsync(reader, cancellation.Token) is { } line)
@@ -65,16 +77,24 @@ internal sealed class KtLivePipeSession : IDisposable
                     }
                     catch (IOException error) { Log.Debug(error, "{0} bridge disconnected; awaiting reconnection", game); }
                     catch (InvalidDataException error) { Log.Warn(error, "Rejected {0} bridge connection", game); }
-                    finally { Connected = false; }
+                    finally
+                    {
+                        // The next client needs its own READY. A malformed first
+                        // handshake must leave the original waiter in place.
+                        if (ready.Task.IsCompletedSuccessfully)
+                            ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                    }
                 }
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { Ready.TrySetCanceled(); }
             catch (Exception error)
             {
                 Error = error.Message;
+                failure = initializing ? KtVoiceFailure.Definitions : KtVoiceFailure.Receiver;
                 Ready.TrySetException(error);
                 Log.Error(error, "{0} bridge session failed", game);
             }
+            finally { ready.TrySetCanceled(); }
         });
     }
 

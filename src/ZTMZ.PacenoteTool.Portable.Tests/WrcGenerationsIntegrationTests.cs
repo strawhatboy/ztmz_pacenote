@@ -174,6 +174,73 @@ public class WrcGenerationsIntegrationTests
     }
 
     [Theory]
+    [InlineData(GameState.Paused)]
+    [InlineData(GameState.RaceEnd)]
+    public void ProtonDisconnectClearsOldStageBeforeVoiceOnlyReconnect(GameState previousState)
+    {
+        var game = new WrcGenerations();
+        ((WrcGenerationsConfig)game.GameConfigurations[WrcGenerationsConfig.Name]).ControlsEnabled = true;
+        var source = new KtProtonGenerationsSource(() => 0);
+        using var reader = new WrcGenerationsGameDataReader(source, () => 0);
+        var availability = new List<bool>();
+        reader.onGameDataAvailabilityChanged += availability.Add;
+        var session = new WrcGenerationsSessionSnapshot("stage", "Harju", "Puma", "WRC", false, 0, 0);
+        var sample = new KtProtonMessage("snapshot")
+        {
+            Generations = new(session, null, null, null)
+            {
+                Telemetry = new(new GameData { LapTime = 21, LapDistance = 200, Speed = 51 }, null)
+            }
+        };
+        reader.ApplyProtonMessage(source, sample);
+        reader.ApplyProtonMessage(source, sample);
+        reader.RefreshAvailability();
+        reader.GameState = previousState;
+
+        reader.ApplyProtonMessage(source, new("snapshot") { Generations = new(null, null, null, null) });
+        Assert.Equal(previousState, reader.GameState);
+        Assert.Equal("Harju", reader.TrackName);
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, true));
+        Assert.True(Assert.Single(availability));
+
+        reader.ApplyProtonMessage(source, null);
+        reader.ApplyProtonMessage(source, null);
+        Assert.Equal(new[] { true, false }, availability);
+        Assert.Equal(GameState.Unknown, reader.GameState);
+        Assert.Empty(reader.TrackName);
+        Assert.Empty(reader.CarName);
+        Assert.Equal(0, reader.CurrentGameData.Speed);
+        Assert.Equal(0, reader.LastGameData.Speed);
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, false));
+        Assert.True(reader.AllowsVoiceOnlyPlayback(game, true));
+        reader.ApplyProtonMessage(source, sample);
+        Assert.Equal(GameState.AdHocRaceBegin, reader.GameState);
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, true));
+    }
+
+    [Fact]
+    public async Task VoiceOnlyStatusRequiresConfirmedIncompatibilityAndClearsAfterRecovery()
+    {
+        long now = 0;
+        using var reader = new WrcGenerationsGameDataReader(() => now);
+        await reader.DiscoverMetadataAsync(() => null);
+        Assert.Equal("game.wrcg.connected", reader.ResolveStatusKey(true));
+        for (int i = 0; i < 2; i++)
+        {
+            now += 5000;
+            await reader.DiscoverMetadataAsync(() => throw new IOException("Scene still loading"));
+            Assert.Equal("game.wrcg.connected", reader.ResolveStatusKey(true));
+        }
+        now += 5000;
+        await reader.DiscoverMetadataAsync(() => throw new NotSupportedException("Incompatible session layout"));
+        Assert.Equal("game.wrcg.voiceOnly", reader.ResolveStatusKey(true));
+        Assert.Equal("game.wrcg.disconnected", reader.StatusKey);
+        now += 5000;
+        await reader.DiscoverMetadataAsync(() => new KtProtonGenerationsSource());
+        Assert.Equal("game.wrcg.connected", reader.ResolveStatusKey(true));
+    }
+
+    [Theory]
     [InlineData(0, 2, 2, 6, true)]
     [InlineData(2, 2, 6, 0, false)]
     [InlineData(0, 2, 2, 7, false)]

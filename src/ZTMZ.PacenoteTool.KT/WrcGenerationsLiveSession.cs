@@ -10,7 +10,9 @@ internal sealed class WrcGenerationsLiveSession : IDisposable
     private readonly KtLivePipeSession session;
     public TaskCompletionSource Ready => session.Ready;
     public bool Connected => session.Connected;
+    public object? ConnectionId => session.ConnectionId;
     public string? Error => session.Error;
+    public KtVoiceFailure Failure => session.Failure;
 
     public WrcGenerationsLiveSession(int pid, string directory, Action<LivePacenoteEvent> publish,
         Func<WrcGenerationsPacenoteCatalog>? catalogLoader = null, IReadOnlySet<string>? tokenVocabulary = null)

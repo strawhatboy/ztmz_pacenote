@@ -108,6 +108,31 @@ public sealed class Wrc7LiveSessionTests
     }
 
     [Fact]
+    public async Task EachReconnectedClientMustCompleteItsOwnHandshake()
+    {
+        var id = Random.Shared.Next(100000000, int.MaxValue);
+        using var session = new Wrc7LiveSession(id, Wrc7PacenoteCatalog.Parse(Notes), Vocabulary,
+            () => Wrc7PacenoteModes.Unknown, _ => { });
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        async Task<object> ConnectOnce()
+        {
+            await using var client = new NamedPipeClientStream(".", $"ZTMZ.WRC7.Live.v1.{id}",
+                PipeDirection.Out, PipeOptions.Asynchronous);
+            await client.ConnectAsync(timeout.Token);
+            Assert.False(session.Ready.Task.IsCompleted);
+            using var writer = new StreamWriter(client) { AutoFlush = true };
+            await writer.WriteLineAsync("READY");
+            await session.Ready.Task.WaitAsync(timeout.Token);
+            Assert.NotNull(session.ConnectionId);
+            return session.ConnectionId!;
+        }
+        var first = await ConnectOnce();
+        while (session.Connected) await Task.Delay(10, timeout.Token);
+        Assert.Null(session.ConnectionId);
+        Assert.NotSame(first, await ConnectOnce());
+    }
+
+    [Fact]
     public async Task RealPipeRejectsStaleMessagesAndPublishesFreshCoreEvent()
     {
         var id = Random.Shared.Next(100000000, int.MaxValue);

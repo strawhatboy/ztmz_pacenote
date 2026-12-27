@@ -11,6 +11,8 @@
       "warning": "This experimental feature injects a DLL into WRC 9 and may affect game stability. Use offline. It remains loaded until the game exits. Continue?",
       "connected": "Live pacenote bridge connected",
       "unsupportedVoice": "ZTMZ doesn’t support live pacenotes for this edition of WRC 9 yet.",
+      "voiceDefinitions": "ZTMZ could not read the game’s pacenotes. Verify the game files and restart the game.",
+      "voiceReceiver": "Live pacenotes stopped. Restart ZTMZ and reconnect.",
       "voiceOnly": "Live pacenotes connected. Telemetry is unavailable.",
       "disconnected": "Live pacenote bridge not connected",
       "windowsOnly": "This live bridge requires Windows or Linux with Proton.",

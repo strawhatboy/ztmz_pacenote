@@ -20,9 +20,12 @@ public sealed class Wrc7GameDataReader : IGameDataReader, ILivePacenoteAvailabil
     public string? Error { get => proton?.Error ?? error; private set => error = value; }
     private volatile Wrc7Config? controls;
     private readonly KtSessionStatus status = new(KtProtonGame.Wrc7);
+    public object? LivePacenoteSession => controls?.ControlsEnabled == true ? live?.ConnectionId ?? proton?.ConnectionId : null;
     public bool CanPlayWithoutTelemetry => status.CanPlayWithoutTelemetry(controls?.ControlsEnabled == true, BridgeConnected, GameState);
-    internal bool VoiceUnavailable => status.VoiceUnavailable;
-    internal string StatusKey => status.StatusKey(BridgeConnected, proton?.StatusKey);
+    private KtVoiceFailure VoiceFailure => proton?.VoiceFailure ?? live?.Failure ?? status.VoiceFailure;
+    internal bool VoiceUnavailable => VoiceFailure != KtVoiceFailure.None;
+    internal string StatusKey => KtSessionStatus.FailureKey(KtProtonGame.Wrc7, VoiceFailure)
+        ?? status.StatusKey(BridgeConnected, proton?.StatusKey);
     internal Task<GameIntegrationActionResult> InjectProtonAsync(CancellationToken token) => proton?.InjectAsync(token)
         ?? Task.FromResult(new GameIntegrationActionResult(false, "WRC7 Proton receiver is not initialized."));
     internal Task Listening => listening.Task;
@@ -83,8 +86,12 @@ public sealed class Wrc7GameDataReader : IGameDataReader, ILivePacenoteAvailabil
                             lock (gate)
                             {
                                 if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
-                                if (current is null) status.Reset();
-                                else status.SetCapabilities(relay.VoiceUnavailable, relay.TelemetryUnavailable);
+                                if (current is null)
+                                {
+                                    status.Reset();
+                                    LastGameData = CurrentGameData = default;
+                                }
+                                else status.SetCapabilities(relay.VoiceFailure, relay.TelemetryUnavailable);
                                 listening.TrySetResult();
                                 ApplySnapshot(current?.Snapshot, race, damage, ref available, ref vehicleTelemetry);
                             }
@@ -117,7 +124,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader, ILivePacenoteAvailabil
                         lock (gate)
                         {
                             if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
-                            status.SetCapabilities(!memory.LiveAudioSupported, !memory.HasTelemetry);
+                            status.SetCapabilities(memory.VoiceFailure, !memory.HasTelemetry);
                             live = receiver;
                             listening.TrySetResult();
                         }
@@ -215,9 +222,11 @@ public sealed class Wrc7GameDataReader : IGameDataReader, ILivePacenoteAvailabil
             await Task.Delay(250, token);
         }
     }
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static async Task<Wrc7GameSession?> OpenSessionAsync(Process process, CancellationToken token)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        bool? voice = null;
         while (true)
         {
             token.ThrowIfCancellationRequested();
@@ -226,7 +235,8 @@ public sealed class Wrc7GameDataReader : IGameDataReader, ILivePacenoteAvailabil
             try
             {
                 var modules = process.Modules.Cast<ProcessModule>().Select(module => module.ModuleName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                if (modules.Contains("fmodstudio64.dll"))
+                if (KtGameStartup.CanOpen(KtProtonGame.Wrc7, modules,
+                    () => voice ??= KtGameImage.Inspect(process, KtProtonGame.Wrc7).LiveAudio))
                     return new Wrc7GameSession(process);
             }
             catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode is 299 or 6 or 87)
@@ -244,6 +254,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader, ILivePacenoteAvailabil
         live = null;
         proton = null;
         snapshot = null;
+        LastGameData = CurrentGameData = default;
         status.Reset();
         GameState = GameState.Unknown;
         onGameDataAvailabilityChanged?.Invoke(false);

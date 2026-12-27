@@ -44,6 +44,23 @@ public sealed class HomeDiagnosticsTest
     }
 
     [AvaloniaFact]
+    public void UnsupportedEditionTakesPriorityOverAnEnablePrompt()
+    {
+        InitializeLanguage();
+        const string key = "game.wrc9.unsupportedVoice";
+        var detail = AvaloniaLocalization.Get(key);
+        var vm = new HomeDiagnosticsViewModel();
+        var snapshot = Snapshot(new("WRC9", false, false, false, detail) { UnavailableReasonKey = key });
+        Assert.Equal(key, snapshot.Diagnostics!.BridgeActionKey());
+        vm.Apply(snapshot);
+        Assert.Contains("WRC 9", vm.TransportStatus);
+        Assert.Equal(detail, vm.TransportStatus);
+        Assert.Empty(vm.TransportActivity);
+        Assert.Single(vm.TransportTooltip.Split('\n'), line => line == detail);
+        Assert.DoesNotContain(AvaloniaLocalization.Get("homeStatus.enableBridge"), vm.TransportTooltip);
+    }
+
+    [AvaloniaFact]
     public void RequiredStoppedUdpListenerStaysRedWithConnectedBridge()
     {
         InitializeLanguage();

@@ -21,9 +21,9 @@ public sealed record SupportDiagnosticsSnapshot(
     public string? BridgeActionKey()
     {
         if (!Game.IsRunning || LocalBridge is null) return null;
+        if (!LocalBridge.IsAvailable && LocalBridge.UnavailableReasonKey is { } reason) return reason;
         if (!LocalBridge.IsEnabled) return "homeStatus.enableBridge";
-        return !LocalBridge.IsInjected && !LocalBridge.IsAvailable
-            ? LocalBridge.UnavailableReasonKey ?? "homeStatus.bridgeMissing" : null;
+        return !LocalBridge.IsInjected && !LocalBridge.IsAvailable ? "homeStatus.bridgeMissing" : null;
     }
 
     public UdpListenerDiagnosticsInfo? FailedRequiredListener()

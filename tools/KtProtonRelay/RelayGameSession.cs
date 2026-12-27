@@ -11,7 +11,10 @@ internal sealed class RelayGameSession : IDisposable
     private readonly string directory;
     private readonly Action<KtProtonMessage> send;
     private readonly object connectionGate = new();
-    private bool reportedConnected;
+    private object? reportedConnection;
+    private KtVoiceFailure reportedFailure;
+    private KtVoiceFailure VoiceFailure => live7?.Failure ?? live9?.Failure ?? liveGenerations?.Failure
+        ?? wrc7?.VoiceFailure ?? wrc9?.VoiceFailure ?? KtVoiceFailure.None;
     private readonly Wrc7GameSession? wrc7;
     private readonly Wrc9GameSession? wrc9;
     private readonly WrcGenerationsMemorySession? generations;
@@ -52,14 +55,14 @@ internal sealed class RelayGameSession : IDisposable
     public static async Task<RelayGameSession> OpenAsync(KtProtonGame game, Process process,
         IReadOnlySet<string> vocabulary, Action<KtProtonMessage> send, CancellationToken token)
     {
+        bool? voice = null;
         while (!process.HasExited)
         {
             token.ThrowIfCancellationRequested();
             try
             {
                 var modules = process.Modules.Cast<ProcessModule>().Select(module => module.ModuleName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                var fmod = game == KtProtonGame.Wrc7 ? "fmodstudio64.dll" : "fmodstudio.dll";
-                if (modules.Contains(fmod))
+                if (KtGameStartup.CanOpen(game, modules, () => voice ??= KtGameImage.Inspect(process, game).LiveAudio))
                     return new(game, process, vocabulary, send);
             }
             catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode is 299 or 6 or 87) { }
@@ -70,38 +73,41 @@ internal sealed class RelayGameSession : IDisposable
         throw new IOException($"{game.Executable} exited before its modules became ready.");
     }
 
-    public bool Connected => live7?.Connected == true || live9?.Connected == true || liveGenerations?.Connected == true;
+    private object? ConnectionId => live7?.ConnectionId ?? live9?.ConnectionId ?? liveGenerations?.ConnectionId;
+    public bool Connected => ConnectionId != null;
     // The first valid call may arrive between two telemetry polls. Publish
     // the connection before the call, even if the game has no telemetry.
     private void Publish(LivePacenoteEvent note)
     {
         lock (connectionGate)
         {
-            PublishConnection(true, false);
+            if (ConnectionId is not { } current) return;
+            PublishConnection(current, false);
             send(new("pacenote") { Pacenote = note });
         }
     }
 
     public void ReportConnection(bool ready = false)
     {
-        lock (connectionGate) PublishConnection(Connected, ready);
+        lock (connectionGate) PublishConnection(ConnectionId, ready);
     }
 
-    private void PublishConnection(bool connected, bool ready)
+    private void PublishConnection(object? current, bool ready)
     {
-        if (reportedConnected == connected && !ready) return;
-        reportedConnected = connected;
-        send(new("status") { Connected = connected, Detail = ready ? "ready" : null,
-            VoiceUnavailable = wrc7?.LiveAudioSupported == false || wrc9?.LiveAudioSupported == false,
-            TelemetryUnavailable = wrc7?.HasTelemetry == false || wrc9?.HasTelemetry == false });
+        var failure = VoiceFailure;
+        if (reportedConnection == current && reportedFailure == failure && !ready) return;
+        reportedFailure = failure;
+        reportedConnection = current;
+        send(new("status") { Connected = current != null, Detail = ready ? "ready" : null,
+            VoiceUnavailable = failure != KtVoiceFailure.None, VoiceFailure = failure,
+            TelemetryUnavailable = wrc7?.HasTelemetry == false || wrc9?.HasTelemetry == false ||
+                (game == KtProtonGame.Generations && generations == null) });
     }
 
     public Task Ready => live7?.Ready.Task ?? live9?.Ready.Task ?? liveGenerations?.Ready.Task
         ?? Task.FromException(new NotSupportedException("Live pacenotes unavailable."));
     public KtProtonMessage Read()
     {
-        var error = live7?.Error ?? live9?.Error ?? liveGenerations?.Error;
-        if (error is not null) throw new IOException(error);
         if (wrc7 is not null) return new("snapshot")
             { Snapshot = wrc7.Read() };
         if (wrc9 is not null) return new("snapshot")
@@ -117,6 +123,8 @@ internal sealed class RelayGameSession : IDisposable
 
     public void VerifyInjection()
     {
+        if (VoiceFailure != KtVoiceFailure.None)
+            throw new NotSupportedException("Live pacenotes unavailable.");
         if (game == KtProtonGame.Wrc7 || game == KtProtonGame.Wrc9)
         {
             if ((live7 is null && live9 is null) || !KtGameImage.Inspect(process, game).LiveAudio)

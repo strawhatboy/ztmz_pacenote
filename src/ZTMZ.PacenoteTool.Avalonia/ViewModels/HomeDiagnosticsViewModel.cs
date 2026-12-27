@@ -62,12 +62,13 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         if (diagnostics?.LocalBridge is { } bridge)
         {
             TransportLabel = diagnostics.Udp == null ? Text("diagnostics.transportBridge") : "UDP / " + Text("diagnostics.transportBridge");
-            var bridgeStatus = Text(!bridge.IsEnabled ? "homeStatus.bridgeDisabled" :
-                !bridge.IsAvailable ? bridge.UnavailableReasonKey ?? "homeStatus.bridgeMissing" :
-                bridge.IsInjected ? "gameSession.connected" : "homeStatus.bridgeWaiting");
+            var bridgeStatus = Text(bridge.UnavailableReasonKey ?? (!bridge.IsEnabled ? "homeStatus.bridgeDisabled" :
+                !bridge.IsAvailable ? "homeStatus.bridgeMissing" :
+                bridge.IsInjected ? "gameSession.connected" : "homeStatus.bridgeWaiting"));
             TransportStatus = bridgeStatus;
-            TransportActivity = bridge.Detail;
-            TransportTooltip = $"{bridge.Name}\n{bridgeStatus}\n{bridge.Detail}\n" +
+            TransportActivity = bridge.Detail == bridgeStatus ? string.Empty : bridge.Detail;
+            TransportTooltip = $"{bridge.Name}\n{bridgeStatus}\n" +
+                (string.IsNullOrEmpty(TransportActivity) ? "" : TransportActivity + "\n") +
                 Format("homeStatus.messages", snapshot.TelemetryCount, Time(snapshot.LastTelemetryUtc)) +
                 (diagnostics.Udp == null ? "" : $"\nUDP: {diagnostics.Udp.Endpoint} | {diagnostics.Udp.PacketCount}");
             if (TransportBrush != Failed)
@@ -76,8 +77,9 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
 
         if (diagnostics?.BridgeActionKey() is { } action)
         {
-            TransportStatus = Text(action);
-            TransportTooltip = TransportStatus + "\n" + TransportTooltip;
+            var message = Text(action);
+            if (message != TransportStatus) TransportTooltip = message + "\n" + TransportTooltip;
+            TransportStatus = message;
             TransportBrush = Failed;
         }
         if (diagnostics?.FailedRequiredListener() is { } stopped)

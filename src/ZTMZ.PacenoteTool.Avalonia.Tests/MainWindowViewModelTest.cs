@@ -183,6 +183,11 @@ public class MainWindowViewModelTest
             cleanup.SetResult();
             await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await concurrentCleanup;
+            // Late startup work must ignore a closed window, including a
+            // queued update request after the cancellation source is disposed.
+            await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
+                global::Avalonia.Threading.DispatcherPriority.Background);
+            await window.CheckApplicationUpdateAsync(false);
             await vm.DisposeAsync(); // App.Exit invokes disposal again.
             Assert.Equal(1, runtime.DisposeCalls);
         }

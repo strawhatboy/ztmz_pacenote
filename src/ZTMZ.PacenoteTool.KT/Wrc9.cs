@@ -50,11 +50,14 @@ public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
         var installed = (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc9Bridge.dll"))
             && File.Exists(Path.Combine(BridgeDirectory, "Wrc9BridgeInject.exe")))
             || (OperatingSystem.IsLinux() && KtProtonGame.Wrc9.IsAvailable);
-        var incompatible = reader.VoiceUnavailable;
-        return new("WRC9 live bridge", ((Wrc9Config)GameConfigurations[Wrc9Config.Name]).ControlsEnabled,
-            installed && !incompatible, reader.BridgeConnected, reader.Error ?? I18NLoader.Instance[reader.StatusKey])
+        var enabled = ((Wrc9Config)GameConfigurations[Wrc9Config.Name]).ControlsEnabled;
+        var unavailable = reader.VoiceUnavailable ? reader.StatusKey : null;
+        var detail = unavailable != null ? I18NLoader.Instance[unavailable]
+            : !enabled ? I18NLoader.Instance["game.wrc9.disabled"]
+            : reader.Error ?? I18NLoader.Instance[reader.StatusKey];
+        return new("WRC9 live bridge", enabled, installed && unavailable == null, reader.BridgeConnected, detail)
         {
-            UnavailableReasonKey = incompatible ? "game.wrc9.unsupportedVoice" : null
+            UnavailableReasonKey = unavailable
         };
     }
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()

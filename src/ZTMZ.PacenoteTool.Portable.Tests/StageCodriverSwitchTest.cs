@@ -257,6 +257,45 @@ public sealed class StageCodriverSwitchTest
         await stage.Output.Expect(A, A / 2);
     }
 
+    [Theory]
+    [InlineData(GameState.Unknown, true)]
+    [InlineData(GameState.CountingDown, false)]
+    [InlineData(GameState.Racing, false)]
+    [InlineData(GameState.Racing, true)]
+    public async Task LiveCallsBelongToTheConnectionThatPublishedThem(GameState state, bool reconnect)
+    {
+        using var stage = new TestStage(preload: false);
+        stage.InstallVoice("a", A);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(A);
+        var game = new VoiceOnlyGame { GameState = state, CanPlayWithoutTelemetry = state == GameState.Unknown };
+        stage.Activate(game);
+        if (state != GameState.Unknown)
+            Assert.True(await stage.Session.PrepareAsync("stage", () => { }, () => { }));
+
+        // Simulate a disconnect during a cold decode with no stage transition.
+        var original = game.LivePacenoteSession;
+        stage.BeforeDecode = path =>
+        {
+            if (path == "a-" + Modifier) game.LivePacenoteSession = reconnect ? new object() : null;
+        };
+        game.Publish(Record(1));
+        await stage.DrainLiveCalls();
+        Assert.NotSame(original, game.LivePacenoteSession);
+        stage.Output.AssertEmpty();
+
+        game.LivePacenoteSession = null;
+        game.Publish(Record(2));
+        await stage.DrainLiveCalls();
+        stage.Output.AssertEmpty();
+
+        stage.BeforeDecode = null;
+        game.LivePacenoteSession = new object();
+        game.Publish(Record(3));
+        await stage.Output.Expect(A, A / 2);
+    }
+
     [Fact]
     public async Task LiveCallIsDiscardedWhenStageEndsDuringDecode()
     {
@@ -408,6 +447,7 @@ public sealed class StageCodriverSwitchTest
     private sealed class VoiceOnlyGame : IGame, IGameDataReader, IGamePrerequisiteChecker,
         IGamePacenoteSourcePolicy, IGamePacenotePlaybackControl, ILivePacenoteAvailability
     {
+        public object? LivePacenoteSession { get; set; } = new object();
         public bool CanPlayWithoutTelemetry { get; set; }
         public bool UseLivePacenotesOnly { get; set; } = true;
         public bool AllowLivePacenotesBeforeGo => true;
@@ -503,12 +543,11 @@ public sealed class StageCodriverSwitchTest
 
         public void Activate(IGame game) => Assert.True(tool.ActivateGame(game));
 
-        public Task DrainLiveCalls()
-        {
-            var session = (ExternalPacenoteSession)typeof(ZTMZPacenoteTool)
-                .GetField("_externalPacenotes", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(tool)!;
-            return session.DispatchLiveAsync(session.Ready, () => Task.CompletedTask).WaitAsync(Timeout);
-        }
+        public ExternalPacenoteSession Session => (ExternalPacenoteSession)typeof(ZTMZPacenoteTool)
+            .GetField("_externalPacenotes", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(tool)!;
+
+        public Task DrainLiveCalls() =>
+            Session.DispatchLiveAsync(Session.Ready, () => Task.CompletedTask).WaitAsync(Timeout);
 
         public void BeginRace()
         {

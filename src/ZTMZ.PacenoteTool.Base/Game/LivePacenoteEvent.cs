@@ -31,6 +31,11 @@ public interface IGameLivePacenoteSource
 /// </summary>
 public interface ILivePacenoteAvailability : IGameLivePacenoteSource
 {
+    /// <summary>
+    /// Stable identity of the current enabled connection, or null while disabled or
+    /// disconnected. A reconnect must supply a new instance even in the same stage.
+    /// </summary>
+    object? LivePacenoteSession { get; }
     bool CanPlayWithoutTelemetry { get; }
 }
 

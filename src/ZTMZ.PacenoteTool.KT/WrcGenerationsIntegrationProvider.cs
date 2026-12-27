@@ -37,8 +37,8 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
     {
         var reader = (WrcGenerationsGameDataReader)game.GameDataReader;
         var status = ((ILocalGameBridgeControl)game).GetLocalBridgeDiagnostics();
-        return new(reader.BridgeConnected ? "game.wrcg.connected" : !status.IsEnabled ? "game.wrcg.disabled" : reader.ProtonStatusKey ?? "game.wrcg.disconnected",
-            EnabledActionIds: status.IsEnabled && status.IsAvailable && game.IsRunning && !reader.BridgeConnected
+        return new(status.UnavailableReasonKey ?? (!status.IsEnabled ? "game.wrcg.disabled" : reader.StatusKey),
+            EnabledActionIds: status.IsEnabled && status.IsAvailable && game.IsRunning && game.IsInitialized && !status.IsInjected
                 ? new HashSet<string> { "inject" } : new HashSet<string>());
     }
 
@@ -52,7 +52,7 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
             if (!((WrcGenerationsConfig)configuration).ControlsEnabled)
                 return new(false, "game.wrcg.disabled", MessageIsResourceKey: true);
             if (((WrcGenerationsGameDataReader)game.GameDataReader).BridgeConnected)
-                return new(true, "game.wrcg.connected", MessageIsResourceKey: true);
+                return new(true, ((WrcGenerationsGameDataReader)game.GameDataReader).StatusKey, MessageIsResourceKey: true);
             if (OperatingSystem.IsLinux())
             {
                 var result = await ((WrcGenerationsGameDataReader)game.GameDataReader).InjectProtonAsync(cancellationToken);
@@ -81,7 +81,7 @@ public sealed class WrcGenerationsIntegrationProvider : IGameIntegrationProvider
             await ready.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
             NLog.LogManager.GetCurrentClassLogger().Info("WRCG live bridge connected to process {0}", process.Id);
             GameRuntimeNotifications.NotifyLocalBridgeInjected(game);
-            return new(true, "game.wrcg.connected", MessageIsResourceKey: true);
+            return new(true, ((WrcGenerationsGameDataReader)game.GameDataReader).StatusKey, MessageIsResourceKey: true);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception error)

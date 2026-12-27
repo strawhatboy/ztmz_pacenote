@@ -379,11 +379,14 @@ public sealed partial class MainWindow : FAAppWindow
         }
     }
 
-    private readonly System.Threading.CancellationTokenSource _championshipChecks = new();
+    private readonly System.Threading.CancellationTokenSource _windowLifetime = new();
 
     private void OnOpened(object? sender, EventArgs eventArgs)
     {
-        _ = ((ChampionshipView)_pages["championship"]).Model.MonitorSubscriptionsAsync(_championshipChecks.Token);
+        // A queued Opened callback may run after a rapid shutdown or tray restore.
+        Opened -= OnOpened;
+        if (_windowLifetime.IsCancellationRequested) return;
+        _ = ((ChampionshipView)_pages["championship"]).Model.MonitorSubscriptionsAsync(_windowLifetime.Token);
         LocalBridgeDialogs.NotifyWindowReady();
 #if WINDOWS
         if (Config.Instance.StartMinimizedToTray && _trayService != null)
@@ -431,7 +434,7 @@ public sealed partial class MainWindow : FAAppWindow
 
             // Keep the dispatcher alive while runtime shutdown closes the HUD
             // and WebView finishes its asynchronous native cleanup.
-            _updateLifetime.Cancel();
+            _windowLifetime.Cancel();
             IsEnabled = false;
             if (_viewModel != null)
                 await _viewModel.DisposeAsync();
@@ -515,10 +518,10 @@ public sealed partial class MainWindow : FAAppWindow
 
     private void OnClosed(object? sender, EventArgs eventArgs)
     {
-        _updateLifetime.Cancel();
-        _updateLifetime.Dispose();
-        _championshipChecks.Cancel();
-        _championshipChecks.Dispose();
+        Opened -= OnOpened;
+        Opened -= CheckUpdateOnStartup;
+        _windowLifetime.Cancel();
+        _windowLifetime.Dispose();
         AvaloniaLocalization.CultureChanged -= OnCultureChanged;
         _generalSettingsViewModel.NotificationRequested -= OnSystemNotificationRequested;
         _generalSettingsViewModel.LogDirectoryViewRequested -= OnLogDirectoryViewRequested;

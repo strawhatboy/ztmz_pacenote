@@ -108,7 +108,7 @@ internal static class KtGameResources
             Encoding.UTF8.GetString(data["CARS.CFG"]));
 
     private static bool InvalidMetadata(Exception error) =>
-        error is InvalidDataException or EndOfStreamException or ArgumentException or FormatException or OverflowException or RegexMatchTimeoutException;
+        error is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or FormatException or OverflowException or RegexMatchTimeoutException;
 
     private static string Report(string game, Exception error)
     {

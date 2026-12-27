@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
@@ -22,7 +21,7 @@ internal sealed class Wrc7MemorySession : IDisposable
 {
     private readonly SafeProcessHandle handle;
     private readonly ulong imageBase;
-    private readonly ulong physicsBase;
+    private readonly KtPhysicsSource physicsSource;
     private readonly WrcGenerationsSessionCatalog names;
     private readonly IReadOnlyList<(string Key, int Mask)> stages;
 
@@ -31,13 +30,7 @@ internal sealed class Wrc7MemorySession : IDisposable
         names = resources.Names ?? throw new InvalidDataException("Missing WRC7 telemetry metadata");
         stages = resources.Stages;
         imageBase = (ulong)process.MainModule!.BaseAddress.ToInt64();
-        foreach (ProcessModule module in process.Modules)
-        {
-            if (!module.ModuleName.Equals("physx64_s.dll", StringComparison.OrdinalIgnoreCase)) continue;
-            using var binary = File.OpenRead(module.FileName);
-            if (Convert.ToHexString(SHA256.HashData(binary)) == "3E72AF0BEB45BA0C186B1FE0E8DF1F8E103874B7D54E3D39BB937EA0CA4B46F3")
-                physicsBase = (ulong)module.BaseAddress.ToInt64();
-        }
+        physicsSource = KtPhysicsSource.Create(process, "3E72AF0BEB45BA0C186B1FE0E8DF1F8E103874B7D54E3D39BB937EA0CA4B46F3");
         handle = OpenProcess(0x1010, false, process.Id);
         if (handle.IsInvalid) { handle.Dispose(); throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }
     }
@@ -127,6 +120,7 @@ internal sealed class Wrc7MemorySession : IDisposable
             data = Wrc7VehicleTelemetry.DecodeProgress(Read(route + 0x290, 4), Read(stats + 0x790, 4), data);
             data = Wrc7VehicleTelemetry.DecodeWheelSpeeds(Read(Pointer(engine + 0x30) + 0x1c0, 0xc0), Read(Pointer(engine + 0x60) + 0x10, 16), data);
             var body = Pointer(engine + 0xb0);
+            var physicsBase = physicsSource.Get(Environment.TickCount64);
             if (physicsBase != 0 && Pointer(body) == physicsBase + 0x171880)
             {
                 // Verified PhysX getters: linear velocity at +0x15c, global

@@ -21,6 +21,8 @@ internal sealed record KtProtonMessage(string Kind)
     public LivePacenoteEvent? Pacenote { get; init; }
     public bool Connected { get; init; }
     public bool VoiceUnavailable { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public KtVoiceFailure VoiceFailure { get; init; }
     public bool TelemetryUnavailable { get; init; }
     public bool Succeeded { get; init; }
     public string? Detail { get; init; }

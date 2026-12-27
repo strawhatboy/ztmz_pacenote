@@ -44,13 +44,18 @@ public sealed class WrcGenerations : IGame, ISteamGameIdentity, IGameWithIntegra
     public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics()
     {
         var enabled = ((WrcGenerationsConfig)GameConfigurations[WrcGenerationsConfig.Name]).ControlsEnabled;
-        var connected = ((WrcGenerationsGameDataReader)GameDataReader).BridgeConnected;
         var available = (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "WrcGenerationsBridge.dll"))
             && File.Exists(Path.Combine(BridgeDirectory, "WrcGenerationsBridgeInject.exe"))) ||
             (OperatingSystem.IsLinux() && KtProtonGame.Generations.IsAvailable);
         var reader = (WrcGenerationsGameDataReader)GameDataReader;
-        return new("WRCG live bridge", enabled, available, connected,
-            reader.BridgeError ?? I18NLoader.Instance[connected ? "game.wrcg.connected" : reader.ProtonStatusKey ?? "game.wrcg.disconnected"]);
+        var unavailable = reader.VoiceFailureKey;
+        var detail = unavailable != null ? I18NLoader.Instance[unavailable]
+            : !enabled ? I18NLoader.Instance["game.wrcg.disabled"]
+            : reader.BridgeError ?? I18NLoader.Instance[reader.StatusKey];
+        return new("WRCG live bridge", enabled, available && unavailable == null, reader.BridgeConnected, detail)
+        {
+            UnavailableReasonKey = unavailable
+        };
     }
 
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()

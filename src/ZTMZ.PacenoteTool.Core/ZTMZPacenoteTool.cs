@@ -885,6 +885,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             return;
         }
 
+        var source = game.GameDataReader as ILivePacenoteAvailability;
+        var connection = source?.LivePacenoteSession;
+        if (source != null && connection == null) return;
+
         if (!string.IsNullOrWhiteSpace(evt.SystemSoundToken))
         {
             if (!RaceStartPlaybackPolicy.AllowsLiveSound(evt.SystemSoundToken,
@@ -907,7 +911,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             return;
         }
 
+        // Reconnecting may leave both the stage and its preparation task unchanged.
         bool IsCurrentStage() => !_disposed && ReferenceEquals(_currentGame, game) &&
+                                 ReferenceEquals(connection, source?.LivePacenoteSession) &&
                                  preparation == _externalPacenotes.Ready && ShouldPlayExternalPacenotes(game) &&
                                  GamePacenoteSourcePolicy.AllowsLivePlayback(game, game.GameDataReader.GameState);
         async Task DispatchLivePacenote()

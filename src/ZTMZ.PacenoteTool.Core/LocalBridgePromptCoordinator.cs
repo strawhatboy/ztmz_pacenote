@@ -66,7 +66,7 @@ public sealed class LocalBridgePromptCoordinator : IDisposable
     private static bool Eligible(IGame game, ILocalGameBridgeControl bridge)
     {
         var status = bridge.GetLocalBridgeDiagnostics();
-        return game.IsRunning && status.IsEnabled && status.IsAvailable && !status.IsInjected;
+        return game.IsRunning && game.IsInitialized && status.IsEnabled && status.IsAvailable && !status.IsInjected;
     }
 
     public void Dispose()

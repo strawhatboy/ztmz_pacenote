@@ -50,11 +50,14 @@ public sealed class Wrc7 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
         var installed = (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsolute.dll"))
             && File.Exists(Path.Combine(BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe")))
             || (OperatingSystem.IsLinux() && KtProtonGame.Wrc7.IsAvailable);
-        var incompatible = reader.VoiceUnavailable;
-        return new("WRC7 live bridge", ((Wrc7Config)GameConfigurations[Wrc7Config.Name]).ControlsEnabled,
-            installed && !incompatible, reader.BridgeConnected, reader.Error ?? I18NLoader.Instance[reader.StatusKey])
+        var enabled = ((Wrc7Config)GameConfigurations[Wrc7Config.Name]).ControlsEnabled;
+        var unavailable = reader.VoiceUnavailable ? reader.StatusKey : null;
+        var detail = unavailable != null ? I18NLoader.Instance[unavailable]
+            : !enabled ? I18NLoader.Instance["game.wrc7.disabled"]
+            : reader.Error ?? I18NLoader.Instance[reader.StatusKey];
+        return new("WRC7 live bridge", enabled, installed && unavailable == null, reader.BridgeConnected, detail)
         {
-            UnavailableReasonKey = incompatible ? "game.wrc7.unsupportedVoice" : null
+            UnavailableReasonKey = unavailable
         };
     }
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()

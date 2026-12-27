@@ -11,6 +11,8 @@
       "warning": "此实验功能会向 WRC 9 注入 DLL，可能影响游戏稳定性。请在离线模式使用；退出游戏后才会卸载。是否继续？",
       "connected": "实时路书桥接已连接",
       "unsupportedVoice": "当前版本的 WRC 9 暂不支持实时路书。",
+      "voiceDefinitions": "无法读取游戏路书。请验证游戏文件完整性，然后重启游戏。",
+      "voiceReceiver": "实时路书连接中断。请重启 ZTMZ 后重新连接。",
       "voiceOnly": "实时路书已连接，暂时无法读取遥测数据。",
       "disconnected": "实时路书桥接未连接",
       "windowsOnly": "此实时路书桥接需要 Windows 或运行 Proton 的 Linux。",

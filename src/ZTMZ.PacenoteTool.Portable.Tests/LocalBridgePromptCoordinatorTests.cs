@@ -5,6 +5,24 @@ using ZTMZ.PacenoteTool.Core;
 public sealed class LocalBridgePromptCoordinatorTests
 {
     [Fact]
+    public async Task UnselectedGameDoesNotPromptOrConsumeTheNextInitialization()
+    {
+        var game = new BridgeGame { IsInitialized = false };
+        var prompts = 0;
+        using var coordinator = new LocalBridgePromptCoordinator((_, _, _) =>
+        {
+            prompts++;
+            return Task.FromResult(true);
+        }, (_, _) => Task.CompletedTask);
+        await coordinator.RequestAsync(game);
+        Assert.Equal(0, prompts);
+        game.IsInitialized = true;
+        await coordinator.RequestAsync(game);
+        Assert.Equal(1, prompts);
+        Assert.Equal(1, game.Injections);
+    }
+
+    [Fact]
     public async Task DeclineIsRememberedUntilSessionEnds()
     {
         var game = new BridgeGame();
@@ -72,7 +90,7 @@ public sealed class LocalBridgePromptCoordinatorTests
         public event Action<int, string>? onCustomMessage;
         public void OnCustomMessage(int level, string message) => onCustomMessage?.Invoke(level, message);
         public bool IsRunning { get; set; } = true;
-        public bool IsInitialized { get; set; }
+        public bool IsInitialized { get; set; } = true;
         public int Order => 0;
     }
 }

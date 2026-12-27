@@ -4,6 +4,32 @@ using ZTMZ.PacenoteTool.KT;
 
 public class Wrc7ReaderLifecycleTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void UninitializingClearsOldVehicleDataBeforePublishingUnavailable(bool seven)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        ZTMZ.PacenoteTool.Base.Game.IGame game = seven ? new Wrc7() : new Wrc9();
+        var running = Process.GetProcessesByName(game.Executable);
+        foreach (var process in running) process.Dispose();
+        if (running.Length > 0) return;
+        var reader = game.GameDataReader;
+        Assert.True(reader.Initialize(game));
+        reader.LastGameData = new() { Speed = 97 };
+        reader.CurrentGameData = new() { Speed = 100 };
+        float? previous = null, current = null;
+        reader.onGameDataAvailabilityChanged += available =>
+        {
+            if (available) return;
+            previous = reader.LastGameData.Speed;
+            current = reader.CurrentGameData.Speed;
+        };
+        reader.Uninitialize(game);
+        Assert.Equal(0f, previous);
+        Assert.Equal(0f, current);
+    }
+
     [Fact]
     public async Task SelectionBeforeGameLaunchWaitsAndCanBeCancelledAndReinitialized()
     {

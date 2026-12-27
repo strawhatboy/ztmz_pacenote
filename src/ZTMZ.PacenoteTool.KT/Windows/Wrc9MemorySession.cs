@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
 using ZTMZ.PacenoteTool.Base.Game;
 
@@ -21,20 +20,15 @@ internal sealed record Wrc9Snapshot(string Identity, string Track, string Car, s
 internal sealed class Wrc9MemorySession : IDisposable
 {
     private readonly SafeProcessHandle handle;
-    private readonly ulong imageBase, physicsBase, mainThreadTeb;
+    private readonly ulong imageBase, mainThreadTeb;
+    private readonly KtPhysicsSource physicsSource;
     private readonly WrcGenerationsSessionCatalog names;
 
     internal Wrc9MemorySession(Process process, Wrc9GameResources resources)
     {
         names = resources.Names ?? throw new InvalidDataException("Missing WRC9 telemetry metadata");
         imageBase = (ulong)process.MainModule!.BaseAddress.ToInt64();
-        foreach (ProcessModule module in process.Modules)
-        {
-            if (!module.ModuleName.Equals("PhysX64_s.dll", StringComparison.OrdinalIgnoreCase)) continue;
-            using var binary = File.OpenRead(module.FileName);
-            if (Convert.ToHexString(SHA256.HashData(binary)) == "3775BC47A4BEE80CB752544FEF5C40FD22E8A734CB930FE33F33CCC21C24E1F1")
-                physicsBase = (ulong)module.BaseAddress.ToInt64();
-        }
+        physicsSource = KtPhysicsSource.Create(process, "3775BC47A4BEE80CB752544FEF5C40FD22E8A734CB930FE33F33CCC21C24E1F1");
         handle = OpenProcess(0x1010, false, process.Id);
         if (handle.IsInvalid) { handle.Dispose(); throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }
         try
@@ -60,7 +54,7 @@ internal sealed class Wrc9MemorySession : IDisposable
 
     public Wrc9Snapshot? Read()
     {
-        try { return Wrc9SessionMemory.Decode(Read, imageBase, mainThreadTeb, physicsBase, names); }
+        try { return Wrc9SessionMemory.Decode(Read, imageBase, mainThreadTeb, physicsSource.Get(Environment.TickCount64), names); }
         catch (IOException) { return null; }
         catch (OverflowException) { return null; }
     }
