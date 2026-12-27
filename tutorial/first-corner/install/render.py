@@ -8,10 +8,10 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 HERE = Path(__file__).resolve().parent
 os.chdir(HERE)
 ff = str(HERE.parent.parent / "ffmpeg-verify/ffmpeg/bin/ffmpeg.exe")
-filename = "ZTMZClub_PacenoteTool_Installer_2.99.99.59-rc31.exe"
+
 base = (1920, 1080)
-gold = "#ffcc45"
-dark = "#0c1720"
+gold = "#ffca41"
+dark = "#0d1821"
 font = lambda n: ImageFont.truetype("C:/Windows/Fonts/segoeuib.ttf", n)
 
 
@@ -90,13 +90,39 @@ def build(lang, preview=False):
     ]
     web_cache = {}
 
+    # Follow Gitee's green badge. Version numbers in the capture are examples.
+    release_y = 365 if cn else 317
+    green = "#60EAC2"
+
+    def face(size):
+        return ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", size)
+
+    panel = Image.new("RGB", (1010, 1080), dark)
+    guide = ImageDraw.Draw(panel)
+    guide.rectangle((0, 0, 8, 1080), fill=gold)
+    guide.text((88, 351), "发行版列表" if cn else "Release list", font=face(48), fill="white", anchor="lm")
+    guide.text((84, 476), "选「最新版」" if cn else "Choose Latest", font=face(87), fill=green, anchor="lm")
+    guide.line((88, 590, 894, 590), fill="#345465", width=3)
+    guide.text(
+        (88, 672),
+        "版本号仅作示例" if cn else "Your version number may differ.",
+        font=face(46),
+        fill="#C4D7DE",
+        anchor="lm",
+    )
+
     def web(t):
-        q = ease(t, 1.78, 4.32)
-        n = 1 if t >= 5.65 else 0
-        width = 1320 * (1 - q) + 514 * q
-        x = 0 + 163 * q
-        y = (106 if cn else 65) * (1 - q) + (file_y - 167) * q
-        key = n, q
+        # Establish the page, zoom to the release list, then cut to that release's assets.
+        q = ease(t, 1.13, 2.28)
+        selecting = t < 4.65
+        n = int(t >= 5.83)
+        if selecting:
+            width = 1320 * (1 - q) + 468 * q
+            x = 0
+            y = (106 if cn else 65) * (1 - q) + (release_y - 110) * q
+        else:
+            width, x, y = 514, 163, file_y - 167
+        key = selecting, n, q
         if key in web_cache:
             im = web_cache[key].copy()
         else:
@@ -105,36 +131,47 @@ def build(lang, preview=False):
             )
             if q in (0, 1):
                 web_cache[key] = im.copy()
-        if t < 3.62:
-            op = ease(t, 0.07, 0.31) - ease(t, 3.24, 3.62)
-            im.paste(tag, (1852 - tag.width, 63), tag.getchannel("A").point(lambda p: round(p * op)))
 
         def pt(xx, yy):
             return round((xx - x) * 1920 / width), round((yy - y) * 1920 / width)
 
-        if t >= 4.10:
+        if selecting:
+            slide = ease(t, 1.78, 2.3)
+            if slide:
+                im.paste(panel, (1920 - round(panel.width * slide), 0))
+            if t >= 2.25:
+                rounded(im, 6, (*pt(128, release_y - 14), *pt(188, release_y + 14)))
+                a, b = track(
+                    t, [(2.25, 144, release_y + 58), (3.5, 86, release_y + 2), (4.65, 86, release_y + 2)]
+                )
+                pointer(im, *pt(a, b), t, [4.17])
+            op = ease(t, 0.05, 0.28) - ease(t, 4.39, 4.64)
+            im.paste(tag, (1852 - tag.width, 63), tag.getchannel("A").point(lambda p: round(p * op)))
+        else:
+            cap = "下载 .exe 安装包" if cn else "Download the .exe"
             rounded(im, 0, (*pt(230, file_y - 14), *pt(598, file_y + 14)))
-        if t >= 3.65:
-            cx, cy = track(
-                t,
-                [
-                    (3.65, 688, file_y + 74),
-                    (4.25, 626, file_y + 59),
-                    (5.65, 530, file_y + 5),
-                    (7, 530, file_y + 5),
-                ],
-            )
-            pointer(im, *pt(cx, cy), t, [6.27])
+            cx, cy = track(t, [(4.65, 584, file_y + 48), (5.83, 399, file_y + 4), (7, 399, file_y + 4)])
+            pointer(im, *pt(cx, cy), t, [6.32])
+            assets = im.crop((*pt(222, file_y - 61), *pt(632, file_y + 78)))
+            im = Image.new("RGB", base, dark)
+            left = (1920 - assets.width) // 2
+            im.paste(assets, (left, 319))
+            draw = ImageDraw.Draw(im)
+            draw.rectangle((left, 130, left + 10, 253), fill=gold)
+            draw.text((left + 45, 187), cap, font=face(70), fill="white", anchor="lm")
+            note = "版本号仅作示例" if cn else "Version shown is an example"
+            draw.text((1920 - left, 190), note, font=face(46), fill=green, anchor="rm")
         return im
 
     page = web(6.8)
     background = Image.blend(page.filter(ImageFilter.GaussianBlur(24)), Image.new("RGB", base, dark), 0.81)
     filecard = background.copy()
-    f = font(46)
+    filename = "刚下载的安装包 (.exe)" if cn else "Downloaded installer (.exe)"
+    f = face(52)
     wid = round(f.getlength(filename)) + 206
     x0 = (1920 - wid) // 2
     draw = ImageDraw.Draw(filecard)
-    draw.rounded_rectangle((x0, 448, 1920 - x0, 617), 16, fill="#fff", outline="#ffcc45", width=5)
+    draw.rounded_rectangle((x0, 448, 1920 - x0, 617), 16, fill="#fff", outline=gold, width=5)
     icon = Image.open("installer.png").convert("RGBA").resize((87, 87), Image.Resampling.LANCZOS)
     filecard.paste(icon, (x0 + 45, 487), icon)
     draw.text((x0 + 156, 529), filename, font=f, fill=dark, anchor="lm")
@@ -143,7 +180,7 @@ def build(lang, preview=False):
         im = filecard.copy()
         if t < 7.23:
             im = Image.blend(page, im, ease(t, 6.96, 7.23))
-        a, b = track(t, [(7.12, 1370, 671), (8.05, 1145, 549), (9, 1145, 549)])
+        a, b = track(t, [(7.12, 1110, 670), (8.05, x0 + 100, 548), (9, x0 + 100, 548)])
         if t >= 7.1:
             pointer(im, a, b, t, [8.37, 8.59])
         return im
@@ -237,7 +274,7 @@ def build(lang, preview=False):
         for k, t in enumerate(
             [
                 0.6,
-                3.4,
+                3.75,
                 5.32,
                 6.60,
                 8.58,

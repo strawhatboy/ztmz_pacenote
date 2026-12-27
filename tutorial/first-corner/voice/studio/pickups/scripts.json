@@ -1,0 +1,42 @@
+{
+  "open": [
+    "在左侧点「领航员」，再点「新建语音包」。",
+    "Click Voices on the left, then New voice pack."
+  ],
+  "name": [
+    "给语音包起个名字，语言选普通话。",
+    "Name the pack. For this example, choose Mandarin."
+  ],
+  "create": [
+    "保留默认版本号，点「创建」，进入语音包编辑器。",
+    "Keep the default version and click Create to open the editor."
+  ],
+  "search": [
+    "先做一条左三。搜索「左三」，选中对应的路书标记。",
+    "For a left three, search for three underscore left and select that call."
+  ],
+  "audio": [
+    "点「添加音频」，选一段自己录好的左三语音。",
+    "Click Add audio and choose your recording of the call."
+  ],
+  "listen": [
+    "点「试听」，检查声音对不对。",
+    "Click Preview to check the recording."
+  ],
+  "missing": [
+    "清空搜索框，勾选「仅显示缺失」。",
+    "Clear the search box and check Missing only."
+  ],
+  "record": [
+    "按照这个列表，把其他标记的语音也补齐。",
+    "Use this list to record the remaining calls."
+  ],
+  "done": [
+    "点「完成编辑」，回到「我的创作」。",
+    "Click Done to return to My projects."
+  ],
+  "export": [
+    "你可以继续编辑，也可以点「导出」来分享语音包。",
+    "You can keep editing or click Export to share the pack."
+  ]
+}

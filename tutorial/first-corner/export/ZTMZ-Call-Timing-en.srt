@@ -1,0 +1,19 @@
+1
+00:00:00,300 --> 00:00:02,305
+Calls too early or too late?
+
+2
+00:00:02,800 --> 00:00:05,045
+On Home, find Preplay Time.
+
+3
+00:00:06,550 --> 00:00:11,310
+If calls come late, drag left from zero to minus half a second.
+
+4
+00:00:11,650 --> 00:00:14,685
+For later calls, drag right to half a second.
+
+5
+00:00:15,750 --> 00:00:19,275
+Leave Speech Rate alone. Try the same stage again.

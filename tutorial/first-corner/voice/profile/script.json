@@ -1,0 +1,26 @@
+{
+  "storage": [
+    "内置路书的修改保存在当前配置中。",
+    "Edits to bundled scripts go in your active profile."
+  ],
+  "add": [
+    "点当前配置旁的加号。",
+    "Click plus beside Active profile."
+  ],
+  "activate": [
+    "输入名字并点启用。",
+    "Enter a name and click Activate."
+  ],
+  "original": [
+    "新配置从原版路书开始。",
+    "A new profile starts with the original calls."
+  ],
+  "switch": [
+    "切回 personal，就能看到刚才的修改。",
+    "Switch back to personal to see the edits."
+  ],
+  "load": [
+    "下次加载赛段时，工具优先使用当前配置的路书。",
+    "ZTMZ uses your active profile next time the stage loads."
+  ]
+}

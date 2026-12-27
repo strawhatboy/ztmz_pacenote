@@ -1,0 +1,240 @@
+{
+  "zh": [
+    {
+      "id": "open",
+      "start": 0.2,
+      "duration": 1.325,
+      "end": 1.525,
+      "caption_end": 1.725,
+      "text": "进入路书编辑器。",
+      "file": "zh-open.wav"
+    },
+    {
+      "id": "folder",
+      "start": 4.2,
+      "duration": 2.21,
+      "end": 6.41,
+      "caption_end": 6.61,
+      "text": "点文件夹，打开内置赛段路书。",
+      "file": "zh-folder.wav"
+    },
+    {
+      "id": "distance",
+      "start": 9.2,
+      "duration": 2.195,
+      "end": 11.395,
+      "caption_end": 11.595,
+      "text": "点图形路书右上角的「距离」。",
+      "file": "zh-distance.wav"
+    },
+    {
+      "id": "add",
+      "start": 14.1,
+      "duration": 3.635,
+      "end": 17.735,
+      "caption_end": 17.935,
+      "text": "输入240，点「添加」，就有了240米的距离卡。",
+      "file": "zh-add.wav"
+    },
+    {
+      "id": "edit",
+      "start": 19.15,
+      "duration": 3.95,
+      "end": 23.1,
+      "caption_end": 23.3,
+      "text": "要改距离，点卡片上的米数，改成250，按回车。",
+      "file": "zh-edit.wav"
+    },
+    {
+      "id": "palette",
+      "start": 25.1,
+      "duration": 3.725,
+      "end": 28.825,
+      "caption_end": 29.025,
+      "text": "要找路书标记，点「词条」，可以按名称或别名搜索。",
+      "file": "zh-palette.wav"
+    },
+    {
+      "id": "search",
+      "start": 29.65,
+      "duration": 2.265,
+      "end": 31.915,
+      "caption_end": 32.115,
+      "text": "比如，输入「右二」，就能找到右二弯。",
+      "file": "zh-search.wav"
+    },
+    {
+      "id": "drag",
+      "start": 34.1,
+      "duration": 2.995042,
+      "end": 37.095042,
+      "caption_end": 37.295,
+      "text": "按住右二，拖到250米的距离卡上。",
+      "file": "zh-drag.wav"
+    },
+    {
+      "id": "drop",
+      "start": 40.1,
+      "duration": 2.77,
+      "end": 42.87,
+      "caption_end": 43.07,
+      "text": "看到蓝色竖线再松手，标记就加好了。",
+      "file": "zh-drop.wav"
+    },
+    {
+      "id": "move",
+      "start": 44.1,
+      "duration": 5.105,
+      "end": 49.205,
+      "caption_end": 49.405,
+      "text": "已有的标记也能移动。把「不要切弯」拖到右二的最右边，看到蓝线再松手。",
+      "file": "zh-move.wav"
+    },
+    {
+      "id": "remove",
+      "start": 51.1,
+      "duration": 4.42,
+      "end": 55.52,
+      "caption_end": 55.72,
+      "text": "如果想删除某个标记，把鼠标移到它上面，点击右上角的叉号。",
+      "file": "zh-remove.wav"
+    },
+    {
+      "id": "update",
+      "start": 56.85,
+      "duration": 1.95,
+      "end": 58.8,
+      "caption_end": 59.0,
+      "text": "左边的脚本也会同步更新。",
+      "file": "zh-update.wav"
+    },
+    {
+      "id": "save",
+      "start": 60.2,
+      "duration": 2.745,
+      "end": 62.945,
+      "caption_end": 63.145,
+      "text": "确认当前配置是 personal，然后点保存。",
+      "file": "zh-save.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "open",
+      "start": 0.2,
+      "duration": 1.22,
+      "end": 1.42,
+      "caption_end": 1.62,
+      "text": "Open Script Editor.",
+      "file": "en-open.wav"
+    },
+    {
+      "id": "folder",
+      "start": 4.2,
+      "duration": 2.965,
+      "end": 7.165,
+      "caption_end": 7.365,
+      "text": "Click the folder and open a bundled stage script.",
+      "file": "en-folder.wav"
+    },
+    {
+      "id": "distance",
+      "start": 9.2,
+      "duration": 2.865,
+      "end": 12.065,
+      "caption_end": 12.265,
+      "text": "Click Distance at the top right of the roadbook.",
+      "file": "en-distance.wav"
+    },
+    {
+      "id": "add",
+      "start": 14.1,
+      "duration": 3.49,
+      "end": 17.59,
+      "caption_end": 17.79,
+      "text": "Enter 240 and click Add to create a distance card.",
+      "file": "en-add.wav"
+    },
+    {
+      "id": "edit",
+      "start": 19.15,
+      "duration": 4.485,
+      "end": 23.635,
+      "caption_end": 23.835,
+      "text": "Click the distance, change it to 250 and press Enter.",
+      "file": "en-edit.wav"
+    },
+    {
+      "id": "palette",
+      "start": 25.1,
+      "duration": 2.525,
+      "end": 27.625,
+      "caption_end": 27.825,
+      "text": "Click Tokens to search by name or alias.",
+      "file": "en-palette.wav"
+    },
+    {
+      "id": "search",
+      "start": 29.65,
+      "duration": 3.14,
+      "end": 32.79,
+      "caption_end": 32.99,
+      "text": "For a right two, search for 2_right.",
+      "file": "en-search.wav"
+    },
+    {
+      "id": "drag",
+      "start": 34.1,
+      "duration": 3.405,
+      "end": 37.505,
+      "caption_end": 37.705,
+      "text": "Drag the right two onto the 250-metre card.",
+      "file": "en-drag.wav"
+    },
+    {
+      "id": "drop",
+      "start": 40.1,
+      "duration": 3.08,
+      "end": 43.18,
+      "caption_end": 43.38,
+      "text": "Release at the blue line to add the token.",
+      "file": "en-drop.wav"
+    },
+    {
+      "id": "move",
+      "start": 44.1,
+      "duration": 5.55,
+      "end": 49.65,
+      "caption_end": 49.85,
+      "text": "To move a token, drag Don’t cut to the far right edge of the turn. Release at the blue line.",
+      "file": "en-move.wav"
+    },
+    {
+      "id": "remove",
+      "start": 51.1,
+      "duration": 4.465,
+      "end": 55.565,
+      "caption_end": 55.765,
+      "text": "To delete a token, hover over it and click the cross in the top right corner.",
+      "file": "en-remove.wav"
+    },
+    {
+      "id": "update",
+      "start": 56.85,
+      "duration": 2.165,
+      "end": 59.015,
+      "caption_end": 59.215,
+      "text": "The script on the left updates too.",
+      "file": "en-update.wav"
+    },
+    {
+      "id": "save",
+      "start": 60.2,
+      "duration": 2.38,
+      "end": 62.58,
+      "caption_end": 62.78,
+      "text": "Check personal is active and click Save.",
+      "file": "en-save.wav"
+    }
+  ]
+}

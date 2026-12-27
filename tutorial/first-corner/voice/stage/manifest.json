@@ -1,0 +1,132 @@
+{
+  "zh": [
+    {
+      "id": "question",
+      "start": 3.45,
+      "duration": 2.225,
+      "end": 5.675,
+      "caption_end": 5.875,
+      "text": "试听正常，进游戏却没路书？",
+      "file": "zh-question.wav"
+    },
+    {
+      "id": "auto",
+      "start": 6.55,
+      "duration": 2.88,
+      "end": 9.43,
+      "caption_end": 9.63,
+      "text": "在首页打开自动选择游戏，再启动游戏。",
+      "file": "zh-auto.wav"
+    },
+    {
+      "id": "game",
+      "start": 11.1,
+      "duration": 2.79,
+      "end": 13.89,
+      "caption_end": 14.09,
+      "text": "确认这里显示的是尘埃拉力赛二点零。",
+      "file": "zh-game.wav"
+    },
+    {
+      "id": "track",
+      "start": 14.8,
+      "duration": 3.48,
+      "end": 18.28,
+      "caption_end": 18.48,
+      "text": "进入拉力赛段，看看当前地图和赛段名是不是一致。",
+      "file": "zh-track.wav"
+    },
+    {
+      "id": "admin",
+      "start": 19.35,
+      "duration": 2.39,
+      "end": 21.74,
+      "caption_end": 21.94,
+      "text": "看到权限提示，点「查看解决方法」。",
+      "file": "zh-admin.wav"
+    },
+    {
+      "id": "restart",
+      "start": 22.7,
+      "duration": 4.24,
+      "end": 26.94,
+      "caption_end": 27.14,
+      "text": "点「以管理员身份重启 ZTMZ」，在 Windows 提示里选「是」。",
+      "file": "zh-restart.wav"
+    },
+    {
+      "id": "listen",
+      "start": 27.5,
+      "duration": 1.82,
+      "end": 29.32,
+      "caption_end": 29.52,
+      "text": "重新发车，听听第一个弯。",
+      "file": "zh-listen.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "question",
+      "start": 3.45,
+      "duration": 2.475,
+      "end": 5.925,
+      "caption_end": 6.125,
+      "text": "Preview works, but no calls in game?",
+      "file": "en-question.wav"
+    },
+    {
+      "id": "auto",
+      "start": 6.55,
+      "duration": 3.410042,
+      "end": 9.960042,
+      "caption_end": 10.16,
+      "text": "Turn on Auto Game Selection on Home, then launch the game.",
+      "file": "en-auto.wav"
+    },
+    {
+      "id": "game",
+      "start": 11.1,
+      "duration": 2.885,
+      "end": 13.985,
+      "caption_end": 14.185,
+      "text": "Check that Home shows Dirt Rally two point zero.",
+      "file": "en-game.wav"
+    },
+    {
+      "id": "track",
+      "start": 14.8,
+      "duration": 4.155042,
+      "end": 18.955042,
+      "caption_end": 19.1,
+      "text": "Enter a rally stage. Does Current Track match the stage name?",
+      "file": "en-track.wav"
+    },
+    {
+      "id": "admin",
+      "start": 19.35,
+      "duration": 2.580042,
+      "end": 21.930042,
+      "caption_end": 22.13,
+      "text": "See a permissions warning? Click Show options.",
+      "file": "en-admin.wav"
+    },
+    {
+      "id": "restart",
+      "start": 22.7,
+      "duration": 4.275,
+      "end": 26.975,
+      "caption_end": 27.175,
+      "text": "Click Restart ZTMZ as administrator, then choose Yes.",
+      "file": "en-restart.wav"
+    },
+    {
+      "id": "listen",
+      "start": 27.5,
+      "duration": 2.005,
+      "end": 29.505,
+      "caption_end": 29.705,
+      "text": "Start again. Listen for the first turn.",
+      "file": "en-listen.wav"
+    }
+  ]
+}

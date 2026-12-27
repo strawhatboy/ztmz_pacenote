@@ -1,0 +1,22 @@
+{
+  "question": [
+    "路书报得太早或太晚？",
+    "Calls too early or too late?"
+  ],
+  "control": [
+    "在首页找到预播放时间调整。",
+    "On Home, find Preplay Time."
+  ],
+  "earlier": [
+    "报得太晚，就往左拖，从零调到负零点五秒。",
+    "If calls come late, drag left from zero to minus half a second."
+  ],
+  "later": [
+    "报得太早，就往右拖，试试零点五秒。",
+    "For later calls, drag right to half a second."
+  ],
+  "speed": [
+    "语速不用改。再跑一遍，听听合不合适。",
+    "Leave Speech Rate alone. Try the same stage again."
+  ]
+}

@@ -12,10 +12,10 @@
     {
       "id": "download",
       "start": 9.79,
-      "duration": 4.32,
-      "end": 14.11,
+      "duration": 3.8,
+      "end": 13.59,
       "caption_end": 14.31,
-      "text": "点开视频简介里的官方下载链接，下载画面上这个安装包。",
+      "text": "点开简介里的链接，找到最新发行版，下载安装包。",
       "file": "zh-download.wav"
     },
     {
@@ -167,10 +167,10 @@
     {
       "id": "download",
       "start": 9.79,
-      "duration": 3.865,
-      "end": 13.655,
-      "caption_end": 13.855,
-      "text": "Open the official link below the video and download the installer shown here.",
+      "duration": 3.835,
+      "end": 13.625,
+      "caption_end": 14.31,
+      "text": "Open the link below and download the installer from the latest release.",
       "file": "en-download.wav"
     },
     {

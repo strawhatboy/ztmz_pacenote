@@ -1,0 +1,50 @@
+{
+  "capture": [
+    "在 OBS 的「源」里点加号，添加「游戏采集」。",
+    "In OBS, click the plus under Sources and add Game Capture."
+  ],
+  "window": [
+    "选「采集特定窗口」，选中游戏，确认预览里有画面。",
+    "Choose Capture specific window. Select the game and check the preview."
+  ],
+  "tools": [
+    "打开「工具」，进入「WebSocket 服务器设置」。",
+    "Under Tools, open WebSocket Server Settings."
+  ],
+  "server": [
+    "开启服务器，保留身份认证，点「应用」。",
+    "Enable the server, keep authentication on and click Apply."
+  ],
+  "password": [
+    "没有录屏或直播时，点「显示连接信息」，复制密码。",
+    "While off air and not recording, open Show Connect Info and copy the password."
+  ],
+  "replay": [
+    "回到路书工具，点「回放」，打开「回放设置」。",
+    "In the pacenote tool, open Replay, then Settings."
+  ],
+  "video": [
+    "确认已开启「保存最佳成绩」，再打开 OBS 录像。",
+    "Make sure replay saving is on. Enable video recording with OBS."
+  ],
+  "port": [
+    "在同一台电脑上，核对端口，粘贴刚才的密码。",
+    "On the same PC, match the port and paste the server password."
+  ],
+  "test": [
+    "点「测试连接」，看到「已连接」就好了。",
+    "Click Test connection and look for Connected."
+  ],
+  "record": [
+    "保持 OBS 开着，让路书工具自动开始录制。",
+    "Leave OBS open. Let the tool start recording automatically."
+  ],
+  "play": [
+    "完成赛段后，回到「回放」，点绿色播放键。",
+    "After finishing a stage, open Replay and click the green play button."
+  ],
+  "keep": [
+    "记得把录像保留在原来的位置。",
+    "Keep the video file in its original location."
+  ]
+}

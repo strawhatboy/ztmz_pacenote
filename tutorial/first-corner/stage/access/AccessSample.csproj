@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NuGetAudit>false</NuGetAudit>
+    <ZtmzBin>../../../../src/ZTMZ.PacenoteTool.WpfGUI/bin/Debug/net10.0-windows</ZtmzBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../obs/window/Shell.cs" Link="Shell.cs" />
+    <Compile Include="obj/Presentation.g.cs"/>
+    <Reference Include="$(ZtmzBin)/ZTMZ.PacenoteTool.WpfGUI.dll" />
+    <Reference Include="$(ZtmzBin)/ZTMZ.PacenoteTool.Base.dll" />
+    <Reference Include="$(ZtmzBin)/ZTMZ.PacenoteTool.Core.dll" />
+    <Reference Include="$(ZtmzBin)/ZTMZ.PacenoteTool.UI.Wpf.dll" />
+    <Reference Include="$(ZtmzBin)/ZTMZ.PacenoteTool.Platform.Windows.dll" />
+    <Reference Include="$(ZtmzBin)/Wpf.Ui.dll" />
+    <Reference Include="$(ZtmzBin)/Wpf.Ui.Abstractions.dll" />
+    <Reference Include="$(ZtmzBin)/CommunityToolkit.Mvvm.dll" />
+  </ItemGroup>
+</Project>

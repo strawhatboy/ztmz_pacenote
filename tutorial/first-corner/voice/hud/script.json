@@ -1,0 +1,26 @@
+{
+  "overlay": [
+    "在主页，确认「游戏悬浮仪表盘」已开启。",
+    "On the home page, make sure Overlay HUD is on."
+  ],
+  "display": [
+    "点左边的「游戏仪表盘」。",
+    "Click In-game display on the left."
+  ],
+  "scroll": [
+    "往下翻，找到想用的仪表盘。",
+    "Scroll down to the dashboard you want."
+  ],
+  "show": [
+    "点小显示器，就能在游戏里显示。",
+    "Click the monitor to show it in the game."
+  ],
+  "hide": [
+    "想隐藏它，就点划了斜线的眼睛。",
+    "To hide it, click the crossed-out eye."
+  ],
+  "blue": [
+    "看这里，蓝色表示已选中。",
+    "The selected button turns blue."
+  ]
+}

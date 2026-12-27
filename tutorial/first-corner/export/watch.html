@@ -1,151 +1,353 @@
 <!doctype html>
-<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
 <title>ZTMZ · WPF</title>
 <style>
-:root{color-scheme:dark;--bg:#0c131a;--card:#16212b;--stroke:#31404e;--amber:#ffcb44;--text:#f5f7fa;--muted:#a4b8c8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font:16px/1.5 'Segoe UI','Microsoft YaHei',sans-serif;color:var(--text)}
-main{max-width:1450px;width:94%;margin:auto}header,footer,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{border-bottom:1px solid var(--stroke);margin:0 0 22px;padding:21px 0}header strong{font:italic 900 26px 'Segoe UI';letter-spacing:-1.5px;color:var(--amber)}.line{width:1px;height:18px;background:var(--stroke)}.end{margin-left:auto}
-button,a{font:inherit;cursor:pointer;border:0;color:inherit;text-decoration:none}button{background:var(--card);border:1px solid transparent;border-radius:7px;padding:9px 15px}a{color:var(--amber)}a:hover{text-decoration:underline}button:hover,button:focus-visible{border-color:var(--amber)}
-button[aria-pressed=true]{background:var(--amber);color:var(--bg);font-weight:700}header button{padding:5px 12px;font-size:14px}
-section{display:grid;grid-template-columns:minmax(0,1fr) minmax(268px,23%);gap:24px}video{width:100%;aspect-ratio:16/9;background:black;border-radius:8px;display:block}
-h1{margin:18px 0 10px;font-size:clamp(21px,2vw,30px);letter-spacing:-.03em}h2{font-size:14px;color:var(--muted);margin:0 0 12px;letter-spacing:.06em}
-nav{gap:7px;margin-bottom:24px;align-items:stretch}nav button{width:100%;text-align:left;padding:13px 14px;display:flex;gap:14px;align-items:baseline}nav button span{flex-shrink:0;font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}nav button[aria-pressed=true] span{color:#413515}
-#marks button{padding:8px 14px;background:transparent}#marks button[aria-pressed=true]{color:var(--amber);background:var(--card)}#marks button[aria-pressed=true] span{color:var(--amber)}
-footer{padding:15px 0 24px;margin-top:12px;border-top:1px solid var(--stroke);gap:20px;font-size:14px}small{color:var(--muted);font-size:14px}
-@media(max-width:880px){section{grid-template-columns:1fr;gap:14px}nav button{width:auto;flex-grow:1}header{padding:12px 0;margin-bottom:13px}nav{margin-bottom:14px}header .line,header #tag{display:none}footer{gap:15px}}
+:root {
+  --page:#081119; --panel:#0D1821; --line:#283a47; --muted:#aec1ce;
+  --ink:#f6f9fb; --amber:#FFCA41; --mint:#60EAC2;
+  font:100%/1.5 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  color:var(--ink); background:var(--page);
+}
+* { box-sizing:border-box }
+body { margin:0; min-height:100vh; background:radial-gradient(ellipse at 20% 0%,#11202c,transparent 60%) }
+main { width:min(95%,92rem); margin:auto; padding-inline:clamp(.25rem,1.6vw,1.5rem) }
+header,.identity,.toggle,.heading,.meta,.nav-head,.current,footer,a.resource { display:flex; align-items:center }
+header,footer,.heading,.nav-head { justify-content:space-between; gap:1rem }
+header { padding:1.2rem 0; border-bottom:1px solid var(--line) }
+.identity { gap:.85rem; letter-spacing:.09em; font-size:.85rem; font-weight:650 }
+.brand { line-height:1; font-size:1.65rem; letter-spacing:-.055em; font-weight:900; font-style:italic; color:var(--amber) }
+.platform { border-left:1px solid #506471; padding-left:.85rem; color:var(--muted) }
+.toggle { gap:.25rem; background:#070f16; border:1px solid var(--line); border-radius:.65rem; padding:.2rem }
+button,a { color:inherit; font:inherit; text-decoration:none; -webkit-tap-highlight-color:transparent }
+button { border:0; min-height:2.45rem; border-radius:.45rem; padding:.3rem .95rem; background:none; cursor:pointer; font-size:.9375rem; font-weight:600 }
+button:hover { background:#1d3040 }
+button[aria-pressed="true"] { color:#0D1821; background:var(--amber) }
+:is(button,a,video):focus-visible { outline:3px solid var(--mint); outline-offset:3px }
+.heading { margin:clamp(1rem,2.7vw,2rem) 0 clamp(.85rem,1.9vw,1.5rem); flex-wrap:wrap; row-gap:.45rem }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(1.47rem,2.35vw,2.2rem); font-weight:680; letter-spacing:-.025em; line-height:1.28 }
+.meta { gap:.8rem; color:var(--muted); font-size:.95rem; font-weight:550 }
+.meta span+span::before { content:""; display:inline-block; width:4px; height:4px; border-radius:50%; background:var(--mint); margin-right:.8rem; vertical-align:middle }
+.layout { display:grid; grid-template-columns:minmax(0,1fr) clamp(20.5rem,28vw,24.25rem); gap:clamp(1rem,2vw,2rem); align-items:start }
+video { width:100%; aspect-ratio:16/9; display:block; background:black; border-radius:.68rem; box-shadow:0 .75rem 2rem #0003; object-fit:contain; accent-color:var(--amber) }
+[role="alert"] { padding:.75rem 0 0; color:#ffcf9e; overflow-wrap:anywhere }
+.current { align-items:flex-start; gap:.92rem; margin-top:1.25rem; padding-inline:.2rem }
+#number { flex:none; display:inline-grid; place-items:center; color:var(--amber); background:#ffca4114; font-size:1rem; min-width:2.5rem; min-height:2.5rem; border-radius:.5rem; font-weight:700 }
+#heading { font-size:clamp(1.18rem,1.65vw,1.47rem); line-height:1.3; font-weight:650; text-wrap:balance }
+#detail { margin-top:.35rem; color:var(--muted); line-height:1.55; text-wrap:pretty }
+aside { background:var(--panel); border-radius:.8rem; border:1px solid var(--line); padding:.4rem }
+.nav-head { padding:.68rem .72rem 1rem; border-bottom:1px solid var(--line) }
+.nav-head h2 { font-size:1rem; font-weight:620 }
+#clock { display:flex; gap:.48rem; align-items:baseline; color:var(--muted); font-size:.94rem }
+#elapsed { color:var(--mint); font-weight:620 }
+#clock,.index,.offset,#number { font-variant-numeric:tabular-nums }
+nav { display:grid; gap:.24rem; margin-top:.4rem }
+nav a { display:grid; grid-template-columns:2ch 1fr max-content; gap:.85rem; align-items:center; position:relative; border-radius:.48rem; padding:.48rem .7rem; min-height:2.85rem; line-height:1.38 }
+nav a:hover { background:#172835 }
+.index,.offset { color:var(--muted); font-size:.88rem; font-weight:550 }
+.name { font-weight:550; text-wrap:pretty }
+nav a[aria-current] { background:#ffca4114; box-shadow:inset 3px 0 var(--amber); color:var(--amber) }
+nav a[aria-current] .index,nav a[aria-current] .offset { color:var(--amber) }
+nav a[aria-current] .name { font-weight:650 }
+nav a[aria-current]::after { content:""; position:absolute; inset:auto .75rem 0; height:2px; background:var(--amber); transform-origin:left; transform:scaleX(var(--played,0)) }
+footer { border-top:1px solid var(--line); flex-wrap:wrap; margin-top:1.65rem; padding:1rem 0 1.65rem; font-size:.95rem; row-gap:.4rem }
+a.resource { gap:.48rem; min-height:2.7rem; color:var(--muted); border-radius:.25rem }
+a.resource:hover { color:var(--ink); text-decoration:underline; text-underline-offset:.25rem }
+a.installer { margin-right:auto; color:var(--amber); font-weight:600 }
+svg { width:1.12rem; height:1.12rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+@media (max-width:62rem) {
+  .layout { grid-template-columns:minmax(0,1fr); gap:1.3rem }
+  nav { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .current { margin-top:1rem }
+  header { padding:.8rem 0 }
+}
+@media (max-width:40rem) {
+  main { width:100%; padding-inline:1rem }
+  nav { grid-template-columns:1fr }
+  nav a { min-height:3.35rem; gap:.65rem; padding:.8rem .65rem }
+  .identity { gap:.6rem }
+  .platform { font-size:.8rem; padding-left:.6rem }
+  .platform span { display:none }
+  button { padding:.3rem .7rem; min-height:2.6rem }
+  .brand { font-size:1.4rem }
+  a.installer { flex-basis:100% }
+  footer { justify-content:flex-start; column-gap:1.3rem; margin-top:1rem }
+  .current { gap:.65rem }
+  #number { min-width:2.12rem; min-height:2.12rem }
+  .heading { display:grid }
+  #detail { font-size:.95rem }
+}
+@media (max-width:22rem) {
+  .platform { display:none }
+  .nav-head { flex-wrap:wrap; gap:.35rem }
+  main { padding-inline:.65rem }
+  header { flex-wrap:wrap }
+}
 </style>
+</head>
+<body>
 <main>
-<header><strong>ZTMZ</strong><i class="line"></i><span id="tag"></span><button id="zh" class="end" lang="zh-CN">中文</button><button id="en" lang="en">English</button></header>
-<section><div><video id="v" controls playsinline preload="metadata"></video><h1 id="heading"></h1><small id="detail"></small></div>
-<aside><h2 id="series"></h2><nav id="videos"></nav><h2 id="index"></h2><nav id="marks"></nav></aside></section>
-<footer><a href="https://gitee.com/ztmz/ztmz_pacenote/releases" id="downloads" target="_blank" rel="noopener"></a><a id="srt" download></a><a id="videoFile" download></a><small class="end">Windows  /  WPF</small></footer>
+  <header>
+    <div class="identity"><strong class="brand">ZTMZ</strong><span class="platform">WPF<span> &nbsp;/&nbsp; Windows</span></span></div>
+    <div class="toggle" id="languages" role="group">
+      <button type="button" id="zh" lang="zh-CN">中文</button>
+      <button type="button" id="en" lang="en">English</button>
+    </div>
+  </header>
+  <div class="heading">
+    <h1 id="title"></h1>
+    <div class="meta"><span>DiRT Rally 2.0</span><span>1080p</span><span>60 fps</span></div>
+  </div>
+  <div class="layout">
+    <section aria-labelledby="title">
+      <video id="v" controls playsinline preload="metadata" aria-labelledby="title"></video>
+      <p role="alert" id="error" hidden></p>
+      <div class="current" aria-live="polite" aria-atomic="true">
+        <span id="number" aria-hidden="true"></span>
+        <div><h2 id="heading"></h2><p id="detail"></p></div>
+      </div>
+    </section>
+    <aside aria-labelledby="index">
+      <div class="nav-head">
+        <h2 id="index"></h2>
+        <div id="clock" role="timer" aria-live="off"><span id="elapsed"></span><span aria-hidden="true">/</span><span id="total"></span></div>
+      </div>
+      <nav id="chapters" aria-labelledby="index"></nav>
+    </aside>
+  </div>
+  <footer>
+    <a id="downloads" class="resource installer" href="https://gitee.com/ztmz/ztmz_pacenote/releases" target="_blank" rel="noopener noreferrer">
+      <span id="installer"></span>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></svg>
+    </a>
+    <a id="srt" class="resource" download>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 12h3m4 0h5M6 16h6m4 0h2"/></svg>
+      <span id="captionLink"></span>
+    </a>
+    <a id="videoFile" class="resource" download>
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 15v5h16v-5"/></svg>
+      <span id="filmLink"></span>
+    </a>
+  </footer>
 </main>
 <script>
+'use strict'
 const $ = id => document.getElementById(id)
 const video = $('v')
-const stage = ['尘埃拉力赛 2.0 · 新英格兰 · Fury Lake Depart', 'DiRT Rally 2.0 · New England · Fury Lake Depart · Mandarin pacenotes']
-const episodes = [
+const duration = 478.75
+const chapters = [
   {
-    id: 'start', file: 'ZTMZ-First-Corner-', duration: '01:34',
-    title: ['从安装到第一个弯', 'Your first corner'], detail: stage,
-    chapters: [
-      [0, '先听一个弯', 'Hear the call'],
-      [8, '下载和安装', 'Download and install'],
-      [33, '试听领航员', 'Test the voice'],
-      [46, '启动游戏', 'Start DR2'],
-      [56, '关闭游戏自带的领航员语音', 'Mute the game’s co-driver'],
-      [68.6, '第一条赛段', 'First stage']
-    ]
+    id: 'start', start: 0,
+    title: ['安装与试听', 'Install and test the voice'],
+    note: ['打开 Gitee 发行版列表，选择带绿色「最新版」标记的版本。在「下载」下点击 .exe 安装包。视频里的版本号仅作示例。', 'On Gitee, choose the release with the green Latest badge. Under Download, select the .exe installer. The version number in the video is an example.']
   },
   {
-    id: 'voices', file: 'ZTMZ-Switch-Voices-', duration: '00:24',
+    id: 'voices', start: 40,
     title: ['下载和切换领航员', 'Download and switch co-drivers'],
-    detail: ['用同一句路书，对比 Serena 和小艺。', 'Compare the same call in two Mandarin voice packs.'],
-    chapters: [
-      [0, '试听 Serena', 'Listen to Serena'],
-      [3, '打开更多', 'Open More'],
-      [7.85, '下载语音包', 'Download a voice'],
-      [14.1, '回到首页', 'Back to Home'],
-      [16.17, '选择新领航员', 'Select a co-driver'],
-      [20.65, '试听小艺', 'Listen to Xiaoyi']
-    ]
+    note: ['在首页点「更多」下载语音包，装好后回到首页选择新领航员。', 'Open More to download a voice pack, then return to Home and select the new co-driver.']
   },
   {
-    id: 'double', file: 'pilot/ZTMZ-DR2-', duration: '00:30',
-    title: ['为什么有两个人在报路书？', 'Why do I hear two co-drivers?'], detail: stage,
-    chapters: [
-      [0, '两个声音', 'Two voices'],
-      [9, '音频设置', 'Audio settings'],
-      [13.2, '调到零并应用', 'Mute and apply'],
-      [21.6, '再跑一次', 'Same corner again']
-    ]
-  },
-  {
-    id: 'preview', file: 'ZTMZ-Preview-Audio-', duration: '00:21',
+    id: 'preview', start: 63,
     title: ['试听没声音？', 'Can’t hear the preview?'],
-    detail: ['在首页检查播放音量和播放设备，最后再听一次 Serena。', 'Check volume and output on Home, then listen for Serena.'],
-    chapters: [
-      [0, '选择已安装的领航员', 'Select an installed voice'],
-      [3.87, '恢复到 0 dB', 'Reset to 0 dB'],
-      [8.6, '点击试听', 'Play Example'],
-      [11, '选择播放设备', 'Choose a playback device'],
-      [16.17, '再次试听', 'Try again']
-    ]
+    note: ['检查播放音量和播放设备，再点「试听」。', 'Check Playback Volume and Playback Device, then click Play Example again.']
+  },
+  {
+    id: 'double', start: 86,
+    title: ['启动游戏，解决重复报读', 'Start DR2 and fix double calls'],
+    note: ['在游戏的音频设置里把「领航员语音」调到零，再点「应用」。', 'In the game’s audio settings, set Speech to zero and select Apply.']
+  },
+  {
+    id: 'stage', start: 144.6,
+    title: ['试听正常，进游戏却没路书？', 'Preview works, but no calls in game?'],
+    note: ['在首页核对游戏和当前地图。若提示游戏正在以管理员身份运行，点「查看解决方法」→「以管理员身份重启 ZTMZ」。确认 Windows 提示的是 ZTMZ 后选「是」。游戏和 Steam 可以保持运行。', 'Check the game and Current Track on Home. If ZTMZ reports the game is running as administrator, choose Show options → Restart ZTMZ as administrator. Confirm the Windows prompt is for ZTMZ and choose Yes. Leave the game and Steam open.']
+  },
+  {
+    id: 'timing', start: 170.75,
+    title: ['路书报得太早或太晚？', 'Calls too early or too late?'],
+    note: ['调「预播放时间调整」，向左提前，向右推迟。播放语速保持不变。', 'Drag Preplay Time left for earlier calls or right for later calls. Keep Speech Rate unchanged.']
+  },
+  {
+    id: 'mix', start: 192.75,
+    title: ['播放音量与语速', 'Volume and speech rate'],
+    note: ['点「0 dB」恢复原音量。语速调到 1 倍后点「试听」。', 'Reset the volume with 0 dB. Try normal speed at 1× and play the example.']
+  },
+  {
+    id: 'effects', start: 214.75,
+    title: ['语音间隔与对讲机特效', 'Pauses and radio effect'],
+    note: ['增大紧凑程度可以缩短停顿。把对讲机特效调回零，就能听到原声。', 'Raise Voice Compactness for shorter gaps. Set Intercom Effect to zero for the original sound.']
+  },
+  {
+    id: 'hud', start: 236.75,
+    title: ['游戏内仪表盘', 'In-game dashboards'],
+    note: ['开启「游戏悬浮仪表盘」，再用小显示器和划线眼睛控制各个仪表盘的显示。', 'Turn on Overlay HUD. Use the monitor to show a dashboard or the crossed-out eye to hide it.']
+  },
+  {
+    id: 'editor', start: 260.75,
+    title: ['查看与编辑路书', 'Edit a pacenote'],
+    note: ['点「距离」添加 240 米，再点米数改为 250。点「词条」搜「右二」，拖到距离卡上，看到蓝色竖线再松手。拖动已有标记可调整顺序，悬停后点右上角的 × 可删除。', 'Add a 240 m card with Distance. Click the number to change it to 250. In Tokens, search for 2_right. Drag it to the card and release at the blue line. Drag existing tokens to reorder them or hover and click × to delete.']
+  },
+  {
+    id: 'profile', start: 328.75,
+    title: ['创建与切换路书配置', 'Create and switch profiles'],
+    note: ['在新配置中查看原版路书，切回 personal 就能看到自己的修改。', 'Use a fresh profile to see the bundled notes. Switch back to personal to see your changes.']
+  },
+  {
+    id: 'obs', start: 360.75,
+    title: ['用 OBS 录制回放画面', 'Replay with OBS video'],
+    note: ['选择游戏窗口，开启 OBS WebSocket 并测试连接。让路书工具自动录制，完赛后从「回放」播放。', 'Select the game window, enable OBS WebSocket and test the connection. Let ZTMZ record the stage and play it from Replay after finishing.']
+  },
+  {
+    id: 'studio', start: 422.75,
+    title: ['创作自己的语音包', 'Create a voice pack'],
+    note: ['在「领航员」里点「新建语音包」。创建后搜索「左三」，添加录好的音频并试听。清空搜索，勾选「仅显示缺失」检查还要补哪些语音。完成编辑后可在「我的创作」里导出。', 'Open Voices and click New voice pack. Find 3_left, add your recording and preview it. Clear the search and check Missing only. Click Done and export the pack from My projects.']
   }
 ]
 const labels = {
-  tag: ['路书工具入门', 'Pacenote Tool tutorials'],
-  series: ['教程', 'VIDEOS'],
-  index: ['跳转到', 'CHAPTERS'],
-  downloads: ['官方下载', 'Official download'],
-  srt: ['字幕文件', 'Subtitles'],
-  videoFile: ['保存视频', 'Save video']
+  title: ['ZTMZ 路书工具入门', 'ZTMZ Pacenote Tool Guide'],
+  index: ['章节', 'Chapters'],
+  installer: ['在 Gitee 获取最新版', 'Get the latest release on Gitee'],
+  captionLink: ['完整字幕 · SRT', 'Full subtitles · SRT'],
+  filmLink: ['保存完整视频', 'Save full video']
 }
-let language = navigator.language.startsWith('zh') ? 'zh' : 'en'
-let current
-function button(host, time, label, active, onClick) {
-  const el = document.createElement('button')
-  const stamp = document.createElement('span')
-  stamp.textContent = time
-  el.append(stamp, document.createTextNode(label))
-  el.setAttribute('aria-pressed', active)
-  el.onclick = onClick
-  $(host).append(el)
+const pad = n => String(n).padStart(2, '0')
+const clock = t => pad(Math.floor(t / 60)) + ':' + pad(Math.floor(t % 60))
+function timestamp(t) {
+  const hundredths = Math.round(t * 100)
+  const fraction = pad(hundredths % 100).replace(/0+$/, '')
+  return clock(hundredths / 100) + (fraction ? '.' + fraction : '')
 }
-function clock(seconds) {
-  return [seconds / 60, seconds % 60].map(n => String(Math.floor(n)).padStart(2, '0')).join(':')
+const linkTime = () => chapters.find(ch => '#' + ch.id === location.hash)?.start ?? 0
+let language
+let active = -1
+let pending = null
+let lastHash = location.hash
+let sourceNumber = 0
+
+// Keep the links and native video element in place when the view changes.
+const links = chapters.map((chapter, index) => {
+  const link = document.createElement('a')
+  link.href = '#' + chapter.id
+  for (const [name, text] of [['index', pad(index + 1)], ['name', ''], ['offset', timestamp(chapter.start)]]) {
+    const span = document.createElement('span')
+    span.className = name
+    span.textContent = text
+    link.append(span)
+  }
+  link.onclick = event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0) return
+    event.preventDefault()
+    // Only explicit chapter jumps create history entries. Back and Forward stay useful.
+    location.hash = chapter.id
+    lastHash = location.hash
+    seek(chapter.start, true)
+  }
+  $('chapters').append(link)
+  return link
+})
+
+function update(position) {
+  if (!Number.isFinite(position)) return
+  const t = Math.max(0, Math.min(position, duration))
+  let i = chapters.length - 1
+  while (i > 0 && chapters[i].start > t) i--
+  const chapter = chapters[i]
+  const end = chapters[i + 1]?.start ?? duration
+  if (i !== active) {
+    const col = language === 'zh' ? 0 : 1
+    if (active >= 0) links[active].removeAttribute('aria-current')
+    active = i
+    links[i].setAttribute('aria-current', 'location')
+    $('number').textContent = pad(i + 1)
+    $('heading').textContent = chapter.title[col]
+    $('detail').textContent = chapter.note[col]
+  }
+  $('elapsed').textContent = t === duration ? timestamp(duration) : clock(t)
+  links[i].style.setProperty('--played', (t - chapter.start) / (end - chapter.start))
 }
-function jump(seconds) {
-  video.currentTime = seconds
+
+function play() {
+  // A browser can require a fresh gesture after a source change. Native controls remain available.
   video.play().catch(() => {})
 }
-function show(episode, keepTime = false) {
-  const time = keepTime ? video.currentTime : 0
-  const playing = !video.paused
-  current = episode
-  const col = language === 'zh' ? 0 : 1
-  const base = episode.file + language
+
+function seek(position, start) {
+  if (pending) {
+    pending.time = position
+    pending.play ||= start
+  } else {
+    video.currentTime = position
+  }
+  update(position)
+  if (start) play()
+}
+
+function selectLanguage(code) {
+  if (language === code) return
+  const col = code === 'zh' ? 0 : 1
+  const file = 'ZTMZ-WPF-Guide-' + code
+  const revision = ++sourceNumber
+  // A second language click can arrive before the previous file has loaded.
+  pending = pending || {
+    time: language ? video.currentTime : linkTime(),
+    play: !video.paused && !video.ended,
+    rate: video.playbackRate
+  }
+  language = code
   document.documentElement.lang = col ? 'en' : 'zh-CN'
-  document.title = 'ZTMZ · ' + episode.title[col]
-  $('heading').textContent = episode.title[col]
-  $('detail').textContent = episode.detail[col]
+  document.title = labels.title[col] + ' · WPF'
   for (const [id, text] of Object.entries(labels)) $(id).textContent = text[col]
-  for (const code of ['zh', 'en']) $(code).setAttribute('aria-pressed', language === code)
-  video.setAttribute('aria-label', episode.title[col])
+  $('total').textContent = timestamp(duration)
+  $('clock').setAttribute('aria-label', col ? 'Position and duration' : '播放进度和总时长')
+  $('languages').setAttribute('aria-label', col ? 'Video language' : '视频语言')
+  for (const lang of ['zh', 'en']) $(lang).setAttribute('aria-pressed', code === lang)
+  links.forEach((link, i) => {
+    const item = chapters[i]
+    link.children[1].textContent = item.title[col]
+    const number = col ? 'Chapter ' + (i + 1) : '第 ' + (i + 1) + ' 章'
+    link.setAttribute('aria-label', [number, item.title[col], timestamp(item.start)].join(' · '))
+    link.removeAttribute('aria-current')
+  })
+  active = -1
+  update(pending.time)
+  video.lang = document.documentElement.lang
+  $('srt').href = file + '.srt'
+  $('videoFile').href = file + '.mp4'
+  $('error').hidden = true
+  video.onerror = () => {
+    if (revision !== sourceNumber) return
+    $('error').textContent = col
+      ? 'Cannot open ' + file + '.mp4. Keep the MP4 beside watch.html and reopen this page.'
+      : '无法打开 ' + file + '.mp4。请将视频和 watch.html 放在同一文件夹，再重新打开本页。'
+    $('error').hidden = false
+  }
   video.onloadedmetadata = () => {
-    if (time > 0) video.currentTime = Math.min(time, video.duration)
-    if (playing) video.play().catch(() => {})
+    if (revision !== sourceNumber || !pending) return
+    const { time, play: resume, rate } = pending
+    pending = null
+    video.playbackRate = rate
+    const target = Math.min(time, video.duration)
+    if (target > 0) video.currentTime = target
+    update(target)
+    if (resume && video.paused && target < video.duration) play()
   }
-  video.poster = base + '.jpg'
-  video.src = base + '.mp4'
-  $('srt').href = base + '.srt'
-  $('videoFile').href = video.src
-  $('videos').replaceChildren()
-  for (const item of episodes) {
-    button('videos', item.duration, item.title[col], item === current, () => {
-      if (item === current) jump(0)
-      else location.hash = item.id
-    })
-  }
-  $('marks').replaceChildren()
-  for (const [seconds, zh, en] of episode.chapters) {
-    button('marks', clock(seconds), col ? en : zh, seconds === 0, () => jump(seconds))
-  }
+  video.poster = file + '.jpg'
+  video.src = file + '.mp4'
 }
-video.ontimeupdate = () => {
-  const active = current.chapters.filter(([s]) => s <= video.currentTime + 0.02).length - 1
-  Array.from($('marks').children).forEach((el, i) => el.setAttribute('aria-pressed', i === active))
+
+video.ontimeupdate = video.onseeking = video.onseeked = video.onended = () => {
+  if (!pending) update(video.currentTime)
 }
-for (const code of ['en', 'zh']) {
-  $(code).onclick = () => {
-    if (language === code) return
-    language = code
-    show(current, true)
-  }
-}
-function openLink() {
-  show(episodes.find(item => item.id === location.hash.slice(1)) || episodes[0])
-}
-window.addEventListener('hashchange', openLink)
-openLink()
-</script></html>
+window.addEventListener('hashchange', () => {
+  if (lastHash === location.hash) return
+  lastHash = location.hash
+  seek(linkTime(), false)
+})
+for (const code of ['zh', 'en']) $(code).onclick = () => selectLanguage(code)
+selectLanguage(navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en')
+</script>
+</body>
+</html>

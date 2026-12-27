@@ -9,15 +9,26 @@ import uuid
 from pathlib import Path
 
 from footage import LENGTH, base, here, pilot, probe, run
+from guide import render as guide
 import pyJianYingDraft as jy
 
 titles = {
+    "guide": {"zh": "ZTMZ WPF 路书工具入门 - 完整版", "en": "ZTMZ WPF Pacenote Tool Guide - EN"},
     "corner": {"zh": "ZTMZ WPF 从安装到第一个弯 - 中文", "en": "ZTMZ WPF Your First Corner - EN"},
     "switch": {"zh": "ZTMZ WPF 下载和切换领航员 - 中文", "en": "ZTMZ WPF Switch Co-drivers - EN"},
     "preview": {"zh": "ZTMZ WPF 试听没声音 - 中文", "en": "ZTMZ WPF Silent Preview - EN"},
+    "stage": {"zh": "ZTMZ WPF 进游戏没路书 - 中文", "en": "ZTMZ WPF No Stage Calls - EN"},
+    "timing": {"zh": "ZTMZ WPF 路书报得太早或太晚 - 中文", "en": "ZTMZ WPF Call Timing - EN"},
 }
-prefixes = {"corner": "ZTMZ-First-Corner-", "switch": "ZTMZ-Switch-Voices-", "preview": "ZTMZ-Preview-Audio-"}
-seconds = {"corner": LENGTH, "switch": 24, "preview": 21}
+prefixes = {
+    "guide": guide.PREFIX,
+    "corner": "ZTMZ-First-Corner-",
+    "switch": "ZTMZ-Switch-Voices-",
+    "preview": "ZTMZ-Preview-Audio-",
+    "stage": "ZTMZ-Stage-Calls-",
+    "timing": "ZTMZ-Call-Timing-",
+}
+seconds = {"guide": guide.END, "corner": LENGTH, "switch": 24, "preview": 21, "stage": 39, "timing": 20}
 src = here / "export"
 target = Path(os.environ.get("ZTMZ_WPF_BUNDLE", src)).resolve()
 edit = here / "Jianying"
@@ -83,7 +94,7 @@ def copies():
             )
 
 
-def make_captions(doc, filename, main):
+def make_captions(doc, filename, which):
     doc.append_track(jy.TrackSpec(jy.TrackType.text, "Subtitles"))
     sample = jy.TextSegment(
         "Subtitle",
@@ -95,9 +106,13 @@ def make_captions(doc, filename, main):
         clip_settings=jy.ClipSettings(transform_y=-0.82),
     )
     doc.import_srt(str(filename), "Subtitles", style_reference=sample, clip_settings=None)
+    menu = {"corner": 56, "guide": guide.MENU}.get(which)
     for clip in doc.tracks["Subtitles"].segments:
-        if main and 60 * jy.SEC <= clip.target_timerange.start < 68.6 * jy.SEC:
-            clip.clip_settings.transform_y = -0.58
+        if menu is None:
+            continue
+        offset = clip.target_timerange.start / jy.SEC - menu
+        if 4 <= offset < 12.6:
+            clip.clip_settings.transform_y = -0.58 if offset < 9.3 else -0.76
             clip.clip_settings.transform_x = 0.20
     font = Path("C:/Windows/Fonts/msyhbd.ttc").as_posix()
     for mat in doc.materials.texts:
@@ -130,6 +145,24 @@ def create(lib, which, lang):
             "ZTMZ · Serena": "serena",
             "Voice B": lang + "-narration",
         }
+    elif which == "guide":
+        clips = guide.clips(lang)
+        lanes = {
+            "Voice B": f"guide-{lang}-narration",
+            "DR2 · Game": "guide-engine",
+            "ZTMZ · Co-drivers": "guide-calls",
+        }
+    elif which in ("stage", "timing"):
+        from importlib import import_module
+
+        episode = import_module(f"{which}.render")
+        clips = [(f"{which}-{lang}-{part}.mp4", frames) for part, frames in episode.CLIPS]
+        lanes = {}
+        if which == "stage":
+            lanes["DR2 · Engine"] = "stage-engine"
+            lanes["ZTMZ · Stage"] = "stage-calls"
+            lanes["ZTMZ · Serena"] = "stage-sample"
+        lanes["Voice B"] = f"{which}-{lang}-narration"
     else:
         clips = [(f"{which}-{lang}-picture.mp4", seconds[which] * 60)]
         lanes = {"ZTMZ · Examples": which + "-codrivers", "Voice B": which + "-" + lang + "-narration"}
@@ -170,7 +203,7 @@ def create(lib, which, lang):
             pic = jy.VideoMaterial(str(media / fx["file"]))
             a, b = us(fx["start"]), us(fx["end"])
             doc.add_segment(jy.VideoSegment(pic, jy.Timerange(a, b - a)), lane)
-    count = make_captions(doc, target / (title + ".srt"), main)
+    count = make_captions(doc, target / (title + ".srt"), which)
     doc.save()
     folder = edit / nm
     p = folder / "draft_meta_info.json"
@@ -223,7 +256,8 @@ if __name__ == "__main__":
     if "build" in sys.argv:
         edit.mkdir(exist_ok=True)
         lib = jy.DraftFolder(str(edit))
-        for kind in titles:
+        selected = [arg for arg in sys.argv[1:] if arg not in ("prep", "build")]
+        for kind in selected or ["guide"]:
             for lang in ("en", "zh"):
                 folder = edit / titles[kind][lang]
                 if not folder.exists():

@@ -195,13 +195,7 @@ def timeline(lang, manifest):
     (base / f"{lang}-layers.json").write_text(json.dumps(overlays, indent=2), encoding="utf-8")
     sub = [(v["start"], v["caption_end"], v["text"]) for v in manifest] + cues(lang)
     if not zh:
-        sub = [(a, b, v.replace("’", "'")) for a, b, v in sub if a != 9.79]
-        sub.extend(
-            [
-                (9.79, 11.69, "Open the official link below the video"),
-                (11.69, 14.3, "and download the installer shown here."),
-            ]
-        )
+        sub = [(a, b, v.replace("’", "'")) for a, b, v in sub]
     sub.sort()
 
     def srt(entries):

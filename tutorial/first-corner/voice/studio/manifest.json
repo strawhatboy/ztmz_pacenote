@@ -1,0 +1,186 @@
+{
+  "zh": [
+    {
+      "id": "open",
+      "start": 0.25,
+      "duration": 2.56,
+      "end": 2.81,
+      "caption_end": 3.01,
+      "text": "在左侧点「领航员」，再点「新建语音包」。",
+      "file": "zh-open.wav"
+    },
+    {
+      "id": "name",
+      "start": 5.05,
+      "duration": 2.64,
+      "end": 7.69,
+      "caption_end": 7.89,
+      "text": "给语音包起个名字，语言选普通话。",
+      "file": "zh-name.wav"
+    },
+    {
+      "id": "create",
+      "start": 10.2,
+      "duration": 3.870042,
+      "end": 14.070042,
+      "caption_end": 14.27,
+      "text": "保留默认版本号，点「创建」，进入语音包编辑器。",
+      "file": "zh-create.wav"
+    },
+    {
+      "id": "search",
+      "start": 15.1,
+      "duration": 3.85,
+      "end": 18.95,
+      "caption_end": 19.15,
+      "text": "先做一条左三。搜索「左三」，选中对应的路书标记。",
+      "file": "zh-search.wav"
+    },
+    {
+      "id": "audio",
+      "start": 21.15,
+      "duration": 3.445,
+      "end": 24.595,
+      "caption_end": 24.795,
+      "text": "点「添加音频」，选一段自己录好的左三语音。",
+      "file": "zh-audio.wav"
+    },
+    {
+      "id": "listen",
+      "start": 27.1,
+      "duration": 2.07,
+      "end": 29.17,
+      "caption_end": 29.37,
+      "text": "点「试听」，检查声音对不对。",
+      "file": "zh-listen.wav"
+    },
+    {
+      "id": "missing",
+      "start": 33.2,
+      "duration": 2.88,
+      "end": 36.08,
+      "caption_end": 36.28,
+      "text": "清空搜索框，勾选「仅显示缺失」。",
+      "file": "zh-missing.wav"
+    },
+    {
+      "id": "record",
+      "start": 39.1,
+      "duration": 2.92,
+      "end": 42.02,
+      "caption_end": 42.22,
+      "text": "按照这个列表，把其他标记的语音也补齐。",
+      "file": "zh-record.wav"
+    },
+    {
+      "id": "done",
+      "start": 44.1,
+      "duration": 2.4,
+      "end": 46.5,
+      "caption_end": 46.7,
+      "text": "点「完成编辑」，回到「我的创作」。",
+      "file": "zh-done.wav"
+    },
+    {
+      "id": "export",
+      "start": 49.05,
+      "duration": 2.975,
+      "end": 52.025,
+      "caption_end": 52.225,
+      "text": "你可以继续编辑，也可以点「导出」来分享语音包。",
+      "file": "zh-export.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "open",
+      "start": 0.25,
+      "duration": 2.835,
+      "end": 3.085,
+      "caption_end": 3.285,
+      "text": "Click Voices on the left, then New voice pack.",
+      "file": "en-open.wav"
+    },
+    {
+      "id": "name",
+      "start": 5.05,
+      "duration": 2.88,
+      "end": 7.93,
+      "caption_end": 8.13,
+      "text": "Name the pack. For this example, choose Mandarin.",
+      "file": "en-name.wav"
+    },
+    {
+      "id": "create",
+      "start": 10.2,
+      "duration": 3.76,
+      "end": 13.96,
+      "caption_end": 14.16,
+      "text": "Keep the default version and click Create to open the editor.",
+      "file": "en-create.wav"
+    },
+    {
+      "id": "search",
+      "start": 15.1,
+      "duration": 4.465,
+      "end": 19.565,
+      "caption_end": 19.765,
+      "text": "For a left three, search for 3_left and select that call.",
+      "file": "en-search.wav"
+    },
+    {
+      "id": "audio",
+      "start": 21.15,
+      "duration": 3.52,
+      "end": 24.67,
+      "caption_end": 24.87,
+      "text": "Click Add audio and choose your recording of the call.",
+      "file": "en-audio.wav"
+    },
+    {
+      "id": "listen",
+      "start": 27.1,
+      "duration": 1.885,
+      "end": 28.985,
+      "caption_end": 29.185,
+      "text": "Click Preview to check the recording.",
+      "file": "en-listen.wav"
+    },
+    {
+      "id": "missing",
+      "start": 33.2,
+      "duration": 2.475,
+      "end": 35.675,
+      "caption_end": 35.875,
+      "text": "Clear the search box and check Missing only.",
+      "file": "en-missing.wav"
+    },
+    {
+      "id": "record",
+      "start": 39.1,
+      "duration": 3.23,
+      "end": 42.33,
+      "caption_end": 42.53,
+      "text": "Use this list to record the remaining calls.",
+      "file": "en-record.wav"
+    },
+    {
+      "id": "done",
+      "start": 44.1,
+      "duration": 1.76,
+      "end": 45.86,
+      "caption_end": 46.06,
+      "text": "Click Done to return to My projects.",
+      "file": "en-done.wav"
+    },
+    {
+      "id": "export",
+      "start": 49.05,
+      "duration": 3.615,
+      "end": 52.665,
+      "caption_end": 52.865,
+      "text": "You can keep editing or click Export to share the pack.",
+      "file": "en-export.wav"
+    }
+  ]
+}

@@ -11,109 +11,105 @@ One twenty.
 Hi, I'm Caomao.
 
 4
-00:00:09,790 --> 00:00:11,690
-Open the official link below the video
+00:00:09,790 --> 00:00:14,310
+Open the link below and download the installer from the latest release.
 
 5
-00:00:11,690 --> 00:00:14,300
-and download the installer shown here.
-
-6
 00:00:15,080 --> 00:00:16,810
 Double-click the installer.
 
-7
+6
 00:00:17,250 --> 00:00:20,160
 Read the agreement. If you agree, select this option.
 
-8
+7
 00:00:20,830 --> 00:00:23,130
 Read the information and click Next.
 
-9
+8
 00:00:23,280 --> 00:00:26,340
 For your first install, keep the defaults and click Next.
 
-10
+9
 00:00:26,610 --> 00:00:27,990
 Then click Install.
 
-11
+10
 00:00:28,540 --> 00:00:31,159
 Leave the launch box checked and click Finish.
 
-12
+11
 00:00:33,100 --> 00:00:36,005
 Your first co-driver is already installed.
 
-13
+12
 00:00:36,260 --> 00:00:38,605
 On the home page, click Play Example.
 
-14
+13
 00:00:39,200 --> 00:00:41,450
 Left three over crest, don't cut.
 
-15
+14
 00:00:41,450 --> 00:00:43,210
 Into right four, tightens.
 
-16
+15
 00:00:43,210 --> 00:00:45,120
 Over narrow bridge, eighty.
 
-17
+16
 00:00:46,190 --> 00:00:48,339
 Auto Game Selection is on by default.
 
-18
+17
 00:00:50,160 --> 00:00:53,815
 Leave the tool open and start DiRT Rally 2.0.
 
-19
+18
 00:00:56,740 --> 00:00:59,350
 In the game, open Options, then Audio.
 
-20
+19
 00:01:01,110 --> 00:01:03,870
 Set the game's co-driver volume to zero.
 
-21
+20
 00:01:05,490 --> 00:01:07,650
 Click Apply to save your settings.
 
-22
+21
 00:01:08,680 --> 00:01:10,980
 Choose a stage you know and start driving.
 
-23
+22
 00:01:11,040 --> 00:01:12,560
 Listen for the next call.
 
-24
+23
 00:01:12,980 --> 00:01:13,880
 One.
 
-25
+24
 00:01:14,000 --> 00:01:15,100
 Go!
 
-26
+25
 00:01:15,190 --> 00:01:17,490
 Left six opens, one fifty.
 
-27
+26
 00:01:21,410 --> 00:01:23,160
 Caution, caution! Slow, slow! Don't cut!
 
-28
+27
 00:01:23,160 --> 00:01:24,520
 Left six long, thirty.
 
-29
+28
 00:01:24,520 --> 00:01:26,910
 Unseen turn, hairpin right.
 
-30
+29
 00:01:30,460 --> 00:01:32,110
 One twenty.

@@ -1,0 +1,30 @@
+{
+  "question": [
+    "试听正常，进游戏却没路书？",
+    "Preview works, but no calls in game?"
+  ],
+  "auto": [
+    "在首页打开自动选择游戏，再启动游戏。",
+    "Turn on Auto Game Selection on Home, then launch the game."
+  ],
+  "game": [
+    "确认这里显示的是尘埃拉力赛二点零。",
+    "Check that Home shows Dirt Rally two point zero."
+  ],
+  "track": [
+    "进入拉力赛段，看看当前地图和赛段名是不是一致。",
+    "Enter a rally stage. Does Current Track match the stage name?"
+  ],
+  "admin": [
+    "看到权限提示，点「查看解决方法」。",
+    "See a permissions warning? Click Show options."
+  ],
+  "restart": [
+    "点「以管理员身份重启 ZTMZ」，在 Windows 提示里选「是」。",
+    "Click Restart ZTMZ as administrator, then choose Yes."
+  ],
+  "listen": [
+    "重新发车，听听第一个弯。",
+    "Start again. Listen for the first turn."
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "zh": [
+    {
+      "id": "storage",
+      "start": 0.2,
+      "duration": 2.565,
+      "end": 2.765,
+      "caption_end": 2.965,
+      "text": "内置路书的修改保存在当前配置中。",
+      "file": "zh-storage.wav"
+    },
+    {
+      "id": "add",
+      "start": 5.2,
+      "duration": 1.505,
+      "end": 6.705,
+      "caption_end": 6.905,
+      "text": "点当前配置旁的加号。",
+      "file": "zh-add.wav"
+    },
+    {
+      "id": "activate",
+      "start": 10.2,
+      "duration": 1.635,
+      "end": 11.835,
+      "caption_end": 12.035,
+      "text": "输入名字并点启用。",
+      "file": "zh-activate.wav"
+    },
+    {
+      "id": "original",
+      "start": 16.2,
+      "duration": 2.0,
+      "end": 18.2,
+      "caption_end": 18.4,
+      "text": "新配置从原版路书开始。",
+      "file": "zh-original.wav"
+    },
+    {
+      "id": "switch",
+      "start": 20.2,
+      "duration": 2.4,
+      "end": 22.6,
+      "caption_end": 22.8,
+      "text": "切回 personal，就能看到刚才的修改。",
+      "file": "zh-switch.wav"
+    },
+    {
+      "id": "load",
+      "start": 25.2,
+      "duration": 3.675,
+      "end": 28.875,
+      "caption_end": 29.075,
+      "text": "下次加载赛段时，工具优先使用当前配置的路书。",
+      "file": "zh-load.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "storage",
+      "start": 0.2,
+      "duration": 3.395042,
+      "end": 3.595042,
+      "caption_end": 3.795,
+      "text": "Edits to bundled scripts go in your active profile.",
+      "file": "en-storage.wav"
+    },
+    {
+      "id": "add",
+      "start": 5.2,
+      "duration": 2.37,
+      "end": 7.57,
+      "caption_end": 7.77,
+      "text": "Click plus beside Active profile.",
+      "file": "en-add.wav"
+    },
+    {
+      "id": "activate",
+      "start": 10.2,
+      "duration": 2.185,
+      "end": 12.385,
+      "caption_end": 12.585,
+      "text": "Enter a name and click Activate.",
+      "file": "en-activate.wav"
+    },
+    {
+      "id": "original",
+      "start": 16.2,
+      "duration": 2.590042,
+      "end": 18.790042,
+      "caption_end": 18.99,
+      "text": "A new profile starts with the original calls.",
+      "file": "en-original.wav"
+    },
+    {
+      "id": "switch",
+      "start": 20.2,
+      "duration": 2.43,
+      "end": 22.63,
+      "caption_end": 22.83,
+      "text": "Switch back to personal to see the edits.",
+      "file": "en-switch.wav"
+    },
+    {
+      "id": "load",
+      "start": 25.2,
+      "duration": 3.765042,
+      "end": 28.965042,
+      "caption_end": 29.165,
+      "text": "ZTMZ uses your active profile next time the stage loads.",
+      "file": "en-load.wav"
+    }
+  ]
+}

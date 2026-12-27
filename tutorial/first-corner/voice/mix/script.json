@@ -1,0 +1,18 @@
+{
+  "volume": [
+    "在首页，播放音量往右调大，往左调小。",
+    "On Home, drag Playback Volume right to raise it, or left to lower it."
+  ],
+  "reset": [
+    "点零分贝，恢复原音量。",
+    "Click zero decibels to restore the original volume."
+  ],
+  "rate": [
+    "播放语速往左调慢，往右调快。正常是一倍速。",
+    "Drag Speech Rate left to slow down or right to speed up. One is normal."
+  ],
+  "example": [
+    "点试听，听听效果。",
+    "Click Play Example to hear the result."
+  ]
+}

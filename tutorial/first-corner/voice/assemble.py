@@ -83,12 +83,14 @@ for lang, label in [("zh", "Chinese"), ("en", "English")]:
             w.setparams((1, 2, rate, 0, "NONE", "NONE"))
             w.writeframes(samples.tobytes())
         caption = line or words[key][0 if z else 1]
+        # Keep the instruction visible until the pointer clicks the .exe on Gitee.
+        hold = 4.52 if key == "download" else 1.35
         c = dict(
             id=key,
             start=start,
             duration=round(d, 6),
             end=round(start + d, 6),
-            caption_end=round(min(until, max(start + d + 0.20, start + 1.35)), 3),
+            caption_end=round(min(until, max(start + d + 0.20, start + hold)), 3),
             text=caption,
             file=basename,
         )

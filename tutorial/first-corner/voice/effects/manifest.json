@@ -1,0 +1,78 @@
+{
+  "zh": [
+    {
+      "id": "compactness",
+      "start": 0.15,
+      "duration": 2.16,
+      "end": 2.31,
+      "caption_end": 2.51,
+      "text": "在首页，找到语音间紧凑程度。",
+      "file": "zh-compactness.wav"
+    },
+    {
+      "id": "gaps",
+      "start": 4.85,
+      "duration": 3.87,
+      "end": 8.72,
+      "caption_end": 8.92,
+      "text": "向右拖，停顿更短。如果声音重叠，就往左调。",
+      "file": "zh-gaps.wav"
+    },
+    {
+      "id": "intercom",
+      "start": 10.3,
+      "duration": 3.83,
+      "end": 14.13,
+      "caption_end": 14.33,
+      "text": "下面是对讲机特效。往右调，对讲机的声音更明显。",
+      "file": "zh-intercom.wav"
+    },
+    {
+      "id": "off",
+      "start": 15.65,
+      "duration": 2.66,
+      "end": 18.31,
+      "caption_end": 18.51,
+      "text": "想听原声，把对讲机特效调回零。",
+      "file": "zh-off.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "compactness",
+      "start": 0.15,
+      "duration": 2.4,
+      "end": 2.55,
+      "caption_end": 2.75,
+      "text": "On Home, find Voice Compactness.",
+      "file": "en-compactness.wav"
+    },
+    {
+      "id": "gaps",
+      "start": 4.85,
+      "duration": 5.245,
+      "end": 10.095,
+      "caption_end": 10.15,
+      "text": "Drag right for shorter pauses. If words overlap, move it back to the left.",
+      "file": "en-gaps.wav"
+    },
+    {
+      "id": "intercom",
+      "start": 10.3,
+      "duration": 4.835,
+      "end": 15.135,
+      "caption_end": 15.335,
+      "text": "Just below, drag Intercom Effect to the right for a stronger radio sound.",
+      "file": "en-intercom.wav"
+    },
+    {
+      "id": "off",
+      "start": 15.65,
+      "duration": 3.115,
+      "end": 18.765,
+      "caption_end": 18.965,
+      "text": "To turn off the radio effect, move it back to zero.",
+      "file": "en-off.wav"
+    }
+  ]
+}

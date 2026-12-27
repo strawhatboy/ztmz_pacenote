@@ -1,0 +1,54 @@
+{
+  "open": [
+    "进入路书编辑器。",
+    "Open Script Editor."
+  ],
+  "folder": [
+    "点文件夹，打开内置赛段路书。",
+    "Click the folder and open a bundled stage script."
+  ],
+  "distance": [
+    "点图形路书右上角的「距离」。",
+    "Click Distance at the top right of the roadbook."
+  ],
+  "add": [
+    "输入二百四十，点「添加」，就有了两百四十米的距离卡。",
+    "Enter two hundred forty and click Add to create a distance card."
+  ],
+  "edit": [
+    "要改距离，点卡片上的米数，改成二百五十，按回车。",
+    "Click the distance, change it to two hundred fifty and press Enter."
+  ],
+  "palette": [
+    "要找路书标记，点「词条」，可以按名称或别名搜索。",
+    "Click Tokens to search by name or alias."
+  ],
+  "search": [
+    "比如，输入「右二」，就能找到右二弯。",
+    "For a right two, search for two underscore right."
+  ],
+  "drag": [
+    "按住右二，拖到两百五十米的距离卡上。",
+    "Drag the right two onto the two hundred and fifty metre card."
+  ],
+  "drop": [
+    "看到蓝色竖线再松手，标记就加好了。",
+    "Release at the blue line to add the token."
+  ],
+  "move": [
+    "已有的标记也能移动。把「不要切弯」拖到右二的最右边，看到蓝线再松手。",
+    "To move a token, drag Don’t cut to the far right edge of the turn. Release at the blue line."
+  ],
+  "remove": [
+    "如果想删除某个标记，把鼠标移到它上面，点击右上角的叉号。",
+    "To delete a token, hover over it and click the cross in the top right corner."
+  ],
+  "update": [
+    "左边的脚本也会同步更新。",
+    "The script on the left updates too."
+  ],
+  "save": [
+    "确认当前配置是 personal，然后点保存。",
+    "Check personal is active and click Save."
+  ]
+}

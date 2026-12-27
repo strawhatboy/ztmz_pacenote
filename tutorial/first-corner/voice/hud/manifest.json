@@ -1,0 +1,114 @@
+{
+  "zh": [
+    {
+      "id": "overlay",
+      "start": 0.22,
+      "duration": 2.94,
+      "end": 3.16,
+      "caption_end": 3.36,
+      "text": "在主页，确认「游戏悬浮仪表盘」已开启。",
+      "file": "zh-overlay.wav"
+    },
+    {
+      "id": "display",
+      "start": 4.4,
+      "duration": 1.84,
+      "end": 6.24,
+      "caption_end": 6.44,
+      "text": "点左边的「游戏仪表盘」。",
+      "file": "zh-display.wav"
+    },
+    {
+      "id": "scroll",
+      "start": 7.5,
+      "duration": 2.185,
+      "end": 9.685,
+      "caption_end": 9.885,
+      "text": "往下翻，找到想用的仪表盘。",
+      "file": "zh-scroll.wav"
+    },
+    {
+      "id": "show",
+      "start": 10.55,
+      "duration": 2.16,
+      "end": 12.71,
+      "caption_end": 12.91,
+      "text": "点小显示器，就能在游戏里显示。",
+      "file": "zh-show.wav"
+    },
+    {
+      "id": "hide",
+      "start": 14.25,
+      "duration": 2.125,
+      "end": 16.375,
+      "caption_end": 16.575,
+      "text": "想隐藏它，就点划了斜线的眼睛。",
+      "file": "zh-hide.wav"
+    },
+    {
+      "id": "blue",
+      "start": 17.9,
+      "duration": 1.68,
+      "end": 19.58,
+      "caption_end": 19.78,
+      "text": "看这里，蓝色表示已选中。",
+      "file": "zh-blue.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "overlay",
+      "start": 0.22,
+      "duration": 3.78,
+      "end": 4.0,
+      "caption_end": 4.2,
+      "text": "On the home page, make sure Overlay HUD is on.",
+      "file": "en-overlay.wav"
+    },
+    {
+      "id": "display",
+      "start": 4.4,
+      "duration": 1.95,
+      "end": 6.35,
+      "caption_end": 6.55,
+      "text": "Click In-game display on the left.",
+      "file": "en-display.wav"
+    },
+    {
+      "id": "scroll",
+      "start": 7.5,
+      "duration": 2.595,
+      "end": 10.095,
+      "caption_end": 10.295,
+      "text": "Scroll down to the dashboard you want.",
+      "file": "en-scroll.wav"
+    },
+    {
+      "id": "show",
+      "start": 10.55,
+      "duration": 2.21,
+      "end": 12.76,
+      "caption_end": 12.96,
+      "text": "Click the monitor to show it in the game.",
+      "file": "en-show.wav"
+    },
+    {
+      "id": "hide",
+      "start": 14.25,
+      "duration": 2.165,
+      "end": 16.415,
+      "caption_end": 16.615,
+      "text": "To hide it, click the crossed-out eye.",
+      "file": "en-hide.wav"
+    },
+    {
+      "id": "blue",
+      "start": 17.9,
+      "duration": 1.835,
+      "end": 19.735,
+      "caption_end": 19.935,
+      "text": "The selected button turns blue.",
+      "file": "en-blue.wav"
+    }
+  ]
+}

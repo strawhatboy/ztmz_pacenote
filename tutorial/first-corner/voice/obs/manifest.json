@@ -1,0 +1,222 @@
+{
+  "zh": [
+    {
+      "id": "capture",
+      "start": 0.25,
+      "duration": 3.275,
+      "end": 3.525,
+      "caption_end": 3.725,
+      "text": "在 OBS 的「源」里点加号，添加「游戏采集」。",
+      "file": "zh-capture.wav"
+    },
+    {
+      "id": "window",
+      "start": 6.05,
+      "duration": 3.780042,
+      "end": 9.830042,
+      "caption_end": 10.03,
+      "text": "选「采集特定窗口」，选中游戏，确认预览里有画面。",
+      "file": "zh-window.wav"
+    },
+    {
+      "id": "tools",
+      "start": 11.75,
+      "duration": 2.775,
+      "end": 14.525,
+      "caption_end": 14.725,
+      "text": "打开「工具」，进入「WebSocket 服务器设置」。",
+      "file": "zh-tools.wav"
+    },
+    {
+      "id": "server",
+      "start": 17,
+      "duration": 2.67,
+      "end": 19.67,
+      "caption_end": 19.87,
+      "text": "开启服务器，保留身份认证，点「应用」。",
+      "file": "zh-server.wav"
+    },
+    {
+      "id": "password",
+      "start": 22,
+      "duration": 3.230042,
+      "end": 25.230042,
+      "caption_end": 25.43,
+      "text": "没有录屏或直播时，点「显示连接信息」，复制密码。",
+      "file": "zh-password.wav"
+    },
+    {
+      "id": "replay",
+      "start": 27.6,
+      "duration": 3.32,
+      "end": 30.92,
+      "caption_end": 31.12,
+      "text": "回到路书工具，点「回放」，打开「回放设置」。",
+      "file": "zh-replay.wav"
+    },
+    {
+      "id": "video",
+      "start": 32.05,
+      "duration": 3.385,
+      "end": 35.435,
+      "caption_end": 35.635,
+      "text": "确认已开启「保存最佳成绩」，再打开 OBS 录像。",
+      "file": "zh-video.wav"
+    },
+    {
+      "id": "port",
+      "start": 36.9,
+      "duration": 3.04,
+      "end": 39.94,
+      "caption_end": 40.14,
+      "text": "在同一台电脑上，核对端口，粘贴刚才的密码。",
+      "file": "zh-port.wav"
+    },
+    {
+      "id": "test",
+      "start": 42.7,
+      "duration": 2.92,
+      "end": 45.62,
+      "caption_end": 45.82,
+      "text": "点「测试连接」，看到「已连接」就好了。",
+      "file": "zh-test.wav"
+    },
+    {
+      "id": "record",
+      "start": 47.15,
+      "duration": 2.93,
+      "end": 50.08,
+      "caption_end": 50.28,
+      "text": "保持 OBS 开着，让路书工具自动开始录制。",
+      "file": "zh-record.wav"
+    },
+    {
+      "id": "play",
+      "start": 51.95,
+      "duration": 3.0,
+      "end": 54.95,
+      "caption_end": 55.15,
+      "text": "完成赛段后，回到「回放」，点绿色播放键。",
+      "file": "zh-play.wav"
+    },
+    {
+      "id": "keep",
+      "start": 56.5,
+      "duration": 2.4,
+      "end": 58.9,
+      "caption_end": 59.1,
+      "text": "记得把录像保留在原来的位置。",
+      "file": "zh-keep.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "capture",
+      "start": 0.25,
+      "duration": 4.46,
+      "end": 4.71,
+      "caption_end": 4.91,
+      "text": "In OBS, click the plus under Sources and add Game Capture.",
+      "file": "en-capture.wav"
+    },
+    {
+      "id": "window",
+      "start": 6.05,
+      "duration": 4.11,
+      "end": 10.16,
+      "caption_end": 10.36,
+      "text": "Choose Capture specific window. Select the game and check the preview.",
+      "file": "en-window.wav"
+    },
+    {
+      "id": "tools",
+      "start": 11.75,
+      "duration": 2.805,
+      "end": 14.555,
+      "caption_end": 14.755,
+      "text": "Under Tools, open WebSocket Server Settings.",
+      "file": "en-tools.wav"
+    },
+    {
+      "id": "server",
+      "start": 17,
+      "duration": 3.575,
+      "end": 20.575,
+      "caption_end": 20.775,
+      "text": "Enable the server, keep authentication on and click Apply.",
+      "file": "en-server.wav"
+    },
+    {
+      "id": "password",
+      "start": 22,
+      "duration": 4.6,
+      "end": 26.6,
+      "caption_end": 26.8,
+      "text": "While off air and not recording, open Show Connect Info and copy the password.",
+      "file": "en-password.wav"
+    },
+    {
+      "id": "replay",
+      "start": 27.6,
+      "duration": 3.105,
+      "end": 30.705,
+      "caption_end": 30.905,
+      "text": "In the pacenote tool, open Replay, then Settings.",
+      "file": "en-replay.wav"
+    },
+    {
+      "id": "video",
+      "start": 32.05,
+      "duration": 3.84,
+      "end": 35.89,
+      "caption_end": 36.09,
+      "text": "Make sure replay saving is on. Enable video recording with OBS.",
+      "file": "en-video.wav"
+    },
+    {
+      "id": "port",
+      "start": 36.9,
+      "duration": 3.920042,
+      "end": 40.820042,
+      "caption_end": 41.02,
+      "text": "On the same PC, match the port and paste the server password.",
+      "file": "en-port.wav"
+    },
+    {
+      "id": "test",
+      "start": 42.7,
+      "duration": 3.105,
+      "end": 45.805,
+      "caption_end": 46.005,
+      "text": "Click Test connection and look for Connected.",
+      "file": "en-test.wav"
+    },
+    {
+      "id": "record",
+      "start": 47.15,
+      "duration": 3.390042,
+      "end": 50.540042,
+      "caption_end": 50.74,
+      "text": "Leave OBS open. Let the tool start recording automatically.",
+      "file": "en-record.wav"
+    },
+    {
+      "id": "play",
+      "start": 51.95,
+      "duration": 3.95,
+      "end": 55.9,
+      "caption_end": 56.1,
+      "text": "After finishing a stage, open Replay and click the green play button.",
+      "file": "en-play.wav"
+    },
+    {
+      "id": "keep",
+      "start": 56.5,
+      "duration": 2.815,
+      "end": 59.315,
+      "caption_end": 59.515,
+      "text": "Keep the video file in its original location.",
+      "file": "en-keep.wav"
+    }
+  ]
+}

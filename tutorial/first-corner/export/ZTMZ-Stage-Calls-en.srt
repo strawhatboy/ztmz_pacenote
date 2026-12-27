@@ -1,0 +1,43 @@
+1
+00:00:00,900 --> 00:00:03,340
+Left three over crest, don't cut.
+
+2
+00:00:03,450 --> 00:00:06,125
+Preview works, but no calls in game?
+
+3
+00:00:06,550 --> 00:00:10,160
+Turn on Auto Game Selection on Home, then launch the game.
+
+4
+00:00:11,100 --> 00:00:14,185
+Check that Home shows DiRT Rally 2.0.
+
+5
+00:00:14,800 --> 00:00:19,100
+Enter a rally stage. Does Current Track match the stage name?
+
+6
+00:00:19,350 --> 00:00:22,130
+See a permissions warning? Click Show options.
+
+7
+00:00:22,700 --> 00:00:27,175
+Click Restart ZTMZ as administrator, then choose Yes.
+
+8
+00:00:27,500 --> 00:00:29,705
+Start again. Listen for the first turn.
+
+9
+00:00:31,030 --> 00:00:31,930
+One.
+
+10
+00:00:32,050 --> 00:00:33,150
+Go!
+
+11
+00:00:33,240 --> 00:00:35,540
+Left six opens, one fifty.

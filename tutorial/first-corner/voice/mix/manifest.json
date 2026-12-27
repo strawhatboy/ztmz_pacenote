@@ -1,0 +1,78 @@
+{
+  "zh": [
+    {
+      "id": "volume",
+      "start": 0,
+      "duration": 3.295,
+      "end": 3.295,
+      "caption_end": 3.495,
+      "text": "在首页，播放音量往右调大，往左调小。",
+      "file": "zh-volume.wav"
+    },
+    {
+      "id": "reset",
+      "start": 5.5,
+      "duration": 1.6,
+      "end": 7.1,
+      "caption_end": 7.3,
+      "text": "点零分贝，恢复原音量。",
+      "file": "zh-reset.wav"
+    },
+    {
+      "id": "rate",
+      "start": 9,
+      "duration": 3.465,
+      "end": 12.465,
+      "caption_end": 12.665,
+      "text": "播放语速往左调慢，往右调快。正常是一倍速。",
+      "file": "zh-rate.wav"
+    },
+    {
+      "id": "example",
+      "start": 14.75,
+      "duration": 1.52,
+      "end": 16.27,
+      "caption_end": 16.47,
+      "text": "点试听，听听效果。",
+      "file": "zh-example.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "volume",
+      "start": 0,
+      "duration": 4.415,
+      "end": 4.415,
+      "caption_end": 4.615,
+      "text": "On Home, drag Playback Volume right to raise it, or left to lower it.",
+      "file": "en-volume.wav"
+    },
+    {
+      "id": "reset",
+      "start": 5.5,
+      "duration": 2.93,
+      "end": 8.43,
+      "caption_end": 8.63,
+      "text": "Click zero decibels to restore the original volume.",
+      "file": "en-reset.wav"
+    },
+    {
+      "id": "rate",
+      "start": 9,
+      "duration": 4.965,
+      "end": 13.965,
+      "caption_end": 14.165,
+      "text": "Drag Speech Rate left to slow down or right to speed up. One is normal.",
+      "file": "en-rate.wav"
+    },
+    {
+      "id": "example",
+      "start": 14.75,
+      "duration": 2.475,
+      "end": 17.225,
+      "caption_end": 17.425,
+      "text": "Click Play Example to hear the result.",
+      "file": "en-example.wav"
+    }
+  ]
+}

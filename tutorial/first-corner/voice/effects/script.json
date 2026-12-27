@@ -1,0 +1,18 @@
+{
+  "compactness": [
+    "在首页，找到语音间紧凑程度。",
+    "On Home, find Voice Compactness."
+  ],
+  "gaps": [
+    "向右拖，停顿更短。如果声音重叠，就往左调。",
+    "Drag right for shorter pauses. If words overlap, move it back to the left."
+  ],
+  "intercom": [
+    "下面是对讲机特效。往右调，对讲机的声音更明显。",
+    "Just below, drag Intercom Effect to the right for a stronger radio sound."
+  ],
+  "off": [
+    "想听原声，把对讲机特效调回零。",
+    "To turn off the radio effect, move it back to zero."
+  ]
+}
