@@ -34,7 +34,12 @@ namespace ZTMZ.PacenoteTool.Core
         {
             set
             {
-                _currentCoDriverSoundPackagePath = value ?? string.Empty;
+                lock (_playbackLock)
+                {
+                    var path = value ?? string.Empty;
+                    if (path != _currentCoDriverSoundPackagePath) StopPreview();
+                    _currentCoDriverSoundPackagePath = path;
+                }
                 RefreshScriptVoice();
             }
             get => _currentCoDriverSoundPackagePath;
@@ -63,6 +68,7 @@ namespace ZTMZ.PacenoteTool.Core
         private readonly ConditionalWeakTable<CoDriverPackage, ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>>> _voiceClips = new();
         private readonly ConcurrentDictionary<string, Lazy<AutoResampledCachedSound>> _nativeClips = new();
         private readonly object _playbackLock = new();
+        private long _previewRequest;
         private IGamePacenoteAudioProvider _activeGameAudioProvider;
         private readonly ConcurrentDictionary<ExampleAudioCacheKey, Lazy<AutoResampledCachedSound>>
             exampleAudioCache = new();
@@ -126,7 +132,9 @@ namespace ZTMZ.PacenoteTool.Core
                 {
                     playbackGainDb = PlaybackGain.NormalizeDb(value);
                     // Also silence calls that are already playing and the device keep-alive signal.
-                    Player?.SetMuted(PlaybackGain.IsMuted(playbackGainDb));
+                    var muted = PlaybackGain.IsMuted(playbackGainDb);
+                    if (muted) StopPreview();
+                    Player?.SetMuted(muted);
                 }
             }
         }
@@ -286,7 +294,13 @@ namespace ZTMZ.PacenoteTool.Core
         private async Task initCodriverSounds()
         {
             var packages = await _profileCatalog.LoadCoDriversAsync();
-            CoDriverPackages = new ConcurrentDictionary<string, CoDriverPackage>(packages);
+            var loaded = new ConcurrentDictionary<string, CoDriverPackage>(packages,
+                OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            lock (_playbackLock)
+            {
+                if (SelectedVoice != null) StopPreview();
+                CoDriverPackages = loaded;
+            }
         }
 
         public async Task RefreshCodriverSounds()
@@ -713,9 +727,24 @@ namespace ZTMZ.PacenoteTool.Core
             return true;
         }
 
+        // Home and the voice editor share one audition. Reserve its order before
+        // scheduling work so a slow decode cannot replace a newer selection.
+        internal Func<bool> BeginPreview()
+        {
+            var request = Interlocked.Increment(ref _previewRequest);
+            return () => Volatile.Read(ref _previewRequest) == request;
+        }
+
+        private void StopPreview()
+        {
+            Interlocked.Increment(ref _previewRequest);
+            Player?.StopPreview();
+        }
+
         // need to be run in a non-UI thread
         public void PlayExample(float? playbackRate = null, Func<bool> isCurrent = null)
         {
+            isCurrent ??= BeginPreview();
             var stopwatch = Stopwatch.StartNew();
             if (!TryCreateExampleAudioCacheKey(out var cacheKey))
             {
@@ -724,10 +753,10 @@ namespace ZTMZ.PacenoteTool.Core
             }
 
             var cachedExampleAudio = GetPreparedExampleAudio(cacheKey);
-            if (isCurrent?.Invoke() == false || cacheKey.Voice != CurrentVoiceSettings) return;
             var preparationMilliseconds = stopwatch.ElapsedMilliseconds;
             var exampleAudio = new AutoResampledCachedSound(cachedExampleAudio.AudioData);
-            this.PlaySound(exampleAudio, isSequential: false, playbackRate: playbackRate);
+            if (!PlayPreview(exampleAudio, playbackRate, () =>
+                isCurrent() && cacheKey.Voice == CurrentVoiceSettings)) return;
             if (stopwatch.ElapsedMilliseconds >= 250)
             {
                 _logger.Info(
@@ -889,7 +918,7 @@ namespace ZTMZ.PacenoteTool.Core
             }
         }
 
-        public bool PlayLivePacenote(PacenoteRecord record)
+        public bool PlayLivePacenote(PacenoteRecord record, Func<bool> isCurrentStage = null)
         {
             if (record is null || record.Pacenotes.Count == 0) return false;
 
@@ -902,6 +931,7 @@ namespace ZTMZ.PacenoteTool.Core
                     voice = SelectedVoice;
                     if (voice == null) return false;
                     sound = MixClips(ResolvePacenoteClips(record, voice));
+                    if (isCurrentStage?.Invoke() == false) return false;
                 } while (!ReferenceEquals(voice, SelectedVoice));
 
                 if (sound.IsEmpty)
@@ -919,7 +949,13 @@ namespace ZTMZ.PacenoteTool.Core
                 }
 
                 sound.Tension = this.CurrentTension;
-                this.PlaySound(sound, Config.Instance.UseSequentialMixerToHandleAudioConflict);
+                lock (_playbackLock)
+                {
+                    // A device swap can hold this lock across a stage reset or voice change.
+                    // Muted calls still reach the dashboard, but stale ones must not.
+                    if (isCurrentStage?.Invoke() == false || !ReferenceEquals(voice, SelectedVoice)) return false;
+                    PlaySound(sound, Config.Instance.UseSequentialMixerToHandleAudioConflict);
+                }
                 _logger.Trace("Playing live pacenote: {0}", record.RawText);
                 return true;
             }
@@ -930,26 +966,35 @@ namespace ZTMZ.PacenoteTool.Core
             }
         }
 
-        public void PlaySound(AutoResampledCachedSound sound, bool isSequential, bool isSystem = false, float? playbackRate = null)
+        public void PlaySound(AutoResampledCachedSound sound, bool isSequential, bool isSystem = false) =>
+            Enqueue(sound, isSequential, isSystem, CurrentPlaySpeed, preview: false);
+
+        internal bool PlayPreview(AutoResampledCachedSound sound, float? playbackRate, Func<bool> isCurrent = null) =>
+            Enqueue(sound, false, false, playbackRate ?? CurrentPlaySpeed, preview: true, isCurrent);
+
+        private bool Enqueue(AutoResampledCachedSound sound, bool isSequential, bool isSystem,
+            float playbackRate, bool preview, Func<bool> isCurrent = null)
         {
-            if (sound.IsEmpty) return;
+            if (sound.IsEmpty) return false;
             // Preview and stage workers enqueue concurrently. Keep the rate with its
             // input and prevent device swaps from disposing an output during enqueue.
             lock (_playbackLock)
             {
                 var gainDb = CurrentPlaybackGainDb;
-                if (PlaybackGain.IsMuted(gainDb)) return;
+                if (PlaybackGain.IsMuted(gainDb) || isCurrent?.Invoke() == false) return false;
                 var player = Player;
                 if (player == null)
                 {
                     _logger.Warn("Pacenote audio was skipped because no output device is available.");
-                    return;
+                    return false;
                 }
 
                 sound.Gain = PlaybackGain.ToLinear(gainDb);
-                sound.PlaySpeed = playbackRate ?? CurrentPlaySpeed;
-                player.PlaybackRate = sound.PlaySpeed;
-                player.PlaySound(sound, isSequential, isSystem);
+                sound.PlaySpeed = playbackRate;
+                player.PlaybackRate = playbackRate;
+                if (preview) player.PlayPreview(sound);
+                else player.PlaySound(sound, isSequential, isSystem);
+                return true;
             }
         }
 

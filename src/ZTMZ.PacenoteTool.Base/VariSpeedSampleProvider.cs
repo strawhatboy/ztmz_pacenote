@@ -1,5 +1,4 @@
 using System;
-using NAudio.Dsp;
 using NAudio.Wave;
 using SoundTouch;
 
@@ -10,7 +9,6 @@ namespace ZTMZ.PacenoteTool.Base
     {
         private readonly ISampleProvider sourceProvider;
         private readonly float[] sourceReadBuffer;
-        private readonly float[] soundTouchReadBuffer;
         private readonly int channelCount;
         private float playbackRate = 1.0f;
         private SoundTouchProcessor currentSoundTouchProcessor;
@@ -30,9 +28,8 @@ namespace ZTMZ.PacenoteTool.Base
             currentSoundTouchProcessor.SampleRate = WaveFormat.SampleRate;
             channelCount = WaveFormat.Channels;
             currentSoundTouchProcessor.Channels = channelCount;
-            sourceReadBuffer =
-                new float[(WaveFormat.SampleRate * channelCount * (long)readDurationMilliseconds) / 1000];
-            soundTouchReadBuffer = new float[sourceReadBuffer.Length * 10]; // support down to 0.1 speed
+            var frames = Math.Max(1, WaveFormat.SampleRate * (long)readDurationMilliseconds / 1000);
+            sourceReadBuffer = new float[frames * channelCount];
             this.UseTempo = useTempo;
             this.PlaybackRate = playbackRate;
         }
@@ -61,11 +58,10 @@ namespace ZTMZ.PacenoteTool.Base
                     break;
                 }
 
-                var received = currentSoundTouchProcessor.ReceiveSamples(soundTouchReadBuffer, desiredSampleFrames) *
+                var received = currentSoundTouchProcessor.ReceiveSamples(buffer[samplesRead..], desiredSampleFrames) *
                                channelCount;
                 if (received > 0)
                 {
-                    soundTouchReadBuffer.AsSpan(0, received).CopyTo(buffer[samplesRead..]);
                     samplesRead += received;
                     continue;
                 }

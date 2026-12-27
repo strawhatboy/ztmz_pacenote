@@ -13,6 +13,7 @@ namespace ZTMZ.PacenoteTool.Base
         private readonly IAudioOutputBackend outputDevice;
         private readonly MixingSampleProvider mixer;
         private readonly VolumeSampleProvider outputVolume;
+        private ISampleProvider previewInput;
         private readonly SequentialSampleProvider sequential;
         private readonly SequentialSampleProvider sequential2;
         private readonly object diagnosticsLock = new();
@@ -55,6 +56,7 @@ namespace ZTMZ.PacenoteTool.Base
 
             var ieeeFloatWaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channelCount);
             mixer = new MixingSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
+            mixer.MixerInputEnded += (_, args) => Interlocked.CompareExchange(ref previewInput, null, args.SampleProvider);
             outputVolume = new VolumeSampleProvider(mixer);
             sequential = new SequentialSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
             sequential2 = new SequentialSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
@@ -132,18 +134,36 @@ namespace ZTMZ.PacenoteTool.Base
             throw new NotImplementedException("Not yet implemented this channel count conversion");
         }
 
-        public void PlaySound(AutoResampledCachedSound sound, bool isSequential = true, bool isSystem = false)
+        public void PlaySound(AutoResampledCachedSound sound, bool isSequential = true, bool isSystem = false) =>
+            Enqueue(sound, isSequential, isSystem, preview: false);
+
+        public void PlayPreview(AutoResampledCachedSound sound) =>
+            Enqueue(sound, isSequential: false, isSystem: false, preview: true);
+
+        public void StopPreview()
+        {
+            var previous = Interlocked.Exchange(ref previewInput, null);
+            if (previous != null) mixer.RemoveMixerInput(previous);
+        }
+
+        private void Enqueue(AutoResampledCachedSound sound, bool isSequential, bool isSystem, bool preview)
         {
             try
             {
-                AddMixerInput(
-                    new InterComEffectSampleProvider(
-                        new VariSpeedSampleProvider(
-                            new AutoResampledCachedSoundSampleProvider(sound),
-                            500,
-                            this.PlaybackRate, Config.Instance.UseTempoInsteadOfRate),
-                        Config.Instance.IntercomEffect),
-                        isSequential, isSystem);
+                ISampleProvider input = new AutoResampledCachedSoundSampleProvider(sound);
+                var rate = PlaybackRate;
+                if (float.IsFinite(rate) && rate > 0 && rate != 1f)
+                    input = new VariSpeedSampleProvider(input, 50, rate, Config.Instance.UseTempoInsteadOfRate);
+                var effect = Config.Instance.IntercomEffect;
+                if (effect > 0) input = new InterComEffectSampleProvider(input, effect);
+                if (preview)
+                {
+                    // Replace only the audition. Stage calls and system audio keep playing.
+                    StopPreview();
+                    previewInput = ConvertToRightChannelCount(input);
+                    mixer.AddMixerInput(previewInput);
+                }
+                else AddMixerInput(input, isSequential, isSystem);
                 Interlocked.Increment(ref queuedSoundCount);
                 Interlocked.Exchange(ref lastSoundQueuedUtcTicks, DateTime.UtcNow.Ticks);
             }
@@ -152,9 +172,6 @@ namespace ZTMZ.PacenoteTool.Base
                 RecordError(exception);
                 throw;
             }
-            // AddMixerInput(
-            //         new AutoResampledCachedSoundSampleProvider(sound), 
-            //     isSequential);
         }
 
         private void AddMixerInput(ISampleProvider input, bool isSequential = true, bool isSystem = false)

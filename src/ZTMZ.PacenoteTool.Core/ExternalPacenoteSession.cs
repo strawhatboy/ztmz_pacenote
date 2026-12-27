@@ -8,6 +8,7 @@ internal sealed class ExternalPacenoteSession
     private readonly object _stateLock = new();
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     private Task _worker = Task.CompletedTask;
+    private Task _liveWorker = Task.CompletedTask;
     private Action<float?> _latestSample;
     private bool _dispatching;
     private float? _seek;
@@ -33,6 +34,7 @@ internal sealed class ExternalPacenoteSession
             var previous = _ready;
             _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
             _started = false;
+            _liveWorker = Task.CompletedTask;
             _dispatching = false;
             _latestSample = null;
             _seek = null;
@@ -81,6 +83,19 @@ internal sealed class ExternalPacenoteSession
         {
             _latestSample = null;
             _seek = distance;
+        }
+    }
+
+    public Task DispatchLiveAsync(Task<bool> stage, Func<Task> dispatch)
+    {
+        lock (_stateLock)
+        {
+            if (stage != Ready) return Task.CompletedTask;
+            // Keep individual calls in arrival order even when a later clip is
+            // already cached. A stage reset starts a new, independent queue.
+            return _liveWorker = _liveWorker.ContinueWith(
+                _ => stage == Ready ? dispatch() : Task.CompletedTask,
+                TaskScheduler.Default).Unwrap();
         }
     }
 

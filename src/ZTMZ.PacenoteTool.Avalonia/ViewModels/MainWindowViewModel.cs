@@ -505,6 +505,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     [NotifyCanExecuteChangedFor(nameof(OpenCoDriverHomePageCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenCoDriverFolderCommand))]
     [NotifyPropertyChangedFor(nameof(SelectedCoDriverDescription))]
+    [NotifyPropertyChangedFor(nameof(PlayExampleTooltip))]
     private CoDriverChoice? _selectedCoDriver;
 
     public string? SelectedCoDriverDescription => SelectedCoDriver?.Description;
@@ -517,7 +518,8 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private double _playbackGainDb;
 
     public string PlaybackGainText => IsMuted ? AvaloniaLocalization.Get("audioStatus.muted") : PlaybackGain.Format(PlaybackGainDb);
-    public string PlayExampleTooltip => AvaloniaLocalization.Get(IsMuted ? "tray.unmuteToPlayExample" : "ui.tooltip.btn_playExample");
+    public string PlayExampleTooltip => AvaloniaLocalization.Get(SelectedCoDriver == null ? "tray.noCodrivers"
+        : IsMuted ? "tray.unmuteToPlayExample" : "ui.tooltip.btn_playExample");
 
     [RelayCommand]
     private void ResetPlaybackGain() => PlaybackGainDb = 0;
@@ -873,34 +875,26 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
     partial void OnPlaybackAdjustSecondsChanged(double value)
     {
-        if (!_applyingSnapshot)
-        {
-            _runtime.SetPlaybackAdjustSeconds(value);
-        }
+        if (!_applyingSnapshot && !_runtime.SetPlaybackAdjustSeconds(value))
+            ScheduleSnapshotRefresh();
     }
 
     partial void OnPlaybackSpeedChanged(double value)
     {
-        if (!_applyingSnapshot)
-        {
-            _runtime.SetPlaybackSpeed(value);
-        }
+        if (!_applyingSnapshot && !_runtime.SetPlaybackSpeed(value))
+            ScheduleSnapshotRefresh();
     }
 
     partial void OnSilenceRemovalLevelChanged(int value)
     {
-        if (!_applyingSnapshot)
-        {
-            _runtime.SetSilenceRemovalLevel(value);
-        }
+        if (!_applyingSnapshot && !_runtime.SetSilenceRemovalLevel(value))
+            ScheduleSnapshotRefresh();
     }
 
     partial void OnIntercomEffectChanged(int value)
     {
-        if (!_applyingSnapshot)
-        {
-            _runtime.SetIntercomEffect(value);
-        }
+        if (!_applyingSnapshot && !_runtime.SetIntercomEffect(value))
+            ScheduleSnapshotRefresh();
     }
 
     partial void OnIsNativeOverlayEnabledChanged(bool value)

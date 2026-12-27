@@ -541,9 +541,11 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
             IsGameRunning = true;
             RequestGameOverlayInitialization(game, p);
         };
-        _tool.onGameEnded += (game) => {
+        _tool.onGameProcessExited += (game) => {
             ResetLocalBridgeInjectionPrompt(game);
             _ = _gameSetup.GameStoppedAsync(game);
+        };
+        _tool.onGameEnded += (game) => {
             ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
             IsGameRunning = false;
             ApplyReaderStatus(false);
@@ -670,6 +672,9 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     public Task OnNavigatedToAsync()
     {
         ApplyRuntimeControls();
+        // The language may have changed in Settings while Home was cached.
+        OnPropertyChanged(nameof(PlaybackGainText));
+        OnPropertyChanged(nameof(PlayExampleTooltip));
         _diagnosticsTimer.Start();
         ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
         return Task.CompletedTask;

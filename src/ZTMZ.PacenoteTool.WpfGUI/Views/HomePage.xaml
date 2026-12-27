@@ -578,7 +578,7 @@
 
                             <ui:TextBlock Grid.Row="1"
                                           Grid.Column="0"
-                                          ToolTip="{DynamicResource ResourceKey=ui.tooltip.tb_replayDevice}"
+                                          ToolTip="{Binding ViewModel.SelectedOutputDevice.Name}"
                                           ToolTipService.InitialShowDelay="100"
                                           Text="{DynamicResource ResourceKey=ui.tb_replayDevice}"/>
                             <ComboBox Grid.Row="1"

@@ -39,6 +39,36 @@ public class ProcessWatcherTest
     }
 
     [Fact]
+    public void StoppingDuringExitDoesNotActivateReplacementFromTheSameScan()
+    {
+        using var watcher = new ProcessWatcher(refreshInterval: 60000);
+        using var process = Process.GetCurrentProcess();
+        var name = process.ProcessName;
+        watcher.AddToWatch(name);
+        watcher.StartWatching();
+        watcher.RunningProcesses[name] = process.Id + 1;
+        watcher.onProcessExit += (_, _) => watcher.StopWatching();
+        var starts = 0;
+        watcher.onNewProcess += _ => starts++;
+        watcher.Scan([process]);
+        Assert.Equal(0, starts);
+        Assert.Empty(watcher.RunningProcesses);
+    }
+
+    [Fact]
+    public void UnreadableProcessCannotCancelOtherStartNotifications()
+    {
+        using var watcher = new ProcessWatcher();
+        using var process = Process.GetCurrentProcess();
+        using var unreadable = new Process();
+        watcher.AddToWatch(process.ProcessName);
+        watcher.Scan([unreadable, process]);
+        Assert.Equal(process.Id, watcher.RunningProcesses[process.ProcessName]);
+        watcher.StopWatching();
+        Assert.Empty(watcher.RunningProcesses);
+    }
+
+    [Fact]
     public void FailedInitialNotificationIsRetriedOnNextScan()
     {
         using var watcher = new ProcessWatcher();

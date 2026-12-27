@@ -725,9 +725,6 @@ public sealed partial class MainWindow : FAAppWindow
             Activate: () => viewModel.MoreCoDriverSettingsCommand.Execute(null)));
 
         var canPlayExample = viewModel.PlayExampleCommand.CanExecute(null);
-        var playExampleToolTip = canPlayExample || viewModel.IsMuted
-            ? viewModel.PlayExampleTooltip
-            : AvaloniaLocalization.Get("tray.noCodrivers");
         var dashboardToolTip = !viewModel.IsWebDashboardEnabled
             ? AvaloniaLocalization.Get("tray.webDashboardStopped")
             : !string.IsNullOrWhiteSpace(viewModel.DashboardUrl)
@@ -742,7 +739,7 @@ public sealed partial class MainWindow : FAAppWindow
             new(
                 AvaloniaLocalization.Get("ui.btn_playExample"),
                 IsEnabled: canPlayExample,
-                ToolTip: playExampleToolTip,
+                ToolTip: viewModel.PlayExampleTooltip,
                 Activate: () => viewModel.PlayExampleCommand.Execute(null)),
             TrayMenuEntry.Separator(),
             new(

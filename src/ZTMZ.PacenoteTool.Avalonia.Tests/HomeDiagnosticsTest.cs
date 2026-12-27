@@ -63,6 +63,24 @@ public sealed class HomeDiagnosticsTest
     }
 
     [AvaloniaFact]
+    public void AudioStatusReflectsEngineMuteAndRecoveryWithoutProfileControls()
+    {
+        InitializeLanguage();
+        var vm = new HomeDiagnosticsViewModel();
+        var snapshot = Snapshot(null);
+        var diagnostics = snapshot.Diagnostics!;
+        vm.Apply(snapshot);
+        var healthy = vm.AudioBrush;
+        var muted = AvaloniaLocalization.Get("audioStatus.muted");
+        vm.Apply(snapshot with { Diagnostics = diagnostics with { Audio = diagnostics.Audio with { IsMuted = true } } });
+        Assert.StartsWith(muted, vm.AudioStatus);
+        Assert.NotEqual(healthy, vm.AudioBrush);
+        vm.Apply(snapshot);
+        Assert.DoesNotContain(muted, vm.AudioStatus);
+        Assert.Equal(healthy, vm.AudioBrush);
+    }
+
+    [AvaloniaFact]
     public void ShowsUdpActivityAudioQueueAndDashboardFailures()
     {
         InitializeLanguage();

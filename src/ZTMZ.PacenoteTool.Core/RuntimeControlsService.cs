@@ -61,7 +61,6 @@ public sealed class SharedRuntimeControlsService
     private readonly object _codriverSnapshotLock = new();
     private IReadOnlyList<CoDriverPackageInfo> _lastKnownCodrivers = [];
     private int _isStageActive;
-    private long _exampleRequest;
 
     public SharedRuntimeControlsService(
         ZTMZPacenoteTool tool,
@@ -234,6 +233,15 @@ public sealed class SharedRuntimeControlsService
         var selectedIdentity = CoDriverSelectionIdentity.Create(codrivers[selectedIndex]);
         var previousIndex = Config.Instance.UI_SelectedAudioPackage;
         var previousIdentity = Config.Instance.UI_SelectedAudioPackageIdentity;
+        if (previousIndex == selectedIndex && previousIdentity == selectedIdentity &&
+            ReferenceEquals(_tool.ProfileManager?.CurrentCoDriverSoundPackageInfo, codrivers[selectedIndex]))
+        {
+            // Clicking the checked tray item can uncheck it locally. Restore the
+            // check mark without cancelling an audition or rewriting settings.
+            RaiseStateChanged();
+            return true;
+        }
+
         if (!TryApplyCodriverSelection(selectedIndex, selectedIdentity))
         {
             return false;
@@ -254,7 +262,6 @@ public sealed class SharedRuntimeControlsService
             return false;
         }
 
-        Interlocked.Increment(ref _exampleRequest);
         RaiseStateChanged();
         return true;
     }
@@ -267,14 +274,13 @@ public sealed class SharedRuntimeControlsService
             return false;
         }
 
-        // A newer click or voice change supersedes previews still waiting on decoding.
-        var request = Interlocked.Increment(ref _exampleRequest);
-        bool IsCurrent() => Volatile.Read(ref _exampleRequest) == request;
+        var isCurrent = _tool.ProfileManager?.BeginPreview();
+        if (isCurrent == null) return false;
         _ = Task.Run(() =>
         {
             try
             {
-                if (IsCurrent()) _tool.PlayExample(IsCurrent);
+                if (isCurrent()) _tool.PlayExample(isCurrent);
             }
             catch (Exception exception)
             {

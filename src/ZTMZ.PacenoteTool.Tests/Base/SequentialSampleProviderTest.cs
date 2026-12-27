@@ -7,6 +7,61 @@ namespace ZTMZ.PacenoteTool.Tests.Base;
 public class SequentialSampleProviderTest
 {
     [Fact]
+    public void CachedSoundsKeepTheirLastFrameAndStartTheNextCallInTheSameRead()
+    {
+        var first = new AutoResampledCachedSound([.1f, -.1f, .2f, -.2f]);
+        var second = new AutoResampledCachedSound([.3f, -.3f]);
+        var lane = new SequentialSampleProvider(first.WaveFormat) { ReadFully = true };
+        lane.AddSequentialInput(new AutoResampledCachedSoundSampleProvider(first));
+        lane.AddSequentialInput(new AutoResampledCachedSoundSampleProvider(second));
+        var output = new float[8];
+        Array.Fill(output, 2f);
+
+        Assert.Equal(output.Length, lane.Read(output));
+        Assert.Equal(new[] { .1f, -.1f, .2f, -.2f, .3f, -.3f, 0f, 0f }, output);
+    }
+
+    [Theory]
+    [InlineData(.8f, true)]
+    [InlineData(1.25f, true)]
+    [InlineData(.8f, false)]
+    [InlineData(1.25f, false)]
+    public void ChangingSpeedFlushesTheAudibleTailWithoutPaddingToTheReadSize(float rate, bool tempo)
+    {
+        // A 300 ms clip with audio only in the last 100 ms, read in 500 ms blocks.
+        var samples = new float[13230 * 2];
+        Array.Fill(samples, .5f, 8820 * 2, 4410 * 2);
+        var sound = new AutoResampledCachedSound(samples);
+        var input = new VariSpeedSampleProvider(new AutoResampledCachedSoundSampleProvider(sound), 500, rate, tempo);
+        var output = new float[44100 * 2];
+        var count = input.Read(output);
+        Assert.InRange(count, (int)(samples.Length / rate) - 882, (int)(samples.Length / rate) + 882);
+        Assert.Contains(output.Take(count), sample => Math.Abs(sample) > .1f);
+        Assert.Equal(0, input.Read(output));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(50)]
+    [InlineData(100)]
+    public void IntercomKeepsChannelsSeparateAcrossPartialReadsAndBypassesWhenOff(int level)
+    {
+        var format = WaveFormat.CreateIeeeFloatWaveFormat(44100, 2);
+        float[] samples = [.5f, 0, .25f, 0, -.5f, 0, -.25f, 0];
+        var provider = new InterComEffectSampleProvider(new ChunkedSampleProvider(format, samples, 3), level);
+        var output = new float[samples.Length];
+        for (var position = 0; position < output.Length;)
+        {
+            var count = provider.Read(output.AsSpan(position));
+            Assert.True(count > 0);
+            position += count;
+        }
+        if (level == 0) Assert.Equal(samples, output);
+        Assert.NotEqual(0f, output[0]);
+        for (int i = 1; i < output.Length; i += 2) Assert.Equal(0f, output[i]);
+    }
+
+    [Fact]
     public void Read_CombinesPartialInputsWithoutDroppingSamples()
     {
         var format = WaveFormat.CreateIeeeFloatWaveFormat(44100, 1);

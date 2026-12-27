@@ -248,7 +248,7 @@
 
                   <TextBlock Grid.Row="1"
                              Text="{DynamicResource ui.tb_replayDevice}"
-                             ToolTip.Tip="{DynamicResource ui.tooltip.tb_replayDevice}"
+                             ToolTip.Tip="{Binding SelectedOutputDevice.DisplayName}"
                              ToolTip.ShowDelay="100"
                              VerticalAlignment="Center" />
                   <ComboBox x:Name="PlaybackDevicePicker" Grid.Row="1"

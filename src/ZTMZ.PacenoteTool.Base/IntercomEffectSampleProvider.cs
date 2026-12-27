@@ -4,10 +4,10 @@ using NAudio.Wave;
 
 public class InterComEffectSampleProvider : ISampleProvider
 {
-    private static NLog.Logger logger = NLog.LogManager.GetCurrentClassLogger();
     private readonly ISampleProvider sourceProvider;
-    private readonly BiQuadFilter lowPassFilter;
-    private readonly BiQuadFilter highPassFilter;
+    private readonly BiQuadFilter[] lowPassFilters;
+    private readonly BiQuadFilter[] highPassFilters;
+    private int channel;
 
     private static readonly float Q = 0.707f;
 
@@ -16,28 +16,28 @@ public class InterComEffectSampleProvider : ISampleProvider
     private static readonly float HIGH_FREQUENCY_MIN = 3000f;
     private static readonly float HIGH_FREQUENCY_MAX = 20000f;
 
-    private static readonly float DISTORTION_GAIN_MAX = 50.0f;
-    private static readonly float DISTORTION_GAIN_MIN = 1.0f;
-    private static readonly float DISTORTION_THRESHOLD_MAX = 1.0f;
-    private static readonly float DISTORTION_THRESHOLD_MIN = 0.01f;
-
-    private float distortionGain;
-    private float distortionThreshold;
-
-    private int level;
+    private readonly float distortionGain;
+    private readonly float distortionAmount;
     
     public InterComEffectSampleProvider(ISampleProvider sourceProvider, int level)
     {
-        this.level = level;
         this.sourceProvider = sourceProvider;
-        // low shelf frequency ranges from 200 to 400, level ranges from 0 to 100
-        var lowPassFrequency = LOW_FREQUENCY_MAX - (LOW_FREQUENCY_MAX - LOW_FREQUENCY_MIN) * (100-level) / 100f;
-        highPassFilter = BiQuadFilter.HighPassFilter(sourceProvider.WaveFormat.SampleRate, lowPassFrequency, Q);
-        var highPassFrequency = HIGH_FREQUENCY_MIN + (HIGH_FREQUENCY_MAX - HIGH_FREQUENCY_MIN) * (100-level) / 100f;
-        lowPassFilter = BiQuadFilter.LowPassFilter(sourceProvider.WaveFormat.SampleRate, highPassFrequency, Q);
-        this.WaveFormat = sourceProvider.WaveFormat;
+        WaveFormat = sourceProvider.WaveFormat;
+        level = Math.Clamp(level, 0, 100);
+        distortionGain = level * level / 1000f + 1f;
+        distortionAmount = MathF.Pow(level / 100f, 3);
+        lowPassFilters = new BiQuadFilter[WaveFormat.Channels];
+        highPassFilters = new BiQuadFilter[WaveFormat.Channels];
+        if (level == 0) return;
 
-        logger.Trace($"InterComEffectSampleProvider: level={level}, lowPassFrequency={lowPassFrequency}, highPassFrequency={highPassFrequency}, distortionGain={distortionGain}, distortionThreshold={distortionThreshold}");
+        var lowPassFrequency = LOW_FREQUENCY_MAX - (LOW_FREQUENCY_MAX - LOW_FREQUENCY_MIN) * (100-level) / 100f;
+        var highPassFrequency = HIGH_FREQUENCY_MIN + (HIGH_FREQUENCY_MAX - HIGH_FREQUENCY_MIN) * (100-level) / 100f;
+        // Each filter remembers previous samples. Interleaved channels must not share that state.
+        for (int i = 0; i < WaveFormat.Channels; i++)
+        {
+            highPassFilters[i] = BiQuadFilter.HighPassFilter(WaveFormat.SampleRate, lowPassFrequency, Q);
+            lowPassFilters[i] = BiQuadFilter.LowPassFilter(WaveFormat.SampleRate, highPassFrequency, Q);
+        }
     }
     
     public WaveFormat WaveFormat { get; }
@@ -46,10 +46,7 @@ public class InterComEffectSampleProvider : ISampleProvider
     {
         // Read from the source
         int samplesRead = sourceProvider.Read(buffer);
-        if (samplesRead == 0)
-        {
-            return 0;
-        }
+        if (samplesRead == 0 || distortionAmount == 0) return samplesRead;
 
         float meanSample = 0;
         float maxSample = 0;
@@ -59,25 +56,14 @@ public class InterComEffectSampleProvider : ISampleProvider
         {
             maxSample = Math.Max(maxSample, Math.Abs(buffer[i]));
             meanSample += Math.Abs(buffer[i]);
-            // filter the sound by low pass filter and high pass filter
-            buffer[i] = lowPassFilter.Transform(buffer[i]);
-            buffer[i] = highPassFilter.Transform(buffer[i]);
-
+            buffer[i] = highPassFilters[channel].Transform(lowPassFilters[channel].Transform(buffer[i]));
+            if (++channel == WaveFormat.Channels) channel = 0;
         }
         meanSample /= samplesRead;
 
+        var threshold = maxSample - (maxSample - meanSample) * distortionAmount;
         for (int i = 0; i < samplesRead; i++)
-        {
-            // change distortion threshold and gain based on the maxSample
-            distortionThreshold = maxSample - (maxSample - meanSample) * Math.Abs(MathF.Pow(level / 100f, 3));
-            // amplify the sample if the level is high
-            buffer[i] = buffer[i] * (MathF.Pow(level, 2) / 1000f + 1);
-
-            if (Math.Abs(buffer[i]) > distortionThreshold)
-            {
-                buffer[i] = MathF.Sign(buffer[i]) * distortionThreshold;
-            }
-        }
+            buffer[i] = Math.Clamp(buffer[i] * distortionGain, -threshold, threshold);
         
         return samplesRead;
     }

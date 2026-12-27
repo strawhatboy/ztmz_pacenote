@@ -484,6 +484,7 @@ public class MainWindowViewModelTest
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.True(vm.IsMuted);
         Assert.Equal(AvaloniaLocalization.Get("audioStatus.muted"), vm.PlaybackGainText);
+        Assert.Equal(AvaloniaLocalization.Get("tray.noCodrivers"), vm.PlayExampleTooltip);
         Assert.Equal(0f, PlaybackGain.ToLinear(runtime.LastPlaybackGainDb!.Value));
         slider.Value = -6;
         global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -532,6 +533,7 @@ public class MainWindowViewModelTest
         vm.PlaybackGainDb = PlaybackGain.MinimumDb;
         Assert.False(vm.PlayExampleCommand.CanExecute(null));
         Assert.False(Tray()[1].IsEnabled);
+        Assert.Equal(AvaloniaLocalization.Get("tray.unmuteToPlayExample"), Tray()[1].ToolTip);
         Assert.True(Tray()[0].Children![1].IsEnabled);
         Assert.True(vm.IsStageActive);
     }
@@ -563,6 +565,29 @@ public class MainWindowViewModelTest
         Assert.Equal(speakers.Id, vm.SelectedOutputDevice?.Id);
     }
 
+    [AvaloniaFact]
+    public async Task RejectedVoiceSettingsRestoreEachPreviousValueIndependently()
+    {
+        var controls = new SharedRuntimeControlsSnapshot([], null, [], null, false,
+            0, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false));
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls }) { RejectAudioSettings = true };
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+
+        vm.PlaybackAdjustSeconds = 1;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(controls.PlaybackAdjustSeconds, vm.PlaybackAdjustSeconds);
+        vm.PlaybackSpeed = 1.2;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(controls.PlaybackSpeed, vm.PlaybackSpeed);
+        vm.SilenceRemovalLevel = 1;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(controls.SilenceRemovalLevel, vm.SilenceRemovalLevel);
+        vm.IntercomEffect = 50;
+        global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(controls.IntercomEffect, vm.IntercomEffect);
+    }
+
     [AvaloniaTheory]
     [InlineData(-60, 0)]
     [InlineData(-6, -60)]
@@ -570,7 +595,7 @@ public class MainWindowViewModelTest
     {
         var controls = new SharedRuntimeControlsSnapshot([], null, [], null, false,
             original, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false));
-        var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls }) { RejectGain = true };
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls }) { RejectAudioSettings = true };
         await using var vm = new MainWindowViewModel(runtime);
         await vm.InitializeAsync();
         var home = new Views.HomeView { DataContext = vm };
@@ -719,7 +744,7 @@ public class MainWindowViewModelTest
         public Task Disposal { get; set; } = Task.CompletedTask;
         public int DisposeCalls { get; private set; }
         public double? LastPlaybackGainDb { get; private set; }
-        public bool RejectGain { get; init; }
+        public bool RejectAudioSettings { get; init; }
         public bool RejectSelection { get; init; }
         public List<string> SelectionRequests { get; } = [];
         public int PreviewRequests { get; private set; }
@@ -738,11 +763,11 @@ public class MainWindowViewModelTest
         public bool ConfigureWebDashboard(int port, int targetFrameRate) => true;
         public bool TrySelectCodriver(string identity) { SelectionRequests.Add(identity); return !RejectSelection; }
         public bool TrySelectOutputDevice(string id) { SelectionRequests.Add(id); return !RejectSelection; }
-        public bool SetPlaybackGainDb(double volume) { LastPlaybackGainDb = volume; return !RejectGain; }
-        public bool SetPlaybackAdjustSeconds(double seconds) => true;
-        public bool SetPlaybackSpeed(double speed) => true;
-        public bool SetSilenceRemovalLevel(int level) => true;
-        public bool SetIntercomEffect(int effect) => true;
+        public bool SetPlaybackGainDb(double volume) { LastPlaybackGainDb = volume; return !RejectAudioSettings; }
+        public bool SetPlaybackAdjustSeconds(double seconds) => !RejectAudioSettings;
+        public bool SetPlaybackSpeed(double speed) => !RejectAudioSettings;
+        public bool SetSilenceRemovalLevel(int level) => !RejectAudioSettings;
+        public bool SetIntercomEffect(int effect) => !RejectAudioSettings;
         public bool TryPlayExample() { PreviewRequests++; return true; }
         public Task<IReadOnlyList<VoicePackageSnapshot>> GetVoicePackagesAsync(
             CancellationToken cancellationToken = default, bool checkOnline = true)

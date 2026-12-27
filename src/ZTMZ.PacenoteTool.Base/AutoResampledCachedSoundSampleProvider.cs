@@ -1,10 +1,5 @@
 ﻿using NAudio.Wave;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using SoundTouch;
 
 namespace ZTMZ.PacenoteTool.Base
 {
@@ -28,22 +23,10 @@ namespace ZTMZ.PacenoteTool.Base
                 buffer[i] = cachedSound[samplesRead + i];
             }
 
-            // this is very necessary to avoid the sound from being cut off
-            // #IAH9PW finally fixed.
-            if (samplesToCopy < buffer.Length && samplesToCopy > 0)
-            {
-                buffer[samplesToCopy..].Clear();
-            }
-
             samplesRead += samplesToCopy;
-
-            if (samplesToCopy <= 0)
-            {
-                // no more samples to read, we return 0 to avoid infinite loop
-                return 0;
-            }
-
-            return buffer.Length;
+            // The tempo processor flushes its tail at EOF. Counting zero padding as
+            // source audio delays every following queued call by up to one read.
+            return samplesToCopy;
         }
 
 

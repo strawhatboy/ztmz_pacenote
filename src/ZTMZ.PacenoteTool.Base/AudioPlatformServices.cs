@@ -14,6 +14,9 @@ public interface IAudioPlaybackEngine : IDisposable
 
     void SetMuted(bool muted);
 
+    void PlayPreview(AutoResampledCachedSound sound);
+    void StopPreview();
+
     void PlaySound(
         AutoResampledCachedSound sound,
         bool isSequential = true,

@@ -77,7 +77,11 @@ public sealed class GameSetupCoordinator : IDisposable
             }
             await RepairAsync(game, blockedPort);
         }
-        catch (Exception error) { await ReportFailureAsync(game, error); }
+        catch (Exception error)
+        {
+            // The game may have exited or been replaced while the check ran on a worker.
+            if (Current()) await ReportFailureAsync(game, error);
+        }
     }
 
     public async Task GameStoppedAsync(IGame game)
@@ -106,17 +110,32 @@ public sealed class GameSetupCoordinator : IDisposable
     private async Task RepairAsync(IGame game, int? blockedPort)
     {
         var bridgeUpdated = false;
+        bool DeferIfRunning()
+        {
+            lock (gate)
+            {
+                if (disposed) return true;
+                if (!game.IsRunning) return false;
+                pending[game] = blockedPort;
+                return true;
+            }
+        }
         var result = await Task.Run(() =>
         {
             // Recheck just before writing: another UI or the game may have changed it.
-            if (game.IsRunning) throw new InvalidOperationException(text("dialog.gameSetup.closeFirst"));
+            if (DeferIfRunning()) return null;
             var before = check(game);
+            if (DeferIfRunning()) return null;
             var udp = game.GameConfigurations.Values.OfType<UdpGameConfig>().FirstOrDefault();
-            if (blockedPort is { } previous && udp?.Port == previous)
+            if (blockedPort is { } previous)
             {
+                // Consent to replace a blocked port does not authorize a generic setup repair
+                // after the player has already picked another port.
+                if (udp == null || udp.Port != previous) return null;
                 if (before.RepairAvailable == false) throw new InvalidOperationException(GameSetupPrompt.Create(game, before, text).Message);
                 var next = findSafePort(IPAddress.Parse(udp.IPAddress), previous);
                 if (next is < 1024 or > 65535 || next == previous) throw new InvalidOperationException("No replacement UDP port available.");
+                if (udp.Port != previous || DeferIfRunning()) return null;
                 udp.Port = next;
                 try
                 {
@@ -142,6 +161,7 @@ public sealed class GameSetupCoordinator : IDisposable
             }
             return check(game);
         });
+        if (result == null) return;
         if (result.Code != PrerequisitesCheckResultCode.OK)
             throw new InvalidOperationException(GameSetupPrompt.Create(game, result, text).Message);
         lock (gate) { if (disposed) return; }

@@ -103,7 +103,7 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         }
 
         var audio = diagnostics?.Audio;
-        var muted = snapshot.Controls?.IsMuted == true;
+        var muted = audio?.IsMuted == true || snapshot.Controls?.IsMuted == true;
         var device = snapshot.Controls?.SelectedOutputDevice?.Name ?? Text("diagnostics.inactive");
         AudioStatus = (muted ? Text("audioStatus.muted") + " | " : "") +
             Format("homeStatus.audioDevice", device, audio?.DesiredLatencyMilliseconds ?? 0);

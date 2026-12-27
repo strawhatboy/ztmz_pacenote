@@ -106,6 +106,35 @@ public class GameSetupTests
     }
 
     [Fact]
+    public async Task BackgroundGameExitCompletesDeferredSetupWithoutEndingCurrentGame()
+    {
+        using var tool = new ZTMZPacenoteTool();
+        var previous = new WRC { IsRunning = true };
+        var current = new DirtRally2();
+        tool.Games.AddRange([previous, current]);
+        var repairs = 0;
+        using var setup = new GameSetupCoordinator(_ => repairs == 0 ? Required() : Ready(),
+            _ => repairs++, (_, _) => Task.FromResult(true), _ => Task.CompletedTask, Text);
+        await setup.RequestAsync(previous);
+        Assert.Equal(0, repairs);
+
+        await tool.SetGame(current);
+        current.IsRunning = true;
+        var ended = new List<IGame>();
+        Task cleanup = Task.CompletedTask;
+        tool.onGameEnded += ended.Add;
+        tool.onGameProcessExited += game => cleanup = setup.GameStoppedAsync(game);
+        tool.HandleGameProcessExit(previous.Executable);
+        await cleanup;
+
+        Assert.False(previous.IsRunning);
+        Assert.Equal(1, repairs);
+        Assert.Empty(ended);
+        Assert.Same(current, tool.CurrentGame);
+        Assert.True(current.IsRunning);
+    }
+
+    [Fact]
     public async Task CancelDoesNotWriteAndManualCheckCanRetry()
     {
         var game = new WRC();
@@ -198,6 +227,77 @@ public class GameSetupTests
         await setup.GameStoppedAsync(game);
         Assert.Single(writes);
         Assert.Equal(previous + 5, udp.Port);
+    }
+
+    [Fact]
+    public async Task RestartDuringDeferredRecheckWaitsForTheNextExit()
+    {
+        var game = new WRC { IsRunning = true };
+        var repairs = 0;
+        var checks = 0;
+        var shown = new List<GameSetupPrompt>();
+        using var setup = new GameSetupCoordinator(_ =>
+        {
+            if (++checks == 2) game.IsRunning = true;
+            return repairs == 0 ? Required() : Ready();
+        }, _ => repairs++, (_, _) => Task.FromResult(true),
+            message => { shown.Add(message); return Task.CompletedTask; }, Text);
+        await setup.RequestAsync(game);
+        game.IsRunning = false;
+        await setup.GameStoppedAsync(game);
+        Assert.Equal(0, repairs);
+        Assert.Empty(shown);
+        game.IsRunning = false;
+        await setup.GameStoppedAsync(game);
+        Assert.Equal(1, repairs);
+        Assert.Contains("configured", Assert.Single(shown).Message);
+    }
+
+    [Fact]
+    public async Task OldSafePortConsentCannotRepairDifferentSettings()
+    {
+        var game = new WRC { IsRunning = true };
+        var udp = (UdpGameConfig)game.GameConfigurations[UdpGameConfig.Name];
+        var repairs = 0;
+        var shown = new List<GameSetupPrompt>();
+        using var setup = new GameSetupCoordinator(_ => Required(), _ => repairs++,
+            (_, _) => Task.FromResult(true), message => { shown.Add(message); return Task.CompletedTask; }, Text);
+        await setup.RequestAsync(game, new()
+        {
+            Code = PrerequisitesCheckResultCode.PORT_ALREADY_IN_USE,
+            Params = [udp.Port]
+        });
+        udp.Port++;
+        game.IsRunning = false;
+        await setup.GameStoppedAsync(game);
+        Assert.Equal(0, repairs);
+        Assert.Empty(shown);
+    }
+
+    [Fact]
+    public async Task CheckFailingAfterGameExitDoesNotDisplayAStaleError()
+    {
+        var game = new WRC { IsRunning = true };
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var proceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var shown = new List<GameSetupPrompt>();
+        using var setup = new GameSetupCoordinator(_ =>
+        {
+            started.SetResult();
+            proceed.Task.GetAwaiter().GetResult();
+            throw new IOException("Game exited");
+        }, _ => Assert.Fail("Unexpected repair"), (_, _) => Task.FromResult(false),
+            message => { shown.Add(message); return Task.CompletedTask; }, Text);
+        var request = setup.RequestAsync(game);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            game.IsRunning = false;
+            await setup.GameStoppedAsync(game);
+        }
+        finally { proceed.SetResult(); }
+        await request;
+        Assert.Empty(shown);
     }
 
     [Fact]

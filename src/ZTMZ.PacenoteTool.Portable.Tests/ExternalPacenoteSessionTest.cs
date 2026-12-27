@@ -91,6 +91,42 @@ public sealed class ExternalPacenoteSessionTest
     }
 
     [Fact]
+    public async Task LiveCallsStayInOrderAndOldCallsCannotHoldUpTheNextStage()
+    {
+        var session = new ExternalPacenoteSession();
+        var first = session.Ready;
+        var calls = new List<int>();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var delayed = session.DispatchLiveAsync(first, async () =>
+        {
+            await release.Task;
+            calls.Add(1);
+        });
+        var cached = session.DispatchLiveAsync(first, () => { calls.Add(2); return Task.CompletedTask; });
+        release.SetResult();
+        await Task.WhenAll(delayed, cached);
+        Assert.Equal(new[] { 1, 2 }, calls);
+
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var old = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var blocked = session.DispatchLiveAsync(first, () => { started.SetResult(); return old.Task; });
+        await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        var queued = session.DispatchLiveAsync(first, () => { calls.Add(3); return Task.CompletedTask; });
+        session.Reset();
+        try
+        {
+            await session.DispatchLiveAsync(session.Ready, () => { calls.Add(4); return Task.CompletedTask; })
+                .WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            old.SetResult();
+            await Task.WhenAll(blocked, queued);
+        }
+        Assert.Equal(new[] { 1, 2, 4 }, calls);
+    }
+
+    [Fact]
     public async Task FailedLoadReleasesWaitersAndAllowsAnotherPreparation()
     {
         var session = new ExternalPacenoteSession();

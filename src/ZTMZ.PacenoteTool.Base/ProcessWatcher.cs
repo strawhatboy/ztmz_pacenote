@@ -120,17 +120,30 @@ public class ProcessWatcher : IDisposable
                 if (_session != session) return;
             }
             // Use the same guarded scan at startup, including after a restart with the game open.
-            try { Scan(Process.GetProcesses()); }
+            try { Scan(Process.GetProcesses(), session); }
             catch (Exception error) { Logger.Error(error, "Process watcher scan failed."); }
         }
     }
 
     internal void Scan(IEnumerable<Process> processes)
     {
+        object session;
+        lock (_lock) session = _session;
+        Scan(processes, session);
+    }
+
+    private void Scan(IEnumerable<Process> processes, object session)
+    {
         var matches = new Dictionary<string, List<Process>>(StringComparer.OrdinalIgnoreCase);
         foreach (var process in processes)
         {
-            var name = process.ProcessName;
+            string name;
+            try { name = process.ProcessName; }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                process.Dispose();
+                continue;
+            }
             if (!WatchingProcesses.ContainsKey(name))
             {
                 process.Dispose();
@@ -146,6 +159,7 @@ public class ProcessWatcher : IDisposable
             Process selected = null;
             try
             {
+                lock (_lock) if (_session != session) continue;
                 if (RunningProcesses.TryGetValue(name, out var pid))
                 {
                     // A replacement can appear between scans. End the old session even when the
@@ -156,11 +170,14 @@ public class ProcessWatcher : IDisposable
                     catch (Exception error) { Logger.Error(error, "Process exit handler failed for {0}", name); }
                 }
 
-                selected = candidates?.FirstOrDefault(watched.MatchProcess);
-                if (selected == null) continue;
-                var processId = selected.Id;
+                var candidate = candidates?.FirstOrDefault(watched.MatchProcess);
+                if (candidate == null) continue;
+                // Shutdown can occur inside the exit callback, before a replacement is dispatched.
+                lock (_lock) if (_session != session) continue;
+                selected = candidate;
+                var processId = candidate.Id;
                 onNewProcess?.Invoke(selected);
-                RunningProcesses[name] = processId;
+                lock (_lock) if (_session == session) RunningProcesses[name] = processId;
             }
             catch (Exception error)
             {
@@ -179,7 +196,11 @@ public class ProcessWatcher : IDisposable
 
     public void StopWatching()
     {
-        lock (_lock) _session = null;
+        lock (_lock)
+        {
+            _session = null;
+            RunningProcesses.Clear();
+        }
     }
 
     public void Dispose() => StopWatching();

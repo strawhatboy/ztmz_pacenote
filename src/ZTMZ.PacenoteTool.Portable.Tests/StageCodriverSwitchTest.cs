@@ -185,6 +185,95 @@ public sealed class StageCodriverSwitchTest
     }
 
     [Fact]
+    public async Task EditorPreviewAndMuteInvalidatePendingHomeExamples()
+    {
+        using var stage = new TestStage(preload: true);
+        stage.InstallVoice("a", A);
+        stage.InstallVoice("b", B);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        var pending = stage.Manager.BeginPreview();
+        stage.PreviewFile("b-" + Turn);
+        await stage.Output.Expect(B);
+        stage.Manager.PlayExample(isCurrent: pending);
+        stage.Output.AssertEmpty();
+
+        pending = stage.Manager.BeginPreview();
+        stage.Manager.CurrentPlaybackGainDb = PlaybackGain.MinimumDb;
+        stage.Manager.CurrentPlaybackGainDb = 0;
+        stage.Manager.PlayExample(isCurrent: pending);
+        stage.Output.AssertEmpty();
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(A);
+    }
+
+    [Fact]
+    public async Task LiveCallIsDiscardedWhenStageEndsDuringDecode()
+    {
+        using var stage = new TestStage(preload: false);
+        stage.InstallVoice("a", A);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(A);
+        var session = new ExternalPacenoteSession();
+        var current = session.Ready;
+        stage.BeforeDecode = path =>
+        {
+            if (path == "a-" + Modifier) session.Reset();
+        };
+        Assert.False(stage.Manager.PlayLivePacenote(Record(100), () => session.Ready == current));
+        Assert.NotSame(current, session.Ready);
+        stage.Output.AssertEmpty();
+    }
+
+    [Fact]
+    public async Task LiveCallIsRecheckedBeforeEnqueueAndCanStillBeDisplayedWhenMuted()
+    {
+        using var stage = new TestStage(preload: true);
+        stage.InstallVoice("a", A);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(A);
+
+        // The stage is current after decoding but has ended by the time the output is available.
+        var checks = 0;
+        Assert.False(stage.Manager.PlayLivePacenote(Record(100), () => ++checks == 1));
+        stage.Output.AssertEmpty();
+
+        stage.Manager.CurrentPlaybackGainDb = PlaybackGain.MinimumDb;
+        Assert.True(stage.Manager.PlayLivePacenote(Record(200), () => true));
+        stage.Output.AssertEmpty();
+    }
+
+    [Fact]
+    public async Task ReselectingCurrentVoiceKeepsThePreviewAndDoesNotRewriteSettings()
+    {
+        using var stage = new TestStage(preload: true);
+        stage.InstallVoice("a", A);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(A);
+        var changes = 0;
+        stage.Controls.StateChanged += (_, _) => changes++;
+        // Deliberately point at a directory. A redundant save would fail.
+        Config.USER_CONFIG_FILE = stage.GetConfiguredDataRoot();
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        Assert.Equal(1, changes);
+        Assert.Equal("a", stage.Controls.GetSnapshot().SelectedCodriver?.id);
+        stage.Output.AssertEmpty();
+    }
+
+    [Fact]
+    public void RemovedVoiceCannotBeSelectedThroughAStaleList()
+    {
+        using var stage = new TestStage(preload: true);
+        stage.InstallVoice("a", A);
+        stage.InstallVoice("b", B);
+        Assert.True(stage.Manager.CoDriverPackages.TryRemove("b", out _));
+        Assert.False(stage.Controls.TrySelectCodriver("id:b"));
+        Assert.NotEqual("b", stage.Manager.CurrentCoDriverSoundPackagePath);
+    }
+
+    [Fact]
     public async Task VoiceSwitchWarmsOnlyRemainingScriptBeforeDrivingResumes()
     {
         using var stage = new TestStage(preload: false);
@@ -252,6 +341,8 @@ public sealed class StageCodriverSwitchTest
         public bool IsMuted { get; private set; }
         public float PlaybackRate { get; set; } = 1;
         public void SetMuted(bool muted) => IsMuted = muted;
+        public void PlayPreview(AutoResampledCachedSound sound) => PlaySound(sound, false);
+        public void StopPreview() { }
         public void PlaySound(AutoResampledCachedSound sound, bool isSequential = true, bool isSystem = false)
             => calls.Writer.TryWrite(sound.AudioData.ToArray());
         public async Task Expect(params float[] expected)
@@ -315,6 +406,8 @@ public sealed class StageCodriverSwitchTest
             InstanceOf(typeof(ScriptResource)).SetValue(null, tokens);
             AudioDecodingServices.Decoder = this;
         }
+
+        public void PreviewFile(string path) => tool.PlaySound(path);
 
         public void BeginRace()
         {

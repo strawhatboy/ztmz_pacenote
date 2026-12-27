@@ -52,9 +52,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private DamageSoundPlaybackQueue _damageSoundPlaybackQueue;
     private long _damageSoundSession;
     private readonly ExternalPacenoteSession _externalPacenotes = new();
-    private readonly object _liveDispatchLock = new();
     private bool _recheckStageWelcome;
-    private Task _liveDispatchTail = Task.CompletedTask;
 
     public IGame CurrentGame => _currentGame;
     public ProfileManager ProfileManager => _profileManager;
@@ -80,6 +78,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     public event Action<IGame> onGameUninitialized;
 
     public event Action<IGame, Process> onGameStarted;
+
+    /// <summary>Raised for every watched game exit, even after selecting a different game.</summary>
+    public event Action<IGame> onGameProcessExited;
 
     public event Action<IGame> onGameEnded;
 
@@ -243,30 +244,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 // start game data pulling
                 initializeGame(_currentGame);
             }
-        }, (pName, pPath) => {
-            var g = _games.FirstOrDefault(g => string.Equals(g.Executable, pName, StringComparison.OrdinalIgnoreCase));
-            if (g == null)
-                return;
-
-            g.IsRunning = false;
-            if (_currentGame == g) 
-            {
-                // raise game UI exit effect
-                try
-                {
-                    this.onGameEnded?.Invoke(_currentGame);
-                }
-                catch (Exception exception)
-                {
-                    _logger.Error(exception, "Game ended handler failed for {0}.", g.Name);
-                }
-            }
-            if (_currentGame?.Name.Equals(g.Name) == true)
-            {
-                // turn off the light, current game is exiting.
-                uninitializeGame(_currentGame);
-            }
-        }, Config.Instance.ProcessWatcherInterval);
+        }, (pName, _) => HandleGameProcessExit(pName), Config.Instance.ProcessWatcherInterval);
 
         // watch games starting
         foreach (var game in _games) 
@@ -278,6 +256,37 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         _processWatcher.StartWatching();
 
         _logger.Info("ProcessWatcher started");
+    }
+
+    internal void HandleGameProcessExit(string processName)
+    {
+        var game = _games.FirstOrDefault(g => string.Equals(g.Executable, processName, StringComparison.OrdinalIgnoreCase));
+        if (game == null)
+            return;
+
+        game.IsRunning = false;
+        try
+        {
+            onGameProcessExited?.Invoke(game);
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Game process exit handler failed for {0}.", game.Name);
+        }
+
+        if (_currentGame != game)
+            return;
+
+        try
+        {
+            onGameEnded?.Invoke(game);
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(exception, "Game ended handler failed for {0}.", game.Name);
+        }
+        if (_currentGame == game)
+            uninitializeGame(game);
     }
 
     private void initializeObsConnection() {
@@ -897,14 +906,15 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         }
 
         var preparation = _externalPacenotes.Ready;
+        bool IsCurrentStage() => !_disposed && ReferenceEquals(_currentGame, game) &&
+                                 preparation == _externalPacenotes.Ready;
         async Task DispatchLivePacenote()
         {
             try
             {
                 if (game is IGamePacenoteSourcePolicy { AllowLivePacenotesBeforeGo: true } &&
                     !await preparation.ConfigureAwait(false)) return;
-                if (_disposed || !ReferenceEquals(_currentGame, game) ||
-                    preparation != _externalPacenotes.Ready ||
+                if (!IsCurrentStage() ||
                     !GamePacenoteSourcePolicy.AllowsLivePlayback(game, game.GameDataReader.GameState))
                 {
                     return;
@@ -912,7 +922,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
                 // Reapply the current manual rate if a scripted call or a settings change altered the cap.
                 _profileManager.CurrentPlaySpeed = _playbackSpd;
-                if (_profileManager.PlayLivePacenote(evt.Record))
+                if (_profileManager.PlayLivePacenote(evt.Record, IsCurrentStage))
                 {
                     _logger.Debug("Live pacenote played: game={0}, resource={1}, state={2}",
                         game.Name, evt.SourceResourceName, game.GameDataReader.GameState);
@@ -928,17 +938,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             }
         }
 
-        if (!string.IsNullOrEmpty(evt.DisplayGroupId))
-        {
-            // ACR fragments and their accumulating display snapshots must retain arrival order.
-            lock (_liveDispatchLock)
-                _liveDispatchTail = _liveDispatchTail.ContinueWith(
-                    _ => DispatchLivePacenote(), TaskScheduler.Default).Unwrap();
-        }
-        else
-        {
-            _ = Task.Run(DispatchLivePacenote);
-        }
+        _ = _externalPacenotes.DispatchLiveAsync(preparation, DispatchLivePacenote);
     }
 
     private void carDamagedEventHandler(CarDamageEvent evt)
@@ -1714,32 +1714,35 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
     public bool TrySetCodriver(string selectionIdentity)
     {
-        var codriverIndex = CoDriverSelectionIdentity.ResolveIndex(
-            this.CoDriverPackages.Select(package => package.Info).ToList(),
-            selectionIdentity,
-            -1);
-
-        if (codriverIndex < 0)
-        {
-            return false;
-        }
-
-        this.SetCodriver(codriverIndex);
-        return true;
+        // Refresh replaces the whole list. Resolve the identity and use the package
+        // from that same list so a reorder cannot select an unrelated voice.
+        var packages = CoDriverPackages;
+        var index = CoDriverSelectionIdentity.ResolveIndex(
+            packages.Select(package => package.Info).ToList(), selectionIdentity, -1);
+        return index >= 0 && ApplyCodriver(packages[index]);
     }
 
     public void SetCodriver(int codriverIndex) {
-        if (this.CoDriverPackages.Count == 0)
+        var packages = CoDriverPackages;
+        if (packages.Count == 0)
         {
             _logger.Warn("No codriver packages are available for selection.");
             return;
         }
 
-        var selectedIndex = codriverIndex < this.CoDriverPackages.Count && codriverIndex >= 0
-            ? codriverIndex
-            : 0;
-        this._profileManager.CurrentCoDriverSoundPackagePath = this.CoDriverPackages[selectedIndex].Info.Path;
-        this._profileManager.PrepareExampleAudio();
+        var selectedIndex = (uint)codriverIndex < (uint)packages.Count ? codriverIndex : 0;
+        ApplyCodriver(packages[selectedIndex]);
+    }
+
+    private bool ApplyCodriver(CoDriverPackage selected)
+    {
+        var path = selected.Info.Path;
+        if (_profileManager == null || string.IsNullOrWhiteSpace(path) ||
+            !_profileManager.CoDriverPackages.TryGetValue(path, out var loaded) ||
+            !ReferenceEquals(loaded, selected)) return false;
+        _profileManager.CurrentCoDriverSoundPackagePath = path;
+        _profileManager.PrepareExampleAudio();
+        return true;
     }
 
     public void SetPlayBackSpeed(float speed) {
@@ -1756,7 +1759,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     {
         // A simultaneous endpoint change must apply the slider position to the new player.
         lock (_audioDeviceSync)
-            _profileManager.CurrentPlaybackGainDb = decibels;
+        {
+            if (_profileManager != null) _profileManager.CurrentPlaybackGainDb = decibels;
+        }
     }
 
 #endregion
@@ -1766,8 +1771,12 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     internal void PlayExample(Func<bool> isCurrent) =>
         _profileManager.PlayExample(_playbackSpd, isCurrent);
 
-    public void PlaySound(string path) =>
-        _profileManager.PlaySound(new AutoResampledCachedSound(path), isSequential: false, playbackRate: _playbackSpd);
+    public void PlaySound(string path)
+    {
+        var profile = _profileManager;
+        var isCurrent = profile.BeginPreview();
+        profile.PlayPreview(new AutoResampledCachedSound(path), _playbackSpd, isCurrent);
+    }
 
     public void Dispose()
     {

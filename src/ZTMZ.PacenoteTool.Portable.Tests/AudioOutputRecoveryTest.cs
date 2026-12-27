@@ -87,6 +87,46 @@ public sealed class AudioOutputRecoveryTest : IDisposable
     }
 
     [Fact]
+    public void ReplacingOrStoppingAPreviewLeavesStageAndSystemAudioPlaying()
+    {
+        var config = Config.Instance;
+        var previous = (config.IntercomEffect, config.UseDynamicVolume);
+        var profile = tool.ProfileManager;
+        static AutoResampledCachedSound Clip(float value) => new(Enumerable.Repeat(value, 8192).ToArray());
+        void Expect(float value)
+        {
+            var samples = new float[512];
+            Assert.Equal(samples.Length, devices.Current.Source.Read(samples.AsSpan()));
+            // The device keep-alive signal has a peak of 0.0005.
+            Assert.All(samples, sample => Assert.InRange(sample, value - .0006f, value + .0006f));
+        }
+        try
+        {
+            config.IntercomEffect = 0;
+            config.UseDynamicVolume = false;
+            tool.SetPlaybackGainDb(0);
+            profile.CurrentPlaySpeed = 1f;
+            profile.PlaySound(Clip(.12f), isSequential: true);
+            profile.PlaySound(Clip(.03f), isSequential: false, isSystem: true);
+            Assert.True(profile.PlayPreview(Clip(.2f), 1f));
+            Expect(.35f);
+            Assert.True(profile.PlayPreview(Clip(-.1f), 1f));
+            Expect(.05f);
+            profile.CurrentCoDriverSoundPackagePath = "another-voice";
+            Expect(.15f);
+            Assert.True(profile.PlayPreview(Clip(.2f), 1f));
+            tool.SetPlaybackGainDb(PlaybackGain.MinimumDb);
+            Expect(0);
+            tool.SetPlaybackGainDb(0);
+            Expect(.15f);
+        }
+        finally
+        {
+            (config.IntercomEffect, config.UseDynamicVolume) = previous;
+        }
+    }
+
+    [Fact]
     public void LeftEdgeSilencesMixerIncludingKeepAliveAcrossDeviceChanges()
     {
         var samples = new float[512];
