@@ -77,11 +77,6 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
     </Content>
-    <Content Include="..\ZTMZ.PacenoteTool.WpfGUI\Assets\ztmz_ngptool_3.0_help.png">
-      <Link>Assets\ztmz_ngptool_3.0_help.png</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-    </Content>
     <Content Include="..\ZTMZ.PacenoteTool.WpfGUI\更新记录beta.zh-cn.txt">
       <Link>更新记录beta.zh-cn.txt</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -214,6 +209,7 @@
     <Copy SourceFiles="@(AcrBridgeFiles)" DestinationFiles="@(AcrBridgeFiles->'$(PublishDir)games\ACRExperimentalBridge\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" Condition="'@(AcrBridgeFiles)' != ''" />
   </Target>
 
+  <Import Project="..\..\build\DesktopGuide.targets" />
   <Import Project="..\..\build\NativeDashboard.Development.targets" />
   <Import Project="..\..\build\KT.GameProvider.targets" />
   <Import Project="..\..\build\StartupLauncher.targets" />

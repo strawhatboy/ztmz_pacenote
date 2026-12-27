@@ -1,0 +1,21 @@
+<Project>
+  <!-- Compile each edition into a standalone page, including when publishing a single-file host. -->
+  <Target Name="CompileDesktopGuide" BeforeTargets="AssignTargetPaths">
+    <PropertyGroup>
+      <_GuideRoot>$(MSBuildThisFileDirectory)../Docs/Guide</_GuideRoot>
+      <_StyleLink><![CDATA[<link rel="stylesheet" href="guide.css">]]></_StyleLink>
+      <_ScriptLink><![CDATA[<script src="guide.js"></script>]]></_ScriptLink>
+      <_GuideStyle><![CDATA[<style>$([System.IO.File]::ReadAllText('$(_GuideRoot)/guide.css'))</style>]]></_GuideStyle>
+      <_GuideScript><![CDATA[<script>$([System.IO.File]::ReadAllText('$(_GuideRoot)/guide.js'))</script>]]></_GuideScript>
+    </PropertyGroup>
+    <ItemGroup>
+      <_GuideSource Include="$(_GuideRoot)/en-us.html;$(_GuideRoot)/zh-cn.html" />
+      <Content Include="@(_GuideSource->'$(IntermediateOutputPath)Guide/%(Filename)%(Extension)')"
+               Link="Assets/Guide/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"
+               CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)Guide/%(_GuideSource.Filename).html"
+                      Lines="$([System.IO.File]::ReadAllText('%(_GuideSource.FullPath)').Replace('$(_StyleLink)', '$(_GuideStyle)').Replace('$(_ScriptLink)', '$(_GuideScript)'))"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" Encoding="UTF-8" />
+  </Target>
+</Project>

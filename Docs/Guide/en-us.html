@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting and tutorials · ZTMZ Pacenote Tool</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1><a href="#top"><i>ZTMZ</i> Pacenote guide</a></h1>
+    <input hidden type="search" aria-label="Search the guide" placeholder="Search for a problem or setting">
+    <a class="language" href="zh-cn.html" hreflang="zh-CN" lang="zh-CN">中文</a>
+  </div>
+</header>
+<div class="layout" id="top">
+  <nav hidden aria-label="Contents">
+    <button aria-expanded="false" aria-controls="contents">Contents</button>
+    <div id="contents"></div>
+  </nav>
+  <main>
+    <p class="intro">New to ZTMZ? Follow <a href="#first-stage">your first stage</a> from the voice preview to the first corner call.</p>
+    <p role="status" hidden>No matches. Try a shorter search or <a href="#top">show all topics</a>.</p>
+
+    <section>
+      <h2>Troubleshooting</h2>
+      <article id="preview" data-keywords="no sound silent sample muted bluetooth HDMI">
+        <h3>I can’t hear the preview</h3>
+        <ol>
+          <li>On <b>Home</b>, select an installed co-driver and click <b>Play Example</b>. If the list is empty, <a href="#voices">download a voice pack</a> first.</li>
+          <li>Check <b>Playback Volume</b>. The far left mutes the voice. Move the slider right or click <strong>0 dB</strong> to restore the pack’s original volume. Play the sample again.</li>
+          <li>Under <b>Playback Device</b>, select your headphones or speakers. If you just connected them, check that you can hear other audio through them, then check ZTMZ in the system volume mixer.</li>
+        </ol>
+        <p>Still silent? Look under <b>Audio playback</b> at the bottom of Home. Note the device and any error that appears when you play the sample.</p>
+      </article>
+
+      <article id="stage" data-keywords="no sound no pacenotes no calls in game countdown DR2">
+        <h3>The preview works but stage calls are silent</h3>
+        <p>Start a rally stage with pacenotes. Finish the countdown and drive toward the first corner. Check these three things on Home.</p>
+        <ul>
+          <li><strong>The game is missing or wrong.</strong> Check <b>Game and configuration</b> and the message at the top of Home. If ZTMZ cannot read the game, select <b>Show options</b>. For an unsupported game version, check for a ZTMZ update.</li>
+          <li><strong>ZTMZ sees the game but has no stage data.</strong> Check <b>Current Track</b> and the telemetry, UDP or bridge status at the bottom. If the data stays still, <a href="#setup">check game setup</a>.</li>
+          <li><strong>The track is correct and data is updating.</strong> Watch the last queued sound time under <b>Audio playback</b>. If it changes near corners, check the output device and volume balance. If it stays still, try a stage you know has calls and note the original stage name.</li>
+        </ul>
+        <p>Only some calls are missing? Search for <b>Mischief: random pacenote dropouts</b> at the top of ZTMZ and set it to 0%.</p>
+      </article>
+
+      <article id="two-voices" data-keywords="duplicate double overlapping voices echo">
+        <h3>I hear two co-drivers</h3>
+        <p>In the game’s audio settings, turn just the built-in co-driver voice down to zero. Leave the engine and ZTMZ volumes where they are. Save and drive the same corner again to check you hear one voice.</p>
+      </article>
+
+      <article id="missing-hud" data-keywords="overlay HUD missing invisible fullscreen Vulkan RBR">
+        <h3>The dashboard is missing in game</h3>
+        <ol>
+          <li>Check <a href="#dashboards">the main switch and the display target</a>. Test during an active stage. The overlay normally stays hidden in menus.</li>
+          <li>For <b>Display method</b> set to <b>Separate overlay window</b>, use windowed or borderless mode. In RBR, choose the default windowed mode for DirectX 9 or <strong>Vulkan + SimHub</strong> for Vulkan.</li>
+          <li>If in-game rendering reports an error, expand <b>Diagnostics</b>. Try <b>Separate overlay window</b> again. Use <b>Copy diagnostics</b> if you need to report the problem.</li>
+        </ol>
+      </article>
+
+      <article id="performance" data-keywords="lag stutter slow FPS streaming capture">
+        <h3>The HUD or OBS recording stutters</h3>
+        <p>Repeat the same stage with the overlay off. If the game runs smoothly, turn the overlay back on, search for <b>In-game Hud FPS</b> and try a limit of 30 FPS. You can also test with just one dashboard enabled.</p>
+        <p>If only the recording stutters, record a short game-only clip, then repeat with the dashboard added. For the <a href="#web">Web Dashboard</a>, try lowering its frame rate and render resolution separately.</p>
+        <p>To add the dashboard as a separate layer in OBS, enable <b>Web Dashboard</b> and set the dashboard to both outputs. Add a browser source in OBS and paste the dashboard address with <code>/?mode=overlay</code> after the port number. This view has a transparent background and hides the web menus.</p>
+      </article>
+    </section>
+
+    <section>
+      <h2>Getting started</h2>
+      <article id="first-stage" data-keywords="beginner tutorial quick start DR2">
+        <h3>Drive your first stage</h3>
+        <ol>
+          <li>Start ZTMZ. On <b>Home</b>, pick a co-driver and click <b>Play Example</b>. Listen for a complete call through the device you intend to use.</li>
+          <li>Leave ZTMZ open and launch your game, for example DiRT Rally 2.0. If you see <b>Auto Game Selection</b> on Home, leave it on. Check that Home shows the right game.</li>
+          <li>Choose a familiar rally stage and follow the start instructions. Listen for a full direction call as you approach the first bend. If you hear two voices, <a href="#two-voices">turn down the game’s co-driver</a>.</li>
+        </ol>
+        <p>Once you hear the corner call, <a href="#timing">adjust when it plays</a> to suit your driving.</p>
+      </article>
+
+      <article id="setup" data-keywords="port permission connection administrator UDP bridge">
+        <h3>Check game setup and connection</h3>
+        <p>Follow the prompt for the current game on Home. If its settings include <b>Check game setup</b>, you can use that button to run the check again.</p>
+        <ul>
+          <li><strong>Game settings missing.</strong> Launch the game once and exit normally. Check the game folder if you chose a custom location, then retry.</li>
+          <li><strong>Setup needs the game to close.</strong> If offered, select <b>Wait for game to exit</b>. Keep ZTMZ open and quit from the game menu. Relaunch the game once ZTMZ confirms setup is complete.</li>
+          <li><strong>The game is running as administrator.</strong> Select <b>Show options</b>. In the Windows WPF app, leave the game and Steam open and select <b>Restart ZTMZ as administrator</b>. Check that the Windows prompt names ZTMZ and choose Yes. This applies only to this session.</li>
+        </ul>
+        <p>After setup passes, start a stage to confirm that data is arriving. Only check ports if your game needs UDP. If you use forwarding, match the forwarder’s destination port to the port ZTMZ listens on.</p>
+      </article>
+
+      <article id="voices" data-keywords="switch co-driver codriver install update">
+        <h3>Download and change voices</h3>
+        <p>Open <b>Voices</b>, find a pack in the <b>Voice library</b> and download it. Wait for installation to finish. Return to <b>Home</b>, select the same name in the list and click <b>Play Example</b>.</p>
+        <p>If you switch during a stage, the new co-driver takes over at the next call. Installed voices still work when the library is offline. Try <b>Refresh packages</b> later.</p>
+      </article>
+
+      <article id="timing" data-keywords="timing delay too early late speed">
+        <h3>Hear calls earlier or later</h3>
+        <p>Find <b>Preplay Time</b> on Home. For a late call, try going from 0 to <strong>−0.5 seconds</strong> to hear it half a second earlier. Move toward positive values to delay calls.</p>
+        <p>Drive the same bend at a similar speed. Change one setting at a time. If the call starts at the right moment but the words are too fast or slow, adjust <b>Speech Rate</b>.</p>
+      </article>
+    </section>
+
+    <section>
+      <h2>Dashboards and support</h2>
+      <article id="dashboards" data-keywords="HUD show hide enable disable">
+        <h3>Choose where a dashboard appears</h3>
+        <p>Open <b>In-game display</b> in WPF or <b>Dashboards</b> in Avalonia. Enable the output you want, then set the target for each dashboard.</p>
+        <ul>
+          <li>For an overlay on the game, enable <b>Overlay HUD</b>. In WPF this switch is on Home.</li>
+          <li>For a browser, enable <b>Web Dashboard</b>. The two switches work independently.</li>
+        </ul>
+        <p>Find the dashboard in the list. The four target buttons on the right are, from left to right, <strong>off, overlay only, web only and both</strong>. Hover over a button to see what it does.</p>
+      </article>
+
+      <article id="web" data-keywords="phone tablet browser IP port LAN">
+        <h3>Open the dashboard on a phone</h3>
+        <ol>
+          <li>Enable <b>Web Dashboard</b> and set at least one dashboard to web or both. Click the displayed address to test it on your computer first.</li>
+          <li>Connect your phone to the same local network. In its browser, use the computer’s LAN address with the displayed port. On your phone, <code>localhost</code> and <code>127.0.0.1</code> point to the phone itself.</li>
+          <li>Check <b>Web Dashboard</b> at the bottom of Home. The client count should increase. If the port is unavailable, choose a free one and reopen the new address.</li>
+        </ol>
+      </article>
+
+      <article id="support" data-keywords="logs diagnostics error screenshot">
+        <h3>Still stuck?</h3>
+        <p>Take a screenshot of Home with the bottom status bar visible when the issue occurs. Note the ZTMZ version, game, stage, whether the preview works and how to reproduce the issue. Select <b>Issue Report</b> at the top right of ZTMZ.</p>
+        <p>In WPF, you can also click the Home status bar and choose <b>Create Support Bundle</b> in <b>Diagnostics</b>. Review files and screenshots for usernames, private paths and other sensitive information before sharing.</p>
+      </article>
+    </section>
+  </main>
+</div>
+<script src="guide.js"></script>
+</body>
+</html>

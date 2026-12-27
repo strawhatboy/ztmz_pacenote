@@ -505,7 +505,7 @@ Source: "{#MyAppPublishRoot}\native-dashboard\win-x86\licenses\volk.txt"; DestDi
 Source: "{#MyAppPublishRoot}\fonts\*"; DestDir: "{code:GetZTMZHome}\fonts"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MyAppPublishRoot}\x64\*"; DestDir: "{code:GetInstallDir}\x64"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MyAppPublishRoot}\x86\*"; DestDir: "{code:GetInstallDir}\x86"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#MyAppPublishRoot}\Assets\ztmz_ngptool_3.0_help.png"; DestDir: "{code:GetInstallDir}\Assets"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyAppPublishRoot}\Assets\Guide\*.html"; DestDir: "{code:GetInstallDir}\Assets\Guide"; Flags: ignoreversion
 Source: "{#MyAppPublishRoot}\Assets\Games\*"; DestDir: "{code:GetInstallDir}\Assets\Games"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MyAppPublishRoot}\Assets\Monaco\*"; DestDir: "{code:GetInstallDir}\Assets\Monaco"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#MyAppPublishRoot}\Assets\PacenoteIcons\*"; DestDir: "{code:GetInstallDir}\Assets\PacenoteIcons"; Flags: ignoreversion recursesubdirs createallsubdirs

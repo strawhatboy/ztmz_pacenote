@@ -1670,8 +1670,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private void OpenDashboardSettings() => RequestNavigation("dashboard");
 
     [RelayCommand]
-    private void ShowHelp() => OpenExternal(
-        Path.Combine(AppContext.BaseDirectory, "Assets", "ztmz_ngptool_3.0_help.png"));
+    private void ShowHelp() => OpenExternal(DesktopGuide.GetPath(I18NLoader.Instance.CurrentCultureName));
 
     [RelayCommand]
     private void RaiseIssue() => OpenExternal(

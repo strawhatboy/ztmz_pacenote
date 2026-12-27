@@ -78,10 +78,8 @@
     <None Update="license-cn.txt">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
-    <None Update="Assets\ztmz_ngptool_3.0_help.png">
-      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-    </None>
   </ItemGroup>
+  <Import Project="..\..\build\DesktopGuide.targets" />
   <ItemGroup>
     <!-- WebDashboardServer serves these files from the WPF application's base directory. -->
     <Content Include="..\ZTMZ.PacenoteTool.WebDashboard\wwwroot\**\*">

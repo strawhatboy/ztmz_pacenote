@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>疑难解答与使用指南 · ZTMZ 路书工具</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<header>
+  <div class="bar">
+    <h1><a href="#top"><i>ZTMZ</i> 路书工具使用指南</a></h1>
+    <input hidden type="search" aria-label="搜索指南" placeholder="搜索问题或设置，例如「没声音」">
+    <a class="language" href="en-us.html" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+<div class="layout" id="top">
+  <nav hidden aria-label="目录">
+    <button aria-expanded="false" aria-controls="contents">目录</button>
+    <div id="contents"></div>
+  </nav>
+  <main>
+    <p class="intro">第一次使用？跟着<a href="#first-stage">首个赛段教程</a>，从试听开始，听到第一个弯的路书。</p>
+    <p role="status" hidden>没有找到相关内容。试试更短的关键词，或<a href="#top">查看全部章节</a>。</p>
+
+    <section>
+      <h2>疑难解答</h2>
+      <article id="preview" data-keywords="无声 没有声音 静音 蓝牙 耳机 HDMI">
+        <h3>试听没声音</h3>
+        <ol>
+          <li>在<b>主页</b>选一位已安装的领航员，点<b>试听</b>。列表为空时，先<a href="#voices">下载语音包</a>。</li>
+          <li>检查<b>播放音量</b>。滑块在最左端时会静音。向右拖动，或点 <strong>0 dB</strong> 恢复语音包的原始音量，再试听。</li>
+          <li>在<b>播放设备</b>里选正在用的耳机或音箱。如果刚接上耳机，先确认系统能通过它播放声音，再检查系统音量混合器里 ZTMZ 的音量。</li>
+        </ol>
+        <p>仍然听不到？查看主页底部的<b>音频播放</b>，记下设备信息和试听时出现的错误。</p>
+      </article>
+
+      <article id="stage" data-keywords="游戏没声音 没有声音 不报路书 无声 只有倒计时 DR2">
+        <h3>试听正常，进游戏却不报路书</h3>
+        <p>进入有路书的拉力赛段，完成发车倒计时，驶向第一个弯。回到主页，对照下面三项找原因。</p>
+        <ul>
+          <li><strong>游戏名不对或一直在等待游戏。</strong>查看<b>游戏与配置</b>和主页上方的提示。如果提示无法读取游戏数据，点<b>查看解决方法</b>。若提示版本暂不支持，请检查 ZTMZ 更新。</li>
+          <li><strong>认出了游戏，但没有赛段数据。</strong>看<b>当前地图</b>和底部的遥测、UDP 或桥接状态。若数据一直不更新，按提示<a href="#setup">检查游戏配置</a>。</li>
+          <li><strong>地图正确，遥测也在更新。</strong>留意<b>音频播放</b>中最近一次排队的时间。若经过弯道时它在变化，检查输出设备和游戏里的音量平衡。若一直不变，换一条已知有路书的赛段复测，并记录原赛段名称。</li>
+        </ul>
+        <p>如果只是偶尔漏报，在窗口顶部搜索<b>恶作剧：随机漏报路书</b>，将它设为 0%。</p>
+      </article>
+
+      <article id="two-voices" data-keywords="重复 双声 回声 原声">
+        <h3>两个领航员同时报路书</h3>
+        <p>在游戏的音频设置里，单独把游戏自带的领航员语音音量调到零，保留引擎声和 ZTMZ 的音量。保存后再跑同一个弯，确认只剩一位领航员。</p>
+      </article>
+
+      <article id="missing-hud" data-keywords="仪表盘不显示 HUD 全屏 黑屏 Vulkan RBR">
+        <h3>游戏里看不到仪表盘</h3>
+        <ol>
+          <li>先<a href="#dashboards">检查总开关和显示位置</a>。进入正在进行的赛段再查看，停在菜单里通常看不到悬浮窗。</li>
+          <li>如果<b>显示方式</b>是<b>独立悬浮窗口</b>，将游戏改为窗口化或无边框窗口。RBR 使用 DirectX 9 时选默认窗口模式，使用 Vulkan 时选 <strong>Vulkan + SimHub</strong>。</li>
+          <li>如果游戏内渲染报错，展开<b>诊断</b>查看原因。可以切回<b>独立悬浮窗口</b>再试。需要反馈时，点<b>复制诊断信息</b>。</li>
+        </ol>
+      </article>
+
+      <article id="performance" data-keywords="卡顿 掉帧 FPS 录像 直播 录屏">
+        <h3>仪表盘卡顿或 OBS 录制不流畅</h3>
+        <p>先在同一赛段关闭悬浮窗对比。若游戏恢复流畅，重新开启悬浮窗，搜索<b>悬浮窗锁定帧率</b>，打开后先试 30 FPS。也可以只保留一个仪表盘测试。</p>
+        <p>如果只有录制画面卡顿，先录一小段纯游戏画面，再加入仪表盘对比。使用<a href="#web">网页仪表盘</a>时，可单独降低网页的帧率和渲染分辨率。</p>
+        <p>想在 OBS 里单独叠加仪表盘？开启<b>网页仪表盘</b>，将所需仪表盘设为两处都显示。在 OBS 中添加浏览器源，把网页仪表盘地址填入网址栏，在端口号后加上 <code>/?mode=overlay</code>。这个视图使用透明背景，隐藏网页菜单。</p>
+      </article>
+    </section>
+
+    <section>
+      <h2>上手教程</h2>
+      <article id="first-stage" data-keywords="入门 新手 第一次 启动 DR2 尘埃拉力赛">
+        <h3>跑完第一个赛段</h3>
+        <ol>
+          <li>启动 ZTMZ，在<b>主页</b>选一位领航员，点<b>试听</b>。等一句话播完，确认声音从预期的设备传出。</li>
+          <li>保持 ZTMZ 开启，启动游戏，例如 DiRT Rally 2.0。若主页有<b>自动选择游戏</b>开关，保持开启。确认主页显示了正确的游戏名。</li>
+          <li>选一条熟悉的拉力赛段，按游戏提示发车。驶向第一个弯时听一句完整的方向提示。若两个人一起报路书，<a href="#two-voices">关闭游戏自带的领航员语音</a>。</li>
+        </ol>
+        <p>能听到报弯后，再按自己的习惯<a href="#timing">调整播报时机</a>。</p>
+      </article>
+
+      <article id="setup" data-keywords="端口 游戏设置 连接失败 权限 管理员 UDP 桥接">
+        <h3>检查游戏配置与连接</h3>
+        <p>按主页提示处理当前游戏。若游戏设置中有<b>检查游戏配置</b>，可以点它重新检查。</p>
+        <ul>
+          <li><strong>未找到游戏设置。</strong>先启动游戏一次，正常退出后重试。自定义安装时核对游戏目录。</li>
+          <li><strong>需要等游戏关闭。</strong>如果出现<b>等待游戏退出</b>，点它后保持 ZTMZ 开启，从游戏菜单正常退出。等 ZTMZ 提示配置完成，再启动游戏。</li>
+          <li><strong>提示游戏以管理员身份运行。</strong>点<b>查看解决方法</b>。在 Windows 的 WPF 版中，游戏和 Steam 可以保持运行。点<b>以管理员身份重启 ZTMZ</b>，确认系统提示的是 ZTMZ 后选「是」。管理员权限仅本次生效。</li>
+        </ul>
+        <p>配置检查通过后，进入赛段确认数据在更新。只有游戏提示需要 UDP 时才核对端口。使用转发时，确认转发目的端口与 ZTMZ 的监听端口一致。</p>
+      </article>
+
+      <article id="voices" data-keywords="语音包 切换 下载 安装 更新">
+        <h3>下载和切换领航员</h3>
+        <p>打开<b>领航员</b>，在<b>语音包库</b>找到想听的声音，下载并等到安装完成。回到<b>主页</b>，在下拉列表选中同一个名字，点<b>试听</b>。</p>
+        <p>赛段中切换后，新领航员从下一条路书接着报。语音包库暂时连不上时，仍可使用已安装的声音，稍后点<b>刷新语音包</b>重试。</p>
+      </article>
+
+      <article id="timing" data-keywords="提前 延后 快慢 语速 太早 太晚">
+        <h3>让路书报早一点或晚一点</h3>
+        <p>在主页找到<b>预播放时间调整</b>。报得太晚时，先从 0 秒调到 <strong>−0.5 秒</strong>，让提示提前半秒。报得太早时，向正数方向调整。</p>
+        <p>用相近的车速再跑同一个弯。一次只改一项。如果时机合适，但说话太快或太慢，再改<b>播放语速</b>。</p>
+      </article>
+    </section>
+
+    <section>
+      <h2>仪表盘与反馈</h2>
+      <article id="dashboards" data-keywords="HUD 关闭 开启 悬浮窗 显示位置">
+        <h3>选择仪表盘的显示位置</h3>
+        <p>WPF 版打开<b>游戏仪表盘</b>，Avalonia 版打开<b>仪表盘</b>。先开启要用的总开关，再设置每个仪表盘的显示位置。</p>
+        <ul>
+          <li>要叠在游戏上，开启<b>游戏悬浮仪表盘</b>。WPF 版的开关在主页。</li>
+          <li>要在浏览器里看，开启<b>网页仪表盘</b>。这两个开关互相独立。</li>
+        </ul>
+        <p>在列表中找到要用的仪表盘。右侧四个显示位置按钮从左到右依次为<strong>关闭、仅悬浮窗、仅网页、两处都显示</strong>。将鼠标停在图标上可查看说明。</p>
+      </article>
+
+      <article id="web" data-keywords="手机 平板 IP 端口 浏览器">
+        <h3>在手机上打开网页仪表盘</h3>
+        <ol>
+          <li>开启<b>网页仪表盘</b>，把至少一个仪表盘设为网页或两处都显示。先在电脑上点击页面显示的地址，确认能打开。</li>
+          <li>手机连到电脑所在的局域网，在浏览器输入电脑的局域网地址和页面显示的端口。手机上的 <code>localhost</code> 和 <code>127.0.0.1</code> 都指向手机本身。</li>
+          <li>查看主页底部的<b>网页仪表盘</b>。连接后客户端数量应增加。若提示端口不可用，选择空闲端口，并用新地址重新打开。</li>
+        </ol>
+      </article>
+
+      <article id="support" data-keywords="日志 诊断 报错 支持包 截图">
+        <h3>仍然有问题？</h3>
+        <p>在问题出现时截取主页，保留底部状态栏。记下 ZTMZ 版本、游戏和赛段名、试听是否正常，以及复现问题的步骤。点窗口右上角的<b>问题反馈</b>提交。</p>
+        <p>WPF 版还可以点击主页底部状态栏，在<b>诊断</b>中选择<b>创建支持包</b>。分享前先检查文件和截图，遮住用户名、私人路径和其他敏感信息。</p>
+      </article>
+    </section>
+  </main>
+</div>
+<script src="guide.js"></script>
+</body>
+</html>

@@ -3,8 +3,6 @@
 
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Data;
@@ -634,8 +632,23 @@ public partial class MainWindowVM : ObservableObject
     }
 
     [RelayCommand]
-    private async Task ShowHelp() {
-        Process.Start("explorer.exe", Path.Join(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location), @"Assets\ztmz_ngptool_3.0_help.png"));
+    private async Task ShowHelp()
+    {
+        var path = DesktopGuide.GetPath(I18NLoader.Instance.CurrentCultureName);
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn(ex, "Could not open the desktop guide at {0}", path);
+            await new Wpf.Ui.Controls.MessageBox
+            {
+                Title = I18NLoader.Instance["ui.tb_qanda"],
+                Content = ex.Message + Environment.NewLine + path,
+                CloseButtonText = I18NLoader.Instance["dialog.common.btn_ok"]
+            }.ShowDialogAsync();
+        }
     }
 
     [RelayCommand]

@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ZTMZ.PacenoteTool.Avalonia\ZTMZ.PacenoteTool.Avalonia.csproj" />
+    <Compile Include="..\ZTMZ.PacenoteTool.Tests\Core\DesktopGuideTest.cs" Link="DesktopGuideTest.cs" />
   </ItemGroup>
 
   <ItemGroup>

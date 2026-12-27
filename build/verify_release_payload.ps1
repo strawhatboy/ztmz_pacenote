@@ -33,6 +33,7 @@ $required = @(
     'native-dashboard/win-x86/ztmz_dashboard_overlay.dll',
     'native-dashboard/win-x86/ztmz_dashboard_injector.exe',
     'native-dashboard/win-x64/licenses/volk.txt', 'native-dashboard/win-x86/licenses/volk.txt',
+    'Assets/Guide/en-us.html', 'Assets/Guide/zh-cn.html',
     'Assets/Monaco/index.html', 'Assets/Monaco/min/vs/loader.js',
     'Assets/Monaco/min/vs/editor/editor.main.js',
     'wwwroot/index.html', 'wwwroot/dashboard-client.js', 'wwwroot/browser-lua-dashboard.js',
