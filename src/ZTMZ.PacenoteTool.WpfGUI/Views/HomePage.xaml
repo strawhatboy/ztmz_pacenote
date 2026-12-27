@@ -37,12 +37,13 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <StackPanel Grid.Row="0" Grid.ColumnSpan="2">
-            <ui:InfoBar IsOpen="{Binding ViewModel.Diagnostics.HasProcessIssue, Mode=OneWay}"
-                        IsClosable="False" Severity="Warning" Message="{Binding ViewModel.Diagnostics.PrerequisiteStatus}">
-                <ui:InfoBar.Content>
-                    <ui:Button Content="{DynamicResource gameAccess.help}" Command="{Binding ViewModel.ShowProcessHelpCommand}"/>
-                </ui:InfoBar.Content>
-            </ui:InfoBar>
+            <!-- The WPF-UI InfoBar template displays Message but omits Content. -->
+            <DockPanel Visibility="{Binding ViewModel.Diagnostics.HasProcessIssue, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}">
+                <ui:Button DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8 0 0 0"
+                           Content="{DynamicResource gameAccess.help}" Command="{Binding ViewModel.ShowProcessHelpCommand}"/>
+                <ui:InfoBar IsOpen="{Binding ViewModel.Diagnostics.HasProcessIssue, Mode=OneWay}"
+                            IsClosable="False" Severity="Warning" Message="{Binding ViewModel.Diagnostics.PrerequisiteStatus}"/>
+            </DockPanel>
             <ui:InfoBar
                         Title="{Binding ViewModel.InfoBarTitle}"
                         Message="{Binding ViewModel.InfoBarMessage}"

@@ -1,15 +1,103 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Threading;
+using System.Xml.Linq;
+using CommunityToolkit.Mvvm.Input;
 using ZTMZ.PacenoteTool.Base.Game;
 using ZTMZ.PacenoteTool.Codemasters;
 using ZTMZ.PacenoteTool.Core;
 using ZTMZ.PacenoteTool.WpfGUI.Services;
+using ZTMZ.PacenoteTool.WpfGUI.ViewModels;
 using Code = ZTMZ.PacenoteTool.Base.Game.PrerequisitesCheckResultCode;
 
 namespace ZTMZ.PacenoteTool.Tests.WpfGUI;
 
 public class GameAccessTest
 {
+    [Fact]
+    public void HomeRendersProcessHelpOnlyWhileAccessIsBlocked()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var host = LoadHomeAccessNotice();
+                var diagnostics = new DiagnosticsViewVM(null!) { PrerequisiteStatus = "Game access denied" };
+                var requested = false;
+                var command = new RelayCommand(() => requested = true);
+                host.Resources["gameAccess.help"] = "Show options";
+                host.DataContext = new { ViewModel = new { Diagnostics = diagnostics, ShowProcessHelpCommand = command } };
+
+                void Layout()
+                {
+                    host.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    host.Measure(new Size(900, double.PositiveInfinity));
+                    host.Arrange(new Rect(host.DesiredSize));
+                    host.UpdateLayout();
+                }
+
+                Layout();
+                Assert.Equal(0, host.DesiredSize.Height);
+                diagnostics.HasProcessIssue = true;
+                Layout();
+
+                // A logical child of InfoBar can have a valid binding but no rendered button.
+                var button = Assert.Single(Visuals(host).OfType<Wpf.Ui.Controls.Button>(),
+                    item => Equals(item.Content, "Show options"));
+                Assert.True(button.ActualWidth > 0 && button.ActualHeight > 0);
+                Assert.True(button.IsEnabled && button.IsHitTestVisible);
+                Assert.Same(command, button.Command);
+                button.Command.Execute(button.CommandParameter);
+                Assert.True(requested);
+
+                diagnostics.HasProcessIssue = false;
+                Layout();
+                Assert.Equal(0, host.DesiredSize.Height);
+            }
+            catch (Exception error) { failure = error; }
+            finally { Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(20)), "Home access notice layout timed out");
+        if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+
+    private static Grid LoadHomeAccessNotice()
+    {
+        const string file = "src/ZTMZ.PacenoteTool.WpfGUI/Views/HomePage.xaml";
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, file))) root = root.Parent;
+        Assert.NotNull(root);
+        var page = XElement.Load(Path.Combine(root.FullName, file));
+        var ns = page.Name.Namespace;
+        var help = page.Descendants().Single(e => (string?)e.Attribute("Content") == "{DynamicResource gameAccess.help}");
+        var notice = help.AncestorsAndSelf().First(e => e.Parent?.Name == ns + "StackPanel");
+        var markup = new XElement(ns + "Grid", page.Attributes().Where(a => a.IsNamespaceDeclaration),
+            new XElement(ns + "Grid.Resources", page.Element(ns + "Page.Resources")!.Elements(ns + "BooleanToVisibilityConverter")),
+            notice);
+        var host = (Grid)XamlReader.Parse(markup.ToString());
+        host.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ThemesDictionary());
+        host.Resources.MergedDictionaries.Add(new Wpf.Ui.Markup.ControlsDictionary());
+        return host;
+    }
+
+    private static IEnumerable<DependencyObject> Visuals(DependencyObject parent)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var descendant in Visuals(child)) yield return descendant;
+        }
+    }
+
     [Theory]
     [InlineData(true, false, false, Code.GAME_ELEVATED, true)]
     [InlineData(true, false, true, Code.OPTIONAL_GAME_ELEVATED, true)]
