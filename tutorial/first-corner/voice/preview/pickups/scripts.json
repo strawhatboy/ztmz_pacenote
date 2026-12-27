@@ -1,0 +1,10 @@
+{
+  "voice": [
+    "在首页，先选一个已安装的领航员。",
+    "On Home, choose an installed co-driver."
+  ],
+  "reset": [
+    "如果播放音量已静音，点右边的零分贝恢复。",
+    "If playback is muted, click zero decibels to reset the volume."
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "zh": [
+    {
+      "id": "voice",
+      "start": 0,
+      "duration": 2.78,
+      "end": 2.78,
+      "caption_end": 2.98,
+      "text": "在首页，先选一个已安装的领航员。",
+      "file": "zh-voice.wav"
+    },
+    {
+      "id": "reset",
+      "start": 3.02,
+      "duration": 3.22,
+      "end": 6.24,
+      "caption_end": 6.44,
+      "text": "如果播放音量已静音，点右边的零分贝恢复。",
+      "file": "zh-reset.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "voice",
+      "start": 0,
+      "duration": 2.745,
+      "end": 2.745,
+      "caption_end": 2.945,
+      "text": "On Home, choose an installed co-driver.",
+      "file": "en-voice.wav"
+    },
+    {
+      "id": "reset",
+      "start": 2.985,
+      "duration": 4.225,
+      "end": 7.21,
+      "caption_end": 7.41,
+      "text": "If playback is muted, click zero decibels to reset the volume.",
+      "file": "en-reset.wav"
+    }
+  ]
+}

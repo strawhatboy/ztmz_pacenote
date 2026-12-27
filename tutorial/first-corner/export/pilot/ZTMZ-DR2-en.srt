@@ -1,0 +1,23 @@
+1
+00:00:00,140 --> 00:00:06,390
+Before   ·   Game and ZTMZ voices together
+
+2
+00:00:06,790 --> 00:00:08,930
+Hearing two co-drivers at once?
+
+3
+00:00:10,420 --> 00:00:13,110
+Open the audio settings in the game.
+
+4
+00:00:15,480 --> 00:00:19,640
+Set the co-driver volume to zero and save.
+
+5
+00:00:19,920 --> 00:00:21,560
+Let’s hear that corner again.
+
+6
+00:00:21,750 --> 00:00:29,150
+After   ·   Only the ZTMZ co-driver

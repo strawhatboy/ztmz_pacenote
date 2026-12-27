@@ -1,0 +1,50 @@
+{
+  "intro": [
+    "大家好，我是草帽。",
+    "Hi, I’m Caomao."
+  ],
+  "download": [
+    "点开视频简介里的官方下载链接，下载画面上这个安装包。",
+    "Open the official link below the video and download the installer shown here."
+  ],
+  "open": [
+    "下载好以后，双击打开安装包。",
+    "Once the download finishes, double-click the installer."
+  ],
+  "license": [
+    "读完协议，如果同意，就勾选这一项。",
+    "Read the agreement. If you agree, select this option."
+  ],
+  "defaults": [
+    "第一次安装，保留默认选项，点下一步。",
+    "For your first install, keep the defaults and click Next."
+  ],
+  "preview": [
+    "在主页，点一下试听。",
+    "On the home page, click Play Example."
+  ],
+  "launch": [
+    "让路书工具保持打开，启动尘埃拉力赛二点零。",
+    "Leave the tool open and start Dirt Rally two point oh."
+  ],
+  "options": [
+    "在游戏里，先点选项，再点音频。",
+    "In the game, open Options, then Audio."
+  ],
+  "volume": [
+    "找到领航员语音，把音量调到零。",
+    "Set the game’s co-driver volume to zero."
+  ],
+  "apply": [
+    "点应用，保存设置。",
+    "Click Apply to save your settings."
+  ],
+  "stage": [
+    "选一条熟悉的赛段，咱们出发。",
+    "Choose a stage you know and start driving."
+  ],
+  "listen": [
+    "听听这一句。",
+    "Listen for the next call."
+  ]
+}

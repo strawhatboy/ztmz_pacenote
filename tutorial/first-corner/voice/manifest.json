@@ -1,0 +1,312 @@
+{
+  "zh": [
+    {
+      "id": "intro",
+      "start": 8.12,
+      "duration": 0.995,
+      "end": 9.115,
+      "caption_end": 9.47,
+      "text": "大家好，我是草帽。",
+      "file": "zh-intro.wav"
+    },
+    {
+      "id": "download",
+      "start": 9.79,
+      "duration": 4.32,
+      "end": 14.11,
+      "caption_end": 14.31,
+      "text": "点开视频简介里的官方下载链接，下载画面上这个安装包。",
+      "file": "zh-download.wav"
+    },
+    {
+      "id": "open",
+      "start": 15.08,
+      "duration": 1.155,
+      "end": 16.235,
+      "caption_end": 16.435,
+      "text": "双击安装包。",
+      "file": "zh-open.wav"
+    },
+    {
+      "id": "license",
+      "start": 17.25,
+      "duration": 2.61,
+      "end": 19.86,
+      "caption_end": 20.06,
+      "text": "读完协议，如果同意，就勾选这一项。",
+      "file": "zh-license.wav"
+    },
+    {
+      "id": "info",
+      "start": 20.83,
+      "duration": 1.365,
+      "end": 22.195,
+      "caption_end": 22.395,
+      "text": "看完说明，点“下一步”。",
+      "file": "zh-info.wav"
+    },
+    {
+      "id": "defaults",
+      "start": 23.28,
+      "duration": 2.55,
+      "end": 25.83,
+      "caption_end": 26.03,
+      "text": "第一次安装，保留默认选项，点下一步。",
+      "file": "zh-defaults.wav"
+    },
+    {
+      "id": "install",
+      "start": 26.61,
+      "duration": 0.95,
+      "end": 27.56,
+      "caption_end": 27.96,
+      "text": "最后，点“安装”。",
+      "file": "zh-install.wav"
+    },
+    {
+      "id": "finish",
+      "start": 28.54,
+      "duration": 2.645,
+      "end": 31.185,
+      "caption_end": 31.385,
+      "text": "装好以后，勾上“启动路书工具”，点“完成”。",
+      "file": "zh-finish.wav"
+    },
+    {
+      "id": "home",
+      "start": 33.1,
+      "duration": 2.82,
+      "end": 35.92,
+      "caption_end": 36.03,
+      "text": "刚装好路书工具，里面已经有一位领航员了。",
+      "file": "zh-home.wav"
+    },
+    {
+      "id": "preview",
+      "start": 36.26,
+      "duration": 1.42,
+      "end": 37.68,
+      "caption_end": 37.88,
+      "text": "在主页，点一下试听。",
+      "file": "zh-preview.wav"
+    },
+    {
+      "id": "auto",
+      "start": 46.19,
+      "duration": 2.66,
+      "end": 48.85,
+      "caption_end": 49.05,
+      "text": "主页上的“自动选择游戏”，默认就是开着的。",
+      "file": "zh-auto.wav"
+    },
+    {
+      "id": "launch",
+      "start": 50.16,
+      "duration": 3.185,
+      "end": 53.345,
+      "caption_end": 53.545,
+      "text": "让路书工具保持打开，启动《尘埃拉力赛 2.0》。",
+      "file": "zh-launch.wav"
+    },
+    {
+      "id": "options",
+      "start": 56.74,
+      "duration": 2.3,
+      "end": 59.04,
+      "caption_end": 59.24,
+      "text": "在游戏里，先点“选项”，再点“音频”。",
+      "file": "zh-options.wav"
+    },
+    {
+      "id": "volume",
+      "start": 61.11,
+      "duration": 2.365042,
+      "end": 63.475042,
+      "caption_end": 63.675,
+      "text": "找到“领航员语音”，把音量调到零。",
+      "file": "zh-volume.wav"
+    },
+    {
+      "id": "apply",
+      "start": 65.49,
+      "duration": 1.6,
+      "end": 67.09,
+      "caption_end": 67.29,
+      "text": "点“应用”，保存设置。",
+      "file": "zh-apply.wav"
+    },
+    {
+      "id": "stage",
+      "start": 68.68,
+      "duration": 1.92,
+      "end": 70.6,
+      "caption_end": 70.8,
+      "text": "选一条熟悉的赛段，咱们出发。",
+      "file": "zh-stage.wav"
+    },
+    {
+      "id": "listen",
+      "start": 71.04,
+      "duration": 0.705,
+      "end": 71.745,
+      "caption_end": 72.39,
+      "text": "听听这一句。",
+      "file": "zh-listen.wav"
+    }
+  ],
+  "en": [
+    {
+      "id": "intro",
+      "start": 8.12,
+      "duration": 1.24,
+      "end": 9.36,
+      "caption_end": 9.56,
+      "text": "Hi, I’m Caomao.",
+      "file": "en-intro.wav"
+    },
+    {
+      "id": "download",
+      "start": 9.79,
+      "duration": 3.865,
+      "end": 13.655,
+      "caption_end": 13.855,
+      "text": "Open the official link below the video and download the installer shown here.",
+      "file": "en-download.wav"
+    },
+    {
+      "id": "open",
+      "start": 15.08,
+      "duration": 1.53,
+      "end": 16.61,
+      "caption_end": 16.81,
+      "text": "Double-click the installer.",
+      "file": "en-open.wav"
+    },
+    {
+      "id": "license",
+      "start": 17.25,
+      "duration": 2.71,
+      "end": 19.96,
+      "caption_end": 20.16,
+      "text": "Read the agreement. If you agree, select this option.",
+      "file": "en-license.wav"
+    },
+    {
+      "id": "info",
+      "start": 20.83,
+      "duration": 2.16,
+      "end": 22.99,
+      "caption_end": 23.13,
+      "text": "Read the information and click Next.",
+      "file": "en-info.wav"
+    },
+    {
+      "id": "defaults",
+      "start": 23.28,
+      "duration": 3.03,
+      "end": 26.31,
+      "caption_end": 26.34,
+      "text": "For your first install, keep the defaults and click Next.",
+      "file": "en-defaults.wav"
+    },
+    {
+      "id": "install",
+      "start": 26.61,
+      "duration": 1.18,
+      "end": 27.79,
+      "caption_end": 27.99,
+      "text": "Then click Install.",
+      "file": "en-install.wav"
+    },
+    {
+      "id": "finish",
+      "start": 28.54,
+      "duration": 2.419,
+      "end": 30.959,
+      "caption_end": 31.159,
+      "text": "Leave the launch box checked and click Finish.",
+      "file": "en-finish.wav"
+    },
+    {
+      "id": "home",
+      "start": 33.1,
+      "duration": 2.705,
+      "end": 35.805,
+      "caption_end": 36.005,
+      "text": "Your first co-driver is already installed.",
+      "file": "en-home.wav"
+    },
+    {
+      "id": "preview",
+      "start": 36.26,
+      "duration": 2.145,
+      "end": 38.405,
+      "caption_end": 38.605,
+      "text": "On the home page, click Play Example.",
+      "file": "en-preview.wav"
+    },
+    {
+      "id": "auto",
+      "start": 46.19,
+      "duration": 1.949,
+      "end": 48.139,
+      "caption_end": 48.339,
+      "text": "Auto Game Selection is on by default.",
+      "file": "en-auto.wav"
+    },
+    {
+      "id": "launch",
+      "start": 50.16,
+      "duration": 3.455,
+      "end": 53.615,
+      "caption_end": 53.815,
+      "text": "Leave the tool open and start DiRT Rally 2.0.",
+      "file": "en-launch.wav"
+    },
+    {
+      "id": "options",
+      "start": 56.74,
+      "duration": 2.41,
+      "end": 59.15,
+      "caption_end": 59.35,
+      "text": "In the game, open Options, then Audio.",
+      "file": "en-options.wav"
+    },
+    {
+      "id": "volume",
+      "start": 61.11,
+      "duration": 2.56,
+      "end": 63.67,
+      "caption_end": 63.87,
+      "text": "Set the game’s co-driver volume to zero.",
+      "file": "en-volume.wav"
+    },
+    {
+      "id": "apply",
+      "start": 65.49,
+      "duration": 1.96,
+      "end": 67.45,
+      "caption_end": 67.65,
+      "text": "Click Apply to save your settings.",
+      "file": "en-apply.wav"
+    },
+    {
+      "id": "stage",
+      "start": 68.68,
+      "duration": 2.145,
+      "end": 70.825,
+      "caption_end": 70.98,
+      "text": "Choose a stage you know and start driving.",
+      "file": "en-stage.wav"
+    },
+    {
+      "id": "listen",
+      "start": 71.04,
+      "duration": 1.44,
+      "end": 72.48,
+      "caption_end": 72.56,
+      "text": "Listen for the next call.",
+      "file": "en-listen.wav"
+    }
+  ]
+}
