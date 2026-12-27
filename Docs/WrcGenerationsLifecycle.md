@@ -2,7 +2,9 @@
 
 ## Memory telemetry transport
 
-WPF and Avalonia read telemetry exclusively from the verified executable.
+WPF and Avalonia check the game's session layout before reading telemetry.
+Compatibility depends on the layout used by the reader, independently of the
+FMOD check for live pacenotes.
 On Windows the provider polls game memory directly. On Linux the Proton relay
 delivers the same samples. The game can leave UDP export disabled. Older
 ZTMZ profiles migrate to memory polling when loaded.
@@ -22,7 +24,7 @@ handling applies the player profile's penalties and handles restart,
 pause and retirement for both sources. Pacenote audio still comes through
 the existing FMOD bridge.
 
-The memory layout is based on static inspection of the exact supported
+The memory layout is based on static inspection of the tested
 executable. The saved raw damage capture contains 1,350 timer snapshots,
 with stage distance at `+0x88` ranging from −1.0 m to 560.98 m. Tests
 exercise the native pointer path with synthetic memory and
@@ -83,7 +85,7 @@ The observations below include the earlier UDP implementation used to compare ga
 ### Retirement detection (2026-10-14)
 
 Located the game at `N:\SteamLibrary\steamapps\common\WRC Generations - The FIA WRC Official Game`.
-The executable matches the SHA-256 already supported by the memory reader below.
+The executable matches the SHA-256 recorded for the capture below.
 All addresses in this section are RVAs in that exact image.
 
 - The routine at `0x66f160` references the diagnostic name
@@ -219,11 +221,11 @@ The optional `Windows/WrcGenerationsMemorySession.cs` reader uses only
 `OpenProcess(QUERY_LIMITED_INFORMATION | VM_READ)` and `ReadProcessMemory`.
 It does not inject, write memory, call game functions, or run on a game thread.
 The portable snapshot decoder and lifecycle logic are shared by both hosts.
-Only executable SHA-256
+The original reader was restricted to executable SHA-256
 `C2D711BE210F4E1EA0E97882D070C359E66703CC6C40D39D9FC0E5FAF7824D2D`
-is enabled. A loaded-code check also verifies the active-stage getter. Unknown
-builds, denied access and non-Windows hosts retain UDP/live audio without guessed
-identity. No installer asset or game configuration modification is required.
+and verified the active-stage getter in memory. The current reader checks
+the getter directly. See [Memory telemetry transport](#memory-telemetry-transport)
+for the current behavior.
 
 Static inspection of this executable's own telemetry producer establishes the
 race-manager global at image RVA `0x1c61660`. The active special is at manager

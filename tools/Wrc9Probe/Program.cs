@@ -23,7 +23,7 @@ if (args.Length == 3 && args[0] == "extract")
 }
 if (args.Length < 2 || !OperatingSystem.IsWindows()) throw new ArgumentException("Expected extract <game> <output>, session <PID>, listen <PID> <data.zdb>, or capture <PID> <seconds> <output.jsonl>");
 using var process = Process.GetProcessById(int.Parse(args[1]));
-using var memory = new Wrc9MemorySession(process);
+using var memory = new Wrc9GameSession(process);
 if (args[0] == "listen" && args.Length == 3)
 {
     using var database = new SqliteConnection(new SqliteConnectionStringBuilder
@@ -34,6 +34,7 @@ if (args[0] == "listen" && args.Length == 3)
     using var rows = command.ExecuteReader();
     var vocabulary = new HashSet<string>(StringComparer.Ordinal);
     while (rows.Read()) vocabulary.Add(rows.GetString(0));
+    if (!memory.LiveAudioSupported) throw new InvalidDataException("WRC 9 live pacenotes unavailable.");
     using var receiver = new Wrc9LiveSession(process.Id, memory.Pacenotes, vocabulary,
         evt => Console.WriteLine(JsonSerializer.Serialize(new { tick = Environment.TickCount64, evt.SourceResourceName,
             tokens = evt.Record?.RawText, evt.SystemSoundToken })));

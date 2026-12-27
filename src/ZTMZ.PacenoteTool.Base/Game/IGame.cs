@@ -85,7 +85,10 @@ namespace ZTMZ.PacenoteTool.Base.Game
         bool IsEnabled,
         bool IsAvailable,
         bool IsInjected,
-        string Detail);
+        string Detail)
+    {
+        public string UnavailableReasonKey { get; init; }
+    }
 
     /// <summary>Optional local game bridge state exposed to the desktop diagnostics UI.</summary>
     public interface ILocalGameBridgeDiagnostics

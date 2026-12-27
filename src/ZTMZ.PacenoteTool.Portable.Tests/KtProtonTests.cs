@@ -59,6 +59,42 @@ public sealed class KtProtonTests
     }
 
     [Fact]
+    public async Task SessionCapabilitiesSurviveProtonTransportWithoutAnActiveStage()
+    {
+        var status = await RoundTrip(new("status") { GameId = "wrc9", Detail = "ready", TelemetryUnavailable = true });
+        Assert.True(status.TelemetryUnavailable);
+        Assert.False(status.VoiceUnavailable);
+        var other = await RoundTrip(new("status") { GameId = "wrc7", VoiceUnavailable = true });
+        Assert.True(other.VoiceUnavailable);
+        Assert.False(other.TelemetryUnavailable);
+    }
+
+    [Theory]
+    [InlineData("wrc7")]
+    [InlineData("wrc9")]
+    public void VoiceOnlyRequiresEnabledConnectedAudioAndNoPriorStage(string id)
+    {
+        var session = new KtSessionStatus(KtProtonGame.FromId(id));
+        session.SetCapabilities(noVoice: false, noTelemetry: true);
+        Assert.Equal($"game.{id}.voiceOnly", session.StatusKey(true, null));
+        Assert.True(session.CanPlayWithoutTelemetry(true, true, GameState.Unknown));
+        Assert.False(session.CanPlayWithoutTelemetry(false, true, GameState.Unknown));
+        Assert.False(session.CanPlayWithoutTelemetry(true, false, GameState.Unknown));
+        Assert.False(session.CanPlayWithoutTelemetry(true, true, GameState.Paused));
+        Assert.False(session.CanPlayWithoutTelemetry(true, true, GameState.RaceEnd));
+
+        session.SetCapabilities(noVoice: true, noTelemetry: false);
+        Assert.Equal($"game.{id}.unsupportedVoice", session.StatusKey(false, null));
+        Assert.False(session.CanPlayWithoutTelemetry(true, true, GameState.Unknown));
+
+        session.Reset();
+        Assert.True(session.CanPlayWithoutTelemetry(true, true, GameState.Unknown));
+        session.ObserveTelemetry();
+        Assert.False(session.CanPlayWithoutTelemetry(true, true, GameState.Unknown));
+        Assert.Equal($"game.{id}.connected", session.StatusKey(true, null));
+    }
+
+    [Fact]
     public async Task RelayConfigurationCarriesTheSelectedPollingInterval()
     {
         var setup = await RoundTrip(new("configure") { GameId = "wrc9", PollIntervalMilliseconds = 125 });

@@ -2,15 +2,15 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.KT;
 
-public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePacenoteSource, IDisposable
+public sealed class WrcGenerationsGameDataReader : IGameDataReader, ILivePacenoteAvailability, IDisposable
 {
-    private WrcGenerationsLiveSession? live;
-    private KtProtonSession? proton;
+    private volatile WrcGenerationsLiveSession? live;
+    private volatile KtProtonSession? proton;
     private CancellationTokenSource? protonLifetime;
     private Task? protonWorker;
     private System.Threading.Timer? memoryPoll;
     private System.Threading.Timer? availabilityTimer;
-    private bool isInitialized;
+    private volatile IGame? activeGame;
     private int memoryPollInterval;
     private long lastMemoryFrame = long.MinValue;
     private int silentTicks;
@@ -20,6 +20,15 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
     public event Action? onCarReset { add { } remove { } }
 
     public bool BridgeConnected => live?.Connected == true || proton?.Connected == true;
+    public bool CanPlayWithoutTelemetry => AllowsVoiceOnlyPlayback(activeGame, BridgeConnected);
+
+    internal bool AllowsVoiceOnlyPlayback(IGame? game, bool connected) =>
+        connected && ControlsEnabled(game) && state == GameState.Unknown && !HasFreshTelemetry();
+
+    private static bool ControlsEnabled(IGame? game) =>
+        game?.GameConfigurations.TryGetValue(WrcGenerationsConfig.Name, out var config) == true &&
+        config is WrcGenerationsConfig { ControlsEnabled: true };
+
     public string? BridgeError => proton?.Error ?? live?.Error;
     internal string? ProtonStatusKey => proton?.StatusKey;
     internal Task<GameIntegrationActionResult> InjectProtonAsync(CancellationToken token) => proton?.InjectAsync(token)
@@ -27,7 +36,6 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
     public event Action<LivePacenoteEvent>? onLivePacenote;
     private long lastProgress;
     private readonly Func<long> clock;
-    private readonly object sessionLock = new();
     private readonly object dataLock = new();
     private IWrcGenerationsSessionSource? metadata;
     private WrcGenerationsSessionSnapshot? snapshot;
@@ -50,12 +58,13 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
 
     public bool Initialize(IGame game)
     {
+        long generation;
         lock (dataLock)
         {
-            if (isInitialized || !(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) return false;
-            isInitialized = true;
+            if (activeGame is not null || !(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) return false;
+            activeGame = game;
             memoryPollInterval = MemoryGameConfig.PollIntervalMilliseconds(game, WrcGenerations.DefaultMemoryRate);
-            var generation = ++lifetime;
+            generation = ++lifetime;
             if (OperatingSystem.IsWindows())
                 memoryPoll = new System.Threading.Timer(_ => PollMemory(generation), null, 0, memoryPollInterval);
             else
@@ -67,7 +76,11 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
             try
             {
                 using var process = System.Diagnostics.Process.GetProcessesByName("WRCG").FirstOrDefault();
-                if (process?.MainModule?.FileName is { } executable) EnsureBridgeSession(process.Id, Path.GetDirectoryName(executable)!);
+                if (process?.MainModule?.FileName is { } executable)
+                {
+                    lock (dataLock)
+                        if (generation == lifetime) EnsureBridgeSession(process.Id, Path.GetDirectoryName(executable)!);
+                }
             }
             catch (Exception error) { NLog.LogManager.GetCurrentClassLogger().Warn(error, "WRCG bridge discovery failed; telemetry and bridge availability are tracked separately"); }
         }
@@ -102,8 +115,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
                         }, evt =>
                         {
                             lock (dataLock)
-                                if (protonLifetime == cancellation && !cancellation.IsCancellationRequested &&
-                                    ((WrcGenerationsConfig)game.GameConfigurations[WrcGenerationsConfig.Name]).ControlsEnabled)
+                                if (protonLifetime == cancellation && !cancellation.IsCancellationRequested && ControlsEnabled(game))
                                     onLivePacenote?.Invoke(evt);
                         }, cancellation.Token);
                 }
@@ -124,19 +136,28 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
 
     internal Task EnsureBridgeSession(int pid, string directory)
     {
-        lock (sessionLock)
+        lock (dataLock)
         {
             if (live?.Error is not null) { live.Dispose(); live = null; }
-            live ??= new WrcGenerationsLiveSession(pid, directory, evt =>
+            if (live is null)
             {
-                NLog.LogManager.GetCurrentClassLogger().Debug("WRCG live dispatch: resource={0}, state={1}, lapTime={2}, distance={3}",
-                    evt.SourceResourceName, GameState, CurrentGameData.LapTime, CurrentGameData.LapDistance);
-                onLivePacenote?.Invoke(evt);
-            });
+                // The pipe worker can still be finishing a callback after disposal.
+                WrcGenerationsLiveSession? owner = null;
+                live = owner = new WrcGenerationsLiveSession(pid, directory, evt =>
+                {
+                    lock (dataLock)
+                    {
+                        if (live != owner || !ControlsEnabled(activeGame)) return;
+                        Log.Debug("WRCG live dispatch: resource={0}, state={1}, lapTime={2}, distance={3}",
+                            evt.SourceResourceName, GameState, CurrentGameData.LapTime, CurrentGameData.LapDistance);
+                        onLivePacenote?.Invoke(evt);
+                    }
+                });
+            }
             return live.Ready.Task;
         }
     }
-    private GameState state;
+    private volatile GameState state;
     private readonly GameStageVisit stageVisit = new();
     public GameState GameState
     {
@@ -161,15 +182,23 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
     public event Action<GameStateChangeEvent>? onGameStateChanged;
     public event Action<CarDamageEvent>? onCarDamaged;
 
+    private bool HasFreshTelemetry()
+    {
+        // The first frame may precede the availability timer by up to one second.
+        var last = Volatile.Read(ref lastMemoryFrame);
+        if (last == long.MinValue) return false;
+        var age = clock() - last;
+        return age >= 0 && age < Math.Max(2000, 3 * memoryPollInterval);
+    }
+
     private void CheckAvailability(long generation)
     {
         lock (dataLock)
         {
-            if (!isInitialized || generation != lifetime) return;
+            if (activeGame is null || generation != lifetime) return;
             try { CheckTelemetrySilence(); }
             catch (Exception error) { Log.Warn(error, "WRCG session status unavailable"); }
-            var age = lastMemoryFrame == long.MinValue ? long.MaxValue : clock() - lastMemoryFrame;
-            var fresh = age >= 0 && age < Math.Max(2000, 3 * memoryPollInterval);
+            var fresh = HasFreshTelemetry();
             if (available == fresh) return;
             available = fresh;
             onGameDataAvailabilityChanged?.Invoke(fresh);
@@ -181,7 +210,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
         if (!Monitor.TryEnter(dataLock)) return;
         try
         {
-            if (generation != lifetime || !isInitialized) return;
+            if (generation != lifetime || activeGame is null) return;
             if (metadata is null)
             {
                 BeginMetadataDiscovery();
@@ -267,7 +296,7 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
         preparedIdentity = null;
         stageVisit.Reset();
         rawLapTime = 0;
-        lastMemoryFrame = long.MinValue;
+        Interlocked.Exchange(ref lastMemoryFrame, long.MinValue);
         invalidSilentSessionTicks = 0;
         LastGameData = CurrentGameData = default;
         GameState = GameState.Unknown;
@@ -373,14 +402,14 @@ public sealed class WrcGenerationsGameDataReader : IGameDataReader, IGameLivePac
 
     public void Dispose()
     {
-        lock (sessionLock) { live?.Dispose(); live = null; }
         lock (dataLock)
         {
+            activeGame = null;
+            live?.Dispose(); live = null;
             memoryPoll?.Dispose(); memoryPoll = null;
             availabilityTimer?.Dispose(); availabilityTimer = null;
-            isInitialized = false;
             silentTicks = invalidSilentSessionTicks = 0;
-            lastMemoryFrame = long.MinValue;
+            Interlocked.Exchange(ref lastMemoryFrame, long.MinValue);
             if (available) { available = false; onGameDataAvailabilityChanged?.Invoke(false); }
             protonLifetime?.Cancel(); protonLifetime = null;
             proton?.Dispose(); proton = null;

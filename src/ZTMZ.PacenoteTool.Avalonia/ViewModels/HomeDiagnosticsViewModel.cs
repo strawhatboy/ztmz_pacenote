@@ -63,7 +63,7 @@ internal partial class HomeDiagnosticsViewModel : ObservableObject
         {
             TransportLabel = diagnostics.Udp == null ? Text("diagnostics.transportBridge") : "UDP / " + Text("diagnostics.transportBridge");
             var bridgeStatus = Text(!bridge.IsEnabled ? "homeStatus.bridgeDisabled" :
-                !bridge.IsAvailable ? "homeStatus.bridgeMissing" :
+                !bridge.IsAvailable ? bridge.UnavailableReasonKey ?? "homeStatus.bridgeMissing" :
                 bridge.IsInjected ? "gameSession.connected" : "homeStatus.bridgeWaiting");
             TransportStatus = bridgeStatus;
             TransportActivity = bridge.Detail;

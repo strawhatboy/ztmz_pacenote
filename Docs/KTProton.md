@@ -10,7 +10,7 @@ is packaged for all three games.
 | --- | --- | --- |
 | WRC7 | 621830 | Verified memory snapshots and native live-pacenote bridge |
 | WRC9 | 1267540 | Verified memory snapshots and native live-pacenote bridge |
-| WRC Generations | 1953520 | Read-only memory telemetry on the verified build, native FMOD pacenote bridge |
+| WRC Generations | 1953520 | Read-only memory telemetry and native FMOD pacenote bridge |
 
 Each launch is discovered independently. Different games can use different
 Proton versions, and changing a game's Proton version is supported on its next
@@ -49,10 +49,11 @@ voice package. Install/select a voice in the app. User data defaults to
 
 Start the game through Steam as the same normal user, select that game in ZTMZ,
 enable its experimental live bridge, and use **Connect live pacenotes**. The
-relay initially reads telemetry without injecting. WRC7/WRC9 verify the game
-executable hash before reading fixed offsets or injecting. WRC Generations
-retains its independent FMOD version check for injection and executable hash
-check for memory telemetry. The injected DLL remains loaded until the game exits.
+relay checks telemetry compatibility independently of live pacenotes. On WRC7
+and WRC9, the bridge can connect if the audio interface and pacenote definitions
+are compatible, even when telemetry is unavailable. WRC Generations checks
+the FMOD version separately from its telemetry layout. The injected DLL remains
+loaded until the game exits.
 
 Generations uses the relay's memory frames for telemetry. The app can start
 with the game's UDP output disabled.

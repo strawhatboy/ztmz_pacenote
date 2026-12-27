@@ -4,22 +4,25 @@ using ZTMZ.PacenoteTool.Base.Script;
 
 namespace ZTMZ.PacenoteTool.KT;
 
-public sealed class Wrc7GameDataReader : IGameDataReader
-    , IGameLivePacenoteSource
+public sealed class Wrc7GameDataReader : IGameDataReader, ILivePacenoteAvailability
 {
     private static readonly NLog.Logger Log = NLog.LogManager.GetCurrentClassLogger();
     private readonly object gate = new();
     private CancellationTokenSource? cancellation;
     private Task? worker;
-    private Wrc7LiveSession? live;
-    private KtProtonSession? proton;
+    private volatile Wrc7LiveSession? live;
+    private volatile KtProtonSession? proton;
     private Wrc7Snapshot? snapshot;
     private TaskCompletionSource listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private GameState state;
+    private volatile GameState state;
     public bool BridgeConnected => live?.Connected == true || proton?.Connected == true;
     private string? error;
     public string? Error { get => proton?.Error ?? error; private set => error = value; }
-    internal string? ProtonStatusKey => proton?.StatusKey;
+    private volatile Wrc7Config? controls;
+    private readonly KtSessionStatus status = new(KtProtonGame.Wrc7);
+    public bool CanPlayWithoutTelemetry => status.CanPlayWithoutTelemetry(controls?.ControlsEnabled == true, BridgeConnected, GameState);
+    internal bool VoiceUnavailable => status.VoiceUnavailable;
+    internal string StatusKey => status.StatusKey(BridgeConnected, proton?.StatusKey);
     internal Task<GameIntegrationActionResult> InjectProtonAsync(CancellationToken token) => proton?.InjectAsync(token)
         ?? Task.FromResult(new GameIntegrationActionResult(false, "WRC7 Proton receiver is not initialized."));
     internal Task Listening => listening.Task;
@@ -48,6 +51,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
         lock (gate)
         {
             if (cancellation is not null) return true;
+            controls = (Wrc7Config)game.GameConfigurations[Wrc7Config.Name];
             var pollInterval = MemoryGameConfig.PollIntervalMilliseconds(game, Wrc7.DefaultMemoryRate);
             var lifetime = cancellation = new CancellationTokenSource();
             listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -79,13 +83,15 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                             lock (gate)
                             {
                                 if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
+                                if (current is null) status.Reset();
+                                else status.SetCapabilities(relay.VoiceUnavailable, relay.TelemetryUnavailable);
                                 listening.TrySetResult();
                                 ApplySnapshot(current?.Snapshot, race, damage, ref available, ref vehicleTelemetry);
                             }
                         }, evt =>
                         {
                             lock (gate)
-                                if (cancellation == lifetime && !lifetime.IsCancellationRequested && ((Wrc7Config)game.GameConfigurations[Wrc7Config.Name]).ControlsEnabled)
+                                if (cancellation == lifetime && !lifetime.IsCancellationRequested && controls?.ControlsEnabled == true)
                                     onLivePacenote?.Invoke(evt);
                         }, lifetime.Token);
                         return;
@@ -93,47 +99,50 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                     if (!OperatingSystem.IsWindows()) return;
                     while (!lifetime.IsCancellationRequested)
                     {
-                    // Selecting a game before launching it is normal. Keep the
-                    // receiver lifetime alive instead of caching a failed task.
-                    using var process = await WaitForProcessAsync(lifetime.Token);
-                    using var memory = await OpenSessionAsync(process, lifetime.Token);
-                    if (memory is null) continue; // Launcher exited/replaced its process.
-                    lifetime.Token.ThrowIfCancellationRequested();
-                    receiver = new Wrc7LiveSession(process.Id, memory.Pacenotes,
-                        ScriptResource.Instance.FilenameToIdDict.Keys.ToHashSet(StringComparer.Ordinal), memory.ReadPacenoteModes, evt =>
-                        {
-                            lock (gate)
-                                if (cancellation == lifetime && !lifetime.IsCancellationRequested && ((Wrc7Config)game.GameConfigurations[Wrc7Config.Name]).ControlsEnabled)
-                                    onLivePacenote?.Invoke(evt);
-                        });
-                    lock (gate)
-                    {
-                        if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
-                        live = receiver; listening.TrySetResult();
-                    }
-                    var session = new Wrc7RaceSession();
-                    var damageEvents = new Wrc7DamageEvents();
-                    var available = false;
-                    var vehicleTelemetryAvailable = false;
-                    while (!lifetime.IsCancellationRequested && !process.HasExited)
-                    {
-                        var current = memory.Read();
+                        // Selecting a game before launching it is normal. Keep the
+                        // receiver lifetime alive instead of caching a failed task.
+                        using var process = await WaitForProcessAsync(lifetime.Token);
+                        using var memory = await OpenSessionAsync(process, lifetime.Token);
+                        if (memory is null) continue; // Launcher exited/replaced its process.
+                        lifetime.Token.ThrowIfCancellationRequested();
+                        Wrc7LiveSession? owner = null;
+                        receiver = owner = memory.LiveAudioSupported ? new Wrc7LiveSession(process.Id, memory.Pacenotes,
+                            ScriptResource.Instance.FilenameToIdDict.Keys.ToHashSet(StringComparer.Ordinal), memory.ReadPacenoteModes, evt =>
+                            {
+                                lock (gate)
+                                    if (owner != null && live == owner && cancellation == lifetime &&
+                                        !lifetime.IsCancellationRequested && controls?.ControlsEnabled == true)
+                                        onLivePacenote?.Invoke(evt);
+                            }) : null;
                         lock (gate)
                         {
                             if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
-                            ApplySnapshot(current, session, damageEvents, ref available, ref vehicleTelemetryAvailable);
+                            status.SetCapabilities(!memory.LiveAudioSupported, !memory.HasTelemetry);
+                            live = receiver;
+                            listening.TrySetResult();
                         }
-                        await Task.Delay(pollInterval, lifetime.Token);
-                    }
-                    receiver.Dispose(); receiver = null;
-                    lock (gate)
-                    {
-                        if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
-                        live = null; snapshot = null;
-                        listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
-                        GameState = GameState.Unknown;
-                        onGameDataAvailabilityChanged?.Invoke(false);
-                    }
+                        var session = new Wrc7RaceSession();
+                        var damageEvents = new Wrc7DamageEvents();
+                        var available = false;
+                        var vehicleTelemetryAvailable = false;
+                        if (!memory.HasTelemetry) await process.WaitForExitAsync(lifetime.Token);
+                        while (!lifetime.IsCancellationRequested && !process.HasExited)
+                        {
+                            var current = memory.Read();
+                            lock (gate)
+                            {
+                                if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
+                                ApplySnapshot(current, session, damageEvents, ref available, ref vehicleTelemetryAvailable);
+                            }
+                            await Task.Delay(pollInterval, lifetime.Token);
+                        }
+                        receiver?.Dispose(); receiver = null;
+                        lock (gate)
+                        {
+                            if (cancellation != lifetime || lifetime.IsCancellationRequested) return;
+                            listening = new(TaskCreationOptions.RunContinuationsAsynchronously);
+                            ClearSession();
+                        }
                     }
                 }
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
@@ -145,7 +154,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
                 finally
                 {
                     receiver?.Dispose();
-                    lock (gate) if (cancellation == lifetime) { live = null; proton = null; snapshot = null; GameState = GameState.Unknown; onGameDataAvailabilityChanged?.Invoke(false); }
+                    lock (gate) if (cancellation == lifetime) ClearSession();
                 }
             });
             return true;
@@ -155,6 +164,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
         ref bool available, ref bool vehicleTelemetryAvailable)
     {
         var nextState = session.Update(current, Environment.TickCount64);
+        if (current is not null) status.ObserveTelemetry();
         snapshot = current;
         if (available != (current is not null)) { available = current is not null; onGameDataAvailabilityChanged?.Invoke(available); }
         LastGameData = CurrentGameData;
@@ -205,7 +215,7 @@ public sealed class Wrc7GameDataReader : IGameDataReader
             await Task.Delay(250, token);
         }
     }
-    private static async Task<Wrc7MemorySession?> OpenSessionAsync(Process process, CancellationToken token)
+    private static async Task<Wrc7GameSession?> OpenSessionAsync(Process process, CancellationToken token)
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         while (true)
@@ -216,8 +226,8 @@ public sealed class Wrc7GameDataReader : IGameDataReader
             try
             {
                 var modules = process.Modules.Cast<ProcessModule>().Select(module => module.ModuleName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                if (modules.Contains("physx64_s.dll") && modules.Contains("fmodstudio64.dll"))
-                    return new Wrc7MemorySession(process);
+                if (modules.Contains("fmodstudio64.dll"))
+                    return new Wrc7GameSession(process);
             }
             catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode is 299 or 6 or 87)
             {
@@ -229,13 +239,27 @@ public sealed class Wrc7GameDataReader : IGameDataReader
             await Task.Delay(250, token);
         }
     }
+    private void ClearSession()
+    {
+        live = null;
+        proton = null;
+        snapshot = null;
+        status.Reset();
+        GameState = GameState.Unknown;
+        onGameDataAvailabilityChanged?.Invoke(false);
+    }
+
     public void Uninitialize(IGame game)
     {
         lock (gate)
         {
             var old = cancellation; if (old is null) return;
-            cancellation = null; old.Cancel(); listening.TrySetCanceled(); live = null; proton?.Dispose(); proton = null; snapshot = null;
-            GameState = GameState.Unknown; onGameDataAvailabilityChanged?.Invoke(false);
+            controls = null;
+            cancellation = null;
+            old.Cancel();
+            listening.TrySetCanceled();
+            proton?.Dispose();
+            ClearSession();
             _ = worker!.ContinueWith(_ => old.Dispose(), TaskScheduler.Default);
         }
     }

@@ -1,6 +1,6 @@
 # WRC 7 damage evidence (2026-10-16)
 
-Supported executable SHA-256: `0FEE0ED14AD05D76FD44B2BA1215BACAFC806DD9D7E8B313634A99C105903633`.
+Tested executable SHA-256: `0FEE0ED14AD05D76FD44B2BA1215BACAFC806DD9D7E8B313634A99C105903633`.
 All process access is read-only. Offsets below are for this verified build only.
 
 ## Source and meaning

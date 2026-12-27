@@ -11,7 +11,7 @@ if (args.Length == 4 && args[0] == "capture")
     var seconds = int.Parse(args[2]);
     if (seconds is < 1 or > 1800) throw new ArgumentOutOfRangeException("seconds");
     using var process = Process.GetProcessById(int.Parse(args[1]));
-    using var memory = new Wrc7MemorySession(process);
+    using var memory = new Wrc7GameSession(process);
     using var outputFile = new StreamWriter(new FileStream(args[3], FileMode.CreateNew));
     var watch = Stopwatch.StartNew(); var lifecycle = new Wrc7RaceSession();
     var damageEvents = new Wrc7DamageEvents();
@@ -34,7 +34,7 @@ if (args.Length == 2 && args[0] == "session")
 {
     if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
     using var process = System.Diagnostics.Process.GetProcessById(int.Parse(args[1]));
-    using var session = new Wrc7MemorySession(process);
+    using var session = new Wrc7GameSession(process);
     var snapshot = session.Read();
     Console.WriteLine(snapshot?.ToString() ?? "No verified active WRC7 session");
     if (snapshot is not null) Console.WriteLine(snapshot.Telemetry);
@@ -50,8 +50,8 @@ if (args.Length >= 4 && args[0] is "decode" or "decode-current")
     {
         if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
         using var process = System.Diagnostics.Process.GetProcessById(int.Parse(args[1]));
-        using var session = new Wrc7MemorySession(process);
-        eventCatalog = session.Pacenotes;
+        using var session = new Wrc7GameSession(process);
+        eventCatalog = session.Pacenotes ?? throw new InvalidDataException("WRC 7 live pacenotes unavailable.");
         modes = session.ReadPacenoteModes();
         Console.WriteLine(modes);
     }

@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Win32.SafeHandles;
 using ZTMZ.PacenoteTool.Base.Game;
 
@@ -21,30 +20,14 @@ internal sealed record Wrc9Snapshot(string Identity, string Track, string Car, s
 [SupportedOSPlatform("windows")]
 internal sealed class Wrc9MemorySession : IDisposable
 {
-    internal const string SupportedHash = "2A671399D771284502443B28C0B932DEC9189E0A68D40FEEE4C8024B8F5220E6";
     private readonly SafeProcessHandle handle;
     private readonly ulong imageBase, physicsBase, mainThreadTeb;
     private readonly WrcGenerationsSessionCatalog names;
-    public WrcGenerationsPacenoteCatalog Pacenotes { get; }
 
-    internal static string Verify(Process process)
+    internal Wrc9MemorySession(Process process, Wrc9GameResources resources)
     {
-        var path = process.MainModule?.FileName ?? throw new IOException("WRC9 executable unavailable");
-        if (!Path.GetFileName(path).Equals("WRC9.exe", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Not WRC9");
-        using var file = File.OpenRead(path);
-        if (Convert.ToHexString(SHA256.HashData(file)) != SupportedHash)
-            throw new NotSupportedException("This WRC9 executable build has not been verified.");
-        return path;
-    }
-
-    public Wrc9MemorySession(Process process)
-    {
-        var executable = Verify(process);
+        names = resources.Names ?? throw new InvalidDataException("Missing WRC9 telemetry metadata");
         imageBase = (ulong)process.MainModule!.BaseAddress.ToInt64();
-        var resources = WrcGenerationsArchive.ReadResources(Path.GetDirectoryName(executable)!,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "PACENOTES.CFG", "PACENOTEBLOCKS.CFG", "LOCALISATION_EN.PLOC", "LOCALISATION.LUA", "CARS.CFG" }, legacyWrc7: true);
-        names = new(resources["LOCALISATION_EN.PLOC"], Encoding.UTF8.GetString(resources["LOCALISATION.LUA"]), Encoding.UTF8.GetString(resources["CARS.CFG"]));
-        Pacenotes = WrcGenerationsPacenoteCatalog.Parse(Encoding.UTF8.GetString(resources["PACENOTES.CFG"]), Encoding.UTF8.GetString(resources["PACENOTEBLOCKS.CFG"]));
         foreach (ProcessModule module in process.Modules)
         {
             if (!module.ModuleName.Equals("PhysX64_s.dll", StringComparison.OrdinalIgnoreCase)) continue;
@@ -56,7 +39,7 @@ internal sealed class Wrc9MemorySession : IDisposable
         if (handle.IsInvalid) { handle.Dispose(); throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }
         try
         {
-            if (!Read(imageBase + 0x64e710, 11).AsSpan().SequenceEqual(new byte[] { 0x0f, 0xb6, 0xc2, 0x0f, 0xb6, 0x94, 0x08, 0x30, 0x11, 0, 0 }))
+            if (!Read(imageBase + KtGameImage.Wrc9Profile, KtGameImage.Wrc9Getter.Length).AsSpan().SequenceEqual(KtGameImage.Wrc9Getter))
                 throw new InvalidDataException("WRC9 loaded player-profile getter differs from the verified build");
             // The verified game's initial thread owns its race clock's TLS
             // table. Keep the TEB, not its movable numeric slot/table pointers.

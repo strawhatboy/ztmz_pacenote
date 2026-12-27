@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
-using System.Text.RegularExpressions;
 using Microsoft.Win32.SafeHandles;
 
 namespace ZTMZ.PacenoteTool.KT;
@@ -21,26 +20,16 @@ internal sealed record Wrc7Snapshot(string Identity, string Track, string Car, s
 [SupportedOSPlatform("windows")]
 internal sealed class Wrc7MemorySession : IDisposable
 {
-    internal const string SupportedHash = "0FEE0ED14AD05D76FD44B2BA1215BACAFC806DD9D7E8B313634A99C105903633";
     private readonly SafeProcessHandle handle;
     private readonly ulong imageBase;
     private readonly ulong physicsBase;
     private readonly WrcGenerationsSessionCatalog names;
-    private readonly List<(string Key, int Mask)> stages = [];
-    public Wrc7PacenoteCatalog Pacenotes { get; }
+    private readonly IReadOnlyList<(string Key, int Mask)> stages;
 
-    internal static string Verify(Process process)
+    internal Wrc7MemorySession(Process process, Wrc7GameResources resources)
     {
-        var path = process.MainModule?.FileName ?? throw new IOException("WRC7 executable unavailable");
-        if (!Path.GetFileName(path).Equals("WRC7.exe", StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Not WRC7");
-        using var file = File.OpenRead(path);
-        if (Convert.ToHexString(SHA256.HashData(file)) != SupportedHash) throw new NotSupportedException("This WRC7 executable build has not been verified.");
-        return path;
-    }
-
-    public Wrc7MemorySession(Process process)
-    {
-        var executable = Verify(process);
+        names = resources.Names ?? throw new InvalidDataException("Missing WRC7 telemetry metadata");
+        stages = resources.Stages;
         imageBase = (ulong)process.MainModule!.BaseAddress.ToInt64();
         foreach (ProcessModule module in process.Modules)
         {
@@ -48,16 +37,6 @@ internal sealed class Wrc7MemorySession : IDisposable
             using var binary = File.OpenRead(module.FileName);
             if (Convert.ToHexString(SHA256.HashData(binary)) == "3E72AF0BEB45BA0C186B1FE0E8DF1F8E103874B7D54E3D39BB937EA0CA4B46F3")
                 physicsBase = (ulong)module.BaseAddress.ToInt64();
-        }
-        var resources = WrcGenerationsArchive.ReadResources(Path.GetDirectoryName(executable)!,
-            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "PACENOTES.CFG", "LOCALISATION_EN.PLOC", "LOCALISATION.LUA", "CARS.CFG", "RALLIES.CFG" }, legacyWrc7: true);
-        names = new(resources["LOCALISATION_EN.PLOC"], Encoding.UTF8.GetString(resources["LOCALISATION.LUA"]), Encoding.UTF8.GetString(resources["CARS.CFG"]));
-        Pacenotes = Wrc7PacenoteCatalog.Parse(Encoding.UTF8.GetString(resources["PACENOTES.CFG"]));
-        foreach (Match match in Regex.Matches(Encoding.UTF8.GetString(resources["RALLIES.CFG"]),
-            @"\bName\s*=\s*LocalesId\.(STAGENAME_\w+)\s*,[^{}]*?SelectiveLoadId\s*=\s*(\d+)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(2)))
-        {
-            var bit = int.Parse(match.Groups[2].Value);
-            if (bit is >= 0 and < 31) stages.Add((match.Groups[1].Value, 1 << bit));
         }
         handle = OpenProcess(0x1010, false, process.Id);
         if (handle.IsInvalid) { handle.Dispose(); throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error()); }

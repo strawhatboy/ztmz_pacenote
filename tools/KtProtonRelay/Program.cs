@@ -69,8 +69,7 @@ try
         setup.Vocabulary.ToHashSet(StringComparer.Ordinal), Send, lifetime.Token);
     var pollInterval = Math.Clamp(setup.PollIntervalMilliseconds ?? 50, 1, 1000);
     Task? injection = null;
-    var connected = false;
-    Send(new("status") { Detail = "ready" });
+    session.ReportConnection(ready: true);
     try
     {
         while (!process.HasExited && !lifetime.IsCancellationRequested)
@@ -80,11 +79,7 @@ try
                 if (injection is { IsCompleted: false }) Send(new("inject-result") { RequestId = command.RequestId, Detail = "KT injection is already in progress." });
                 else injection = InjectAsync(process, session, command.RequestId!, lifetime.Token);
             }
-            if (connected != session.Connected)
-            {
-                connected = session.Connected;
-                Send(new("status") { Connected = connected });
-            }
+            session.ReportConnection();
             Send(session.Read());
             await Task.Delay(pollInterval, lifetime.Token);
         }

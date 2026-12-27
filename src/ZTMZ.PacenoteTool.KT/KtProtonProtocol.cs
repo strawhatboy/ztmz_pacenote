@@ -20,6 +20,8 @@ internal sealed record KtProtonMessage(string Kind)
     public KtProtonGenerationsFrame? Generations { get; init; }
     public LivePacenoteEvent? Pacenote { get; init; }
     public bool Connected { get; init; }
+    public bool VoiceUnavailable { get; init; }
+    public bool TelemetryUnavailable { get; init; }
     public bool Succeeded { get; init; }
     public string? Detail { get; init; }
 }

@@ -1,8 +1,10 @@
 # WRC 9 integration and verification
 
-Experimental Windows, single-player support for Steam app 1267540, build
-6335125. The provider is shared by WPF and Avalonia. Other executable builds
-are rejected before fixed-offset reads or production injection.
+Single-player testing on Windows used Steam app 1267540, build 6335125.
+The [KT provider](../../src/ZTMZ.PacenoteTool.KT/README.md) shared by WPF
+and Avalonia checks audio and telemetry compatibility independently. Other
+editions can connect live pacenotes if the audio interface and installed
+pacenote definitions are compatible. Epic has yet to be verified in game.
 
 ## Build identity
 
@@ -198,8 +200,8 @@ dotnet test src/ZTMZ.PacenoteTool.Portable.Tests --filter 'FullyQualifiedName~Wr
 Start the receiver before injection and use the same desktop user as the game.
 An agent sandbox account may be unable to accept the game's current-user pipe
 connection. A timeout is handled as a diagnostic failure, not an unhandled crash.
-The production UI action independently verifies the executable hash and waits
-for READY; successful DLL loading alone is not reported as a connected bridge.
+The production UI checks live pacenote compatibility and reports the bridge
+as connected only after receiving READY.
 
 `build-trace.bat` and `build-driver-trace.bat` are observers used for investigation.
 Never load them alongside the production bridge: they target the same functions.

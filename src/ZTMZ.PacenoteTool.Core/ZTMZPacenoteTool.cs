@@ -898,27 +898,26 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             return;
         }
 
-        if (!GamePacenoteSourcePolicy.AllowsLivePlayback(game, game.GameDataReader.GameState) || evt.Record.Pacenotes.Count == 0)
+        var preparation = _externalPacenotes.Ready;
+        var state = game.GameDataReader.GameState;
+        if (!GamePacenoteSourcePolicy.AllowsLivePlayback(game, state) || evt.Record.Pacenotes.Count == 0)
         {
             _logger.Debug("Live pacenote rejected: game={0}, resource={1}, state={2}, tokens={3}",
                 game.Name, evt.SourceResourceName, game.GameDataReader.GameState, evt.Record.Pacenotes.Count);
             return;
         }
 
-        var preparation = _externalPacenotes.Ready;
         bool IsCurrentStage() => !_disposed && ReferenceEquals(_currentGame, game) &&
-                                 preparation == _externalPacenotes.Ready;
+                                 preparation == _externalPacenotes.Ready && ShouldPlayExternalPacenotes(game) &&
+                                 GamePacenoteSourcePolicy.AllowsLivePlayback(game, game.GameDataReader.GameState);
         async Task DispatchLivePacenote()
         {
             try
             {
-                if (game is IGamePacenoteSourcePolicy { AllowLivePacenotesBeforeGo: true } &&
+                // An opted-in voice-only source has no race-begin event to complete preparation.
+                if (state != GameState.Unknown && game is IGamePacenoteSourcePolicy { AllowLivePacenotesBeforeGo: true } &&
                     !await preparation.ConfigureAwait(false)) return;
-                if (!IsCurrentStage() ||
-                    !GamePacenoteSourcePolicy.AllowsLivePlayback(game, game.GameDataReader.GameState))
-                {
-                    return;
-                }
+                if (!IsCurrentStage()) return;
 
                 // Reapply the current manual rate if a scripted call or a settings change altered the cap.
                 _profileManager.CurrentPlaySpeed = _playbackSpd;

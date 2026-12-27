@@ -1,7 +1,19 @@
 # KT integrations
 
-Portable KT game provider. First target: experimental Windows WRC Generations
-(Steam 1953520, WRCG.exe). WRC 7–10 are not yet verified or advertised as supported.
+The KT provider offers experimental single-player support for WRC 7, WRC 9
+and WRC Generations on Windows and [Linux with Steam Proton](../../Docs/KTProton.md).
+
+ZTMZ checks live pacenotes and telemetry independently. A different executable
+hash alone does not rule out a compatible edition. The Steam builds listed in
+the capture notes are the ones tested. Other editions, including Epic, still
+need in-game verification.
+
+For WRC 7 and WRC 9, live calls require a compatible audio interface and the
+installed pacenote definitions. Missing car, stage or localization data can
+disable telemetry while the co-driver continues to work. ZTMZ leaves the
+in-game co-driver enabled and skips calls it cannot identify.
+
+## WRC Generations
 
 `WrcGenerationsPacenoteCatalog` resolves programmer-sound names using locally
 extracted game configuration. It preserves atom order and repeated calls, rejects
@@ -75,7 +87,7 @@ race timer, vehicle dynamics and result from memory. The Proton relay supplies
 the same samples to the Linux app. The game settings expose the memory refresh
 rate and the live pacenote bridge. Loading an older ZTMZ profile removes its
 UDP endpoint and preserves its bridge preference. See
-`Docs/WrcGenerationsLifecycle.md` for the supported build and capture evidence.
+`Docs/WrcGenerationsLifecycle.md` for the tested build and capture evidence.
 
 Native source is in tools/WrcGenerationsProbe/Bridge.cpp. The KT project compiles
 and stages the DLL/injector incrementally on Windows; shared KT.GameProvider.targets

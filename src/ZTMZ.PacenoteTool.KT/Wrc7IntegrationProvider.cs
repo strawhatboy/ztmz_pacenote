@@ -26,8 +26,10 @@ public sealed class Wrc7IntegrationProvider : IGameIntegrationProvider
     public GameIntegrationStatus GetStatus(IGameConfig configuration, IGame game)
     {
         var info = ((ILocalGameBridgeControl)game).GetLocalBridgeDiagnostics();
-        return new(!info.IsEnabled ? "game.wrc7.disabled" : info.IsInjected ? "game.wrc7.connected" : ((Wrc7GameDataReader)game.GameDataReader).ProtonStatusKey ?? "game.wrc7.disconnected",
-            EnabledActionIds: info.IsEnabled && info.IsAvailable && game.IsRunning && !info.IsInjected ? new HashSet<string> { "inject" } : new HashSet<string>());
+        var reader = (Wrc7GameDataReader)game.GameDataReader;
+        return new(!info.IsEnabled ? "game.wrc7.disabled" : reader.StatusKey,
+            EnabledActionIds: info.IsEnabled && info.IsAvailable && game.IsRunning && !info.IsInjected
+                ? new HashSet<string> { "inject" } : new HashSet<string>());
     }
     public async Task<GameIntegrationActionResult> ExecuteActionAsync(string actionId, IGameConfig configuration, IGame game, CancellationToken cancellationToken)
     {
@@ -38,7 +40,8 @@ public sealed class Wrc7IntegrationProvider : IGameIntegrationProvider
         {
             if (!((Wrc7Config)configuration).ControlsEnabled) return new(false, "game.wrc7.disabled", MessageIsResourceKey: true);
             var reader = (Wrc7GameDataReader)game.GameDataReader;
-            if (reader.BridgeConnected) return new(true, "game.wrc7.connected", MessageIsResourceKey: true);
+            if (reader.VoiceUnavailable) return new(false, "game.wrc7.unsupportedVoice", MessageIsResourceKey: true);
+            if (reader.BridgeConnected) return new(true, reader.StatusKey, MessageIsResourceKey: true);
             if (OperatingSystem.IsLinux())
             {
                 var result = await reader.InjectProtonAsync(cancellationToken);
@@ -48,8 +51,10 @@ public sealed class Wrc7IntegrationProvider : IGameIntegrationProvider
             if (!OperatingSystem.IsWindows()) return new(false, "game.wrc7.windowsOnly", MessageIsResourceKey: true);
             using var process = Process.GetProcessesByName("WRC7").FirstOrDefault();
             if (process is null) return new(false, "game.wrc7.startGame", MessageIsResourceKey: true);
-            _ = Wrc7MemorySession.Verify(process); // Gate fixed offsets before any injection.
+            if (!KtGameImage.Inspect(process, KtProtonGame.Wrc7).LiveAudio)
+                return new(false, "game.wrc7.unsupportedVoice", MessageIsResourceKey: true);
             await reader.Listening.WaitAsync(TimeSpan.FromSeconds(20), cancellationToken);
+            if (reader.VoiceUnavailable) return new(false, "game.wrc7.unsupportedVoice", MessageIsResourceKey: true);
             using var injector = new Process { StartInfo = new(Path.Combine(Wrc7.BridgeDirectory, "Wrc7BridgeAbsoluteInject.exe"))
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true } };
             injector.StartInfo.ArgumentList.Add(process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture));
@@ -61,7 +66,7 @@ public sealed class Wrc7IntegrationProvider : IGameIntegrationProvider
             if (injector.ExitCode != 0) return new(false, error + output);
             await reader.BridgeReady.WaitAsync(TimeSpan.FromSeconds(15), cancellationToken);
             GameRuntimeNotifications.NotifyLocalBridgeInjected(game);
-            return new(true, "game.wrc7.connected", MessageIsResourceKey: true);
+            return new(true, reader.StatusKey, MessageIsResourceKey: true);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception error)

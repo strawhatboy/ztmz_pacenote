@@ -132,6 +132,47 @@ public class WrcGenerationsIntegrationTests
         var acr = (ZTMZ.PacenoteTool.AC.ACRally)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(ZTMZ.PacenoteTool.AC.ACRally));
         Assert.Equal(state == GameState.Racing, GamePacenoteSourcePolicy.AllowsLivePlayback(acr, state));
     }
+
+    [Fact]
+    public void VoiceOnlyPlaybackRequiresAnEnabledConnectionAndMissingTelemetry()
+    {
+        long now = 0;
+        using var reader = new WrcGenerationsGameDataReader(() => now);
+        var game = new WrcGenerations();
+        var config = (WrcGenerationsConfig)game.GameConfigurations[WrcGenerationsConfig.Name];
+        var changes = new List<GameStateChangeEvent>();
+        reader.onGameStateChanged += changes.Add;
+        Assert.False(((ILivePacenoteAvailability)reader).CanPlayWithoutTelemetry);
+        Assert.False(reader.AllowsVoiceOnlyPlayback(null, true));
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, true));
+        config.ControlsEnabled = true;
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, false));
+        Assert.True(reader.AllowsVoiceOnlyPlayback(game, true));
+
+        // A valid frame can arrive before either a stage start or the availability timer.
+        reader.ProcessMemoryFrame(new("stage", "Harju", "Puma", "WRC", false, 0, 0),
+            new(new GameData { LapDistance = 1, LapTime = 0 }, null));
+        Assert.Equal(GameState.Unknown, reader.GameState);
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, true));
+        now = 2500;
+        Assert.True(reader.AllowsVoiceOnlyPlayback(game, true));
+        config.ControlsEnabled = false;
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, true));
+        Assert.Empty(changes);
+    }
+
+    [Theory]
+    [InlineData(GameState.Paused)]
+    [InlineData(GameState.RaceEnd)]
+    public void MissingTelemetryDoesNotOverrideAKnownPauseOrFinish(GameState state)
+    {
+        var game = new WrcGenerations();
+        ((WrcGenerationsConfig)game.GameConfigurations[WrcGenerationsConfig.Name]).ControlsEnabled = true;
+        using var reader = new WrcGenerationsGameDataReader { GameState = state };
+        Assert.False(reader.AllowsVoiceOnlyPlayback(game, true));
+        Assert.Equal(state, reader.GameState);
+    }
+
     [Theory]
     [InlineData(0, 2, 2, 6, true)]
     [InlineData(2, 2, 6, 0, false)]

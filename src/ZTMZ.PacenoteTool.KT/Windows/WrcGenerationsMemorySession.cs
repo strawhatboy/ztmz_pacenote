@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
 
 namespace ZTMZ.PacenoteTool.KT;
@@ -13,7 +12,6 @@ namespace ZTMZ.PacenoteTool.KT;
 [SupportedOSPlatform("windows")]
 internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource
 {
-    private const string SupportedHash = "C2D711BE210F4E1EA0E97882D070C359E66703CC6C40D39D9FC0E5FAF7824D2D";
     private readonly SafeProcessHandle handle;
     private readonly ulong imageBase;
     private readonly WrcGenerationsSessionCatalog catalog;
@@ -21,11 +19,8 @@ internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource
     internal static ProcessModule Verify(Process process)
     {
         var module = process.MainModule ?? throw new InvalidDataException("WRCG module unavailable");
-        if (!Path.GetFileName(module.FileName).Equals("WRCG.exe", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidDataException("Not a WRCG process");
-        using (var file = File.OpenRead(module.FileName))
-            if (Convert.ToHexString(SHA256.HashData(file)) != SupportedHash)
-                throw new NotSupportedException("WRCG executable build is not verified for memory telemetry");
+        if (!KtGameImage.Inspect(module.FileName, KtProtonGame.Generations).Telemetry)
+            throw new NotSupportedException("WRCG session layout is incompatible with memory telemetry");
         return module;
     }
 
@@ -38,7 +33,8 @@ internal sealed class WrcGenerationsMemorySession : IWrcGenerationsSessionSource
         try
         {
             // Verify the loaded image as well as the on-disk executable (ASLR supported).
-            if (!ReadBytes(imageBase + 0x837130, 8).AsSpan().SequenceEqual(new byte[] { 0x48, 0x8b, 0x81, 0x50, 0x0d, 0, 0, 0xc3 }))
+            if (!ReadBytes(imageBase + KtGameImage.GenerationsSession, KtGameImage.GenerationsGetter.Length)
+                .AsSpan().SequenceEqual(KtGameImage.GenerationsGetter))
                 throw new InvalidDataException("WRCG loaded session getter does not match the verified build");
             catalog = WrcGenerationsSessionCatalog.Load(Path.GetDirectoryName(module.FileName)!);
         }

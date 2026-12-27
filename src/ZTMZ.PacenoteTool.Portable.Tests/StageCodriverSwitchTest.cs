@@ -207,6 +207,57 @@ public sealed class StageCodriverSwitchTest
     }
 
     [Fact]
+    public async Task VoiceOnlyCallsPlayWithoutStartingAStageAndRespectSourceAvailability()
+    {
+        using var stage = new TestStage(preload: false);
+        stage.InstallVoice("a", A);
+        Assert.True(stage.Controls.TrySelectCodriver("id:a"));
+        stage.Manager.PlayExample();
+        await stage.Output.Expect(A);
+        var game = new VoiceOnlyGame();
+        stage.Activate(game);
+        Assert.False(GamePacenoteSourcePolicy.AllowsLivePlayback(game, GameState.Unknown));
+        game.CanPlayWithoutTelemetry = true;
+        Assert.False(GamePacenoteSourcePolicy.AllowsLivePlayback(game, GameState.Paused));
+        Assert.False(GamePacenoteSourcePolicy.AllowsLivePlayback(game, GameState.RaceEnd));
+        game.UseLivePacenotesOnly = false;
+        Assert.False(GamePacenoteSourcePolicy.AllowsLivePlayback(game, GameState.Unknown));
+        game.UseLivePacenotesOnly = true;
+
+        game.Publish(Record(1, false));
+        await stage.Output.Expect(A);
+        Assert.Equal(GameState.Unknown, game.GameState);
+        Assert.False(stage.Controls.GetSnapshot().IsStageActive);
+
+        // Disconnect during a cold decode. The call must be discarded before enqueue.
+        var disconnected = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stage.BeforeDecode = path =>
+        {
+            if (path != "a-" + Modifier) return;
+            game.CanPlayWithoutTelemetry = false;
+            disconnected.SetResult();
+        };
+        game.Publish(Record(2));
+        await disconnected.Task.WaitAsync(Timeout);
+        await stage.DrainLiveCalls();
+        stage.Output.AssertEmpty();
+
+        game.CanPlayWithoutTelemetry = true;
+        game.EnableExternalPacenotes = false;
+        game.Publish(Record(3));
+        await stage.DrainLiveCalls();
+        stage.Output.AssertEmpty();
+        game.EnableExternalPacenotes = true;
+        stage.Manager.CurrentPlaybackGainDb = PlaybackGain.MinimumDb;
+        game.Publish(Record(4));
+        await stage.DrainLiveCalls();
+        stage.Output.AssertEmpty();
+        stage.Manager.CurrentPlaybackGainDb = 0;
+        game.Publish(Record(5));
+        await stage.Output.Expect(A, A / 2);
+    }
+
+    [Fact]
     public async Task LiveCallIsDiscardedWhenStageEndsDuringDecode()
     {
         using var stage = new TestStage(preload: false);
@@ -354,6 +405,47 @@ public sealed class StageCodriverSwitchTest
         public void Dispose() => calls.Writer.TryComplete();
     }
 
+    private sealed class VoiceOnlyGame : IGame, IGameDataReader, IGamePrerequisiteChecker,
+        IGamePacenoteSourcePolicy, IGamePacenotePlaybackControl, ILivePacenoteAvailability
+    {
+        public bool CanPlayWithoutTelemetry { get; set; }
+        public bool UseLivePacenotesOnly { get; set; } = true;
+        public bool AllowLivePacenotesBeforeGo => true;
+        public bool EnableExternalPacenotes { get; set; } = true;
+        public void Publish(PacenoteRecord record) => onLivePacenote?.Invoke(new() { Record = record });
+        public event Action<LivePacenoteEvent>? onLivePacenote;
+        public GameState GameState { get; set; }
+        public bool IsRunning { get; set; }
+        public bool IsInitialized { get; set; }
+        public IGameDataReader GameDataReader => this;
+        public IGamePrerequisiteChecker GamePrerequisiteChecker => this;
+        public IGamePacenoteReader GamePacenoteReader => new BasePacenoteReader();
+        public PrerequisitesCheckResult CheckPrerequisites(IGame game) => new() { Code = PrerequisitesCheckResultCode.OK };
+        public void ForceFix(IGame game) => throw new NotSupportedException();
+        public bool Initialize(IGame game) => true;
+        public void Uninitialize(IGame game) { }
+        public Dictionary<string, IGameConfig> GameConfigurations { get; set; } = [];
+        public Dictionary<string, IGameConfig> DefaultGameConfigurations => [];
+        public string Name => "Voice only";
+        public string Executable => Name;
+        public string WindowTitle => Name;
+        public string Description => Name;
+        public string ImageUri => string.Empty;
+        public string TrackName => string.Empty;
+        public string CarName => string.Empty;
+        public string CarClass => string.Empty;
+        public int Order => 0;
+        public GameData CurrentGameData { get; set; }
+        public GameData LastGameData { get; set; }
+        public event Action<GameData, GameData>? onNewGameData { add { } remove { } }
+        public event Action<GameStateChangeEvent>? onGameStateChanged { add { } remove { } }
+        public event Action<CarDamageEvent>? onCarDamaged { add { } remove { } }
+        public event Action<bool>? onGameDataAvailabilityChanged { add { } remove { } }
+        public event Action? onCarReset { add { } remove { } }
+        public event Action<int, string>? onCustomMessage { add { } remove { } }
+        public void OnCustomMessage(int level, string message) { }
+    }
+
     private sealed class TestStage : IDisposable, IConfigurationLocation, IAudioFileDecoder
     {
         private static FieldInfo InstanceOf(Type type) => type.GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;
@@ -408,6 +500,15 @@ public sealed class StageCodriverSwitchTest
         }
 
         public void PreviewFile(string path) => tool.PlaySound(path);
+
+        public void Activate(IGame game) => Assert.True(tool.ActivateGame(game));
+
+        public Task DrainLiveCalls()
+        {
+            var session = (ExternalPacenoteSession)typeof(ZTMZPacenoteTool)
+                .GetField("_externalPacenotes", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(tool)!;
+            return session.DispatchLiveAsync(session.Ready, () => Task.CompletedTask).WaitAsync(Timeout);
+        }
 
         public void BeginRace()
         {

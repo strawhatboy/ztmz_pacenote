@@ -25,6 +25,15 @@ public interface IGameLivePacenoteSource
     event Action<LivePacenoteEvent> onLivePacenote;
 }
 
+/// <summary>
+/// A reader may opt in while its live voice source is connected and enabled but
+/// stage telemetry is unavailable. An unknown game state alone is insufficient.
+/// </summary>
+public interface ILivePacenoteAvailability : IGameLivePacenoteSource
+{
+    bool CanPlayWithoutTelemetry { get; }
+}
+
 /// <summary>Explicit source selection, independent of whether a bridge is currently connected.</summary>
 public interface IGamePacenoteSourcePolicy
 {
@@ -39,6 +48,8 @@ public static class GamePacenoteSourcePolicy
 {
     public static bool AllowsLivePlayback(IGame game, GameState state) =>
         state == GameState.Racing ||
+        (state == GameState.Unknown && game is IGamePacenoteSourcePolicy { UseLivePacenotesOnly: true } &&
+            game.GameDataReader is ILivePacenoteAvailability { CanPlayWithoutTelemetry: true }) ||
         (game is IGamePacenoteSourcePolicy { AllowLivePacenotesBeforeGo: true } &&
             state is GameState.RaceBegin or GameState.CountingDown or GameState.AdHocRaceBegin);
 

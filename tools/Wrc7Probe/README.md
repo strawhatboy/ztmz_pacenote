@@ -1,5 +1,9 @@
 # WRC 7 investigation and implementation
 
+The [KT provider](../../src/ZTMZ.PacenoteTool.KT/README.md) checks live
+pacenote and telemetry compatibility independently. The hashes below identify
+the tested game files. The standalone capture tools still require that build.
+
 ## Read-only retirement capture
 
 `capture-results.py <PID> <image-base> --output <new-file.jsonl> [--seconds 600]`
@@ -149,8 +153,9 @@ and `+0xee0` at `0xe9d60`. These are direction, hairpin and danger detail,
 respectively. Its category table at `0x10af0a0` is DEFAULT=0, HAIRPIN=1,
 DANGER=2; its detail table at `0x10aefc0` is Detailed=0, Accessible=1.
 At `0xea150` the category selects the setting; `0xea199` selects the detailed
-sound at atom+8 or the accessible sound at atom+0x50. These offsets are guarded
-by the existing executable SHA256 check, not used for other game builds.
+sound at atom+8 or the accessible sound at atom+0x50. These offsets describe
+the tested build. When the voice mode cannot be determined, ZTMZ skips
+ambiguous calls.
 
 The receiver reads all three settings for each fresh voice message, logs changes,
 and resolves each merged component using its own category. No additional hook

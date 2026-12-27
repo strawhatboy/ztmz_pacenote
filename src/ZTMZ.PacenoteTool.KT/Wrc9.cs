@@ -44,11 +44,19 @@ public sealed class Wrc9 : IGame, ISteamGameIdentity, IGameWithIntegrationProvid
     public string InjectionWarningKey => "game.wrc9.warning";
     public string InjectionPrivilegeWarningKey => "game.wrc9.privilegeWarning";
     internal static string BridgeDirectory => Path.Combine(KtProviderFiles.DirectoryPath, "WRC9Bridge");
-    public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics() => new("WRC9 live bridge",
-        ((Wrc9Config)GameConfigurations[Wrc9Config.Name]).ControlsEnabled,
-        (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc9Bridge.dll")) && File.Exists(Path.Combine(BridgeDirectory, "Wrc9BridgeInject.exe"))) || (OperatingSystem.IsLinux() && KtProtonGame.Wrc9.IsAvailable),
-        ((Wrc9GameDataReader)GameDataReader).BridgeConnected,
-        ((Wrc9GameDataReader)GameDataReader).Error ?? I18NLoader.Instance[((Wrc9GameDataReader)GameDataReader).BridgeConnected ? "game.wrc9.connected" : ((Wrc9GameDataReader)GameDataReader).ProtonStatusKey ?? "game.wrc9.disconnected"]);
+    public LocalBridgeDiagnosticsInfo GetLocalBridgeDiagnostics()
+    {
+        var reader = (Wrc9GameDataReader)GameDataReader;
+        var installed = (OperatingSystem.IsWindows() && File.Exists(Path.Combine(BridgeDirectory, "Wrc9Bridge.dll"))
+            && File.Exists(Path.Combine(BridgeDirectory, "Wrc9BridgeInject.exe")))
+            || (OperatingSystem.IsLinux() && KtProtonGame.Wrc9.IsAvailable);
+        var incompatible = reader.VoiceUnavailable;
+        return new("WRC9 live bridge", ((Wrc9Config)GameConfigurations[Wrc9Config.Name]).ControlsEnabled,
+            installed && !incompatible, reader.BridgeConnected, reader.Error ?? I18NLoader.Instance[reader.StatusKey])
+        {
+            UnavailableReasonKey = incompatible ? "game.wrc9.unsupportedVoice" : null
+        };
+    }
     public async Task<LocalBridgeInjectionResult> InjectLocalBridgeAsync()
     {
         var result = await IntegrationProviders[0].ExecuteActionAsync("inject", GameConfigurations[Wrc9Config.Name], this, CancellationToken.None);

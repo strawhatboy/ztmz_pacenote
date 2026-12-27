@@ -16,6 +16,8 @@ internal sealed class KtProtonSession(KtProtonGame game, int pollInterval) : IDi
     private TaskCompletionSource ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool disposed;
     public bool Connected { get; private set; }
+    public bool VoiceUnavailable { get; private set; }
+    public bool TelemetryUnavailable { get; private set; }
     public string StatusKey { get; private set; } = game.Status("waitingForGame");
     public string? Error { get; private set; }
 
@@ -74,6 +76,8 @@ internal sealed class KtProtonSession(KtProtonGame game, int pollInterval) : IDi
                                 }
                                 break;
                             case "status":
+                                VoiceUnavailable = message.VoiceUnavailable;
+                                TelemetryUnavailable = message.TelemetryUnavailable;
                                 Connected = message.Connected;
                                 if (message.Detail == "ready")
                                 {
@@ -115,6 +119,7 @@ internal sealed class KtProtonSession(KtProtonGame game, int pollInterval) : IDi
                     injection?.TrySetException(new IOException(Error ?? "KT relay disconnected."));
                 }
                 Connected = false;
+                VoiceUnavailable = TelemetryUnavailable = false;
                 snapshot(null);
             }
             await Task.Delay(2000, token);
@@ -134,6 +139,7 @@ internal sealed class KtProtonSession(KtProtonGame game, int pollInterval) : IDi
             Task readyTask;
             lock (gate) readyTask = ready.Task;
             await readyTask.WaitAsync(TimeSpan.FromSeconds(45), linked.Token);
+            if (VoiceUnavailable) return new(false, game.Status("unsupportedVoice"), MessageIsResourceKey: true);
             await writes.WaitAsync(linked.Token);
             entered = true;
             NetworkStream connection;

@@ -9,8 +9,11 @@ internal sealed class RelayGameSession : IDisposable
     private readonly KtProtonGame game;
     private readonly Process process;
     private readonly string directory;
-    private readonly Wrc7MemorySession? wrc7;
-    private readonly Wrc9MemorySession? wrc9;
+    private readonly Action<KtProtonMessage> send;
+    private readonly object connectionGate = new();
+    private bool reportedConnected;
+    private readonly Wrc7GameSession? wrc7;
+    private readonly Wrc9GameSession? wrc9;
     private readonly WrcGenerationsMemorySession? generations;
     private readonly Wrc7LiveSession? live7;
     private readonly Wrc9LiveSession? live9;
@@ -21,25 +24,24 @@ internal sealed class RelayGameSession : IDisposable
         this.game = game;
         this.process = process;
         directory = Path.GetDirectoryName(process.MainModule?.FileName) ?? throw new IOException("Game executable unavailable.");
-        void Publish(LivePacenoteEvent note) => send(new("pacenote") { Pacenote = note });
+        this.send = send;
         try
         {
             if (game == KtProtonGame.Wrc7)
             {
                 wrc7 = new(process);
-                live7 = new(process.Id, wrc7.Pacenotes, vocabulary, wrc7.ReadPacenoteModes, Publish);
+                if (wrc7.LiveAudioSupported) live7 = new(process.Id, wrc7.Pacenotes, vocabulary, wrc7.ReadPacenoteModes, Publish);
             }
             else if (game == KtProtonGame.Wrc9)
             {
                 wrc9 = new(process);
-                live9 = new(process.Id, wrc9.Pacenotes, vocabulary, Publish);
+                if (wrc9.LiveAudioSupported) live9 = new(process.Id, wrc9.Pacenotes, vocabulary, Publish);
             }
             else
             {
-                // Generations' read-only metadata is optional. Its hash gate must
-                // not disable the independently verified FMOD bridge or UDP data.
+                // Generations can still use FMOD and UDP without memory telemetry.
                 try { generations = new(process); }
-                catch (Exception error) when (error is IOException or NotSupportedException or System.ComponentModel.Win32Exception)
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or NotSupportedException or System.ComponentModel.Win32Exception)
                 { Console.Error.WriteLine(error.Message); }
                 liveGenerations = new(process.Id, directory, Publish, tokenVocabulary: vocabulary);
             }
@@ -57,7 +59,7 @@ internal sealed class RelayGameSession : IDisposable
             {
                 var modules = process.Modules.Cast<ProcessModule>().Select(module => module.ModuleName).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var fmod = game == KtProtonGame.Wrc7 ? "fmodstudio64.dll" : "fmodstudio.dll";
-                if (modules.Contains(fmod) && (game == KtProtonGame.Generations || modules.Contains("physx64_s.dll")))
+                if (modules.Contains(fmod))
                     return new(game, process, vocabulary, send);
             }
             catch (System.ComponentModel.Win32Exception error) when (error.NativeErrorCode is 299 or 6 or 87) { }
@@ -69,13 +71,41 @@ internal sealed class RelayGameSession : IDisposable
     }
 
     public bool Connected => live7?.Connected == true || live9?.Connected == true || liveGenerations?.Connected == true;
-    public Task Ready => live7?.Ready.Task ?? live9?.Ready.Task ?? liveGenerations!.Ready.Task;
+    // The first valid call may arrive between two telemetry polls. Publish
+    // the connection before the call, even if the game has no telemetry.
+    private void Publish(LivePacenoteEvent note)
+    {
+        lock (connectionGate)
+        {
+            PublishConnection(true, false);
+            send(new("pacenote") { Pacenote = note });
+        }
+    }
+
+    public void ReportConnection(bool ready = false)
+    {
+        lock (connectionGate) PublishConnection(Connected, ready);
+    }
+
+    private void PublishConnection(bool connected, bool ready)
+    {
+        if (reportedConnected == connected && !ready) return;
+        reportedConnected = connected;
+        send(new("status") { Connected = connected, Detail = ready ? "ready" : null,
+            VoiceUnavailable = wrc7?.LiveAudioSupported == false || wrc9?.LiveAudioSupported == false,
+            TelemetryUnavailable = wrc7?.HasTelemetry == false || wrc9?.HasTelemetry == false });
+    }
+
+    public Task Ready => live7?.Ready.Task ?? live9?.Ready.Task ?? liveGenerations?.Ready.Task
+        ?? Task.FromException(new NotSupportedException("Live pacenotes unavailable."));
     public KtProtonMessage Read()
     {
         var error = live7?.Error ?? live9?.Error ?? liveGenerations?.Error;
         if (error is not null) throw new IOException(error);
-        if (wrc7 is not null) return new("snapshot") { Snapshot = wrc7.Read() };
-        if (wrc9 is not null) return new("snapshot") { Wrc9Snapshot = wrc9.Read() };
+        if (wrc7 is not null) return new("snapshot")
+            { Snapshot = wrc7.Read() };
+        if (wrc9 is not null) return new("snapshot")
+            { Wrc9Snapshot = wrc9.Read() };
         var snapshot = generations?.Read();
         var timer = snapshot?.VehicleTimerAddress;
         return new("snapshot") { Generations = new(snapshot,
@@ -87,8 +117,12 @@ internal sealed class RelayGameSession : IDisposable
 
     public void VerifyInjection()
     {
-        if (game == KtProtonGame.Wrc7) { _ = Wrc7MemorySession.Verify(process); return; }
-        if (game == KtProtonGame.Wrc9) { _ = Wrc9MemorySession.Verify(process); return; }
+        if (game == KtProtonGame.Wrc7 || game == KtProtonGame.Wrc9)
+        {
+            if ((live7 is null && live9 is null) || !KtGameImage.Inspect(process, game).LiveAudio)
+                throw new NotSupportedException($"Live pacenotes unavailable for this version of {game.Executable}.");
+            return;
+        }
         var version = FileVersionInfo.GetVersionInfo(Path.Combine(directory, "fmodstudio.dll"));
         if (!WrcGenerationsIntegrationProvider.IsVerifiedFmodVersion(version.FileMajorPart, version.FileMinorPart,
                 version.FileBuildPart, version.FilePrivatePart))

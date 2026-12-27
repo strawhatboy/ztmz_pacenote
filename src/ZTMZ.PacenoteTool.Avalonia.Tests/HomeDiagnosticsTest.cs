@@ -28,6 +28,22 @@ public sealed class HomeDiagnosticsTest
     }
 
     [AvaloniaFact]
+    public void UnsupportedGameEditionDoesNotReportMissingBridgeFiles()
+    {
+        InitializeLanguage();
+        const string key = "game.wrc7.unsupportedVoice";
+        var vm = new HomeDiagnosticsViewModel();
+        var unavailable = new LocalBridgeDiagnosticsInfo("WRC7", true, false, false, "");
+        var snapshot = Snapshot(unavailable with { UnavailableReasonKey = key });
+        Assert.Equal(key, snapshot.Diagnostics!.BridgeActionKey());
+        vm.Apply(snapshot);
+        Assert.Contains("WRC 7", vm.TransportStatus);
+        Assert.DoesNotContain("missing", vm.TransportTooltip, StringComparison.OrdinalIgnoreCase);
+        var missing = Snapshot(unavailable);
+        Assert.Equal("homeStatus.bridgeMissing", missing.Diagnostics!.BridgeActionKey());
+    }
+
+    [AvaloniaFact]
     public void RequiredStoppedUdpListenerStaysRedWithConnectedBridge()
     {
         InitializeLanguage();
@@ -129,7 +145,8 @@ public sealed class HomeDiagnosticsTest
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root != null && !Directory.Exists(Path.Combine(root.FullName, "src/ZTMZ.PacenoteTool.I18N/lang"))) root = root.Parent;
         Assert.NotNull(root);
-        I18NLoader.Instance.Initialize([Path.Combine(root.FullName, "src/ZTMZ.PacenoteTool.I18N/lang")]);
+        I18NLoader.Instance.Initialize([Path.Combine(root.FullName, "src/ZTMZ.PacenoteTool.I18N/lang"),
+            Path.Combine(root.FullName, "src/ZTMZ.PacenoteTool.KT/lang")]);
         I18NLoader.Instance.SetCulture("en-us");
     }
 }
