@@ -13,6 +13,10 @@
 !/first-corner/guide/
 !/first-corner/guide/README.md
 !/first-corner/guide/controls.py
+!/first-corner/guide/identity.py
+!/first-corner/guide/bridges.py
+!/first-corner/guide/pacing.py
+!/first-corner/guide/music.py
 !/first-corner/guide/render.py
 !/first-corner/guide/sound.py
 !/first-corner/guide/verify.py
@@ -80,6 +84,8 @@
 !/first-corner/voice/
 !/first-corner/voice/finish_chapters.py
 !/first-corner/voice/speak_chapters.py
+!/first-corner/voice/bridges/
+!/first-corner/voice/bridges/script.json
 !/first-corner/voice/mix/
 !/first-corner/voice/mix/script.json
 !/first-corner/voice/mix/timings.json

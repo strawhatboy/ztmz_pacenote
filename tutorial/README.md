@@ -1,26 +1,26 @@
 # ZTMZ WPF · 路书工具入门 / Pacenote Tool Guide
 
-完整教程共十三章，时长 7 分 58.75 秒。在[离线播放器](first-corner/export/watch.html)中点击章节即可跳转。切换语言会保留当前播放位置。
+本教程以《尘埃拉力赛 2.0》为例，带你从安装、试听一路学到调整报读时机和编辑路书。全片共十三章，时长 8 分 53.45 秒。点击[离线播放器](first-corner/export/watch.html)里的章节，可从该章开头听起。切换语言会保留播放位置。
 
-The [offline player](first-corner/export/watch.html) presents a single continuous guide. Choose a chapter or switch between editions at the same point in the film.
+Learn to set up a co-driver in DiRT Rally 2.0, tune the calls and edit your own pacenotes. The [offline player](first-corner/export/watch.html) takes you to the start of each spoken introduction. Switch languages at any point without losing your place.
 
 [完整中文字幕](first-corner/export/ZTMZ-WPF-Guide-zh.srt) · [Full English transcript](first-corner/export/ZTMZ-WPF-Guide-en.srt)
 
 | 开始 / Start | 章节 | Chapter | Player link |
 | --- | --- | --- | --- |
 | 00:00 | 安装与试听 | Install and test the voice | `watch.html#start` |
-| 00:40 | 下载和切换领航员 | Download and switch co-drivers | `watch.html#voices` |
-| 01:03 | 试听没声音？ | Can’t hear the preview? | `watch.html#preview` |
-| 01:26 | 启动游戏，解决重复报读 | Start DR2 and fix double calls | `watch.html#double` |
-| 02:24.60 | 试听正常，进游戏却没路书？ | Preview works, but no calls in game? | `watch.html#stage` |
-| 02:50.75 | 路书报得太早或太晚？ | Calls too early or too late? | `watch.html#timing` |
-| 03:12.75 | 播放音量与语速 | Volume and speech rate | `watch.html#mix` |
-| 03:34.75 | 语音间隔与对讲机特效 | Pauses and radio effect | `watch.html#effects` |
-| 03:56.75 | 游戏内仪表盘 | In-game dashboards | `watch.html#hud` |
-| 04:20.75 | 查看与编辑路书 | Edit a pacenote | `watch.html#editor` |
-| 05:28.75 | 创建与切换路书配置 | Create and switch profiles | `watch.html#profile` |
-| 06:00.75 | 用 OBS 录制回放画面 | Replay with OBS video | `watch.html#obs` |
-| 07:02.75 | 创作自己的语音包 | Create a voice pack | `watch.html#studio` |
+| 00:54.75 | 下载和切换领航员 | Download and switch co-drivers | `watch.html#voices` |
+| 01:19.40 | 试听没声音？ | Can’t hear the preview? | `watch.html#preview` |
+| 01:44.05 | 启动游戏，解决重复报读 | Start DR2 and fix double calls | `watch.html#double` |
+| 02:44.95 | 试听正常，进游戏却没路书？ | Preview works, but no calls in game? | `watch.html#stage` |
+| 03:13.20 | 路书报得太早或太晚？ | Calls too early or too late? | `watch.html#timing` |
+| 03:37.70 | 播放音量与语速 | Volume and speech rate | `watch.html#mix` |
+| 04:04.05 | 语音间隔与对讲机特效 | Pauses and radio effect | `watch.html#effects` |
+| 04:28.80 | 游戏内仪表盘 | In-game dashboards | `watch.html#hud` |
+| 04:54.85 | 查看与编辑路书 | Edit a pacenote | `watch.html#editor` |
+| 06:05.80 | 创建与切换路书配置 | Create and switch profiles | `watch.html#profile` |
+| 06:40.80 | 用 OBS 录制回放画面 | Replay with OBS video | `watch.html#obs` |
+| 07:49.75 | 创作自己的语音包 | Create a voice pack | `watch.html#studio` |
 
 ## 快速操作
 
@@ -68,9 +68,9 @@ These edits depend on the original time-coded material. New recordings need new 
 
 Run the following from `tutorial/` with the media restored.
 
-1. Put the three OBS takes in `recordings/` or set `ZTMZ_OBS_DIR` to their directory. Set `ZTMZ_DR2_EN_VIDEO` to the original English menu capture if it lives elsewhere. The filenames and exact offsets are in `pilot-dr2/cut.py`, `first-corner/footage.py` and `first-corner/menus.py`. The drive needs separate game and co-driver audio tracks.
+1. Put the three OBS takes in `recordings/` or set `ZTMZ_OBS_DIR` to their directory. Set `ZTMZ_DR2_EN_VIDEO` to the original English menu capture if it lives elsewhere. The filenames and offsets are in `pilot-dr2/cut.py`, `first-corner/footage.py`, `first-corner/menus.py` and the [guide build notes](first-corner/guide/README.md). The drive needs separate game and co-driver audio tracks.
 2. Restore the localized wizard frames in `ch04/`, the timestamped WPF frames and clean voice assets in `ch05/`, and the original narration in `voice/`, `ch11/` and `ch14/`. Restore the release-page captures and installer icon in `first-corner/install/`. The narration manifests list the prepared WAV files. If starting from recorded pickups, run `voice/assemble.py` and each chapter’s `voice/<name>/finish.py` inside `first-corner/`.
-3. Restore the native OBS captures and voice pack sample described in the [guide build notes](first-corner/guide/README.md). Build the Debug WPF app for the sample windows.
+3. Restore the spoken chapter introductions, native OBS captures and voice pack sample described in the [guide build notes](first-corner/guide/README.md). Build the Debug WPF app for the sample windows.
 4. Build the pilot first. The beginner guide reuses its Chinese game-menu sequence. The troubleshooting clip uses the Serena sample cut for the voice comparison.
 
 ```powershell
@@ -111,6 +111,7 @@ dotnet run --project studio/StudioSample.csproj -- zh
 dotnet run --project studio/StudioSample.csproj -- en
 python studio/render.py
 python guide/sound.py
+python guide/music.py
 python guide/render.py
 python guide/verify.py
 ```
@@ -119,4 +120,4 @@ The earlier topic cuts are intermediate assets. The [voice comparison](first-cor
 
 Run `python drafts.py build guide` from `first-corner/` to create the two full-length 剪映 drafts. When using a permanent library, copy the guide exports and referenced media first, then set `ZTMZ_WPF_BUNDLE` to the library root. Existing drafts are skipped.
 
-Run `node first-corner/test-player.cjs` from `tutorial/` for player and subtitle checks in a source checkout. Use `--media` to include the full MP4 and chapter checks. An optional path selects the exported directory.
+Run `node first-corner/test-player.cjs` from `tutorial/` to check navigation, chapter lists and subtitle timing in both languages. Use `--media` to check the MP4 streams and embedded chapter markers as well. An optional path selects the exported directory.

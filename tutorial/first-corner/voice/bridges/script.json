@@ -1,0 +1,20 @@
+{
+  "example": ["我就用《尘埃拉力赛 2.0》，带你从头装好路书工具。", "Today we'll use DiRT Rally 2.0 to show you how this works."],
+  "goal": ["今天，咱们来聊聊，怎么让领航员用中文给你报弯。", "We'll set up the pacenote tool so you can hear your co-driver in Chinese."],
+  "plan": ["等进了游戏，咱们再调调报弯的时机，动手改一段路书。", "Then we'll tune the timing of the calls and edit a few notes ourselves."],
+  "start": ["好，咱们先来安装。", "Let's start with the installation."],
+  "switch": ["刚才听到的，是工具自带的领航员。", "That was the co-driver that comes with the tool."],
+  "preview": ["要是刚才没听到声音，咱们先检查一下播放设置。", "If you didn't hear anything, let's check a couple of settings."],
+  "launch": ["能听到领航员了，咱们进游戏跑一段。", "Now that we can hear our co-driver, let's take the car out for a run."],
+  "stage": ["有些朋友进了赛段，会碰到另一个问题。", "Some of you may run into a different problem on the stage."],
+  "timing": ["同一个弯，有人喜欢提前听，有人习惯晚一点。", "Some drivers like an early call. Others prefer it a little later."],
+  "mix": ["刚才调的是开口的时间。声音太小，或者说得太快，又该调哪儿呢？", "That sets when the call starts. What if the voice is too quiet, or speaks too fast?"],
+  "effects": ["要是两句路书挤在一起，咱们可以把中间的停顿拉长一点。", "If two calls run together, try leaving a little more space between them."],
+  "hud": ["除了听路书，咱们还可以在游戏里看弯道图标。", "You can also see the corners on screen as you drive."],
+  "editor": ["比如有个右二弯，咱们想加一句「不要切弯」，该怎么改呢？", "Say you want to add “don't cut” to a right two. How do you edit that call?"],
+  "profile": ["改完以后，想跟原版对比一下？这就用得上路书配置了。", "Want to compare your changes with the original? That's where profiles come in."],
+  "observe": ["改完路书，怎么知道报弯的时机合不合适？", "How can we tell if that call comes at the right moment?"],
+  "obs": ["用 OBS 把游戏画面录下来，回放的时候就能对着看了。", "Record the game with OBS and watch the corner back alongside the call."],
+  "studio": ["最后，咱们试试用自己的声音来报路书。", "For our last step, let's record a call in your own voice."],
+  "bye": ["好啦，挑一条你最熟悉的赛段，去试试吧。咱们赛道上见！", "Pick a stage you know well and give it a try. See you on the stage!"]
+}

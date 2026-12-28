@@ -7,65 +7,66 @@ from pathlib import Path
 
 folder = Path(__file__).resolve().parent
 sys.path.insert(0, str(folder.parent))
-from footage import base, here, np, pilot, probe, run
+from footage import base, here, pilot, probe, run
+from guide.identity import titles
+from guide.pacing import STARTS, BODY, END, LEADS, CLOSING, OUTRO
+from guide.bridges import GREETING, GREETING_LENGTH, FOLDER
 from support import exports, overlay_file, textfile, video_options
-from timeline import amber, bg, layer, rgb, sea, ts, white, width
+from timeline import amber, bg, layer, sea, ts, white, width
 
 PREFIX = "ZTMZ-WPF-Guide-"
 LANGS = ("zh", "en")
 TITLE = ("ZTMZ 路书工具入门", "ZTMZ Pacenote Tool Guide")
-# Each chapter starts with a two-second section heading.
 CHAPTERS = [
-    (0, "安装与试听", "Install and test the voice", [("start", 2280)]),
-    (40, "下载和切换领航员", "Download and switch co-drivers", [("switch", 1260)]),
-    (63, "试听没声音？", "Can’t hear the preview?", [("preview", 1260)]),
+    (STARTS[0], "安装与试听", "Install and test the voice", [("start", 2280)]),
+    (STARTS[1], "下载和切换领航员", "Download and switch co-drivers", [("switch", 1260)]),
+    (STARTS[2], "试听没声音？", "Can’t hear the preview?", [("preview", 1260)]),
     (
-        86,
+        STARTS[3],
         "启动游戏，解决重复报读",
         "Start DR2 and fix double calls",
         [("launch", 600), ("before", 540), ("menu", 756), ("drive", 1500)],
     ),
     (
-        144.6,
+        STARTS[4],
         "试听正常，进游戏却没路书？",
         "Preview works, but no calls in game?",
         [("stage", 951), ("access", 498)],
     ),
-    (170.75, "路书报得太早或太晚？", "Calls too early or too late?", [("timing", 1200)]),
-    (192.75, "播放音量与语速", "Volume and speech rate", [("mix", 1200)]),
-    (214.75, "语音间隔与对讲机特效", "Pauses and radio effect", [("effects", 1200)]),
-    (236.75, "游戏内仪表盘", "In-game dashboards", [("hud", 1320)]),
-    (260.75, "查看与编辑路书", "Edit a pacenote", [("editor", 3960)]),
-    (328.75, "创建与切换路书配置", "Create and switch profiles", [("profile", 1800)]),
-    (360.75, "用 OBS 录制回放画面", "Replay with OBS video", [("obs", 3600)]),
-    (422.75, "创作自己的语音包", "Create a voice pack", [("studio", 3240)]),
+    (STARTS[5], "路书报得太早或太晚？", "Calls too early or too late?", [("timing", 1200)]),
+    (STARTS[6], "播放音量与语速", "Volume and speech rate", [("mix", 1200)]),
+    (STARTS[7], "语音间隔与对讲机特效", "Pauses and radio effect", [("effects", 1200)]),
+    (STARTS[8], "游戏内仪表盘", "In-game dashboards", [("hud", 1320)]),
+    (STARTS[9], "查看与编辑路书", "Edit a pacenote", [("editor", 3960)]),
+    (STARTS[10], "创建与切换路书配置", "Create and switch profiles", [("profile", 1800)]),
+    (STARTS[11], "用 OBS 录制回放画面", "Replay with OBS video", [("obs", 3600)]),
+    (STARTS[12], "创作自己的语音包", "Create a voice pack", [("studio", 3240)]),
 ]
-END = 478.75
 
 
 def extensions():
     """Chapters with one source and a timed narration manifest per language."""
-    for at, _, _, [(key, frames)] in CHAPTERS[6:]:
+    for at, (_, _, _, [(key, frames)]) in zip(BODY[6:], CHAPTERS[6:], strict=True):
         assert frames % 60 == 0
-        yield at + 2, key, frames // 60
+        yield at, key, frames // 60
 
 
-# Co-driver examples use body time, excluding the two-second heading.
+# Co-driver examples use body time, excluding the introductions.
 CALL_EXAMPLES = {
     "mix": (18, 19.87, "左三，过坡，不要切弯。", "Left three over crest, don't cut."),
     "studio": (31.4, 32.75, "左三。", "Left three."),
 }
-MENU = 107
+MENU = BODY[3] + 19
 # An edit list in seconds. Left and right boundaries are shared by picture, sound and subtitles.
 CUTS = [
-    ("ZTMZ-First-Corner-", 8, 46, 2),
-    ("ZTMZ-Switch-Voices-", 3, 24, 42),
-    ("ZTMZ-Preview-Audio-", 0, 21, 65),
-    ("ZTMZ-First-Corner-", 46, 56, 88),
-    ("pilot/ZTMZ-DR2-", 0, 9, 98),
+    ("ZTMZ-First-Corner-", 8, 46, BODY[0]),
+    ("ZTMZ-Switch-Voices-", 3, 24, BODY[1]),
+    ("ZTMZ-Preview-Audio-", 0, 21, BODY[2]),
+    ("ZTMZ-First-Corner-", 46, 56, BODY[3]),
+    ("pilot/ZTMZ-DR2-", 0, 9, BODY[3] + 10),
     ("ZTMZ-First-Corner-", 56, 93.6, MENU),
-    ("ZTMZ-Stage-Calls-", 3.35, 27.5, 146.6),
-    ("ZTMZ-Call-Timing-", 0, 20, 172.75),
+    ("ZTMZ-Stage-Calls-", 3.35, 27.5, BODY[4]),
+    ("ZTMZ-Call-Timing-", 0, 20, BODY[5]),
 ]
 work = folder / "work"
 
@@ -75,10 +76,13 @@ def clips(lang):
     count = 0
     for index, (at, _, _, parts) in enumerate(CHAPTERS, 1):
         assert count == round(at * 60)
-        for part, frames in [(f"ch{index}", 120), *parts]:
+        for part, frames in [(f"ch{index}", round(LEADS[index - 1] * 60)), *parts]:
             name = f"stage-{lang}-access" if part == "access" else f"guide-{lang}-{part}"
             result.append((name + ".mp4", frames))
             count += frames
+    assert count == round(OUTRO * 60)
+    result.append((f"guide-{lang}-outro.mp4", round(CLOSING * 60)))
+    count += result[-1][1]
     assert count == round(END * 60)
     return result
 
@@ -86,100 +90,6 @@ def clips(lang):
 def secs(stamp):
     h, m, s = stamp.replace(",", ".").split(":")
     return int(h) * 3600 + int(m) * 60 + float(s)
-
-
-def event(a, b, fmt, path, level=1):
-    return f"Dialogue: {level},{ts(a, True)},{ts(b, True)},Cue,,0,0,0,,{{{fmt}}}{path}\n"
-
-
-def header(lang, index, poster=False):
-    zh = lang == "zh"
-    lines, rect, txt, _ = layer(0, 2)
-
-    # One continuing rally route, with a new checkpoint lit as each chapter begins.
-    def path(data, color, z=0):
-        fmt = rf"\an7\pos(0,0)\1c&H{rgb(color)}&\p1"
-        lines.append(event(0, 2, fmt, data, z))
-
-    def dot(x, y, r, c, z):
-        d = round(r * 0.55)
-        path(
-            f"m {x} {y - r} b {x + d} {y - r} {x + r} {y - d} {x + r} {y} "
-            f"{x + r} {y + d} {x + d} {y + r} {x} {y + r} "
-            f"{x - d} {y + r} {x - r} {y + d} {x - r} {y} "
-            f"{x - r} {y - d} {x - d} {y - r} {x} {y - r}",
-            c,
-            z,
-        )
-
-    # A map grid on the right. Draw the curves as closed ribbons so the line width stays even.
-    for x in range(1390, 1921, 60):
-        rect(x, 0, 2, 1080, "142631", "00")
-    for y in range(30, 1080, 60):
-        rect(1390, y, 530, 2, "142631", "00")
-    path(
-        "m 1513 1080 l 1513 882 b 1513 694 1773 802 1773 634 "
-        "b 1773 471 1503 607 1503 436 b 1503 276 1723 386 1723 175 "
-        "l 1723 0 1737 0 1737 175 b 1737 400 1517 290 1517 436 "
-        "b 1517 593 1787 457 1787 634 b 1787 816 1527 708 1527 882 "
-        "l 1527 1080",
-        "345465",
-        1,
-    )
-    # Distribute the checkpoints by distance along the center of the route.
-    t = np.linspace(0, 1, 101)[:, None]
-    points = [[1520, 982]]
-    for p, a, b, q in np.array(
-        [
-            [(1520, 882), (1520, 701), (1780, 809), (1780, 634)],
-            [(1780, 634), (1780, 464), (1510, 600), (1510, 436)],
-            [(1510, 436), (1510, 283), (1730, 393), (1730, 175)],
-        ]
-    ):
-        points.extend((1 - t) ** 3 * p + 3 * t * (1 - t) ** 2 * a + 3 * t**2 * (1 - t) * b + t**3 * q)
-    points.append([1730, 98])
-    distance = np.r_[0, np.cumsum(np.linalg.norm(np.diff(points, axis=0), axis=1))]
-    markers = np.linspace(0, distance[-1], len(CHAPTERS))
-    stops = np.rint([np.interp(markers, distance, v) for v in np.transpose(points)]).astype(int).T
-    for n, (x, y) in enumerate(stops, 1):
-        color = amber if n == index else sea if n < index else "6A8999"
-        if index == n:
-            dot(x, y, 51, "584B28", 2)
-            dot(x, y, 43, bg, 3)
-        dot(x, y, 27 if index == n else 17, color, 4)
-        dot(x, y, 10 if index == n else 7, bg, 5)
-
-    name = TITLE[not zh] if poster else CHAPTERS[index - 1][1 if zh else 2]
-    label = "WPF   /   DiRT Rally 2.0" if poster else TITLE[not zh] + "    /    WPF"
-    txt(132, 207, label, 49, "C4D7DE", 2, 4)
-    rect(132, 271, 1140, 3, "314956", "00")
-    tag = "ZTMZ" if poster else f"{index:02d}"
-    txt(124, 408, tag, 142, amber, 2, 4)
-    if poster:
-        name = "路书工具入门" if zh else "Pacenote Tool Guide"
-    size = 115 if zh else 92
-    rows = [name.replace("’", "'")]
-    if not zh and not poster and index == 5:
-        rows = ["Preview works,", "but no calls in game?"]
-    for i, line in enumerate(rows):
-        assert width(line, size) < 1200
-        txt(122, 625 + (i - 0.5 * (len(rows) - 1)) * 110, line, size, white, 2, 4)
-    stride = 1152 // len(CHAPTERS)
-    bar = stride - 12
-    for n in range(len(CHAPTERS)):
-        x = 132 + stride * n
-        rect(x, 860, bar, 10, sea if n < index - 1 else "314956", "00")
-        if n == index - 1:
-            fmt = rf"\an7\pos({x},860)\1c&H{rgb(amber)}&\fscx1\t(0,1850,\fscx100)\p1"
-            lines.append(event(0, 2, fmt, f"m 0 0 l {bar} 0 {bar} 10 0 10 0 0", 2))
-    key = "poster" if poster else f"ch{index}"
-    ass = overlay_file(work / f"{lang}-{key}.ass", lines)
-    args = (
-        ["-ss", 1.7, "-frames:v", 1, "-q:v", 2, exports / f"{PREFIX}{lang}.jpg"]
-        if poster
-        else ["-frames:v", 120, *video_options, base / f"guide-{lang}-{key}.mp4"]
-    )
-    run("-f", "lavfi", "-i", f"color=c=0x{bg}:s=1920x1080:r=60:d=2", "-vf", f"ass={ass}", *args)
 
 
 def original_guides(lang, start, stop):
@@ -257,7 +167,7 @@ def sources(lang, only=None):
         print(lang, tag, "ready", flush=True)
 
 
-def caption_events(lang):
+def original_captions(lang):
     for prefix, start, stop, at in CUTS:
         text = (exports / f"{prefix}{lang}.srt").read_text(encoding="utf-8-sig")
         for cue in text.strip().split("\n\n"):
@@ -273,11 +183,10 @@ def caption_events(lang):
             )
             if prefix.startswith("pilot/") and a < 1:
                 phrase = (
-                    "游戏和 ZTMZ 同时报路书"
-                    if lang == "zh"
-                    else "The game and ZTMZ speak at the same time."
+                    "游戏和 ZTMZ 同时报路书" if lang == "zh" else "The game and ZTMZ speak at the same time."
                 )
-            a, b = (round(t + at - start, 3) for t in (a, b))
+            offset = GREETING if at == BODY[0] and a - start < GREETING_LENGTH else at
+            a, b = (round(t + offset - start, 3) for t in (a, b))
             yield a, b, phrase, is_call
     for at, key, seconds in extensions():
         cues = json.loads((here / "voice" / key / "manifest.json").read_text(encoding="utf8"))[lang]
@@ -291,6 +200,11 @@ def caption_events(lang):
             events.append((a, b, zh if lang == "zh" else en, True))
         for a, b, line, is_call in sorted(events):
             yield round(at + a, 3), round(at + b, 3), line, is_call
+
+
+def caption_events(lang):
+    host = json.loads((FOLDER / f"{lang}-captions.json").read_text(encoding="utf8"))
+    yield from sorted([*original_captions(lang), *map(tuple, host)])
 
 
 def captions(lang):
@@ -369,6 +283,8 @@ def render(lang):
         base / "guide-engine.wav",
         "-i",
         base / "guide-calls.wav",
+        "-i",
+        base / "guide-music.wav",
         "-f",
         "ffmetadata",
         "-i",
@@ -377,15 +293,15 @@ def render(lang):
         3,
         "-filter_complex",
         f"[0:v]settb=1/60,setpts=N,setsar=1,ass={sub},fade=out:st={END - 0.3:.3f}:d=0.30[v];"
-        "[1:a][2:a][3:a]amix=inputs=3:normalize=0,alimiter=limit=0.84:level=false:latency=true[a]",
+        "[1:a][2:a][3:a][4:a]amix=inputs=4:normalize=0,alimiter=limit=0.84:level=false:latency=true[a]",
         "-map",
         "[v]",
         "-map",
         "[a]",
         "-map_metadata",
-        4,
+        5,
         "-map_chapters",
-        4,
+        5,
         "-force_key_frames",
         keys,
         "-t",
@@ -405,12 +321,10 @@ if __name__ == "__main__":
     work.mkdir(parents=True, exist_ok=True)
     jobs = sys.argv[1:] or ["headers", "sources", "final"]
     for lang in LANGS:
-        if "headers" in jobs:
-            header(lang, 1, True)
-            for i in range(1, len(CHAPTERS) + 1):
-                header(lang, i)
         if "sources" in jobs:
             sources(lang)
+        if "headers" in jobs:
+            titles(lang, CHAPTERS)
         if "captions" in jobs and "final" not in jobs:
             captions(lang)
             markers(lang)

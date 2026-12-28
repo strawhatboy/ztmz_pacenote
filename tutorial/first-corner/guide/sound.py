@@ -15,6 +15,8 @@ import numpy as np
 sys.path.insert(0, str(ROOT))
 from footage import pull, put
 from guide.render import CALL_EXAMPLES, CHAPTERS, END, extensions
+from guide import bridges
+from guide.pacing import BODY, OUTRO
 from support import narration as voice_stem
 
 SR = 48_000
@@ -27,16 +29,16 @@ MIX = "amix=inputs=3:normalize=0,alimiter=limit=0.84:level=false:latency=true"
 # Destination start, source start, source end, source stems for speech, engine, and co-driver.
 # A source filename without a directory always refers to first-corner/media.
 CUTS = (
-    (2, 8, 46, "{lang}-narration", None, "serena"),
-    (42, 3, 24, "switch-{lang}-narration", None, "switch-codrivers"),
-    (65, 0, 21, "preview-{lang}-narration", None, "preview-codrivers"),
-    (88, 46, 56, "{lang}-narration", None, None),
-    (98, 0, 9, "pilot/voice-{lang}", "pilot/game", "pilot/ztmz"),
-    (107, 56, 93.6, "{lang}-narration", "engine", "calls"),
-    (146.6, 3.35, 27.5, "stage-{lang}-narration", None, None),
-    (172.75, 0, 20, "timing-{lang}-narration", None, None),
+    (BODY[0], 8, 46, "{lang}-narration", None, "serena"),
+    (BODY[1], 3, 24, "switch-{lang}-narration", None, "switch-codrivers"),
+    (BODY[2], 0, 21, "preview-{lang}-narration", None, "preview-codrivers"),
+    (BODY[3], 46, 56, "{lang}-narration", None, None),
+    (BODY[3] + 10, 0, 9, "pilot/voice-{lang}", "pilot/game", "pilot/ztmz"),
+    (BODY[3] + 19, 56, 93.6, "{lang}-narration", "engine", "calls"),
+    (BODY[4], 3.35, 27.5, "stage-{lang}-narration", None, None),
+    (BODY[5], 0, 20, "timing-{lang}-narration", None, None),
 )
-CARDS = [(at, at + 2) for at, *_ in CHAPTERS]
+CARDS = [(row[0], at) for row, at in zip(CHAPTERS, BODY)] + [(OUTRO, END)]
 
 
 def sample(seconds):
@@ -127,7 +129,7 @@ def assemble(track, dest, lang=""):
     assert prev == sample(CHAPTERS[6][0])
     for at, key, seconds in extensions():
         start = sample(at)
-        assert start == prev + sample(2)
+        assert start > prev
         prev = start + sample(seconds)
         if track == 0:
             voice_stem(key, lang, seconds)
@@ -144,16 +146,28 @@ def assemble(track, dest, lang=""):
                 assert 0 < len(clip) <= sample(right - left)
                 gain = min(ACTIVE_DB - active_db(clip), SPEECH_PEAK - db(np.abs(clip).max()))
                 put(timeline, clip, at + left, gain, 0.007, 0.016)
-    assert prev == SAMPLES
+    assert prev == sample(OUTRO)
     check_cards(timeline)
     check_examples(("narration", "engine", "calls")[track], timeline)
     if track == 0:
+        # Move the host greeting from the installer footage to the start of the film.
+        offset = sample(BODY[0])
+        target = sample(bridges.GREETING)
+        length = sample(bridges.GREETING_LENGTH)
+        timeline[target : target + length] = timeline[offset : offset + length]
+        timeline[offset : offset + length] = 0
+
+        def normalize(clip):
+            gain = min(ACTIVE_DB - active_db(clip), SPEECH_PEAK - db(np.abs(clip).max()))
+            clip *= 10 ** (gain / 20)
+
+        bridges.insert(timeline, lang, normalize)
         expected = 17 + 4 + (5 if lang == "zh" else 4) + 1 + 6 + 5
         assert count == expected, (lang, count)
         assert db(np.abs(timeline).max()) <= SPEECH_PEAK + 0.002
         # The 9s pilot segment contains just the 'hearing two voices' question.
-        assert not timeline[sample(98) : sample(104.79)].any()
-        assert not timeline[sample(106.93) : sample(107)].any()
+        assert not timeline[sample(BODY[3] + 10) : sample(BODY[3] + 16.79)].any()
+        assert not timeline[sample(BODY[3] + 18.93) : sample(BODY[3] + 19)].any()
     out = MEDIA / f"guide-{dest}.wav"
     with wave.open(str(out), "wb") as f:
         f.setparams((2, 2, SR, 0, "NONE", "NONE"))
@@ -172,7 +186,8 @@ def check_mix(paths):
     audio = np.frombuffer(subprocess.check_output(cmd), dtype="<f4").reshape(-1, 2)
     assert len(audio) == SAMPLES, len(audio)
     assert np.isfinite(audio).all() and np.abs(audio).max() < 0.841
-    check_cards(audio)
+    for left, right in CARDS:
+        assert audio[sample(left) : sample(right)].any(), left
     print(
         f"Verified {paths[0].name} mix  {len(audio) / SR:.3f} seconds  peak {db(np.abs(audio).max()):.2f} dBFS"
     )

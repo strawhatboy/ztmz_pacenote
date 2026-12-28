@@ -1,13 +1,13 @@
 00:00  Install and test the voice
-00:40  Download and switch co-drivers
-01:03  Can’t hear the preview?
-01:26  Start DR2 and fix double calls
-02:24.6  Preview works, but no calls in game?
-02:50.75  Calls too early or too late?
-03:12.75  Volume and speech rate
-03:34.75  Pauses and radio effect
-03:56.75  In-game dashboards
-04:20.75  Edit a pacenote
-05:28.75  Create and switch profiles
-06:00.75  Replay with OBS video
-07:02.75  Create a voice pack
+00:54.75  Download and switch co-drivers
+01:19.4  Can’t hear the preview?
+01:44.05  Start DR2 and fix double calls
+02:44.95  Preview works, but no calls in game?
+03:13.2  Calls too early or too late?
+03:37.7  Volume and speech rate
+04:04.05  Pauses and radio effect
+04:28.8  In-game dashboards
+04:54.85  Edit a pacenote
+06:05.8  Create and switch profiles
+06:40.8  Replay with OBS video
+07:49.75  Create a voice pack

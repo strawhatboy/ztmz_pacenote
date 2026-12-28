@@ -20,7 +20,13 @@ MODEL = Path.home() / "models" / "Qwen3-TTS-12Hz-1.7B-Base"
 
 def jobs(chapter):
     """Keep the original four-take batch order for repeatable pronunciation."""
-    lines, _ = inputs(chapter)
+    if chapter == "bridges":
+        lines = read(ROOT / chapter / "script.json")
+        lines["example"][0] = lines["example"][0].replace("2.0", "二点零")
+        lines["example"][1] = lines["example"][1].replace("DiRT", "Dirt")
+        lines["obs"][0] = lines["obs"][0].replace("OBS", "O B S")
+    else:
+        lines, _ = inputs(chapter)
     if chapter in ("editor", "studio"):
         # Captions show the exact values and search strings typed on screen.
         spoken = read(ROOT / chapter / "pickups" / "scripts.json")
@@ -44,7 +50,33 @@ def jobs(chapter):
         yield 42, takes(lines)
 
     # Phonetic hints only. The original script supplies the published captions.
-    if chapter == "editor":
+    if chapter == "bridges":
+        revised = [
+            ("example", "English", lines["example"][1].replace("2.0", "two point oh")),
+            ("goal", "English", lines["goal"][1].replace("pacenote", "pace note")),
+            ("preview", "Chinese", lines["preview"][0]),
+            ("stage", "Chinese", lines["stage"][0]),
+            ("stage", "English", lines["stage"][1]),
+            ("switch", "English", lines["switch"][1]),
+            ("profile", "English", lines["profile"][1]),
+            ("example2", "English", lines["example"][1].replace("2.0", "two point zero")),
+        ]
+        yield 57, [(f"alt-{key}-{label}.wav", label, words) for key, label, words in revised]
+        yield (
+            63,
+            [
+                ("lead-goal-Chinese.wav", "Chinese", lines["goal"][0]),
+                (
+                    "lead-example-Chinese.wav",
+                    "Chinese",
+                    lines["example"][0].replace("《", "").replace("》", "").replace(" ", ""),
+                ),
+                ("lead2-goal-Chinese.wav", "Chinese", "今天，教大家怎么让领航员用中文给你报弯。"),
+                ("lead2-example-Chinese.wav", "Chinese", "咱们以尘埃拉力赛二点零为例，先把路书工具装好。"),
+            ],
+        )
+        return
+    elif chapter == "editor":
         hints = [
             ("en", "drag", lines["drag"][1].replace("metre", "meter")),
             ("en", "drop", lines["drop"][1]),
@@ -72,10 +104,13 @@ def jobs(chapter):
     else:
         return
     if chapter in ("editor", "studio"):
-        yield 57, [
-            (f"alt{i}-{key}-{lang}.wav", LANGUAGES[lang], text)
-            for i, (lang, key, text) in enumerate(hints)
-        ]
+        yield (
+            57,
+            [
+                (f"alt{i}-{key}-{lang}.wav", LANGUAGES[lang], text)
+                for i, (lang, key, text) in enumerate(hints)
+            ],
+        )
         return
     yield (
         57,
@@ -158,8 +193,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("chapters", nargs="*", metavar="CHAPTER")
     args = parser.parse_args()
-    if set(args.chapters) - set(CHAPTERS):
-        parser.error(f"Choose from {', '.join(CHAPTERS)}")
+    choices = (*CHAPTERS, "bridges")
+    if set(args.chapters) - set(choices):
+        parser.error(f"Choose from {', '.join(choices)}")
     chapters = args.chapters or CHAPTERS
     pending = [
         chapter

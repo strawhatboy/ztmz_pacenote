@@ -151,6 +151,7 @@ def create(lib, which, lang):
             "Voice B": f"guide-{lang}-narration",
             "DR2 · Game": "guide-engine",
             "ZTMZ · Co-drivers": "guide-calls",
+            "Music": "guide-music",
         }
     elif which in ("stage", "timing"):
         from importlib import import_module

@@ -66,122 +66,110 @@ def pointer(im, x, y, t, hits):
     im.paste((p := mini.resize((176, 176), Image.Resampling.LANCZOS)), (x - 88, y - 88), p)
 
 
-def label():
-    text = "gitee.com/ztmz/ztmz_pacenote/releases"
-    f = font(38)
+def face(size):
+    return ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", size)
+
+
+def label(text, *, url=False):
+    f = font(38) if url else face(39)
     w = math.ceil(f.getlength(text)) + 78
-    tag = Image.new("RGBA", (w, 84), (12, 23, 32, 238))
+    tag = Image.new("RGBA", (w, 80), (12, 23, 32, 239))
     d = ImageDraw.Draw(tag)
-    d.rectangle((0, 0, 10, 84), fill=gold)
-    d.text((41, 40), text, font=f, fill="white", anchor="lm")
+    d.rectangle((0, 0, 8, 80), fill=gold if url else "#60EAC2")
+    d.text((41, 38), text, font=f, fill="white", anchor="lm")
     return tag
 
 
 def build(lang, preview=False):
     cn = lang == "zh"
     prefix = "main-zh" if cn else "local-en"
-    website = [Image.open(prefix + str(k) + ".png").convert("RGB") for k in [0, 1]]
+    website = [Image.open(prefix + str(k) + ".png").convert("RGB") for k in (0, 1)]
+    assert all(page.size == (4560, 2565) for page in website)
     file_y = 731.45 if cn else 683.45
-    tag = label()
+    release_y = 365 if cn else 317
+    tags = [
+        (0.02, 2.61, label("gitee.com/ztmz/ztmz_pacenote/releases", url=True)),
+        (2.62, 4.30, label("认准绿色「最新版」" if cn else "Look for the green Latest badge")),
+        (
+            4.54,
+            6.96,
+            label("下载 .exe，版本号仅作示例" if cn else "Download the .exe · Version may differ"),
+        ),
+    ]
     prefix = "chinesesimplified" if cn else "english"
     wizard = [
         Image.open("../../ch04/" + prefix + str(i) + ".png").convert("RGB").crop((8, 31, 604, 463))
         for i in range(8)
     ]
-    web_cache = {}
 
-    # Follow Gitee's green badge. Version numbers in the capture are examples.
-    release_y = 365 if cn else 317
-    green = "#60EAC2"
+    # All motion stays in the coordinates of the same release page. Widen the view
+    # between the two targets to establish which download belongs to which release.
+    views = [
+        (0, 0, 0, 1520),
+        (1.26, 0, 0, 1520),
+        (2.68, 0, release_y - 152, 564),
+        (3.95, 0, release_y - 152, 564),
+        (4.84, 0, release_y - 84, 1017),
+        (5.88, 130, file_y - 193, 548),
+        (7, 130, file_y - 193, 548),
+    ]
+    mouse = [
+        (0.15, 683, release_y + 112),
+        (1.16, 478, release_y + 24),
+        (2.75, 113, release_y + 5),
+        (4.08, 113, release_y + 5),
+        (4.87, 295, file_y - 102),
+        (5.85, 455, file_y + 3),
+        (7, 455, file_y + 3),
+    ]
 
-    def face(size):
-        return ImageFont.truetype("C:/Windows/Fonts/msyhbd.ttc", size)
-
-    panel = Image.new("RGB", (1010, 1080), dark)
-    guide = ImageDraw.Draw(panel)
-    guide.rectangle((0, 0, 8, 1080), fill=gold)
-    guide.text((88, 351), "发行版列表" if cn else "Release list", font=face(48), fill="white", anchor="lm")
-    guide.text((84, 476), "选「最新版」" if cn else "Choose Latest", font=face(87), fill=green, anchor="lm")
-    guide.line((88, 590, 894, 590), fill="#345465", width=3)
-    guide.text(
-        (88, 672),
-        "版本号仅作示例" if cn else "Your version number may differ.",
-        font=face(46),
-        fill="#C4D7DE",
-        anchor="lm",
-    )
+    @lru_cache(maxsize=2)
+    def web_view(n, x, y, width):
+        view = (x * 3, y * 3, (x + width) * 3, (y + width * 9 / 16) * 3)
+        return website[n].resize(base, Image.Resampling.BICUBIC, box=view)
 
     def web(t):
-        # Establish the page, zoom to the release list, then cut to that release's assets.
-        q = ease(t, 1.13, 2.28)
-        selecting = t < 4.65
-        n = int(t >= 5.83)
-        if selecting:
-            width = 1320 * (1 - q) + 468 * q
-            x = 0
-            y = (106 if cn else 65) * (1 - q) + (release_y - 110) * q
-        else:
-            width, x, y = 514, 163, file_y - 167
-        key = selecting, n, q
-        if key in web_cache:
-            im = web_cache[key].copy()
-        else:
-            im = website[n].resize(
-                base, Image.Resampling.BICUBIC, box=(x * 3, y * 3, (x + width) * 3, (y + width * 9 / 16) * 3)
-            )
-            if q in (0, 1):
-                web_cache[key] = im.copy()
+        for (a, *start), (b, *end) in zip(views, views[1:]):
+            if t <= b:
+                q = ease(t, a, b)
+                x, y, width = (u + q * (v - u) for u, v in zip(start, end))
+                break
+        im = web_view(int(t >= 5.68), x, y, width).copy()
 
         def pt(xx, yy):
             return round((xx - x) * 1920 / width), round((yy - y) * 1920 / width)
 
-        if selecting:
-            slide = ease(t, 1.78, 2.3)
-            if slide:
-                im.paste(panel, (1920 - round(panel.width * slide), 0))
-            if t >= 2.25:
-                rounded(im, 6, (*pt(128, release_y - 14), *pt(188, release_y + 14)))
-                a, b = track(
-                    t, [(2.25, 144, release_y + 58), (3.5, 86, release_y + 2), (4.65, 86, release_y + 2)]
-                )
-                pointer(im, *pt(a, b), t, [4.17])
-            op = ease(t, 0.05, 0.28) - ease(t, 4.39, 4.64)
-            im.paste(tag, (1852 - tag.width, 63), tag.getchannel("A").point(lambda p: round(p * op)))
-        else:
-            cap = "下载 .exe 安装包" if cn else "Download the .exe"
-            rounded(im, 0, (*pt(230, file_y - 14), *pt(598, file_y + 14)))
-            cx, cy = track(t, [(4.65, 584, file_y + 48), (5.83, 399, file_y + 4), (7, 399, file_y + 4)])
-            pointer(im, *pt(cx, cy), t, [6.32])
-            assets = im.crop((*pt(222, file_y - 61), *pt(632, file_y + 78)))
-            im = Image.new("RGB", base, dark)
-            left = (1920 - assets.width) // 2
-            im.paste(assets, (left, 319))
-            draw = ImageDraw.Draw(im)
-            draw.rectangle((left, 130, left + 10, 253), fill=gold)
-            draw.text((left + 45, 187), cap, font=face(70), fill="white", anchor="lm")
-            note = "版本号仅作示例" if cn else "Version shown is an example"
-            draw.text((1920 - left, 190), note, font=face(46), fill=green, anchor="rm")
+        if 1.71 <= t < 4.51:
+            rounded(im, 6, (*pt(127, release_y - 14), *pt(189, release_y + 14)))
+        if t >= 4.81:
+            rounded(im, 2, (*pt(230, file_y - 14), *pt(598, file_y + 14)))
+        for a, b, tag in tags:
+            if a <= t < b:
+                op = ease(t, a, a + 0.16) - ease(t, b - 0.15, b)
+                im.paste(tag, (1860 - tag.width, 53), tag.getchannel("A").point(lambda p: round(p * op)))
+        if t >= 0.15:
+            pointer(im, *pt(*track(t, mouse)), t, [3.71, 6.32])
         return im
 
-    page = web(6.8)
+    page = web(6.96)
     background = Image.blend(page.filter(ImageFilter.GaussianBlur(24)), Image.new("RGB", base, dark), 0.81)
-    filecard = background.copy()
+    # Carry the release page behind the actual installer icon. Keep the double-click
+    # instruction in the narration and subtitle without inventing a browser control.
+    icon = Image.open("installer.png").convert("RGBA")
     filename = "刚下载的安装包 (.exe)" if cn else "Downloaded installer (.exe)"
     f = face(52)
-    wid = round(f.getlength(filename)) + 206
-    x0 = (1920 - wid) // 2
-    draw = ImageDraw.Draw(filecard)
-    draw.rounded_rectangle((x0, 448, 1920 - x0, 617), 16, fill="#fff", outline=gold, width=5)
-    icon = Image.open("installer.png").convert("RGBA").resize((87, 87), Image.Resampling.LANCZOS)
-    filecard.paste(icon, (x0 + 45, 487), icon)
-    draw.text((x0 + 156, 529), filename, font=f, fill=dark, anchor="lm")
 
     def file(t):
-        im = filecard.copy()
-        if t < 7.23:
-            im = Image.blend(page, im, ease(t, 6.96, 7.23))
-        a, b = track(t, [(7.12, 1110, 670), (8.05, x0 + 100, 548), (9, x0 + 100, 548)])
-        if t >= 7.1:
+        reveal = ease(t, 6.96, 7.37)
+        im = Image.blend(page, background, reveal)
+        size = round(95 + reveal * 28)
+        badge = icon.resize((size, size), Image.Resampling.LANCZOS)
+        x0, y0 = (1920 - size) // 2, 441 - size // 2 + round((1 - reveal) * 30)
+        im.paste(badge, (x0, y0), badge.getchannel("A").point(lambda p: round(p * reveal)))
+        draw = ImageDraw.Draw(im, "RGBA")
+        draw.text((960, 573), filename, font=f, fill=(255, 255, 255, round(255 * reveal)), anchor="mm")
+        if t >= 7.35:
+            a, b = track(t, [(7.35, 1138, 657), (8.05, 992, 475), (9, 992, 475)])
             pointer(im, a, b, t, [8.37, 8.59])
         return im
 

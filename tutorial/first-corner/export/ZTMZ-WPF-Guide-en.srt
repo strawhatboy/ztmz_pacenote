@@ -1,455 +1,567 @@
 1
-00:00:02,120 --> 00:00:03,560
+00:00:00,840 --> 00:00:02,280
 Hi, I'm Caomao.
 
 2
-00:00:03,790 --> 00:00:08,310
-Open the link below and download the installer from the latest release.
+00:00:02,660 --> 00:00:04,730
+We'll set up the pacenote tool
 
 3
-00:00:09,080 --> 00:00:10,810
-Double-click the installer.
+00:00:04,730 --> 00:00:07,120
+so you can hear your co-driver in Chinese.
 
 4
-00:00:11,250 --> 00:00:14,160
-Read the agreement. If you agree, select this option.
+00:00:07,350 --> 00:00:09,613
+Today we'll use DiRT Rally 2.0
 
 5
-00:00:14,830 --> 00:00:17,130
-Read the information and click Next.
+00:00:09,613 --> 00:00:11,270
+to show you how this works.
 
 6
-00:00:17,280 --> 00:00:20,340
-For your first install, keep the defaults and click Next.
+00:00:11,560 --> 00:00:13,789
+Then we'll tune the timing of the calls
 
 7
-00:00:20,610 --> 00:00:21,990
-Then click Install.
+00:00:13,789 --> 00:00:15,960
+and edit a few notes ourselves.
 
 8
-00:00:22,540 --> 00:00:25,159
-Leave the launch box checked and click Finish.
+00:00:16,280 --> 00:00:18,175
+Let's start with the installation.
 
 9
-00:00:27,100 --> 00:00:30,005
-Your first co-driver is already installed.
+00:00:18,540 --> 00:00:23,060
+Open the link below and download the installer from the latest release.
 
 10
-00:00:30,260 --> 00:00:32,605
-On the home page, click Play Example.
+00:00:23,830 --> 00:00:25,560
+Double-click the installer.
 
 11
-00:00:33,200 --> 00:00:35,450
-Left three over crest, don't cut.
+00:00:26,000 --> 00:00:28,910
+Read the agreement. If you agree, select this option.
 
 12
-00:00:35,450 --> 00:00:37,210
-Into right four, tightens.
+00:00:29,580 --> 00:00:31,880
+Read the information and click Next.
 
 13
-00:00:37,210 --> 00:00:39,120
-Over narrow bridge, eighty.
+00:00:32,030 --> 00:00:35,090
+For your first install, keep the defaults and click Next.
 
 14
-00:00:42,180 --> 00:00:43,350
-Want more voices?
+00:00:35,360 --> 00:00:36,740
+Then click Install.
 
 15
-00:00:43,350 --> 00:00:46,850
-On the home page, click the three dots beside the voice packs.
+00:00:37,290 --> 00:00:39,909
+Leave the launch box checked and click Finish.
 
 16
-00:00:46,850 --> 00:00:49,650
-Pick a co-driver and click Download.
+00:00:41,850 --> 00:00:44,755
+Your first co-driver is already installed.
 
 17
-00:00:49,650 --> 00:00:53,450
-The voice pack installs automatically after the download.
+00:00:45,010 --> 00:00:47,355
+On the home page, click Play Example.
 
 18
-00:00:53,450 --> 00:00:55,170
-Once it's installed, go back home.
+00:00:47,950 --> 00:00:50,200
+Left three over crest, don't cut.
 
 19
-00:00:55,170 --> 00:00:57,930
-Open the voice list, select the name you just downloaded,
+00:00:50,200 --> 00:00:51,960
+Into right four, tightens.
 
 20
-00:00:57,930 --> 00:00:59,350
-and press play.
+00:00:51,960 --> 00:00:53,870
+Over narrow bridge, eighty.
 
 21
-00:01:00,220 --> 00:01:02,620
-Left three over crest, don't cut.
+00:00:55,130 --> 00:00:58,005
+That was the co-driver that comes with the tool.
 
 22
-00:01:05,620 --> 00:01:08,840
-On Home, choose an installed co-driver.
+00:00:58,580 --> 00:00:59,750
+Want more voices?
 
 23
-00:01:08,870 --> 00:01:10,780
-If playback is muted,
+00:00:59,750 --> 00:01:03,250
+On the home page, click the three dots beside the voice packs.
 
 24
-00:01:10,780 --> 00:01:13,320
-click 0 dB to reset the volume.
+00:01:03,250 --> 00:01:06,050
+Pick a co-driver and click Download.
 
 25
-00:01:13,600 --> 00:01:15,740
-Click Play Example.
+00:01:06,050 --> 00:01:09,850
+The voice pack installs automatically after the download.
 
 26
-00:01:16,010 --> 00:01:17,170
-Still quiet?
+00:01:09,850 --> 00:01:11,570
+Once it's installed, go back home.
 
 27
-00:01:17,170 --> 00:01:18,680
-Open the output list,
+00:01:11,570 --> 00:01:14,330
+Open the voice list, select the name you just downloaded,
 
 28
-00:01:18,680 --> 00:01:21,170
-select the headphones or speakers you're using,
+00:01:14,330 --> 00:01:15,750
+and press play.
 
 29
-00:01:21,170 --> 00:01:22,830
-and press play again.
+00:01:16,620 --> 00:01:19,020
+Left three over crest, don't cut.
 
 30
-00:01:22,960 --> 00:01:25,570
-Left three over crest, don't cut.
+00:01:19,780 --> 00:01:22,990
+If you didn't hear anything, let's check a couple of settings.
 
 31
-00:01:28,190 --> 00:01:30,339
-Auto Game Selection is on by default.
+00:01:23,670 --> 00:01:26,890
+On Home, choose an installed co-driver.
 
 32
-00:01:32,160 --> 00:01:35,815
-Leave the tool open and start DiRT Rally 2.0.
+00:01:26,920 --> 00:01:28,830
+If playback is muted,
 
 33
-00:01:38,140 --> 00:01:44,390
-The game and ZTMZ speak at the same time.
+00:01:28,830 --> 00:01:31,370
+click 0 dB to reset the volume.
 
 34
-00:01:44,790 --> 00:01:46,930
-Hearing two co-drivers at once?
+00:01:31,650 --> 00:01:33,790
+Click Play Example.
 
 35
-00:01:47,740 --> 00:01:50,350
-In the game, open Options, then Audio.
+00:01:34,060 --> 00:01:35,220
+Still quiet?
 
 36
-00:01:52,110 --> 00:01:54,870
-Set the game's co-driver volume to zero.
+00:01:35,220 --> 00:01:36,730
+Open the output list,
 
 37
-00:01:56,490 --> 00:01:58,650
-Click Apply to save your settings.
+00:01:36,730 --> 00:01:39,220
+select the headphones or speakers you're using,
 
 38
-00:01:59,680 --> 00:02:01,980
-Choose a stage you know and start driving.
+00:01:39,220 --> 00:01:40,880
+and press play again.
 
 39
-00:02:02,040 --> 00:02:03,560
-Listen for the next call.
-
-40
-00:02:03,980 --> 00:02:04,880
-One.
-
-41
-00:02:05,000 --> 00:02:06,100
-Go!
-
-42
-00:02:06,190 --> 00:02:08,490
-Left six opens, one fifty.
-
-43
-00:02:12,410 --> 00:02:14,160
-Caution, caution! Slow, slow! Don't cut!
-
-44
-00:02:14,160 --> 00:02:15,520
-Left six long, thirty.
-
-45
-00:02:15,520 --> 00:02:17,910
-Unseen turn, hairpin right.
-
-46
-00:02:21,460 --> 00:02:23,110
-One twenty.
-
-47
-00:02:26,700 --> 00:02:29,375
-Preview works, but no calls in game?
-
-48
-00:02:29,800 --> 00:02:33,410
-Turn on Auto Game Selection on Home, then launch the game.
-
-49
-00:02:34,350 --> 00:02:37,435
-Check that Home shows DiRT Rally 2.0.
-
-50
-00:02:38,050 --> 00:02:42,350
-Enter a rally stage. Does Current Track match the stage name?
-
-51
-00:02:42,600 --> 00:02:45,380
-See a permissions warning? Click Show options.
-
-52
-00:02:45,950 --> 00:02:50,425
-Click Restart ZTMZ as administrator, then choose Yes.
-
-53
-00:02:53,050 --> 00:02:55,055
-Calls too early or too late?
-
-54
-00:02:55,550 --> 00:02:57,795
-On Home, find Preplay Time.
-
-55
-00:02:59,300 --> 00:03:04,060
-If calls come late, drag left from zero to minus half a second.
-
-56
-00:03:04,400 --> 00:03:07,435
-For later calls, drag right to half a second.
-
-57
-00:03:08,500 --> 00:03:12,025
-Leave Speech Rate alone. Try the same stage again.
-
-58
-00:03:14,750 --> 00:03:19,365
-On Home, drag Playback Volume right to raise it, or left to lower it.
-
-59
-00:03:20,250 --> 00:03:23,380
-Click zero decibels to restore the original volume.
-
-60
-00:03:23,750 --> 00:03:28,915
-Drag Speech Rate left to slow down or right to speed up. One is normal.
-
-61
-00:03:29,500 --> 00:03:32,175
-Click Play Example to hear the result.
-
-62
-00:03:32,750 --> 00:03:34,620
+00:01:41,010 --> 00:01:43,620
 Left three over crest, don't cut.
 
+40
+00:01:44,430 --> 00:01:46,545
+Now that we can hear our co-driver,
+
+41
+00:01:46,545 --> 00:01:48,290
+let's take the car out for a run.
+
+42
+00:01:48,540 --> 00:01:50,689
+Auto Game Selection is on by default.
+
+43
+00:01:52,510 --> 00:01:56,165
+Leave the tool open and start DiRT Rally 2.0.
+
+44
+00:01:58,490 --> 00:02:04,740
+The game and ZTMZ speak at the same time.
+
+45
+00:02:05,140 --> 00:02:07,280
+Hearing two co-drivers at once?
+
+46
+00:02:08,090 --> 00:02:10,700
+In the game, open Options, then Audio.
+
+47
+00:02:12,460 --> 00:02:15,220
+Set the game's co-driver volume to zero.
+
+48
+00:02:16,840 --> 00:02:19,000
+Click Apply to save your settings.
+
+49
+00:02:20,030 --> 00:02:22,330
+Choose a stage you know and start driving.
+
+50
+00:02:22,390 --> 00:02:23,910
+Listen for the next call.
+
+51
+00:02:24,330 --> 00:02:25,230
+One.
+
+52
+00:02:25,350 --> 00:02:26,450
+Go!
+
+53
+00:02:26,540 --> 00:02:28,840
+Left six opens, one fifty.
+
+54
+00:02:32,760 --> 00:02:34,510
+Caution, caution! Slow, slow! Don't cut!
+
+55
+00:02:34,510 --> 00:02:35,870
+Left six long, thirty.
+
+56
+00:02:35,870 --> 00:02:38,260
+Unseen turn, hairpin right.
+
+57
+00:02:41,810 --> 00:02:43,460
+One twenty.
+
+58
+00:02:45,330 --> 00:02:48,690
+Some of you may run into a different problem on the stage.
+
+59
+00:02:49,150 --> 00:02:51,825
+Preview works, but no calls in game?
+
+60
+00:02:52,250 --> 00:02:55,860
+Turn on Auto Game Selection on Home, then launch the game.
+
+61
+00:02:56,800 --> 00:02:59,885
+Check that Home shows DiRT Rally 2.0.
+
+62
+00:03:00,500 --> 00:03:04,800
+Enter a rally stage. Does Current Track match the stage name?
+
 63
-00:03:36,900 --> 00:03:39,500
-On Home, find Voice Compactness.
+00:03:05,050 --> 00:03:07,830
+See a permissions warning? Click Show options.
 
 64
-00:03:41,600 --> 00:03:46,900
-Drag right for shorter pauses. If words overlap, move it back to the left.
+00:03:08,400 --> 00:03:12,875
+Click Restart ZTMZ as administrator, then choose Yes.
 
 65
-00:03:47,050 --> 00:03:52,085
-Just below, drag Intercom Effect to the right for a stronger radio sound.
+00:03:13,580 --> 00:03:17,640
+Some drivers like an early call. Others prefer it a little later.
 
 66
-00:03:52,400 --> 00:03:55,715
-To turn off the radio effect, move it back to zero.
+00:03:18,000 --> 00:03:20,005
+Calls too early or too late?
 
 67
-00:03:58,970 --> 00:04:02,950
-On the home page, make sure Overlay HUD is on.
+00:03:20,500 --> 00:03:22,745
+On Home, find Preplay Time.
 
 68
-00:04:03,150 --> 00:04:05,300
-Click In-game display on the left.
+00:03:24,250 --> 00:03:29,010
+If calls come late, drag left from zero to minus half a second.
 
 69
-00:04:06,250 --> 00:04:09,045
-Scroll down to the dashboard you want.
+00:03:29,350 --> 00:03:32,385
+For later calls, drag right to half a second.
 
 70
-00:04:09,300 --> 00:04:11,710
-Click the monitor to show it in the game.
+00:03:33,450 --> 00:03:36,975
+Leave Speech Rate alone. Try the same stage again.
 
 71
-00:04:13,000 --> 00:04:15,365
-To hide it, click the crossed-out eye.
+00:03:38,080 --> 00:03:40,276
+That sets when the call starts.
 
 72
-00:04:16,650 --> 00:04:18,685
-The selected button turns blue.
+00:03:40,276 --> 00:03:43,780
+What if the voice is too quiet, or speaks too fast?
 
 73
-00:04:22,950 --> 00:04:24,370
-Open Script Editor.
+00:03:44,050 --> 00:03:48,665
+On Home, drag Playback Volume right to raise it, or left to lower it.
 
 74
-00:04:26,950 --> 00:04:30,115
-Click the folder and open a bundled stage script.
+00:03:49,550 --> 00:03:52,680
+Click zero decibels to restore the original volume.
 
 75
-00:04:31,950 --> 00:04:35,015
-Click Distance at the top right of the roadbook.
+00:03:53,050 --> 00:03:58,215
+Drag Speech Rate left to slow down or right to speed up. One is normal.
 
 76
-00:04:36,850 --> 00:04:40,540
-Enter 240 and click Add to create a distance card.
+00:03:58,800 --> 00:04:01,475
+Click Play Example to hear the result.
 
 77
-00:04:41,900 --> 00:04:46,585
-Click the distance, change it to 250 and press Enter.
+00:04:02,050 --> 00:04:03,920
+Left three over crest, don't cut.
 
 78
-00:04:47,850 --> 00:04:50,575
-Click Tokens to search by name or alias.
+00:04:04,430 --> 00:04:06,086
+If two calls run together,
 
 79
-00:04:52,400 --> 00:04:55,740
-For a right two, search for 2_right.
+00:04:06,086 --> 00:04:08,320
+try leaving a little more space between them.
 
 80
-00:04:56,850 --> 00:05:00,455
-Drag the right two onto the 250-metre card.
+00:04:08,950 --> 00:04:11,550
+On Home, find Voice Compactness.
 
 81
-00:05:02,850 --> 00:05:06,130
-Release at the blue line to add the token.
+00:04:13,650 --> 00:04:18,950
+Drag right for shorter pauses. If words overlap, move it back to the left.
 
 82
-00:05:06,850 --> 00:05:12,600
-To move a token, drag Don’t cut to the far right edge of the turn. Release at the blue line.
+00:04:19,100 --> 00:04:24,135
+Just below, drag Intercom Effect to the right for a stronger radio sound.
 
 83
-00:05:13,850 --> 00:05:18,515
-To delete a token, hover over it and click the cross in the top right corner.
+00:04:24,450 --> 00:04:27,765
+To turn off the radio effect, move it back to zero.
 
 84
-00:05:19,600 --> 00:05:21,965
-The script on the left updates too.
+00:04:29,180 --> 00:04:32,430
+You can also see the corners on screen as you drive.
 
 85
-00:05:22,950 --> 00:05:25,530
-Check personal is active and click Save.
+00:04:33,070 --> 00:04:37,050
+On the home page, make sure Overlay HUD is on.
 
 86
-00:05:30,950 --> 00:05:34,545
-Edits to bundled scripts go in your active profile.
+00:04:37,250 --> 00:04:39,400
+Click In-game display on the left.
 
 87
-00:05:35,950 --> 00:05:38,520
-Click plus beside Active profile.
+00:04:40,350 --> 00:04:43,145
+Scroll down to the dashboard you want.
 
 88
-00:05:40,950 --> 00:05:43,335
-Enter a name and click Activate.
+00:04:43,400 --> 00:04:45,810
+Click the monitor to show it in the game.
 
 89
-00:05:46,950 --> 00:05:49,740
-A new profile starts with the original calls.
+00:04:47,100 --> 00:04:49,465
+To hide it, click the crossed-out eye.
 
 90
-00:05:50,950 --> 00:05:53,580
-Switch back to personal to see the edits.
+00:04:50,750 --> 00:04:52,785
+The selected button turns blue.
 
 91
-00:05:55,950 --> 00:05:59,915
-ZTMZ uses your active profile next time the stage loads.
+00:04:55,230 --> 00:04:57,901
+Say you want to add “don't cut” to a right two.
 
 92
-00:06:03,000 --> 00:06:07,660
-In OBS, click the plus under Sources and add Game Capture.
+00:04:57,901 --> 00:04:59,680
+How do you edit that call?
 
 93
-00:06:08,800 --> 00:06:13,110
-Choose Capture specific window. Select the game and check the preview.
+00:05:00,000 --> 00:05:01,420
+Open Script Editor.
 
 94
-00:06:14,500 --> 00:06:17,505
-Under Tools, open WebSocket Server Settings.
+00:05:04,000 --> 00:05:07,165
+Click the folder and open a bundled stage script.
 
 95
-00:06:19,750 --> 00:06:23,525
-Enable the server, keep authentication on and click Apply.
+00:05:09,000 --> 00:05:12,065
+Click Distance at the top right of the roadbook.
 
 96
-00:06:24,750 --> 00:06:29,550
-While off air and not recording, open Show Connect Info and copy the password.
+00:05:13,900 --> 00:05:17,590
+Enter 240 and click Add to create a distance card.
 
 97
-00:06:30,350 --> 00:06:33,655
-In the pacenote tool, open Replay, then Settings.
+00:05:18,950 --> 00:05:23,635
+Click the distance, change it to 250 and press Enter.
 
 98
-00:06:34,800 --> 00:06:38,840
-Make sure replay saving is on. Enable video recording with OBS.
+00:05:24,900 --> 00:05:27,625
+Click Tokens to search by name or alias.
 
 99
-00:06:39,650 --> 00:06:43,770
-On the same PC, match the port and paste the server password.
+00:05:29,450 --> 00:05:32,790
+For a right two, search for 2_right.
 
 100
-00:06:45,450 --> 00:06:48,755
-Click Test connection and look for Connected.
+00:05:33,900 --> 00:05:37,505
+Drag the right two onto the 250-metre card.
 
 101
-00:06:49,900 --> 00:06:53,490
-Leave OBS open. Let the tool start recording automatically.
+00:05:39,900 --> 00:05:43,180
+Release at the blue line to add the token.
 
 102
-00:06:54,700 --> 00:06:58,850
-After finishing a stage, open Replay and click the green play button.
+00:05:43,900 --> 00:05:49,650
+To move a token, drag Don’t cut to the far right edge of the turn. Release at the blue line.
 
 103
-00:06:59,250 --> 00:07:02,265
-Keep the video file in its original location.
+00:05:50,900 --> 00:05:55,565
+To delete a token, hover over it and click the cross in the top right corner.
 
 104
-00:07:05,000 --> 00:07:08,035
-Click Voices on the left, then New voice pack.
+00:05:56,650 --> 00:05:59,015
+The script on the left updates too.
 
 105
-00:07:09,800 --> 00:07:12,880
-Name the pack. For this example, choose Mandarin.
+00:06:00,000 --> 00:06:02,580
+Check personal is active and click Save.
 
 106
-00:07:14,950 --> 00:07:18,910
-Keep the default version and click Create to open the editor.
+00:06:06,180 --> 00:06:08,908
+Want to compare your changes with the original?
 
 107
-00:07:19,850 --> 00:07:24,515
-For a left three, search for 3_left and select that call.
+00:06:08,908 --> 00:06:10,740
+That's where profiles come in.
 
 108
-00:07:25,900 --> 00:07:29,620
-Click Add audio and choose your recording of the call.
+00:06:11,000 --> 00:06:14,595
+Edits to bundled scripts go in your active profile.
 
 109
-00:07:31,850 --> 00:07:33,935
-Click Preview to check the recording.
+00:06:16,000 --> 00:06:18,570
+Click plus beside Active profile.
 
 110
-00:07:36,150 --> 00:07:37,500
-Left three.
+00:06:21,000 --> 00:06:23,385
+Enter a name and click Activate.
 
 111
-00:07:37,950 --> 00:07:40,625
-Clear the search box and check Missing only.
+00:06:27,000 --> 00:06:29,790
+A new profile starts with the original calls.
 
 112
-00:07:43,850 --> 00:07:47,280
-Use this list to record the remaining calls.
+00:06:31,000 --> 00:06:33,630
+Switch back to personal to see the edits.
 
 113
-00:07:48,850 --> 00:07:50,810
-Click Done to return to My projects.
+00:06:36,000 --> 00:06:39,965
+ZTMZ uses your active profile next time the stage loads.
 
 114
-00:07:53,800 --> 00:07:57,615
+00:06:41,180 --> 00:06:44,470
+How can we tell if that call comes at the right moment?
+
+115
+00:06:44,780 --> 00:06:46,769
+Record the game with OBS
+
+116
+00:06:46,769 --> 00:06:49,410
+and watch the corner back alongside the call.
+
+117
+00:06:50,000 --> 00:06:54,660
+In OBS, click the plus under Sources and add Game Capture.
+
+118
+00:06:55,800 --> 00:07:00,110
+Choose Capture specific window. Select the game and check the preview.
+
+119
+00:07:01,500 --> 00:07:04,505
+Under Tools, open WebSocket Server Settings.
+
+120
+00:07:06,750 --> 00:07:10,525
+Enable the server, keep authentication on and click Apply.
+
+121
+00:07:11,750 --> 00:07:16,550
+While off air and not recording, open Show Connect Info and copy the password.
+
+122
+00:07:17,350 --> 00:07:20,655
+In the pacenote tool, open Replay, then Settings.
+
+123
+00:07:21,800 --> 00:07:25,840
+Make sure replay saving is on. Enable video recording with OBS.
+
+124
+00:07:26,650 --> 00:07:30,770
+On the same PC, match the port and paste the server password.
+
+125
+00:07:32,450 --> 00:07:35,755
+Click Test connection and look for Connected.
+
+126
+00:07:36,900 --> 00:07:40,490
+Leave OBS open. Let the tool start recording automatically.
+
+127
+00:07:41,700 --> 00:07:45,850
+After finishing a stage, open Replay and click the green play button.
+
+128
+00:07:46,250 --> 00:07:49,265
+Keep the video file in its original location.
+
+129
+00:07:50,130 --> 00:07:54,120
+For our last step, let's record a call in your own voice.
+
+130
+00:07:54,450 --> 00:07:57,485
+Click Voices on the left, then New voice pack.
+
+131
+00:07:59,250 --> 00:08:02,330
+Name the pack. For this example, choose Mandarin.
+
+132
+00:08:04,400 --> 00:08:08,360
+Keep the default version and click Create to open the editor.
+
+133
+00:08:09,300 --> 00:08:13,965
+For a left three, search for 3_left and select that call.
+
+134
+00:08:15,350 --> 00:08:19,070
+Click Add audio and choose your recording of the call.
+
+135
+00:08:21,300 --> 00:08:23,385
+Click Preview to check the recording.
+
+136
+00:08:25,600 --> 00:08:26,950
+Left three.
+
+137
+00:08:27,400 --> 00:08:30,075
+Clear the search box and check Missing only.
+
+138
+00:08:33,300 --> 00:08:36,730
+Use this list to record the remaining calls.
+
+139
+00:08:38,300 --> 00:08:40,260
+Click Done to return to My projects.
+
+140
+00:08:43,250 --> 00:08:47,065
 You can keep editing or click Export to share the pack.
+
+141
+00:08:48,620 --> 00:08:50,921
+Pick a stage you know well and give it a try.
+
+142
+00:08:50,921 --> 00:08:52,265
+See you on the stage!

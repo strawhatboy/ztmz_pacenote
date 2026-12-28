@@ -152,12 +152,8 @@ def guides(lang, part):
     else:
         badge(0.01, 4.01, "03", t("报得太早？向右拖", "Too early? Drag right"))
         result(2.22, 4.01, t("0.5 s   /   推迟半秒", "0.5 s   /   Half a second later"))
-        L, r, txt, _ = layer(4.10, 8.65)
-        txt(960, 115, t("预播放时间调整", "Preplay Time"), 53, white)
-        txt(444, 252, t("更早", "Earlier"), 86, amber)
-        txt(1476, 252, t("更晚", "Later"), 86, amber)
-        txt(960, 790, t("播放语速保持不变", "Keep Speech Rate unchanged"), 63, sea)
-        lines.extend(L)
+        badge(4.10, 8.44, "04", t("播放语速保持不变", "Keep Speech Rate unchanged"))
+        result(4.75, 7.10, "× 1.00")
     Path(f"{lang}-{part}.ass").write_text(hdr + "".join(lines), encoding="utf-8-sig")
 
 
@@ -193,56 +189,20 @@ def camera(lang, part):
             (11.5, 6.36),
         ]
     else:
-        keys = [(0, 7.58), (0.86, 7.91), (2.22, 8.97), (2.75, 9.27), (4.05, 9.48)]
+        keys = [(0, 7.58), (0.86, 7.91), (2.22, 8.97), (2.75, 9.27), (4.05, 9.48), (5.65, 10.99)]
 
     def shot(t):
         for (a, s), (b, e) in zip(keys, keys[1:]):
             if a <= t < b:
                 return source(s + (e - s) * (t - a) / (b - a))
-        return source(9.48)
-
-    @lru_cache(1)
-    def summary():
-        # The exact co-driver timing and speech rate rows from Home, left unmodified.
-        im = Image.new("RGB", (1920, 1080), "#" + bg)
-        # The other localized Home capture at the identical 0.5 s and x1.00
-        # settings gives a clean cutaway without a held mouse cursor.
-        clean = sorted(Path("../../../ch05/" + lang + "-14-begin").glob("*.png"))[0]
-        raw = read(clean).crop((608 if zh else 632, 352, 1133, 435))
-        card = raw.resize((1632, round(raw.height * 1632 / raw.width)), Image.Resampling.LANCZOS)
-        mask = Image.new("L", card.size)
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, card.width - 1, card.height - 1), radius=20, fill=255)
-        im.paste(card, (144, 385), mask)
-        return im
-
-    def summary_frame(t):
-        im = summary().copy()
-        d = ImageDraw.Draw(im)
-        # Arrows on the dark guide point in the direction of each drag.
-        q = ease(t, 4.05, 4.59)
-        for left in [True, False]:
-            sign = -1 if left else 1
-            tail = 298 if left else 1622
-            tip = tail + round(126 * q) * sign
-            if abs(tip - tail) >= 12:
-                d.line((tail, 253, tip, 253), fill="#" + amber, width=10)
-                span = min(35, abs(tip - tail))
-                d.line(
-                    [(tip - sign * span, 253 - span), (tip, 253), (tip - sign * span, 253 + span)],
-                    fill="#" + amber,
-                    width=10,
-                    joint="curve",
-                )
-        return im
+        return source(keys[-1][1])
 
     def frame(t):
-        if not intro and t >= 4.05:
-            return summary_frame(t)
-        if intro and t < 2.7:
-            return zoom(shot(t), 0, 0, 1180).copy()
-        q = ease(t, 2.73, 4.12) if intro else 1
-        x = 372 + ((574 if zh else 596) - 372) * q
-        y = 201
+        # Use the original Home recording throughout. Pan down with the cursor
+        # to the unchanged speech rate, then ease back out to the window.
+        q = ease(t, 2.73, 4.12) if intro else 1 - ease(t, 7.04, 8.40)
+        x = (574 if zh else 596) * q
+        y = (201 if intro else 201 + 41 * ease(t, 4.05, 4.99)) * q
         w = 1180 - x - 12 * q
         im = zoom(shot(t), x, y, w).copy()
         z = 1920 / w
@@ -264,6 +224,10 @@ def camera(lang, part):
         else:
             mark(im, row, fade(t, 0, 4.04, 0.14))
             mark(im, value, fade(t, 2.23, 4.04, 0.16), True)
+            speed = bounds(614 if zh else 639, 399, 1126, 430, 8)
+            unchanged = bounds(782 if zh else 807, 403, 831 if zh else 856, 426, 8)
+            mark(im, speed, fade(t, 4.19, 7.24, 0.22))
+            mark(im, unchanged, fade(t, 4.73, 7.08, 0.19), True)
         return im
 
     return frame

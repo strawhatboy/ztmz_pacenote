@@ -220,13 +220,7 @@ def make_guide(lang):
     txt(92, 144, title, 57, white, 2, 4)
     lines.extend(L)
     badge(6.52, 11.02, "01", text("自动选择游戏", "Auto Game Selection"))
-    badge(11.08, 14.71, "02", text("已启动游戏？", "Game already running?"))
-    L, r, txt, _ = layer(11.09, 14.71)
-    r(109, 315, 8, 295, amber, "00", 1)
-    txt(155, 353, text("选错游戏了？", "Wrong game?"), 88, white, 2, 4)
-    txt(155, 465, text("点游戏封面，选择", "Click the game art and choose"), 54, white, 2, 4)
-    txt(155, 564, "DiRT Rally 2.0", 73, amber, 2, 4)
-    lines.extend(L)
+    badge(11.08, 14.71, "02", text("点游戏封面切换游戏", "Click the game artwork to switch"))
     badge(14.82, 19.20, "03", text("当前地图", "Current Track"))
     L, r, txt, _ = layer(16.55, 19.20)
     s = text("示例赛段", "Example stage")
@@ -253,41 +247,13 @@ def camera(lang):
     manual = sequence("06")
 
     def picker(t):
+        # Follow the recorded mouse through the dropdown, keeping the surrounding
+        # Home controls in view. Continue on this take to check Current Track.
         points = [(11.04, 0.55), (11.92, 2.42), (12.84, 3.59), (13.61, 4.38), (14.74, 6.34)]
         for (a, s), (b, e) in zip(points, points[1:]):
-            if a <= t < b:
-                path = manual(s + (e - s) * (t - a) / (b - a))
-                break
-        im = Image.new("RGB", (1920, 1080), "#" + bg)
-        x0 = 305 if zh else 330
-        y0 = 92
-        area = read(path).crop((x0, y0, x0 + 300, y0 + 407))
-        card = area.resize((630, 855), Image.Resampling.BICUBIC)
-        # Only show the popup while it is actually present in the recording.
-        moving = ease(t, 11.47, 12.01) - ease(t, 13.65, 14.27)
-        x, y = 1119, round(316 - 262 * moving)
-        mask = Image.new("L", card.size)
-        d = ImageDraw.Draw(mask)
-        d.rounded_rectangle((0, 0, 629, 300), radius=17, fill=255)
-        if 2519 <= int(path.stem) < 4390:
-            h = round(514 * ease(t, 11.98, 12.17))
-            if h > 2:
-                d.rectangle((57, 300, 576, 300 + h), fill=255)
-        im.paste(card, (x, y), mask)
-
-        def area_box(l, u, r, v):
-            return (
-                round(x + l * 2.1),
-                round(y + (u - y0) * 2.1),
-                round(x + r * 2.1),
-                round(y + (v - y0) * 2.1),
-            )
-
-        selected = area_box(21, 103, 281, 223)
-        mark(im, selected, fade(t, 11.12, 12.05))
-        mark(im, area_box(48, 366, 255, 472), fade(t, 12.16, 13.64))
-        mark(im, selected, fade(t, 13.74, 14.73), True)
-        return im
+            if t < b:
+                return manual(s + (e - s) * (t - a) / (b - a))
+        return manual(6.34)
 
     def frame(t):
         if t < 6.45:
@@ -298,18 +264,18 @@ def camera(lang):
             y = 0
         elif t < 11.04:
             src = auto((t - 6.45) * 0.99)
-            q = ease(t, 6.5, 7.94)
+            q = ease(t, 6.5, 7.94) - ease(t, 9.96, 11.03)
             x = (36 if zh else 61) * q
             y = 12 * q
             w = 1180 - 524 * q
-        elif t < 14.74:
-            return picker(t)
         else:
-            src = auto(4.21)
-            q = ease(t, 15.07, 16.54)
-            x = (36 if zh else 61) + (530 - 36 if zh else 552 - 61) * q
-            y = 12 + 41 * q
-            w = 656 - (6 if zh else 28) * q
+            src = picker(t)
+            cover = ease(t, 11.08, 12.02) - ease(t, 15.02, 16.49)
+            reveal = ease(t, 11.79, 12.39) - ease(t, 13.61, 14.32)
+            track = ease(t, 15.02, 16.49)
+            x = (87 if zh else 112) * cover + (530 if zh else 552) * track
+            y = 12 * cover + 103 * reveal + 53 * track
+            w = 1180 - 444 * cover - (530 if zh else 552) * track
         im = zoom(src, x, y, w).copy()
         z = 1920 / w
 
@@ -329,9 +295,13 @@ def camera(lang):
                 tile = meter("Serena", round(80 * progress))
                 im.paste(tile, (512, 742), tile.getchannel("A").point(lambda p: round(p * alpha)))
         elif t < 11.04:
-            mark(im, box(280 if zh else 282, 254, 420 if zh else 470, 284), fade(t, 7.42, 10.98, 0.22))
+            mark(im, box(280 if zh else 282, 254, 420 if zh else 470, 284), fade(t, 7.42, 10.25, 0.22))
         else:
-            mark(im, box(331 if zh else 356, 109, 581 if zh else 606, 218), fade(t, 14.80, 15.43))
+            dx = 0 if zh else 25
+            selected = box(331 + dx, 109, 581 + dx, 218)
+            mark(im, selected, fade(t, 11.19, 11.99))
+            mark(im, box(361 + dx, 374, 552 + dx, 461), fade(t, 12.26, 13.64))
+            mark(im, selected, fade(t, 13.77, 15.33), True)
             mark(im, box(616 if zh else 640, 240, 678 if zh else 728, 268), fade(t, 15.83, 19.14, 0.22))
         return im
 

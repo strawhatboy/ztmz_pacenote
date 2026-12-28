@@ -10,11 +10,11 @@ On Home, **预播放时间调整 / Preplay Time** changes when scripted calls tr
 | 2.8–6.5 s | Highlight Preplay Time at 0.0 s. |
 | 6.5–11.5 s | Drag left to −0.5 s for earlier calls. |
 | 11.5–15.6 s | Drag right from −0.5 to 0.5 s. The final setting is half a second later than the original 0.0 s. |
-| 15.6–20 s | Recap both directions. Speech Rate stays at ×1.00. |
+| 15.6–20 s | Follow the pointer to Speech Rate at ×1.00 and return to the full Home window. |
 
 ## Rebuild
 
-From `tutorial/first-corner/`, restore the local WPF captures in `../ch05/{zh,en}-10/` and `../ch05/{zh,en}-14-begin/`. The gestures are retimed to pass over a brief −0.0 s readout. The control displays one decimal place. Restore the WAV files listed in `voice/timing/manifest.json`, or run `python voice/timing/finish.py` with the original takes in `voice/timing/pickups/`.
+From `tutorial/first-corner/`, restore the local WPF captures in `../ch05/{zh,en}-10/`. The gestures are retimed to pass over a brief −0.0 s readout. The control displays one decimal place. Restore the WAV files listed in `voice/timing/manifest.json`, or run `python voice/timing/finish.py` with the original takes in `voice/timing/pickups/`.
 
 ```powershell
 python timing/gui/render.py

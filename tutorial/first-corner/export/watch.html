@@ -138,70 +138,70 @@ svg { width:1.12rem; height:1.12rem; fill:none; stroke:currentColor; stroke-widt
 'use strict'
 const $ = id => document.getElementById(id)
 const video = $('v')
-const duration = 478.75
+const duration = 533.45
 const chapters = [
   {
     id: 'start', start: 0,
     title: ['安装与试听', 'Install and test the voice'],
-    note: ['打开 Gitee 发行版列表，选择带绿色「最新版」标记的版本。在「下载」下点击 .exe 安装包。视频里的版本号仅作示例。', 'On Gitee, choose the release with the green Latest badge. Under Download, select the .exe installer. The version number in the video is an example.']
+    note: ['先装好 ZTMZ，听听领航员怎么报路书。在 Gitee 认准绿色「最新版」标记，点「下载」下的 .exe 安装包。装好后在首页点「试听」。', 'Install ZTMZ and hear your first pace call. On Gitee, look for the green Latest badge and choose the .exe under Download. After installation, click Play Example on Home.']
   },
   {
-    id: 'voices', start: 40,
+    id: 'voices', start: 54.75,
     title: ['下载和切换领航员', 'Download and switch co-drivers'],
     note: ['在首页点「更多」下载语音包，装好后回到首页选择新领航员。', 'Open More to download a voice pack, then return to Home and select the new co-driver.']
   },
   {
-    id: 'preview', start: 63,
+    id: 'preview', start: 79.4,
     title: ['试听没声音？', 'Can’t hear the preview?'],
     note: ['检查播放音量和播放设备，再点「试听」。', 'Check Playback Volume and Playback Device, then click Play Example again.']
   },
   {
-    id: 'double', start: 86,
+    id: 'double', start: 104.05,
     title: ['启动游戏，解决重复报读', 'Start DR2 and fix double calls'],
     note: ['在游戏的音频设置里把「领航员语音」调到零，再点「应用」。', 'In the game’s audio settings, set Speech to zero and select Apply.']
   },
   {
-    id: 'stage', start: 144.6,
+    id: 'stage', start: 164.95,
     title: ['试听正常，进游戏却没路书？', 'Preview works, but no calls in game?'],
     note: ['在首页核对游戏和当前地图。若提示游戏正在以管理员身份运行，点「查看解决方法」→「以管理员身份重启 ZTMZ」。确认 Windows 提示的是 ZTMZ 后选「是」。游戏和 Steam 可以保持运行。', 'Check the game and Current Track on Home. If ZTMZ reports the game is running as administrator, choose Show options → Restart ZTMZ as administrator. Confirm the Windows prompt is for ZTMZ and choose Yes. Leave the game and Steam open.']
   },
   {
-    id: 'timing', start: 170.75,
+    id: 'timing', start: 193.2,
     title: ['路书报得太早或太晚？', 'Calls too early or too late?'],
     note: ['调「预播放时间调整」，向左提前，向右推迟。播放语速保持不变。', 'Drag Preplay Time left for earlier calls or right for later calls. Keep Speech Rate unchanged.']
   },
   {
-    id: 'mix', start: 192.75,
+    id: 'mix', start: 217.7,
     title: ['播放音量与语速', 'Volume and speech rate'],
     note: ['点「0 dB」恢复原音量。语速调到 1 倍后点「试听」。', 'Reset the volume with 0 dB. Try normal speed at 1× and play the example.']
   },
   {
-    id: 'effects', start: 214.75,
+    id: 'effects', start: 244.05,
     title: ['语音间隔与对讲机特效', 'Pauses and radio effect'],
     note: ['增大紧凑程度可以缩短停顿。把对讲机特效调回零，就能听到原声。', 'Raise Voice Compactness for shorter gaps. Set Intercom Effect to zero for the original sound.']
   },
   {
-    id: 'hud', start: 236.75,
+    id: 'hud', start: 268.8,
     title: ['游戏内仪表盘', 'In-game dashboards'],
     note: ['开启「游戏悬浮仪表盘」，再用小显示器和划线眼睛控制各个仪表盘的显示。', 'Turn on Overlay HUD. Use the monitor to show a dashboard or the crossed-out eye to hide it.']
   },
   {
-    id: 'editor', start: 260.75,
+    id: 'editor', start: 294.85,
     title: ['查看与编辑路书', 'Edit a pacenote'],
     note: ['点「距离」添加 240 米，再点米数改为 250。点「词条」搜「右二」，拖到距离卡上，看到蓝色竖线再松手。拖动已有标记可调整顺序，悬停后点右上角的 × 可删除。', 'Add a 240 m card with Distance. Click the number to change it to 250. In Tokens, search for 2_right. Drag it to the card and release at the blue line. Drag existing tokens to reorder them or hover and click × to delete.']
   },
   {
-    id: 'profile', start: 328.75,
+    id: 'profile', start: 365.8,
     title: ['创建与切换路书配置', 'Create and switch profiles'],
     note: ['在新配置中查看原版路书，切回 personal 就能看到自己的修改。', 'Use a fresh profile to see the bundled notes. Switch back to personal to see your changes.']
   },
   {
-    id: 'obs', start: 360.75,
+    id: 'obs', start: 400.8,
     title: ['用 OBS 录制回放画面', 'Replay with OBS video'],
     note: ['选择游戏窗口，开启 OBS WebSocket 并测试连接。让路书工具自动录制，完赛后从「回放」播放。', 'Select the game window, enable OBS WebSocket and test the connection. Let ZTMZ record the stage and play it from Replay after finishing.']
   },
   {
-    id: 'studio', start: 422.75,
+    id: 'studio', start: 469.75,
     title: ['创作自己的语音包', 'Create a voice pack'],
     note: ['在「领航员」里点「新建语音包」。创建后搜索「左三」，添加录好的音频并试听。清空搜索，勾选「仅显示缺失」检查还要补哪些语音。完成编辑后可在「我的创作」里导出。', 'Open Voices and click New voice pack. Find 3_left, add your recording and preview it. Clear the search and check Missing only. Click Done and export the pack from My projects.']
   }

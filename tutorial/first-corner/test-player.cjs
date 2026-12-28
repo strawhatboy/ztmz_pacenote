@@ -10,21 +10,21 @@ const args = process.argv.slice(2)
 const root = path.resolve(args.find(arg => !arg.startsWith('--')) || path.join(__dirname, 'export'))
 const html = fs.readFileSync(path.join(root, 'watch.html'), 'utf8')
 const source = html.match(/<script>([\s\S]+?)<\/script>/)[1]
-const duration = 478.75
+const duration = 533.45
 const chapters = [
   ['start', 0, '00:00', '安装与试听', 'Install and test the voice'],
-  ['voices', 40, '00:40', '下载和切换领航员', 'Download and switch co-drivers'],
-  ['preview', 63, '01:03', '试听没声音？', 'Can’t hear the preview?'],
-  ['double', 86, '01:26', '启动游戏，解决重复报读', 'Start DR2 and fix double calls'],
-  ['stage', 144.6, '02:24.6', '试听正常，进游戏却没路书？', 'Preview works, but no calls in game?'],
-  ['timing', 170.75, '02:50.75', '路书报得太早或太晚？', 'Calls too early or too late?'],
-  ['mix', 192.75, '03:12.75', '播放音量与语速', 'Volume and speech rate'],
-  ['effects', 214.75, '03:34.75', '语音间隔与对讲机特效', 'Pauses and radio effect'],
-  ['hud', 236.75, '03:56.75', '游戏内仪表盘', 'In-game dashboards'],
-  ['editor', 260.75, '04:20.75', '查看与编辑路书', 'Edit a pacenote'],
-  ['profile', 328.75, '05:28.75', '创建与切换路书配置', 'Create and switch profiles'],
-  ['obs', 360.75, '06:00.75', '用 OBS 录制回放画面', 'Replay with OBS video'],
-  ['studio', 422.75, '07:02.75', '创作自己的语音包', 'Create a voice pack']
+  ['voices', 54.75, '00:54.75', '下载和切换领航员', 'Download and switch co-drivers'],
+  ['preview', 79.4, '01:19.4', '试听没声音？', 'Can’t hear the preview?'],
+  ['double', 104.05, '01:44.05', '启动游戏，解决重复报读', 'Start DR2 and fix double calls'],
+  ['stage', 164.95, '02:44.95', '试听正常，进游戏却没路书？', 'Preview works, but no calls in game?'],
+  ['timing', 193.2, '03:13.2', '路书报得太早或太晚？', 'Calls too early or too late?'],
+  ['mix', 217.7, '03:37.7', '播放音量与语速', 'Volume and speech rate'],
+  ['effects', 244.05, '04:04.05', '语音间隔与对讲机特效', 'Pauses and radio effect'],
+  ['hud', 268.8, '04:28.8', '游戏内仪表盘', 'In-game dashboards'],
+  ['editor', 294.85, '04:54.85', '查看与编辑路书', 'Edit a pacenote'],
+  ['profile', 365.8, '06:05.8', '创建与切换路书配置', 'Create and switch profiles'],
+  ['obs', 400.8, '06:40.8', '用 OBS 录制回放画面', 'Replay with OBS video'],
+  ['studio', 469.75, '07:49.75', '创作自己的语音包', 'Create a voice pack']
 ]
 const titleColumn = code => code === 'zh' ? 3 : 4
 const fileName = code => 'ZTMZ-WPF-Guide-' + code
@@ -115,7 +115,7 @@ function player(locale, fragment = '') {
       assert.match(ui.detail.textContent, code === 'zh' ? /绿色「最新版」/ : /green Latest badge/)
       assert.ok(ui.detail.textContent.includes('.exe'))
     }
-    assert.equal(ui.total.textContent, '07:58.75')
+    assert.equal(ui.total.textContent, '08:53.45')
     assert.equal(document.documentElement.lang, code === 'zh' ? 'zh-CN' : 'en')
     assert.equal(ui.title.textContent, code === 'zh' ? 'ZTMZ 路书工具入门' : 'ZTMZ Pacenote Tool Guide')
     assert.equal(ui[code]['aria-pressed'], 'true')
@@ -178,7 +178,8 @@ for (const locale of ['zh-CN', 'en-US']) {
   assert.equal(v.currentTime, chapters.at(-1)[1])
   links[2].onclick({ ctrlKey: true, preventDefault() { assert.fail('Ctrl-click should remain native') } })
   assert.equal(location.hash, '#studio')
-  v.currentTime = 73.125
+  const previewPosition = chapters[2][1] + 10.125
+  v.currentTime = previewPosition
   v.playbackRate = 1.25
   v.onseeked()
   active(2)
@@ -188,7 +189,7 @@ for (const locale of ['zh-CN', 'en-US']) {
   language(other)
   active(2)
   assert.equal(v.loads, 2)
-  assert.equal(v.currentTime, 73.125)
+  assert.equal(v.currentTime, previewPosition)
   assert.equal(v.playbackRate, 1.25)
   assert.equal(v.paused, false)
   ui[other].onclick()
@@ -203,7 +204,7 @@ for (const locale of ['zh-CN', 'en-US']) {
   language(other)
   active(2)
   assert.equal(v.paused, true)
-  assert.equal(v.currentTime, 73.125)
+  assert.equal(v.currentTime, previewPosition)
   assert.equal(v.playbackRate, 1.25)
   v.currentTime = duration
   v.ended = true
@@ -220,7 +221,7 @@ for (const locale of ['zh-CN', 'en-US']) {
   jump(2)
   v.metadata()
   language('en')
-  assert.equal(v.currentTime, 63)
+  assert.equal(v.currentTime, chapters[2][1])
   assert.equal(v.paused, false)
   active(2)
   move(-1)
@@ -254,7 +255,11 @@ function verifyCaptions(file, code) {
     assert.ok(lines.join('').trim())
     let chapter = 0
     while (chapter + 1 < chapters.length && start >= chapters[chapter + 1][1]) chapter++
-    assert.ok(start >= chapters[chapter][1] + 2 && end <= (chapters[chapter+1]?.[1] ?? duration), span)
+    assert.ok(start >= chapters[chapter][1] && end <= (chapters[chapter + 1]?.[1] ?? duration), span)
+    if (!coverage[chapter]) {
+      const delay = start - chapters[chapter][1]
+      assert.ok(delay < 1, chapters[chapter][0] + ' missing spoken introduction')
+    }
     coverage[chapter]++
     text[chapter].push(...lines)
     previous = end
@@ -266,8 +271,11 @@ function verifyCaptions(file, code) {
     : /warning.*Show options.*Restart ZTMZ as administrator.*Yes/i)
   assert.doesNotMatch(words('stage'), /退出游戏|关闭游戏|退出 Steam|(?:close|quit|exit) (?:the game|Steam)/i)
   assert.match(words('editor'), code === 'zh' ? /240.*250.*搜索.*右二.*拖.*蓝色竖线.*删除.*叉号/ : /240.*250.*search.*2_right.*drag.*blue line.*delete.*cross/i)
-  assert.match(words('studio'), code === 'zh' ? /新建语音包.*左三.*添加音频.*试听.*仅显示缺失.*导出/ : /voice pack.*3_left.*audio.*preview.*missing.*export/i)
-  assert.match(opening.join(' '), code === 'zh' ? /最新(版|发行版)/ : /latest release/i)
+  assert.match(words('studio'), code === 'zh' ? /新建语音包.*左三.*添加音频.*试听.*仅显示缺失.*导出.*赛道上见/ : /voice pack.*3_left.*audio.*preview.*missing.*export.*see you/i)
+  // Explain the point of the walkthrough before giving download instructions.
+  assert.match(opening.join(' '), code === 'zh'
+    ? /草帽.*领航员.*改.*路书.*最新(版|发行版)/
+    : /Caomao.*co-driver.*edit.*latest release/i)
   assert.doesNotMatch(opening.join(' '), /\b[vV]?\d+\.\d+\.\d+|installer shown here|画面上这个安装包/)
   assert.ok(coverage.every(n => n > 0), file + ' must cover every chapter')
   return cues.length
@@ -288,7 +296,7 @@ function verifyMedia(base, code) {
   assert.equal(v.width, 1920)
   assert.equal(v.height, 1080)
   assert.equal(v.avg_frame_rate, '60/1')
-  assert.equal(Number(v.nb_frames), duration * 60)
+  assert.equal(Number(v.nb_frames), Math.round(duration * 60))
   assert.equal(Number(v.duration), duration)
   assert.equal(a.codec_name, 'aac')
   assert.equal(a.channels, 2)
@@ -307,6 +315,8 @@ function verifyMedia(base, code) {
 if (!args.includes('--navigation-only') || args.includes('--media')) {
   for (const code of ['zh', 'en']) {
     const base = path.join(root, fileName(code))
+    const labels = fs.readFileSync(path.join(root, 'chapters-guide-' + code + '.txt'), 'utf8')
+    assert.deepEqual(labels.trim().split(/\r?\n/), chapters.map(ch => ch[2] + '  ' + ch[titleColumn(code)]))
     const count = verifyCaptions(base + '.srt', code)
     if (args.includes('--media')) verifyMedia(base, code)
     console.log(fileName(code), count, 'captions,', chapters.length, 'chapters', args.includes('--media') ? '· media OK' : '')
