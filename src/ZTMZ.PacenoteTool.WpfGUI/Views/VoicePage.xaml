@@ -93,11 +93,13 @@
             </StackPanel>
         </ui:CardAction>
         <StackPanel x:Name="VoiceProjectsPanel" />
-        <DockPanel MinHeight="32" Margin="0 12 0 8">
+        <DockPanel MinHeight="32" Margin="0 12 0 0">
             <Button DockPanel.Dock="Right" Command="{Binding ViewModel.RefreshCatalogCommand}"
                     Content="{DynamicResource voiceCatalog.refresh}" />
             <TextBlock Text="{DynamicResource voiceCatalog.title}" Style="{StaticResource VoiceSectionHeading}" />
         </DockPanel>
+        <ui:TextBlock Text="{DynamicResource voiceCoverage.guide}" TextWrapping="Wrap" Margin="0,1,0,8"
+                      FontTypography="Caption" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
         <StackPanel Visibility="{Binding ViewModel.IsCatalogLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
             <ui:TextBlock Text="{DynamicResource voiceCatalog.loading}" Margin="0 0 0 4" />
             <ProgressBar IsIndeterminate="True" Height="3" Margin="0 0 0 8" />
@@ -110,7 +112,7 @@
                     Message="{Binding ViewModel.CatalogError}" Margin="0 0 0 8" />
 
         <!-- existing -->
-        <ItemsControl ItemsSource="{Binding ViewModel.VoicePackages}">
+        <ItemsControl ItemsSource="{Binding ViewModel.VoicePackages}" Grid.IsSharedSizeScope="True">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Orientation="Vertical">
@@ -120,6 +122,16 @@
                             IsChevronVisible="{Binding IsAvailable}"
                         >
                             <Grid>
+                                <!-- Reserve the card chevron's space on packages awaiting download. -->
+                                <Grid.Style>
+                                    <Style TargetType="Grid">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                                                <Setter Property="Margin" Value="0,0,20,0"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Grid.Style>
                                 <Grid.RowDefinitions>
                                     <RowDefinition />
                                     <RowDefinition Height="*" />
@@ -127,7 +139,7 @@
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition />
                                     <ColumnDefinition Width="Auto" />
-                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="VoiceActions" />
                                 </Grid.ColumnDefinitions>
                                 <local:VoiceCardSummary/>
                                 <ui:TextBlock Grid.Column="1" VerticalAlignment="Center">

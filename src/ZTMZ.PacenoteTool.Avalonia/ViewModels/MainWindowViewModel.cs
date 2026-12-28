@@ -34,7 +34,10 @@ internal sealed record CoDriverChoice(
     string Language,
     string Homepage,
     string Version,
-    string Path);
+    string Path,
+    VoiceCoverage Coverage,
+    bool CanUseDefaultVoice);
+
 internal sealed record AudioOutputChoice(string Id, string DisplayName);
 internal sealed partial class VoicePackageChoice : ObservableObject
 {
@@ -73,18 +76,12 @@ internal sealed partial class VoicePackageChoice : ObservableObject
     private bool _needsUpdate;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsAction)), NotifyPropertyChangedFor(nameof(ActionLabel)), NotifyPropertyChangedFor(nameof(CanExport))]
     private bool _needsDownload;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport), nameof(CanOpenDetails))]
     private bool _isInstalled;
     public float IntegritySimple { get; }
     public float IntegrityNormal { get; }
     public float IntegrityComplex { get; }
-    public IBrush SimpleCoverageBrush => CoverageBrush(IntegritySimple);
-    public IBrush NormalCoverageBrush => CoverageBrush(IntegrityNormal);
-    public IBrush ComplexCoverageBrush => CoverageBrush(IntegrityComplex);
-    private static readonly IBrush FullCoverage = Brush.Parse("#2C319573");
-    private static readonly IBrush PartialCoverage = Brush.Parse("#2CCA9137");
-    private static readonly IBrush LowCoverage = Brush.Parse("#2CC1626A");
-    private static IBrush CoverageBrush(float value) => value >= 1 ? FullCoverage : value >= .5f ? PartialCoverage : LowCoverage;
+    public VoiceCoverage Coverage => new(IntegritySimple, IntegrityNormal, IntegrityComplex);
 
     public string GenderSymbol => Gender switch { "M" => "♂", "F" => "♀", _ => "?" };
     public string ActionLabel => AvaloniaLocalization.Get(NeedsDownload ? "misc.download" : "misc.update");
@@ -95,10 +92,11 @@ internal sealed partial class VoicePackageChoice : ObservableObject
         _ => new SolidColorBrush(Color.Parse("#66727D"))
     };
     public bool NeedsAction => NeedsUpdate || NeedsDownload;
-    public bool CanExport => IsInstalled && !NeedsAction && !IsDownloading && !IsInstalling;
+    public bool CanOpenDetails => IsInstalled && !IsDownloading && !IsInstalling;
+    public bool CanExport => CanOpenDetails && !NeedsAction;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private bool _isDownloading;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport))] private bool _isInstalling;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport), nameof(CanOpenDetails))] private bool _isDownloading;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport), nameof(CanOpenDetails))] private bool _isInstalling;
     [ObservableProperty] private double _downloadProgress;
 }
 internal sealed record VoicePackageAudioFileChoice(int Index, string Path);
@@ -340,6 +338,8 @@ internal sealed partial class StartupStatusEntry : ObservableObject
 internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
 {
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
+    private static readonly IBrush MaleVoiceBrush = Brush.Parse("#4169E1");
+    private static readonly IBrush FemaleVoiceBrush = Brush.Parse("#FF4FA3");
     private static readonly IBrush WaitingBrush = new SolidColorBrush(Color.Parse("#66727D"));
     private static readonly IBrush ConnectedBrush = new SolidColorBrush(Color.Parse("#198754"));
     private static readonly IBrush FailedBrush = new SolidColorBrush(Color.Parse("#C13D3D"));
@@ -505,10 +505,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     [NotifyCanExecuteChangedFor(nameof(OpenCoDriverHomePageCommand))]
     [NotifyCanExecuteChangedFor(nameof(OpenCoDriverFolderCommand))]
     [NotifyPropertyChangedFor(nameof(SelectedCoDriverDescription))]
+    [NotifyPropertyChangedFor(nameof(ShowVoiceFallback))]
     [NotifyPropertyChangedFor(nameof(PlayExampleTooltip))]
     private CoDriverChoice? _selectedCoDriver;
 
     public string? SelectedCoDriverDescription => SelectedCoDriver?.Description;
+    public bool ShowVoiceFallback => VoiceSettings.UseDefaultSoundPackageForFallback
+        && SelectedCoDriver is { CanUseDefaultVoice: true, Coverage.IsComplete: false };
 
     [ObservableProperty]
     private AudioOutputChoice? _selectedOutputDevice;
@@ -581,6 +584,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     internal MainWindowViewModel(IDesktopRuntime runtime)
     {
         _runtime = runtime ?? throw new ArgumentNullException(nameof(runtime));
+        VoiceSettings.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(VoiceSettings.UseDefaultSoundPackageForFallback))
+                OnPropertyChanged(nameof(ShowVoiceFallback));
+        };
         AppLogo = LoadBitmap(Path.Combine(AppContext.BaseDirectory, "Assets", "app.png"));
         _diagnosticsTimer.Tick += (_, _) =>
         {
@@ -1005,6 +1013,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             var controls = snapshot.Controls;
             if (controls != null)
             {
+                var fallback = ProfileManager.ResolveDefaultCoDriverInfo(controls.Codrivers);
                 var choices = controls.Codrivers
                     .Select(info => new CoDriverChoice(
                         CoDriverSelectionIdentity.Create(info),
@@ -1019,17 +1028,18 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
                         },
                         info.gender switch
                         {
-                            "M" => new SolidColorBrush(Color.Parse("#4169E1")),
-                            "F" => new SolidColorBrush(Color.Parse("#FF4FA3")),
+                            "M" => MaleVoiceBrush,
+                            "F" => FemaleVoiceBrush,
                             _ => WaitingBrush
                         },
                         info.language ?? string.Empty,
                         info.homepage ?? string.Empty,
                         info.version ?? string.Empty,
-                        info.Path ?? string.Empty))
+                        info.Path ?? string.Empty,
+                        info.Coverage,
+                        fallback != null && !ReferenceEquals(info, fallback)))
                     .ToArray();
-                if (!CoDrivers.Select(CoDriverDisplayIdentity).SequenceEqual(
-                        choices.Select(CoDriverDisplayIdentity)))
+                if (!CoDrivers.SequenceEqual(choices))
                 {
                     CoDrivers.Clear();
                     foreach (var choice in choices)
@@ -1364,18 +1374,6 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         }
     }
 
-    private static string CoDriverDisplayIdentity(CoDriverChoice choice) => string.Join(
-        '\u001f',
-        choice.Identity,
-        choice.DisplayName,
-        choice.Name,
-        choice.Description,
-        choice.GenderSymbol,
-        choice.Language,
-        choice.Homepage,
-        choice.Version,
-        choice.Path);
-
     [RelayCommand(CanExecute = nameof(CanPlayExample))]
     private void PlayExample() => _runtime.TryPlayExample();
 
@@ -1579,10 +1577,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     internal Task ExportVoicePackageAsync(VoicePackageChoice package, string archivePath) =>
         _runtime.ExportVoicePackageAsync(package.Id, archivePath);
 
-    [RelayCommand]
+    private static bool CanOpenVoicePackageDetails(VoicePackageChoice? package) => package?.CanOpenDetails == true;
+
+    [RelayCommand(CanExecute = nameof(CanOpenVoicePackageDetails))]
     private async Task OpenVoicePackageDetailsAsync(VoicePackageChoice? package)
     {
-        if (package == null || !package.IsInstalled || package.IsDownloading || package.IsInstalling)
+        if (package is not { CanOpenDetails: true })
             return;
 
         var loadVersion = Interlocked.Increment(ref _voicePackageDetailsLoadVersion);

@@ -364,8 +364,8 @@
                 <StackPanel>
                     <Grid Margin="16">
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -383,85 +383,99 @@
                                        FontWeight="SemiBold"
                                        FontSize="{DynamicResource AppBodyStrongFontSize}"/>
                         </StackPanel>
-                        <ComboBox Grid.Column="1"
-                                  Name="cb_codrivers"
-                                  VerticalAlignment="Top"
-                                  ItemsSource="{Binding Path=ViewModel.CodriverPackageInfos, Mode=OneWay}"
-                                  SelectedItem="{Binding Path=ViewModel.SelectedCodriver, Mode=TwoWay}"
-                                  ToolTipService.ToolTip="{Binding Path=ViewModel.SelectedCodriver.description}"
-                                  ToolTipService.InitialShowDelay="100"
-                                  Margin="0 0 0 10">
-                            <ComboBox.ItemTemplate>
-                                <DataTemplate>
-                                    <Grid VerticalAlignment="Center"
-                                          ToolTip="{Binding Path=description}"
-                                          ToolTipService.InitialShowDelay="100">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="*"></RowDefinition>
-                                            <RowDefinition Height="*"></RowDefinition>
-                                        </Grid.RowDefinitions>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="40"></ColumnDefinition>
-                                            <ColumnDefinition Width="*"></ColumnDefinition>
-                                        </Grid.ColumnDefinitions>
-                                        <ui:TextBlock Grid.Column="0"
-                                                      Grid.RowSpan="2"
-                                                      HorizontalAlignment="Center"
-                                                      VerticalAlignment="Center"
-                                                      FontSize="24">
-                                            <ui:TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Setter Property="Text"
-                                                            Value="❓"/>
-                                                    <Setter Property="Foreground"
-                                                            Value="Gray"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding gender}"
-                                                                     Value="M">
-                                                            <Setter Property="Text"
-                                                                    Value="♂"/>
-                                                            <Setter Property="Foreground"
-                                                                    Value="RoyalBlue"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding gender}"
-                                                                     Value="F">
-                                                            <Setter Property="Text"
-                                                                    Value="♀"/>
-                                                            <Setter Property="Foreground"
-                                                                    Value="DeepPink"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </ui:TextBlock.Style>
-                                        </ui:TextBlock>
-                                        <ui:TextBlock Grid.Row="0"
-                                                      Grid.Column="1"
-                                                      Text="{Binding Path=name}"
-                                                      HorizontalAlignment="Left"/>
-                                        <StackPanel Grid.Row="1"
-                                                    Grid.Column="1"
-                                                    Orientation="Horizontal">
-                                            <ui:TextBlock Text="{Binding Path=language}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                          FontTypography="Caption"
-                                                          Margin="0 0 10 0"
+                        <StackPanel Grid.Column="1" Margin="0,0,0,10">
+                            <ComboBox x:Name="cb_codrivers"
+                                      VerticalAlignment="Top"
+                                      ItemsSource="{Binding Path=ViewModel.CodriverPackageInfos, Mode=OneWay}"
+                                      SelectedItem="{Binding Path=ViewModel.SelectedCodriver, Mode=TwoWay}"
+                                      ToolTipService.ToolTip="{Binding Path=ViewModel.SelectedCodriver.description}"
+                                      ToolTipService.InitialShowDelay="100"
+                                      HorizontalContentAlignment="Stretch"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                <ComboBox.ItemContainerStyle>
+                                    <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
+                                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                    </Style>
+                                </ComboBox.ItemContainerStyle>
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid VerticalAlignment="Center"
+                                              ToolTip="{Binding Path=description}"
+                                              ToolTipService.InitialShowDelay="100">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*"></RowDefinition>
+                                                <RowDefinition Height="*"></RowDefinition>
+                                            </Grid.RowDefinitions>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="40"></ColumnDefinition>
+                                                <ColumnDefinition Width="*"></ColumnDefinition>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <ui:TextBlock Grid.Column="0"
+                                                          Grid.RowSpan="2"
+                                                          HorizontalAlignment="Center"
+                                                          VerticalAlignment="Center"
+                                                          FontSize="24" FontFamily="Segoe UI Symbol">
+                                                <ui:TextBlock.Style>
+                                                    <Style TargetType="TextBlock">
+                                                        <Setter Property="Text"
+                                                                Value="❓"/>
+                                                        <Setter Property="Foreground"
+                                                                Value="Gray"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding gender}"
+                                                                         Value="M">
+                                                                <Setter Property="Text"
+                                                                        Value="♂"/>
+                                                                <Setter Property="Foreground"
+                                                                        Value="RoyalBlue"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding gender}"
+                                                                         Value="F">
+                                                                <Setter Property="Text"
+                                                                        Value="♀"/>
+                                                                <Setter Property="Foreground"
+                                                                        Value="DeepPink"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ui:TextBlock.Style>
+                                            </ui:TextBlock>
+                                            <ui:TextBlock Grid.Row="0"
+                                                          Grid.Column="1"
+                                                          Text="{Binding Path=name}" TextTrimming="CharacterEllipsis"
                                                           HorizontalAlignment="Left"/>
-                                            <ui:TextBlock Text="{Binding Path=version}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                          FontTypography="Caption"
-                                                          Margin="0 0 10 0"
-                                                          HorizontalAlignment="Left"/>
-                                        </StackPanel>
-                                    </Grid>
-                                </DataTemplate>
-                            </ComboBox.ItemTemplate>
+                                            <StackPanel Grid.Row="1"
+                                                        Grid.Column="1"
+                                                        Orientation="Horizontal">
+                                                <ui:TextBlock Text="{Binding Path=language}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                              FontTypography="Caption"
+                                                              Margin="0 0 10 0"
+                                                              HorizontalAlignment="Left"/>
+                                                <ui:TextBlock Text="{Binding Path=version}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                              FontTypography="Caption"
+                                                              Margin="0 0 10 0"
+                                                              HorizontalAlignment="Left"/>
+                                            </StackPanel>
+                                            <local:VoiceCoverageBadge Grid.Column="2" Grid.RowSpan="2"
+                                                                      Margin="10,0,2,0" DataContext="{Binding Coverage}"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
 
-                            <b:Interaction.Triggers>
-                                <b:EventTrigger EventName="SelectionChanged">
-                                    <b:InvokeCommandAction
-                                        CommandParameter="{Binding}"
-                                        Command="{Binding ViewModel.CodriverPackageSelectionChangedCommand}"/>
-                                </b:EventTrigger>
-                            </b:Interaction.Triggers>
-                        </ComboBox>
+                                <b:Interaction.Triggers>
+                                    <b:EventTrigger EventName="SelectionChanged">
+                                        <b:InvokeCommandAction
+                                            CommandParameter="{Binding}"
+                                            Command="{Binding ViewModel.CodriverPackageSelectionChangedCommand}"/>
+                                    </b:EventTrigger>
+                                </b:Interaction.Triggers>
+                            </ComboBox>
+                            <TextBlock x:Name="VoiceFallbackHint" Text="{DynamicResource voiceCoverage.fallback}"
+                                       FontSize="12" TextWrapping="Wrap" Margin="2,5,0,0"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Visibility="{Binding ViewModel.ShowVoiceFallback, Converter={StaticResource BooleanToVisibilityConverter}, FallbackValue=Collapsed}"/>
+                        </StackPanel>
                         <StackPanel Grid.Row="1"
                                     Grid.Column="1"
                                     Orientation="Horizontal">

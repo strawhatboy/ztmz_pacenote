@@ -1,4 +1,7 @@
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.VisualTree;
 using Avalonia.Controls;
 using Avalonia.LogicalTree;
 using Xunit;
@@ -366,6 +369,79 @@ public class MainWindowViewModelTest
     }
 
     [AvaloniaFact]
+    public async Task VoiceDetailsOpenFromRowAndChevronOnlyForAvailableInstalledPackages()
+    {
+        I18NLoader.Instance.Initialize([Path.Combine(RepositoryRoot(), "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
+        I18NLoader.Instance.SetCulture("en-us");
+        await using var vm = new MainWindowViewModel(new FakeDesktopRuntime(CreateReadySnapshot()));
+        await vm.InitializeAsync();
+        await vm.RefreshVoicePackagesCommand.ExecuteAsync(null);
+        var package = Assert.Single(vm.VoicePackages);
+        var theme = new FluentAvalonia.Styling.FluentAvaloniaTheme();
+        var styles = global::Avalonia.Application.Current!.Styles;
+        styles.Add(theme);
+        var window = new Window { Width = 960, Height = 740, Content = new Views.CoDriverView { DataContext = vm } };
+        try
+        {
+            window.Show();
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var row = window.GetVisualDescendants().OfType<Border>().Single(b => ReferenceEquals(b.Tag, package));
+            var chevron = row.GetVisualDescendants().OfType<Control>().Single(c => c.Name == "VoicePackageChevron");
+            void Click(Control target)
+            {
+                window.UpdateLayout();
+                var point = global::Avalonia.VisualExtensions.TranslatePoint(target,
+                    new(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
+                window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+                window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            }
+
+            foreach (var target in new Control[] { row, chevron })
+            {
+                Assert.True(chevron.IsVisible);
+                Click(target);
+                Assert.Same(package, vm.SelectedVoicePackage);
+                Assert.True(vm.IsVoicePackageDetailsOpen);
+                vm.CloseVoicePackageDetailsCommand.Execute(null);
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            }
+
+            void AssertInactive()
+            {
+                Assert.False(chevron.IsVisible);
+                Assert.False(vm.OpenVoicePackageDetailsCommand.CanExecute(package));
+                Click(row);
+                Assert.False(vm.IsVoicePackageDetailsOpen);
+                Assert.Null(vm.SelectedVoicePackage);
+            }
+
+            package.NeedsUpdate = true;
+            Assert.True(chevron.IsVisible);
+            Assert.True(vm.OpenVoicePackageDetailsCommand.CanExecute(package));
+            package.IsDownloading = true;
+            AssertInactive();
+            package.IsDownloading = false;
+            package.IsInstalling = true;
+            AssertInactive();
+            package.IsInstalling = false;
+            package.NeedsUpdate = false;
+            package.IsInstalled = false;
+            package.NeedsDownload = true;
+            AssertInactive();
+            package.NeedsDownload = false;
+            package.IsInstalled = true;
+            Assert.True(chevron.IsVisible);
+        }
+        finally
+        {
+            window.Close();
+            styles.Remove(theme);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ActiveDownloadSurvivesRefreshAndIgnoresLateProgressAfterFailure()
     {
         var completion = new TaskCompletionSource();
@@ -497,6 +573,80 @@ public class MainWindowViewModelTest
         vm.ResetPlaybackGainCommand.Execute(null);
         Assert.Equal(0, runtime.LastPlaybackGainDb);
         Assert.False(vm.IsMuted);
+    }
+
+    [Fact]
+    public void VoiceCatalogUsesLocalCoverageForCurrentPackagesAndPublishedCoverageForDownloads()
+    {
+        var local = new CoDriverPackageInfo
+        {
+            id = "test", name = "Test", version = "1", Path = Path.Combine(Path.GetTempPath(), "voice"),
+            integrity_simple = .5f, integrity_normal = .4f, integrity_complex = .3f
+        };
+        var published = new CoDriverPackageUpdateDefinition
+        {
+            id = "test", name = "Test", version = "1",
+            integrity_simple = 1, integrity_normal = 1, integrity_complex = 1
+        };
+        var status = new CoDriverPackageUpdateStatus(published, false, false, local.Path, local.version);
+        var installed = Assert.Single(DesktopRuntime.BuildVoiceCatalog([local], [status]));
+        Assert.Equal(local.Coverage, new VoicePackageChoice(installed).Coverage);
+        published.version = "2";
+        var update = Assert.Single(DesktopRuntime.BuildVoiceCatalog([local], [status with { NeedsUpdate = true }]));
+        Assert.True(new VoicePackageChoice(update).Coverage.IsComplete);
+        var download = Assert.Single(DesktopRuntime.BuildVoiceCatalog([], [status with { NeedsDownload = true }]));
+        Assert.True(new VoicePackageChoice(download).Coverage.IsComplete);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HomeShowsCoverageAndOnlyExplainsFallbackWhenAvailable(bool fallbackEnabled)
+    {
+        I18NLoader.Instance.Initialize([Path.Combine(RepositoryRoot(), "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
+        I18NLoader.Instance.SetCulture("en-us");
+        var original = Config.Instance.UseDefaultSoundPackageForFallback;
+        try
+        {
+            Config.Instance.UseDefaultSoundPackageForFallback = fallbackEnabled;
+            var bundled = new CoDriverPackageInfo { id = ProfileManager.DEFAULT_CODRIVER_PACKAGE_ID, name = "Default" };
+            var custom = new CoDriverPackageInfo { id = "test", name = "Test", version = "1", integrity_simple = .5f };
+            var controls = new SharedRuntimeControlsSnapshot([bundled, custom], custom, [], null, false,
+                0, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false));
+            var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with { Controls = controls });
+            await using var vm = new MainWindowViewModel(runtime);
+            await vm.InitializeAsync();
+            var home = new Views.HomeView { DataContext = vm };
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var picker = home.FindControl<ComboBox>("CoDriverPicker")!;
+            var hint = home.FindControl<TextBlock>("VoiceFallbackHint")!;
+            Assert.Equal(fallbackEnabled, hint.IsVisible);
+            var row = Assert.IsType<Grid>(picker.ItemTemplate!.Build(vm.SelectedCoDriver));
+            row.DataContext = vm.SelectedCoDriver;
+            var badge = Assert.Single(row.Children.OfType<Views.VoiceCoverageBadge>());
+            Assert.Equal(custom.Coverage.Percent, badge.FindControl<TextBlock>("CoveragePercent")!.Text);
+            picker.SelectedIndex = 0;
+            Assert.False(hint.IsVisible);
+            picker.SelectedIndex = 1;
+            Assert.Equal(fallbackEnabled, hint.IsVisible);
+
+            runtime.SetSnapshot(CreateReadySnapshot() with { Controls = controls with { Codrivers = [custom] } });
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.False(hint.IsVisible);
+            runtime.SetSnapshot(CreateReadySnapshot() with { Controls = controls });
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(fallbackEnabled, hint.IsVisible);
+
+            custom.integrity_simple = custom.integrity_normal = custom.integrity_complex = 1;
+            runtime.SetSnapshot(CreateReadySnapshot() with { Controls = controls });
+            global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(vm.SelectedCoDriver!.Coverage.IsComplete);
+            Assert.False(hint.IsVisible);
+        }
+        finally
+        {
+            Config.Instance.UseDefaultSoundPackageForFallback = original;
+        }
     }
 
     [AvaloniaFact]

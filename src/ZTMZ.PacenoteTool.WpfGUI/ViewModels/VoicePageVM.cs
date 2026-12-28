@@ -212,6 +212,9 @@ public partial class VoicePageVM : ObservableObject {
                     pkg.Version,
                     progress);
                 pkg.Path = installedPackage.Info.Path;
+                pkg.Integrity_simple = installedPackage.Info.integrity_simple;
+                pkg.Integrity_normal = installedPackage.Info.integrity_normal;
+                pkg.Integrity_complex = installedPackage.Info.integrity_complex;
                 pkg.OriginalVersion = installedPackage.Info.version;
                 pkg.Version = installedPackage.Info.version;
                 pkg.IsAvailable = true;

@@ -102,12 +102,14 @@ public partial class CodriverPackageUpdateFile: ObservableObject {
     [ObservableProperty]
     public string path;
 
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Coverage))]
     public float integrity_simple = 0;
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Coverage))]
     public float integrity_normal = 0;
-    [ObservableProperty]
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(Coverage))]
     public float integrity_complex = 0;
+
+    public VoiceCoverage Coverage => new(Integrity_simple, Integrity_normal, Integrity_complex);
 
     public string GenderStr
     {

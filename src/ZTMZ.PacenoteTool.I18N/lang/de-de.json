@@ -1283,6 +1283,12 @@
     "warningEnable": "Darstellung im Spiel aktivieren",
     "warningKeepWindow": "Separates Overlay-Fenster beibehalten"
   },
+  "voiceCoverage": {
+    "label": "Abdeckung",
+    "explanation": "„Einfach“ zählt nur einfache Ansagen, „Normal“ auch normale und „Komplex“ alle Ansagen. Die drei Werte zählen zu 50 %, 30 % und 20 % für die Gesamtabdeckung.",
+    "fallback": "Fehlende Ansagen kann die Standardstimme übernehmen.",
+    "guide": "Je höher die Abdeckung, desto seltener muss die Standardstimme einspringen."
+  },
   "voiceCatalog": {
     "invalidPackage": "Dieses Sprachpaket konnte nicht installiert werden. Prüfe den Namen, die Version und ob das Archiv abspielbare Audiodateien enthält.",
     "installFailed": "Das Sprachpaket konnte nicht installiert werden. Prüfe die Verbindung und den freien Speicherplatz und versuche es erneut.",

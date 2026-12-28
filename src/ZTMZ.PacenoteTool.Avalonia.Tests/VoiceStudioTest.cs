@@ -127,6 +127,9 @@ public sealed class VoiceStudioTest
         Assert.Equal("75%", summary.FindControl<TextBlock>("SimplePercent")!.Text);
         Assert.Equal("50%", summary.FindControl<TextBlock>("NormalPercent")!.Text);
         Assert.Equal("0%", summary.FindControl<TextBlock>("ComplexPercent")!.Text);
+        var overall = summary.FindControl<VoiceCoverageBadge>("OverallCoverage")!;
+        Assert.Equal(info.Coverage.Percent, overall.FindControl<TextBlock>("CoveragePercent")!.Text);
+        Assert.Equal(3, Grid.GetColumn(overall));
         info.author = "Sam";
         card.ShowProject(info);
         Assert.Equal("Sam  ·  Stage notes", summary.FindControl<TextBlock>("Details")!.Text);

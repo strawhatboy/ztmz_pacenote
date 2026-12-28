@@ -1339,6 +1339,12 @@
     "waitingForGame": "Waiting for a game; graphics API selection is automatic.",
     "waitingForRenderer": "Waiting for the game's renderer; graphics API selection is automatic."
   },
+  "voiceCoverage": {
+    "label": "Coverage",
+    "explanation": "Simple counts basic calls. Normal includes basic and standard calls. Complex includes all calls. The score combines 50% of Simple, 30% of Normal and 20% of Complex.",
+    "fallback": "Missing calls may use the default voice.",
+    "guide": "Higher coverage means fewer calls need the default voice."
+  },
   "voiceCatalog": {
     "invalidPackage": "Couldn’t install this voice pack. Check the pack name and version, and make sure the archive contains playable audio.",
     "installFailed": "Could not install the voice pack. Check your connection and free disk space, then try again.",

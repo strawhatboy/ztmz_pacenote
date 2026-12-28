@@ -1,0 +1,22 @@
+<UserControl x:Class="ZTMZ.PacenoteTool.WpfGUI.Views.VoiceCoverageBadge"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:ZTMZ.PacenoteTool.WpfGUI.Views"
+             VerticalAlignment="Center" HorizontalAlignment="Right"
+             ToolTipService.InitialShowDelay="250">
+    <UserControl.Resources>
+        <local:VoiceCoverageColorConverter x:Key="CoverageColor"/>
+    </UserControl.Resources>
+    <UserControl.ToolTip>
+        <ToolTip>
+            <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="{DynamicResource voiceCoverage.explanation}"/>
+        </ToolTip>
+    </UserControl.ToolTip>
+    <Border Background="{Binding Ratio, Converter={StaticResource CoverageColor}}" CornerRadius="6" Padding="8,4">
+        <StackPanel Orientation="Horizontal" TextElement.Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+            <TextBlock Text="{DynamicResource voiceCoverage.label}" FontSize="12" VerticalAlignment="Center"/>
+            <TextBlock x:Name="Score" Text="{Binding Percent}" MinWidth="44" TextAlignment="Right"
+                       FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="5,0,0,0"/>
+        </StackPanel>
+    </Border>
+</UserControl>

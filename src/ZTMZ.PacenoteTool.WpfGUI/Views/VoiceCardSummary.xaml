@@ -1,18 +1,28 @@
 <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
-             xmlns:helpers="clr-namespace:ZTMZ.PacenoteTool.WpfGUI.Helpers"
+             xmlns:local="clr-namespace:ZTMZ.PacenoteTool.WpfGUI.Views"
              x:Class="ZTMZ.PacenoteTool.WpfGUI.Views.VoiceCardSummary">
   <UserControl.Resources>
     <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
-    <helpers:PercentageToColorConverter x:Key="CoverageColor"/>
-    <Style x:Key="CoverageBadge" TargetType="Border">
-      <Setter Property="CornerRadius" Value="5"/>
-      <Setter Property="Padding" Value="5,1"/>
-      <Setter Property="Margin" Value="10,0,0,0"/>
+    <Style x:Key="CoverageLevel" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="CoverageValue" BasedOn="{StaticResource CoverageLevel}" TargetType="TextBlock">
+      <Setter Property="TextAlignment" Value="Right"/>
+      <Setter Property="MinWidth" Value="50"/>
+      <Setter Property="Margin" Value="6,0,0,0"/>
     </Style>
   </UserControl.Resources>
-  <DockPanel Margin="10" VerticalAlignment="Center">
+  <Grid Margin="10,6,14,6" VerticalAlignment="Center">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition/>
+      <ColumnDefinition Width="Auto"/>
+      <ColumnDefinition Width="Auto"/>
+    </Grid.ColumnDefinitions>
     <TextBlock VerticalAlignment="Center" FontSize="24" Margin="0,0,10,0" FontFamily="Segoe UI Symbol">
       <TextBlock.Style>
         <Style TargetType="TextBlock">
@@ -31,9 +41,9 @@
         </Style>
       </TextBlock.Style>
     </TextBlock>
-    <StackPanel VerticalAlignment="Center">
+    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
       <WrapPanel>
-        <ui:TextBlock Text="{Binding Name}" VerticalAlignment="Center"/>
+        <ui:TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
         <ui:InfoBadge Severity="Critical" Style="{DynamicResource DotInfoBadgeStyle}" Margin="8,0,0,0"
                       ToolTip="{DynamicResource voiceStartup.review}"
                       Visibility="{Binding NeedUpdate, Converter={StaticResource BoolVisibility}}"/>
@@ -44,27 +54,24 @@
                       TextDecorations="Strikethrough" Visibility="{Binding NeedUpdate, Converter={StaticResource BoolVisibility}}"/>
         <ui:TextBlock Margin="5,0,0,0" FontTypography="Caption" VerticalAlignment="Center"
                       Text="{Binding Version}" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-        <Border Style="{StaticResource CoverageBadge}" Background="{Binding Integrity_simple, Converter={StaticResource CoverageColor}}">
-          <StackPanel Orientation="Horizontal">
-            <ui:TextBlock Text="{DynamicResource integrityLevel.simple}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-            <ui:TextBlock Margin="3,0,0,0" Text="{Binding Integrity_simple, StringFormat={}{0:P2}}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-          </StackPanel>
-        </Border>
-        <Border Style="{StaticResource CoverageBadge}" Background="{Binding Integrity_normal, Converter={StaticResource CoverageColor}}">
-          <StackPanel Orientation="Horizontal">
-            <ui:TextBlock Text="{DynamicResource integrityLevel.normal}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-            <ui:TextBlock Margin="3,0,0,0" Text="{Binding Integrity_normal, StringFormat={}{0:P2}}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-          </StackPanel>
-        </Border>
-        <Border Style="{StaticResource CoverageBadge}" Background="{Binding Integrity_complex, Converter={StaticResource CoverageColor}}">
-          <StackPanel Orientation="Horizontal">
-            <ui:TextBlock Text="{DynamicResource integrityLevel.complex}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-            <ui:TextBlock Margin="3,0,0,0" Text="{Binding Integrity_complex, StringFormat={}{0:P2}}" FontTypography="Caption" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-          </StackPanel>
-        </Border>
       </WrapPanel>
       <ui:TextBlock Text="{Binding Description}" ToolTip="{Binding Description}" FontTypography="Caption"
                     TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
     </StackPanel>
-  </DockPanel>
+    <Grid Grid.Column="2" VerticalAlignment="Center" DataContext="{Binding Coverage}" Margin="0,0,16,0"
+          ToolTipService.InitialShowDelay="250">
+      <Grid.ToolTip>
+        <ToolTip><TextBlock TextWrapping="Wrap" MaxWidth="320" Text="{DynamicResource voiceCoverage.explanation}"/></ToolTip>
+      </Grid.ToolTip>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <TextBlock Style="{StaticResource CoverageLevel}" Text="{DynamicResource integrityLevel.simple}"/>
+      <TextBlock Style="{StaticResource CoverageValue}" Grid.Column="1" Text="{Binding SimplePercent}"/>
+      <TextBlock Style="{StaticResource CoverageLevel}" Grid.Row="1" Text="{DynamicResource integrityLevel.normal}"/>
+      <TextBlock Style="{StaticResource CoverageValue}" Grid.Row="1" Grid.Column="1" Text="{Binding NormalPercent}"/>
+      <TextBlock Style="{StaticResource CoverageLevel}" Grid.Row="2" Text="{DynamicResource integrityLevel.complex}"/>
+      <TextBlock Style="{StaticResource CoverageValue}" Grid.Row="2" Grid.Column="1" Text="{Binding ComplexPercent}"/>
+    </Grid>
+    <local:VoiceCoverageBadge Grid.Column="3" DataContext="{Binding Coverage}"/>
+  </Grid>
 </UserControl>

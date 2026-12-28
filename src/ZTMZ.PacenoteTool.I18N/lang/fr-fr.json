@@ -1283,6 +1283,12 @@
     "warningEnable": "Activer le rendu dans le jeu",
     "warningKeepWindow": "Garder la fenêtre de superposition séparée"
   },
+  "voiceCoverage": {
+    "label": "Couverture",
+    "explanation": "« Simple » compte les notes simples, « Normal » inclut aussi les notes normales et « Complexe » couvre toutes les notes. Ces valeurs comptent respectivement pour 50 %, 30 % et 20 % du score.",
+    "fallback": "La voix par défaut peut lire les notes manquantes.",
+    "guide": "Plus la couverture est élevée, moins la voix par défaut intervient."
+  },
   "voiceCatalog": {
     "invalidPackage": "Impossible d’installer ce pack de voix. Vérifiez son nom, sa version et la présence de fichiers audio lisibles dans l’archive.",
     "installFailed": "Impossible d’installer le pack vocal. Vérifiez votre connexion et l’espace disque disponible, puis réessayez.",

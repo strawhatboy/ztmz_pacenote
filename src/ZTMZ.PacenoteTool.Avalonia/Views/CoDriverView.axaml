@@ -7,6 +7,11 @@
              xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
              x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
              x:Class="ZTMZ.PacenoteTool.Avalonia.Views.CoDriverView">
+  <UserControl.Styles>
+    <Style Selector="Border.openable">
+      <Setter Property="Cursor" Value="Hand" />
+    </Style>
+  </UserControl.Styles>
   <Grid>
   <ScrollViewer x:Name="VoiceContent">
     <Grid Margin="42,28,42,40" HorizontalAlignment="Stretch">
@@ -56,6 +61,8 @@
           <Button Grid.Column="1" Command="{Binding RefreshVoicePackagesCommand}"
                   IsEnabled="{Binding !IsVoicePackageCatalogLoading}" Content="{DynamicResource voiceCatalog.refresh}" />
         </Grid>
+        <TextBlock Text="{DynamicResource voiceCoverage.guide}" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="{DynamicResource AppSettingDescriptionFontSize}" />
         <ProgressBar IsVisible="{Binding IsVoicePackageCatalogLoading}" IsIndeterminate="True" Height="3" />
         <StackPanel IsVisible="{Binding VoiceCatalogError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}" Spacing="3" Margin="0,4">
           <TextBlock Text="{DynamicResource voiceCatalog.failureTitle}" FontWeight="SemiBold" />
@@ -67,15 +74,15 @@
         <ItemsControl ItemsSource="{Binding VoicePackages}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:VoicePackageChoice">
-              <Border Margin="0,0,0,3" Padding="0"
+              <Border Margin="0,0,0,3" Padding="0" Classes.openable="{Binding CanOpenDetails}"
                       Tag="{Binding}" PointerPressed="OnVoicePackageCardPressed"
                       Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                       BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                       BorderThickness="1" CornerRadius="4">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <Grid ColumnDefinitions="*,Auto,24" ColumnSpacing="12">
                   <local:VoiceCardSummary/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8"
-                              Margin="0,0,12,0" VerticalAlignment="Center">
+                              VerticalAlignment="Center">
                     <ProgressBar Width="72" Height="4" IsVisible="{Binding IsInstalling}" IsIndeterminate="True" />
                     <ProgressBar Width="72" Height="4" Maximum="1"
                                  IsVisible="{Binding IsDownloading}" Value="{Binding DownloadProgress}" />
@@ -103,6 +110,11 @@
                       </StackPanel>
                     </Button>
                   </StackPanel>
+                  <materialIcons:MaterialIcon Grid.Column="2" x:Name="VoicePackageChevron"
+                                              Kind="ChevronRight" Width="18" Height="18"
+                                              HorizontalAlignment="Left" VerticalAlignment="Center"
+                                              Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                              IsVisible="{Binding CanOpenDetails}" />
                 </Grid>
               </Border>
             </DataTemplate>

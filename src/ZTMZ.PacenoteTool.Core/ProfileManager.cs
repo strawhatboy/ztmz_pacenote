@@ -52,12 +52,24 @@ namespace ZTMZ.PacenoteTool.Core
 
         public CoDriverPackage DefaultCoDriverSoundPackage => ResolveDefaultCoDriver(this.CoDriverPackages.Values);
 
-        internal static CoDriverPackage ResolveDefaultCoDriver(IEnumerable<CoDriverPackage> packages)
+        internal static CoDriverPackage ResolveDefaultCoDriver(IEnumerable<CoDriverPackage> packages) =>
+            ResolveBundledVoice(packages, package => package.Info?.id);
+
+        public static CoDriverPackageInfo ResolveDefaultCoDriverInfo(IEnumerable<CoDriverPackageInfo> packages) =>
+            ResolveBundledVoice(packages, info => info.id);
+
+        private static T ResolveBundledVoice<T>(IEnumerable<T> packages, Func<T, string> id) where T : class
         {
-            var available = packages.ToList();
-            // An unpackaged/development build may still have only the previous bundled voice.
-            return available.FirstOrDefault(p => string.Equals(p.Info?.id, DEFAULT_CODRIVER_PACKAGE_ID, StringComparison.OrdinalIgnoreCase))
-                ?? available.FirstOrDefault(p => string.Equals(p.Info?.id, LEGACY_CODRIVER_PACKAGE_ID, StringComparison.OrdinalIgnoreCase));
+            // Older installations may still have only the previous bundled voice.
+            T legacy = null;
+            foreach (var package in packages)
+            {
+                var packageId = id(package);
+                if (string.Equals(packageId, DEFAULT_CODRIVER_PACKAGE_ID, StringComparison.OrdinalIgnoreCase)) return package;
+                if (legacy == null && string.Equals(packageId, LEGACY_CODRIVER_PACKAGE_ID, StringComparison.OrdinalIgnoreCase))
+                    legacy = package;
+            }
+            return legacy;
         }
 
         private volatile int _currentPlayIndex;

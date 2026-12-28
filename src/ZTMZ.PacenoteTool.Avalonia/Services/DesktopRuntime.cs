@@ -238,26 +238,29 @@ internal sealed class DesktopRuntime : IDesktopRuntime
         return cached == null ? null : BuildVoiceCatalog(local, cached);
     }
 
-    private static IReadOnlyList<VoicePackageSnapshot> BuildVoiceCatalog(
+    internal static IReadOnlyList<VoicePackageSnapshot> BuildVoiceCatalog(
         IEnumerable<CoDriverPackageInfo> localPackages, IReadOnlyList<CoDriverPackageUpdateStatus> updateStatuses)
     {
-        var snapshots = updateStatuses.Select(status => new VoicePackageSnapshot(
-            status.Definition.id,
-            status.Definition.name,
-            status.Definition.description,
-            status.Definition.gender,
-            status.Definition.language,
-            status.Definition.homepage,
-            status.Definition.version,
-            status.OriginalVersion,
-            status.ExistingPackagePath,
-            status.Definition.url,
-            status.NeedsUpdate,
-            status.NeedsDownload,
-            !status.NeedsDownload,
-            status.Definition.integrity_simple,
-            status.Definition.integrity_normal,
-            status.Definition.integrity_complex)).ToList();
+        // For a current installation, show coverage measured from the same
+        // recordings as the home picker. Updates describe the offered version.
+        var snapshots = updateStatuses.Where(status => status.NeedsDownload || status.NeedsUpdate)
+            .Select(status => new VoicePackageSnapshot(
+                status.Definition.id,
+                status.Definition.name,
+                status.Definition.description,
+                status.Definition.gender,
+                status.Definition.language,
+                status.Definition.homepage,
+                status.Definition.version,
+                status.OriginalVersion,
+                status.ExistingPackagePath,
+                status.Definition.url,
+                status.NeedsUpdate,
+                status.NeedsDownload,
+                !status.NeedsDownload,
+                status.Definition.integrity_simple,
+                status.Definition.integrity_normal,
+                status.Definition.integrity_complex)).ToList();
 
         foreach (var local in localPackages.Where(local => !VoiceProjects.IsProject(local.Path) && snapshots.All(item =>
                      !string.Equals(item.Id, local.id, StringComparison.OrdinalIgnoreCase))))

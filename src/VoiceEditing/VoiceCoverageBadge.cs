@@ -1,13 +1,26 @@
-
+#nullable enable
+using System;
 using System.Globalization;
+#if AVALONIA_UI
+using Avalonia.Controls;
+using Avalonia.Data.Converters;
+using Avalonia.Media;
+namespace ZTMZ.PacenoteTool.Avalonia.Views;
+#else
+using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+namespace ZTMZ.PacenoteTool.WpfGUI.Views;
+#endif
 
-namespace ZTMZ.PacenoteTool.WpfGUI.Helpers;
-
-internal class PercentageToColorConverter : IValueConverter
+public partial class VoiceCoverageBadge : UserControl
 {
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+    public VoiceCoverageBadge() => InitializeComponent();
+}
+
+public sealed class VoiceCoverageColorConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         if (value is not float percentage)
             return null;
@@ -30,8 +43,8 @@ internal class PercentageToColorConverter : IValueConverter
         (byte)(from.G + (to.G - from.G) * t),
         (byte)(from.B + (to.B - from.B) * t));
 
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
-        throw new NotImplementedException();
+        throw new NotSupportedException();
     }
 }

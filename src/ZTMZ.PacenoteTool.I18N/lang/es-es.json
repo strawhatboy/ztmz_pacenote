@@ -1283,6 +1283,12 @@
     "warningEnable": "Activar el renderizado dentro del juego",
     "warningKeepWindow": "Mantener la ventana de superposición independiente"
   },
+  "voiceCoverage": {
+    "label": "Cobertura",
+    "explanation": "«Simple» cuenta las notas básicas, «Normal» incluye también las normales y «Complejo» abarca todas las notas. Estos valores pesan un 50 %, un 30 % y un 20 % en la cobertura total, respectivamente.",
+    "fallback": "Las notas que falten pueden sonar con la voz predeterminada.",
+    "guide": "Cuanto mayor sea la cobertura, menos se usará la voz predeterminada."
+  },
   "voiceCatalog": {
     "invalidPackage": "No se pudo instalar el paquete de voz. Comprueba el nombre y la versión del paquete y que el archivo contenga audio reproducible.",
     "installFailed": "No se pudo instalar el paquete de voz. Comprueba la conexión y el espacio libre en disco e inténtalo de nuevo.",

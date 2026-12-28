@@ -48,6 +48,9 @@ namespace ZTMZ.PacenoteTool.Base
         // integrity_complex = (n_simple_available + n_normal_available + n_complex_available) / n_total
         public float integrity_complex { set; get; }
 
+        [JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
+        public VoiceCoverage Coverage => new(integrity_simple, integrity_normal, integrity_complex);
+
         [JsonIgnore, System.Text.Json.Serialization.JsonIgnore] public string Path { set; get; }
 
         [JsonIgnore]

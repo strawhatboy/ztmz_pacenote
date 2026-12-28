@@ -67,9 +67,14 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayExampleTooltip))]
+    [NotifyPropertyChangedFor(nameof(PlayExampleTooltip), nameof(ShowVoiceFallback))]
     [NotifyCanExecuteChangedFor(nameof(PlayExampleCommand))]
     private CoDriverPackageInfo? _selectedCodriver;
+
+    public bool ShowVoiceFallback => SelectedCodriver is { Coverage.IsComplete: false } selected
+        && Config.Instance.UseDefaultSoundPackageForFallback
+        && Core.ProfileManager.ResolveDefaultCoDriverInfo(CodriverPackageInfos) is { } bundled
+        && !ReferenceEquals(bundled, selected);
 
     [ObservableProperty]
     private IList<AudioOutputDeviceInfo> _outputDevices = new ObservableCollection<AudioOutputDeviceInfo>();
@@ -675,6 +680,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
         // The language may have changed in Settings while Home was cached.
         OnPropertyChanged(nameof(PlaybackGainText));
         OnPropertyChanged(nameof(PlayExampleTooltip));
+        OnPropertyChanged(nameof(ShowVoiceFallback));
         _diagnosticsTimer.Start();
         ScheduleDiagnosticsRefresh(includePrerequisiteCheck: true);
         return Task.CompletedTask;
@@ -1011,6 +1017,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
                 {
                     CodriverPackageInfos.Add(package);
                 }
+                OnPropertyChanged(nameof(ShowVoiceFallback));
             }
 
             if (snapshot.SelectedCodriver == null)

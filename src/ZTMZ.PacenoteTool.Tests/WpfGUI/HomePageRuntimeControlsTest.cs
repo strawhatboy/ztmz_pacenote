@@ -384,6 +384,43 @@ public class HomePageRuntimeControlsTest
         Assert.Same(device, vm.SelectedOutputDevice);
     }
 
+    [Fact]
+    public void FallbackHintTracksSelectionAndInstalledVoices()
+    {
+        var vm = CreateViewModel();
+        var bundled = Package(ProfileManager.DEFAULT_CODRIVER_PACKAGE_ID);
+        var partial = Package("partial");
+        var complete = Package("complete");
+        complete.integrity_simple = complete.integrity_normal = complete.integrity_complex = 1;
+        Apply(vm, Snapshot([partial], partial));
+        Assert.False(vm.ShowVoiceFallback);
+        Apply(vm, Snapshot([partial, bundled, complete], partial));
+        Assert.Equal(Config.Instance.UseDefaultSoundPackageForFallback, vm.ShowVoiceFallback);
+        Apply(vm, Snapshot([partial, bundled, complete], complete));
+        Assert.False(vm.ShowVoiceFallback);
+        Apply(vm, Snapshot([partial, bundled, complete], bundled));
+        Assert.False(vm.ShowVoiceFallback);
+    }
+
+    [Fact]
+    public void LibraryBadgeTracksInstalledPackageChanges()
+    {
+        var voice = Package("voice");
+        voice.integrity_simple = .9f;
+        voice.integrity_normal = .8f;
+        voice.integrity_complex = .7f;
+        var card = new ZTMZ.PacenoteTool.WpfGUI.Models.CodriverPackageUpdateFile(voice);
+        Assert.Equal(voice.Coverage, card.Coverage);
+        var updates = 0;
+        card.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(card.Coverage)) updates++;
+        };
+        card.Integrity_simple = card.Integrity_normal = card.Integrity_complex = 1;
+        Assert.Equal(3, updates);
+        Assert.True(card.Coverage.IsComplete);
+    }
+
     private static HomePageVM CreateViewModel()
     {
         // Isolate snapshot application from the constructor, which starts the real

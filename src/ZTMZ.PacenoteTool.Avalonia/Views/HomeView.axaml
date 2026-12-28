@@ -3,6 +3,7 @@
              xmlns:audio="clr-namespace:ZTMZ.PacenoteTool.Base;assembly=ZTMZ.PacenoteTool.Base"
              xmlns:conv="using:Avalonia.Data.Converters"
              xmlns:fa="using:FluentAvalonia.UI.Controls"
+             xmlns:local="using:ZTMZ.PacenoteTool.Avalonia.Views"
              xmlns:vm="using:ZTMZ.PacenoteTool.Avalonia.ViewModels"
              xmlns:materialIcons="clr-namespace:Material.Icons.Avalonia;assembly=Material.Icons.Avalonia"
              x:DataType="vm:MainWindowViewModel" x:CompileBindings="True"
@@ -174,35 +175,37 @@
                              TextAlignment="Center" />
                 </StackPanel>
 
-                <ComboBox x:Name="CoDriverPicker" Grid.Column="1"
-                          ItemsSource="{Binding CoDrivers}"
-                          SelectedItem="{Binding SelectedCoDriver, Mode=TwoWay}"
-                          ToolTip.Tip="{Binding SelectedCoDriverDescription}"
-                          ToolTip.ShowDelay="100"
-                          HorizontalAlignment="Stretch"
-                          IsEnabled="{Binding IsReady}">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="vm:CoDriverChoice">
-                       <Grid ColumnDefinitions="40,*" RowDefinitions="Auto,Auto">
-                        <TextBlock Grid.RowSpan="2"
-                                   Text="{Binding GenderSymbol}"
-                                   Foreground="{Binding GenderBrush}"
-                                   FontSize="24"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Text="{Binding Name}" />
-                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="10">
-                          <TextBlock Text="{Binding Language}"
-                                     FontSize="{DynamicResource AppSettingDescriptionFontSize}"
-                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                          <TextBlock Text="{Binding Version}"
-                                     FontSize="{DynamicResource AppSettingDescriptionFontSize}"
-                                     Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                        </StackPanel>
-                      </Grid>
-                    </DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
+                <StackPanel Grid.Column="1" Spacing="4">
+                  <ComboBox x:Name="CoDriverPicker"
+                            ItemsSource="{Binding CoDrivers}" SelectedItem="{Binding SelectedCoDriver, Mode=TwoWay}"
+                            ToolTip.Tip="{Binding SelectedCoDriverDescription}" ToolTip.ShowDelay="100"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsEnabled="{Binding IsReady}">
+                    <ComboBox.Styles>
+                      <Style Selector="ComboBoxItem">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                      </Style>
+                    </ComboBox.Styles>
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:CoDriverChoice">
+                        <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="7">
+                          <TextBlock Text="{Binding GenderSymbol}" Foreground="{Binding GenderBrush}"
+                                     FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                            <TextBlock FontSize="{DynamicResource AppSettingDescriptionFontSize}"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis">
+                              <Run Text="{Binding Language}" /><Run Text="  " /><Run Text="{Binding Version}" />
+                            </TextBlock>
+                          </StackPanel>
+                          <local:VoiceCoverageBadge Grid.Column="2" VerticalAlignment="Center" DataContext="{Binding Coverage}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <TextBlock x:Name="VoiceFallbackHint" IsVisible="{Binding ShowVoiceFallback}"
+                             Text="{DynamicResource voiceCoverage.fallback}" TextWrapping="Wrap"
+                             FontSize="{DynamicResource AppSettingDescriptionFontSize}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
 
                 <WrapPanel Grid.Row="1"
                            Grid.Column="1"
