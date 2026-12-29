@@ -34,11 +34,18 @@
             },
             "message": {
                 "pacenote_definition_unavailable": "No se puede cargar la definición de notas RBR: {0}. Restaura el archivo o selecciona una definición válida en los ajustes de RBR. Las indicaciones que la necesitan no están disponibles; ZTMZ puede seguir funcionando.",
-                "selection_LoadedLuppis": "{0} · Se ha cargado «{1}»",
-                "selection_LoadedDefault": "{0} · Se han cargado las notas predeterminadas «{1}»",
-                "selection_LoadedOther": "{0} · Se ha cargado «{1}»",
-                "selection_DirectoryMissing": "{0} · No se puede abrir la carpeta {2}. En Plugins\\NGPCarMenu.ini, indica la carpeta de notas actual en MyPacenotesPath.",
-                "selection_Unknown": "{0} · ZTMZ no pudo confirmar la selección y usa la definición predeterminada. Si las indicaciones son incorrectas, vuelve a seleccionar las notas en el juego."
+                "selection_LoadedRecommended": "{0} · Se ha cargado «{1}».",
+                "selection_SelectedRecommended": "{0} · En RSF se ha seleccionado «{1}».",
+                "selection_LoadedDefault": "{0} · RBR ha cargado «{1}», las notas predeterminadas del tramo. Las indicaciones de curvas y las distancias pueden diferir de las notas recomendadas.",
+                "selection_DefaultSelected": "{0} · En RSF están seleccionadas las notas predeterminadas del tramo. Las indicaciones de curvas y las distancias pueden diferir de las notas recomendadas.",
+                "selection_LoadedOther": "{0} · RBR ha cargado «{1}». ZTMZ no ha podido confirmar que sean las notas recomendadas.",
+                "selection_CustomSelected": "{0} · En RSF se ha seleccionado «{1}». ZTMZ no ha podido confirmar que sean las notas recomendadas.",
+                "selection_Disabled": "{0} · Las notas personalizadas están desactivadas. Activa «Use MyPacenotes» en RSF Launcher y aplica el cambio.",
+                "selection_DirectoryMissing": "{0} · No se puede abrir la carpeta de notas {2}. Comprueba la carpeta MyPacenotes en RSF Launcher.",
+                "selection_Unknown": "{0} · ZTMZ no puede confirmar qué notas están activas. Usará la asignación predeterminada, por lo que algunas indicaciones pueden variar.",
+                "selection_Switch": "En RSF Launcher → My Pacenotes, selecciona este tramo, elige Luppis V3, JanneMod o Lao Wang y vuelve a cargar el tramo. Si no aparece ninguna de estas opciones, instala Luppis V3 desde «{0}» en ZTMZ.",
+                "source_Default": "Notas predeterminadas del tramo",
+                "source_Unconfirmed": "Notas recomendadas sin confirmar"
             }
         }
     }

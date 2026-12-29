@@ -435,6 +435,24 @@ public class NeoLuaRuntimeTest
             };
 
             environment.CallMember("onInit", arguments);
+            // Pre-start guidance must yield to the first call even if the warning is still set.
+            const string warning = "正在使用赛道默认路书";
+            var firstCall = arguments.GameContext.CurrentPacenote;
+            arguments.GameContext.CurrentPacenote = PacenotePlaybackSnapshot.Empty;
+            arguments.GameContext.PacenoteSourceWarning = warning + "\nRSF Launcher → My Pacenotes";
+            environment.CallMember("onUpdate", arguments);
+            var notice = capture.GetCommands();
+            var panel = Assert.Single(notice.OfType<FillRoundedRectangleCommand>());
+            var lines = notice.OfType<DrawTextCommand>().ToList();
+            Assert.Equal(new[] { warning, "RSF Launcher → My Pacenotes" }, lines.Select(line => line.Text));
+            Assert.All(lines, line =>
+            {
+                Assert.InRange(line.X, panel.X, panel.X + panel.Width - line.TextWidth);
+                Assert.InRange(line.Y, panel.Y, panel.Y + panel.Height - line.TextHeight);
+            });
+            Assert.True(lines[0].Y + lines[0].TextHeight <= lines[1].Y);
+
+            arguments.GameContext.CurrentPacenote = firstCall;
             environment.CallMember("onUpdate", arguments);
 
             var firstCommands = capture.GetCommands();
@@ -444,6 +462,7 @@ public class NeoLuaRuntimeTest
             Assert.Contains(firstCommands.OfType<DrawImageCommand>(), command => command.ImageKey == "pacenote@dont_cut");
             Assert.Equal(3, firstCommands.OfType<DrawTextCommand>().Count());
             Assert.Single(firstCommands.OfType<FillRoundedRectangleCommand>());
+            arguments.GameContext.PacenoteSourceWarning = string.Empty;
 
             dashboard.DashboardConfigurations["dashboards.pacenoteRoadbook.showLabels"] = false;
             environment.CallMember("onUpdate", arguments);

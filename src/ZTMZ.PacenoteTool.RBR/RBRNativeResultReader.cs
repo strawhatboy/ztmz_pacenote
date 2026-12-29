@@ -1,8 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 
 namespace ZTMZ.PacenoteTool.RBR;
 
@@ -25,40 +23,45 @@ internal readonly record struct RBRNativeResultSnapshot(
 
 internal sealed class RBRNativeResultReader(uint imageBase, Func<uint, int, byte[]?> read)
 {
-    internal const string SupportedHash = "5BB1B0C8F6719FAECAD63B0AAFD7541089D1D1FF7A4C9BB68ED49BB53DC6F63B";
-
     public static RBRNativeResultReader? Create(Process process, IntPtr handle)
     {
-        var module = process.MainModule;
-        if (module == null) return null;
-        using var file = File.OpenRead(module.FileName);
-        if (Convert.ToHexString(SHA256.HashData(file)) != SupportedHash) return null;
-        return new RBRNativeResultReader(checked((uint)module.BaseAddress.ToInt64()), (address, size) =>
-        {
-            var buffer = new byte[size];
-            return ReadProcessMemory(handle, (nint)(long)address, buffer, (nuint)size, out var count)
-                && count == (nuint)size ? buffer : null;
-        });
+        if (handle == IntPtr.Zero) return null;
+        var read = RBRNativeImage.Reader(handle);
+        var game = RBRNativeImage.Game(process, read, 0x1660804);
+        return game == null ? null : new(game.Base, read);
     }
 
     public RBRNativeResultSnapshot? Read()
     {
         try
         {
-            uint Global(uint va) => UInt(checked(imageBase + va - 0x400000));
+            uint Global(uint va) => UInt(checked(imageBase + (va - RBRNativeImage.GameBase)));
             var app = Global(0x7eac48);
             var race = Global(0x165fc68);
             var flow = Global(0x165fa90);
             var menu = Global(0x165fc48);
             var owner = Global(0x7eac44);
             var map = Global(0x1660804);
+            // Check roots before adding offsets. A low pointer can otherwise
+            // produce a readable address inside an unrelated allocation.
+            if (app < 0x10000 || race < 0x10000 || flow < 0x10000 || menu < 0x10000 || map > int.MaxValue)
+                return null;
             var state = Bytes(checked(app + 0x724), 8);
+            var transition = BitConverter.ToInt32(state, 0);
+            var rawState = BitConverter.ToInt32(state, 4);
+            if (transition < 0 || !Enum.IsDefined((RBRGameState)rawState)) return null;
             var mode = UInt(flow);
             var pluginOwner = UInt(checked(flow + 0xc98));
             if (pluginOwner < 0x10000) return null;
             var plugin = UInt(checked(pluginOwner + 0x1785c));
             var pages = Bytes(menu, 0xcc); // current/underlying page and failure-page slot
             var data = Bytes(race, 0x2c8);
+            var raceTime = BitConverter.ToSingle(data, 0x140);
+            var raceFinished = BitConverter.ToInt32(data, 0x144);
+            var countdown = BitConverter.ToSingle(data, 0x244);
+            var finishLinePassed = BitConverter.ToInt32(data, 0x2c4);
+            if (!float.IsFinite(raceTime) || raceTime < 0 || !float.IsFinite(countdown) ||
+                raceFinished is not (0 or 1) || finishLinePassed is not (0 or 1)) return null;
             var failurePage = BitConverter.ToUInt32(pages, 0xc8);
             int? Page(int offset) => failurePage >= 0x10000 && BitConverter.ToUInt32(pages, offset) == failurePage ? 18 : null;
 
@@ -69,11 +72,12 @@ internal sealed class RBRNativeResultReader(uint imageBase, Func<uint, int, byte
                 || plugin != UInt(checked(pluginOwner + 0x1785c))
                 || !state.AsSpan().SequenceEqual(Bytes(checked(app + 0x724), 8))
                 || !pages.AsSpan(8, 8).SequenceEqual(Bytes(checked(menu + 8), 8))
-                || failurePage != UInt(checked(menu + 0xc8))) return null;
+                || failurePage != UInt(checked(menu + 0xc8))
+                || raceFinished != UInt(checked(race + 0x144))
+                || finishLinePassed != UInt(checked(race + 0x2c4))) return null;
 
-            return new(race, (int)map, BitConverter.ToInt32(state, 4), BitConverter.ToInt32(state, 0),
-                (int)mode, (int)plugin, owner == menu, Page(8), Page(12), BitConverter.ToInt32(data, 0x144),
-                BitConverter.ToInt32(data, 0x2c4), BitConverter.ToSingle(data, 0x244), BitConverter.ToSingle(data, 0x140));
+            return new(race, (int)map, rawState, transition, (int)mode, (int)plugin, owner == menu,
+                Page(8), Page(12), raceFinished, finishLinePassed, countdown, raceTime);
         }
         catch (Exception ex) when (ex is InvalidDataException or OverflowException)
         {
@@ -91,8 +95,4 @@ internal sealed class RBRNativeResultReader(uint imageBase, Func<uint, int, byte
     }
 
     private uint UInt(uint address) => BitConverter.ToUInt32(Bytes(address, 4));
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ReadProcessMemory(IntPtr process, nint address, [Out] byte[] buffer, nuint size, out nuint count);
 }

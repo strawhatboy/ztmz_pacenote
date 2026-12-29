@@ -1,4 +1,5 @@
 using ZTMZ.PacenoteTool.RBR;
+using System.Text.Json;
 
 namespace ZTMZ.PacenoteTool.Tests.RBR;
 
@@ -16,21 +17,79 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
     [InlineData((int)RBRPacenoteSelectionStatus.NotConfigured)]
     [InlineData((int)RBRPacenoteSelectionStatus.Disabled)]
     [InlineData((int)RBRPacenoteSelectionStatus.StageMissing)]
-    [InlineData((int)RBRPacenoteSelectionStatus.DefaultSelected)]
-    [InlineData((int)RBRPacenoteSelectionStatus.CustomSelected)]
-    public void RoutineSelectionsStayInTheLog(int status) =>
-        Assert.False(new RBRPacenoteSelection((RBRPacenoteSelectionStatus)status).ShowMessage);
+    [InlineData((int)RBRPacenoteSelectionStatus.Unknown)]
+    public void UnconfirmedSelectionsWarnWithoutClaimingTheMapDefaultIsActive(int status)
+    {
+        var selection = new RBRPacenoteSelection((RBRPacenoteSelectionStatus)status);
+        Assert.Equal(2, selection.MessageLevel);
+        Assert.False(selection.UseCustomDefinition);
+        Assert.Contains("source_Unconfirmed", selection.SourceWarning(key => key));
+        Assert.Contains("selection_Switch", selection.FormatMessage("Stage", key => key));
+    }
 
     [Fact]
     public void MissingConfiguredDirectoryReportsTheExactFolderWithoutUsingItAsANoteFile()
     {
         Configure("Notes");
         var selection = Resolve();
-        Assert.True(selection.ShowMessage);
         Assert.Equal(2, selection.MessageLevel);
         Assert.Equal(Path.Combine(root, "Notes"), selection.DirectoryPath);
         Assert.Empty(selection.FilePath);
         Assert.False(selection.UseCustomDefinition);
+    }
+
+    [Theory]
+    [InlineData("Stage Janne Mod V3", true)]
+    [InlineData("Stage 老王", true)]
+    [InlineData("Stage LaoWang", true)]
+    [InlineData("Stage Personal", false)]
+    public void ExplicitCustomMarkersUseOnlyTheSelectedFilename(string name, bool recommended)
+    {
+        Configure(); Directory.CreateDirectory(Stage);
+        File.WriteAllText(Path.Combine(Stage, "mypacenote_" + name + ".txt"), "");
+        File.WriteAllText(Path.Combine(Stage, name + ".ini"), "");
+        File.WriteAllText(Path.Combine(Stage, "Stage LuppisV3.ini"), "");
+        var selection = Resolve();
+        Assert.True(selection.UseCustomDefinition);
+        Assert.Equal(recommended, selection.IsRecommended);
+        Assert.Equal(recommended ? 1 : 2, selection.MessageLevel);
+        Assert.Contains(name, selection.FormatMessage("Stage", key => key == selection.MessageKey ? "{1}" : key));
+    }
+
+    [Fact]
+    public void EveryLanguageExplainsHowToSwitchWithoutExposingLocalPathsOnTheDashboard()
+    {
+        var files = Directory.GetFiles(Path.Combine(AppContext.BaseDirectory, "lang"), "*.rbr.json");
+        Assert.NotEmpty(files);
+        foreach (var file in files)
+        {
+            using var lang = JsonDocument.Parse(File.ReadAllText(file));
+            var messages = lang.RootElement.GetProperty("game").GetProperty("rbr").GetProperty("message");
+            string Text(string key) => key == "gameMods.title" ? "MOD_PAGE" :
+                messages.GetProperty(key.Split('.').Last()).GetString()!;
+            foreach (var status in Enum.GetValues<RBRPacenoteSelectionStatus>())
+            {
+                var selection = new RBRPacenoteSelection(status, @"D:\Private\Book.ini", DirectoryPath: @"D:\Private");
+                var message = selection.FormatMessage("Stage #5", Text);
+                var warning = selection.SourceWarning(Text);
+                Assert.Contains("Stage #5", message);
+                Assert.DoesNotContain("Private", warning);
+                Assert.DoesNotContain("Book", warning);
+                if (status == RBRPacenoteSelectionStatus.DirectoryMissing) Assert.Contains(@"D:\Private", message);
+                if (selection.IsRecommended)
+                {
+                    Assert.Empty(warning);
+                    Assert.DoesNotContain("MOD_PAGE", message);
+                }
+                else
+                {
+                    Assert.Contains("My Pacenotes", warning);
+                    Assert.Contains("My Pacenotes", message);
+                    Assert.Contains("Luppis V3", message);
+                    Assert.Contains("MOD_PAGE", message);
+                }
+            }
+        }
     }
 
     private void Configure(string path = "Notes") => File.WriteAllText(Path.Combine(root, "Plugins", "NGPCarMenu.ini"),
@@ -62,7 +121,7 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
         File.SetLastWriteTimeUtc(selected, DateTime.UtcNow.AddDays(-1));
         File.WriteAllText(Path.Combine(Stage, "Stage_default.ini"), "");
         var selection = Resolve();
-        Assert.Equal(RBRPacenoteSelectionStatus.CustomSelected, selection.Status);
+        Assert.Equal(RBRPacenoteSelectionStatus.SelectedRecommended, selection.Status);
         Assert.Equal(selected, selection.FilePath);
         Assert.True(selection.UseCustomDefinition); // no high custom IDs required
         File.Delete(selected);
@@ -123,17 +182,19 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
     }
 
     [Fact]
-    public void ExplicitDefaultFileUsesDefaultDefinitionAndInformationalNotice()
+    public void ExplicitDefaultFileUsesDefaultDefinitionAndWarnsEvenWithLuppisInstalled()
     {
         Configure(); Directory.CreateDirectory(Stage);
         var path = Path.Combine(Stage, "Stage_DEFAULT.ini");
         File.WriteAllText(path, "");
+        File.WriteAllText(Path.Combine(Stage, "Stage LuppisV3.ini"), "");
         File.WriteAllText(Path.Combine(Stage, "mypacenote_Stage_DEFAULT.txt"), "");
         var selection = Resolve();
         Assert.Equal(path, selection.FilePath);
         Assert.Equal(RBRPacenoteSelectionStatus.DefaultSelected, selection.Status);
         Assert.False(selection.UseCustomDefinition);
-        Assert.Equal(0, selection.MessageLevel);
+        Assert.Equal(2, selection.MessageLevel);
+        Assert.Contains("source_Default", selection.SourceWarning(key => key));
     }
 
     [Fact]
@@ -159,7 +220,7 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
         var time = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(standard, time);
         File.SetLastWriteTimeUtc(custom, time.AddMinutes(1));
-        Assert.Equal(RBRPacenoteSelectionStatus.CustomSelected, Resolve().Status);
+        Assert.Equal(RBRPacenoteSelectionStatus.SelectedRecommended, Resolve().Status);
         File.SetLastWriteTimeUtc(standard, time.AddMinutes(2));
         Assert.Equal(RBRPacenoteSelectionStatus.DefaultSelected, Resolve().Status);
         File.SetLastWriteTimeUtc(custom, time.AddMinutes(2));
@@ -191,8 +252,12 @@ public sealed class RBRPacenoteSelectionTest : IDisposable
         var selected = Match(second, first);
         Assert.Equal(custom, selected.FilePath);
         Assert.True(selected.UseCustomDefinition);
-        Assert.False(selected.ShowMessage);
-        Assert.Equal(standard, Match(first, second with { Flag = 0 }).FilePath);
+        Assert.Equal(1, selected.MessageLevel);
+        Assert.Empty(selected.SourceWarning(key => key));
+        var matchedDefault = Match(first, second with { Flag = 0 });
+        Assert.Equal(standard, matchedDefault.FilePath);
+        Assert.Equal(2, matchedDefault.MessageLevel);
+        Assert.Contains("source_Default", matchedDefault.SourceWarning(key => key));
         Assert.Empty(Match().FilePath);
         Assert.Empty(Match(first, first).FilePath);
         Assert.Empty(Match(first, second with { Distance = 124 }).FilePath);

@@ -28,6 +28,9 @@ internal static class RBRGameInstallPathResolver
         "RichardBurnsRally.exe"
     ];
 
+    internal static bool IsGameExecutable(string? name) =>
+        Array.Exists(SupportedExecutableNames, exe => string.Equals(exe, name, StringComparison.OrdinalIgnoreCase));
+
     public static bool TryResolveRoot(
         IGame game,
         out string rootDirectory,
@@ -98,8 +101,7 @@ internal static class RBRGameInstallPathResolver
             if (!File.Exists(fullPath)) return false;
             if (string.Equals(Path.GetFileName(fullPath), Launcher, StringComparison.OrdinalIgnoreCase))
                 return TryGetInstallDirectory(Path.GetDirectoryName(fullPath), out rootDirectory);
-            if (!Array.Exists(SupportedExecutableNames, name =>
-                    string.Equals(name, Path.GetFileName(fullPath), StringComparison.OrdinalIgnoreCase)))
+            if (!IsGameExecutable(Path.GetFileName(fullPath)))
             {
                 return false;
             }

@@ -88,6 +88,7 @@ public sealed class DashboardGameSessionContext : IDisposable
     {
         Context.AudioPackage = _tool.ProfileManager?.CurrentCoDriverSoundPackageInfo?.name ?? string.Empty;
         Context.ScriptAuthor = _tool.CurrentScriptAuthor;
+        Context.PacenoteSourceWarning = _tool.PreStartPacenoteWarning;
     }
 
     private void OnGameUninitialized(IGame game)
@@ -120,6 +121,8 @@ public sealed class DashboardGameSessionContext : IDisposable
         Context.LastGameState = (int)state.LastGameState;
         Context.GameState = (int)state.NewGameState;
         Context.GameStateChangedParameters = state.Parameters ?? [];
+        if (state.NewGameState is not (GameState.RaceBegin or GameState.CountingDown))
+            Context.PacenoteSourceWarning = string.Empty;
         if (!GameStateStageActivity.IsActive(state.NewGameState))
         {
             Context.CurrentPacenote = PacenotePlaybackSnapshot.Empty;
@@ -145,6 +148,7 @@ public sealed class DashboardGameSessionContext : IDisposable
 
     private void ClearStage()
     {
+        Context.PacenoteSourceWarning = string.Empty;
         Context.CurrentPacenote = PacenotePlaybackSnapshot.Empty;
         Context.LocalReplayComparison = ReplayComparisonSnapshot.Unavailable;
     }

@@ -444,11 +444,11 @@ has not yet been changed.
 
 ## Production implementation (2026-10-14)
 
-`RBRNativeResultReader` now reads the native layout after verifying the executable
-SHA-256 once per process attachment. Unknown binaries disable this supplement,
-not the existing telemetry. Native reads check complete byte counts, pointer
-bounds and repeated roots/state/page identity; unavailable or visibly changing
-snapshots are discarded. No RSF-private offsets or stale saved result times are
+`RBRNativeResultReader` checks the loaded 32-bit game image and its data section
+at attachment. The hashes above identify the original diagnostic captures.
+Each sample requires complete reads, valid pointers, plausible clocks and finish
+flags, and stable roots, state, pages and finish flags. Invalid samples disable
+result classification for that poll. No RSF-private offsets or stale saved result times are
 needed in production. The reader polls end/menu states as well as racing, with
 the existing RBR timer, and is released on detach.
 

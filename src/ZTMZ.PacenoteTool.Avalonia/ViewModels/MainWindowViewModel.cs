@@ -353,6 +353,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     private bool _lastStageActive;
     private string _lastGameName = string.Empty;
     private string _lastTrackName = string.Empty;
+    private string _lastPacenoteWarning = string.Empty;
     public HomeDiagnosticsViewModel Diagnostics { get; } = new();
     private readonly DispatcherTimer _diagnosticsTimer = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly DispatcherTimer _dashboardReloadTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
@@ -1102,10 +1103,10 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             _applyingSnapshot = false;
         }
 
-        PublishStateNotifications();
+        PublishStateNotifications(snapshot.PreStartPacenoteWarning);
     }
 
-    private void PublishStateNotifications()
+    private void PublishStateNotifications(string pacenoteWarning)
     {
         var gameName = HasActiveGame ? ActiveGameName : _lastGameName;
         var trackName = string.IsNullOrWhiteSpace(CurrentTrack) ? gameName : CurrentTrack;
@@ -1120,7 +1121,12 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
                 PublishNotification("notification.gameEnded", _lastGameName);
             }
 
-            if (!_lastStageActive && IsStageActive)
+            if (IsStageActive && pacenoteWarning.Length > 0 &&
+                (pacenoteWarning != _lastPacenoteWarning || trackName != _lastTrackName))
+            {
+                SystemNotificationRequested?.Invoke(AvaloniaLocalization.Get("notification.title"), pacenoteWarning);
+            }
+            else if (!_lastStageActive && IsStageActive)
             {
                 PublishNotification("notification.stageStarted", trackName);
             }
@@ -1133,6 +1139,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         _hasNotificationSnapshot = true;
         _lastHasActiveGame = HasActiveGame;
         _lastStageActive = IsStageActive;
+        // A pause can temporarily hide the pre-start warning. Don't repeat it on resume.
+        if (!IsStageActive || _lastTrackName != trackName || pacenoteWarning.Length > 0)
+            _lastPacenoteWarning = pacenoteWarning;
         _lastGameName = gameName;
         _lastTrackName = trackName;
     }

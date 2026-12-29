@@ -11,6 +11,23 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 public sealed class RoadbookDispatchTest
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BrowserFramesCarryAndClearThePreStartAdvisory(bool fullScene)
+    {
+        var serialize = typeof(WebDashboardServer).GetMethod("CreateBrowserLuaTelemetryContext",
+            BindingFlags.NonPublic | BindingFlags.Static)!;
+        var context = new GameContext();
+        foreach (var warning in new[] { "Default stage notes\nRSF Launcher → My Pacenotes", "" })
+        {
+            context.PacenoteSourceWarning = warning;
+            var payload = serialize.Invoke(null, [new GameData(), context, fullScene]);
+            var wire = JsonSerializer.SerializeToElement(payload);
+            Assert.Equal(warning, wire.GetProperty("PacenoteSourceWarning").GetString());
+        }
+    }
+
+    [Theory]
     [InlineData(false, "script")]
     [InlineData(true, "script")]
     [InlineData(false, "live")]

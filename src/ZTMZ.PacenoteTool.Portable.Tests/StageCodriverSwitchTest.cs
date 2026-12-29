@@ -414,6 +414,27 @@ public sealed class StageCodriverSwitchTest
     }
 
     [Fact]
+    public async Task SourceWarningBelongsOnlyToThePreparedStageBeforeGo()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid();
+        grid.Poll(0, -20);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        stage.Manager.CurrentScriptReader.PacenoteSourceWarning = "Default stage notes";
+        using var dashboard = new ZTMZ.PacenoteTool.WebDashboard.DashboardGameSessionContext(
+            stage.Tool, new(), (_, _) => { });
+        Assert.Equal("Default stage notes", dashboard.Context.PacenoteSourceWarning);
+        grid.Poll(1, -2);
+        Assert.Equal("Default stage notes", stage.Tool.PreStartPacenoteWarning);
+        grid.Poll(6, 0);
+        Assert.Empty(stage.Tool.PreStartPacenoteWarning);
+        Assert.Empty(dashboard.Context.PacenoteSourceWarning);
+        grid.Poll(0, -2);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        Assert.Empty(stage.Tool.PreStartPacenoteWarning);
+    }
+
+    [Fact]
     public async Task Dr2PreloadsSilentlyAndSpeaksOnceAtTheLineOnEachAttempt()
     {
         using var stage = new TestStage(preload: true);
@@ -641,6 +662,7 @@ public sealed class StageCodriverSwitchTest
         private readonly DirectoryInfo root = Directory.CreateTempSubdirectory("ztmz-stage-voice-");
         private readonly ConcurrentDictionary<string, float> samples = new();
         private readonly ZTMZPacenoteTool tool;
+        public ZTMZPacenoteTool Tool => tool;
         public ProfileManager Manager { get; }
         public SharedRuntimeControlsService Controls { get; }
         public CapturingEngine Output { get; } = new();

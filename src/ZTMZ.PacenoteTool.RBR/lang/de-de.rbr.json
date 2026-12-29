@@ -34,11 +34,18 @@
             },
             "message": {
                 "pacenote_definition_unavailable": "RBR-Pacenote-Definition kann nicht geladen werden: {0}. Datei wiederherstellen oder eine gültige Definition in den RBR-Einstellungen auswählen. Davon abhängige Ansagen sind nicht verfügbar; ZTMZ kann weiterlaufen.",
-                "selection_LoadedLuppis": "{0} · „{1}“ geladen",
-                "selection_LoadedDefault": "{0} · Standard-Aufschrieb „{1}“ geladen",
-                "selection_LoadedOther": "{0} · „{1}“ geladen",
-                "selection_DirectoryMissing": "{0} · Der Ordner {2} lässt sich nicht öffnen. Trage in Plugins\\NGPCarMenu.ini unter MyPacenotesPath den aktuellen Aufschriebordner ein.",
-                "selection_Unknown": "{0} · ZTMZ konnte die Auswahl nicht bestätigen und verwendet die Standarddefinition. Bei falschen Ansagen wähle den Aufschrieb im Spiel erneut aus."
+                "selection_LoadedRecommended": "{0} · „{1}“ geladen.",
+                "selection_SelectedRecommended": "{0} · In RSF ist „{1}“ ausgewählt.",
+                "selection_LoadedDefault": "{0} · RBR hat den Standardaufschrieb „{1}“ dieser Prüfung geladen. Kurvenansagen und Entfernungen können vom empfohlenen Aufschrieb abweichen.",
+                "selection_DefaultSelected": "{0} · In RSF ist der Standardaufschrieb dieser Prüfung ausgewählt. Kurvenansagen und Entfernungen können vom empfohlenen Aufschrieb abweichen.",
+                "selection_LoadedOther": "{0} · RBR hat „{1}“ geladen. ZTMZ konnte nicht bestätigen, dass dieser Aufschrieb empfohlen wird.",
+                "selection_CustomSelected": "{0} · In RSF ist „{1}“ ausgewählt. ZTMZ konnte nicht bestätigen, dass dieser Aufschrieb empfohlen wird.",
+                "selection_Disabled": "{0} · Eigene Aufschriebe sind deaktiviert. Aktiviere im RSF Launcher „Use MyPacenotes“ und übernimm die Änderung.",
+                "selection_DirectoryMissing": "{0} · Der Aufschriebordner {2} lässt sich nicht öffnen. Prüfe den MyPacenotes-Ordner im RSF Launcher.",
+                "selection_Unknown": "{0} · ZTMZ kann den aktiven Aufschrieb nicht ermitteln und verwendet die Standardzuordnung. Einige Ansagen können daher abweichen.",
+                "selection_Switch": "Wähle unter RSF Launcher → My Pacenotes diese Prüfung und dann Luppis V3, JanneMod oder Lao Wang aus. Lade die Prüfung erneut. Fehlen alle drei, installiere Luppis V3 in ZTMZ unter „{0}“.",
+                "source_Default": "Standardaufschrieb der Prüfung",
+                "source_Unconfirmed": "Empfohlener Aufschrieb unbestätigt"
             }
         }
     }

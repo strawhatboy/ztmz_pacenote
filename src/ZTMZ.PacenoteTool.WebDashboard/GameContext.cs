@@ -12,6 +12,7 @@ public class GameContext
     public string AudioPackage { set; get; } = string.Empty;
     public string ScriptAuthor { set; get; } = string.Empty;
     public string PacenoteType { set; get; } = string.Empty;
+    public string PacenoteSourceWarning { set; get; } = string.Empty;
     private readonly object _pacenoteGate = new();
     private PacenotePlaybackSnapshot[] _recentPacenotes = [];
     private const int MaximumRecentPacenotes = 32;

@@ -45,6 +45,7 @@ public sealed class SystemNotificationService : IHostedService, IDisposable
         _tool.onGameStarted += OnGameStarted;
         _tool.onGameEnded += OnGameEnded;
         _tool.onRaceBegin += OnRaceBegin;
+        _tool.onRaceBegined += OnPacenotesReady;
         _tool.onRaceEnd += OnRaceEnd;
 
         return Task.CompletedTask;
@@ -76,6 +77,13 @@ public sealed class SystemNotificationService : IHostedService, IDisposable
         Publish("notification.stageStarted", GetStageName(game));
     }
 
+    private void OnPacenotesReady(IGame game)
+    {
+        // Notify once per prepared stage, never on editor reads or telemetry ticks.
+        if (ReferenceEquals(game, _tool.CurrentGame) && _tool.PreStartPacenoteWarning is { Length: > 0 } warning)
+            PublishMessage(() => warning, SystemNotificationSeverity.Warning);
+    }
+
     private void OnRaceEnd(IGame game)
     {
         Publish("notification.stageFinished", GetStageName(game));
@@ -87,7 +95,10 @@ public sealed class SystemNotificationService : IHostedService, IDisposable
         return string.IsNullOrWhiteSpace(trackName) ? game.Name : trackName;
     }
 
-    private void Publish(string messageKey, params object[] arguments)
+    private void Publish(string messageKey, params object[] arguments) =>
+        PublishMessage(() => string.Format(I18NLoader.Instance[messageKey], arguments), SystemNotificationSeverity.Information);
+
+    private void PublishMessage(Func<string> message, SystemNotificationSeverity severity)
     {
         if (!Config.Instance.EnableWindowsNotifications)
         {
@@ -96,10 +107,9 @@ public sealed class SystemNotificationService : IHostedService, IDisposable
 
         try
         {
-            var message = string.Format(I18NLoader.Instance[messageKey], arguments);
             NotificationRequested?.Invoke(new SystemNotificationMessage(
                 I18NLoader.Instance["notification.title"],
-                message));
+                message(), severity));
         }
         catch (Exception exception)
         {
@@ -117,6 +127,7 @@ public sealed class SystemNotificationService : IHostedService, IDisposable
         _tool.onGameStarted -= OnGameStarted;
         _tool.onGameEnded -= OnGameEnded;
         _tool.onRaceBegin -= OnRaceBegin;
+        _tool.onRaceBegined -= OnPacenotesReady;
         _tool.onRaceEnd -= OnRaceEnd;
     }
 }

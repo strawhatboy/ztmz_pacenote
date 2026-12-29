@@ -17,6 +17,7 @@ function onInit(args)
     resources.font = gfx.CreateFont("Arial", 18, true, false);
     resources.currentText = gfx.CreateSolidBrush(255, 255, 255, 255);
     resources.unknownText = gfx.CreateSolidBrush(255, 214, 92, 255);
+    resources.warningBackground = gfx.CreateSolidBrush(30, 24, 14, 228);
     resources.historyText = {};
     resources.historyUnknownText = {};
     resources.background = {};
@@ -397,11 +398,30 @@ function drawHistoryRow(
     end
 end
 
+local function drawSourceWarning(args)
+    local warning = args.GameContext and args.GameContext.PacenoteSourceWarning;
+    if warning == nil or warning == "" then return; end
+    local title, hint = string.match(warning, "^([^\n]*)\n?(.*)$");
+
+    local gfx = args.Graphics;
+    local x, y, w, h = getDashboardPositionStart(args.Self, gfx, whRatio);
+    local center = x + w * 0.5;
+    gfx.FillRoundedRectangle(resources.warningBackground,
+        x + w * 0.1, y + h * 0.31, x + w * 0.9, y + h * 0.69, h * 0.035);
+    drawCenteredText(gfx, resources.font, h * 0.11, resources.unknownText,
+        center, y + h * (hint == "" and 0.43 or 0.365), title, w * 0.74);
+    if hint ~= "" then
+        drawCenteredText(gfx, resources.font, h * 0.075, resources.currentText,
+            center, y + h * 0.53, hint, w * 0.74);
+    end
+end
+
 function onUpdate(args)
     local self = args.Self;
     local historyRows = math.max(0, math.min(5, math.floor((self.GetConfigByKey("dashboards.pacenoteRoadbook.historyRows") or 3) + 0.5)));
     updateCurrentRow(args, historyRows);
     if currentRow == nil or currentRow.items == nil or #currentRow.items == 0 then
+        drawSourceWarning(args);
         return;
     end
 

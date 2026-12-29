@@ -294,7 +294,7 @@ public class MainWindowViewModelTest
     {
         var runtime = new FakeDesktopRuntime(CreateReadySnapshot() with
         {
-            VoiceUpdateCount = 2, GameMessage = "This stage uses default pacenotes", GameMessageLevel = 0
+            VoiceUpdateCount = 2, GameMessage = "This stage uses default pacenotes", GameMessageLevel = 2
         });
         await using var vm = new MainWindowViewModel(runtime);
         await vm.InitializeAsync();
@@ -302,8 +302,40 @@ public class MainWindowViewModelTest
         Assert.Equal(2, vm.VoiceUpdateCount);
         Assert.True(vm.HasGameMessage);
         Assert.Equal("This stage uses default pacenotes", vm.GameMessage);
-        Assert.Equal(FluentAvalonia.UI.Controls.FAInfoBarSeverity.Informational, vm.GameMessageSeverity);
+        Assert.Equal(FluentAvalonia.UI.Controls.FAInfoBarSeverity.Warning, vm.GameMessageSeverity);
         Assert.False(vm.HasError);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SourceWarningRespectsNotificationsAndDoesNotRepeatOnRefreshOrResume(bool enabled)
+    {
+        var old = Config.Instance.EnableWindowsNotifications;
+        try
+        {
+            Config.Instance.EnableWindowsNotifications = enabled;
+            var stage = CreateReadySnapshot() with
+            {
+                Controls = new SharedRuntimeControlsSnapshot([], null, [], null, true,
+                    0, 0, 1, 0, 0, false, new RuntimeDashboardStatus("Stopped", 0, "", "", false))
+            };
+            var runtime = new FakeDesktopRuntime(stage);
+            await using var vm = new MainWindowViewModel(runtime);
+            await vm.InitializeAsync();
+            var messages = new List<string>();
+            vm.SystemNotificationRequested += (_, text) => messages.Add(text);
+            const string warning = "Default stage notes\nRSF Launcher → My Pacenotes";
+            var warned = stage with { PreStartPacenoteWarning = warning };
+            foreach (var snapshot in new[] { warned, warned, stage, warned })
+            {
+                runtime.SetSnapshot(snapshot);
+                global::Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            }
+            if (enabled) Assert.Equal(warning, Assert.Single(messages));
+            else Assert.Empty(messages);
+        }
+        finally { Config.Instance.EnableWindowsNotifications = old; }
     }
 
     [AvaloniaTheory]

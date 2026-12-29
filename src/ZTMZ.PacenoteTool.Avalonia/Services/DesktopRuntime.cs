@@ -50,7 +50,8 @@ internal sealed record DesktopRuntimeSnapshot(
     int GameMessageLevel = 0,
     SupportDiagnosticsSnapshot? Diagnostics = null,
     long TelemetryCount = 0,
-    DateTimeOffset? LastTelemetryUtc = null);
+    DateTimeOffset? LastTelemetryUtc = null,
+    string PreStartPacenoteWarning = "");
 
 internal sealed record VoicePackageSnapshot(
     string Id,
@@ -415,7 +416,7 @@ internal sealed class DesktopRuntime : IDesktopRuntime
             _errorMessage,
             _voicePackageUpdates?.Notifications.Count ?? 0,
             _gameMessage, _gameMessageLevel, diagnostics,
-            Interlocked.Read(ref _telemetryCount), lastTelemetry);
+            Interlocked.Read(ref _telemetryCount), lastTelemetry, _tool?.PreStartPacenoteWarning ?? string.Empty);
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
@@ -474,6 +475,13 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                     _ = _gameSetup.RequestAsync(game, new() { Code = code, Params = parameters });
             };
             _tool.onGameStateChanged += (_, _) => RaiseSnapshotChanged();
+            _tool.onRaceBegined += _ => RaiseSnapshotChanged();
+            _tool.onRaceBegin += _ =>
+            {
+                // A same-stage restart may now use a script override instead of the game's notes.
+                _gameMessage = null;
+                RaiseSnapshotChanged();
+            };
             _tool.onTrackAndCarChanged += (_, track, _, _) =>
             {
                 if (_currentTrack != track) _gameMessage = null;

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using IniParser;
 
 namespace ZTMZ.PacenoteTool.RBR;
@@ -9,7 +10,7 @@ namespace ZTMZ.PacenoteTool.RBR;
 internal enum RBRPacenoteSelectionStatus
 {
     NotConfigured, Disabled, DirectoryMissing, StageMissing, DefaultSelected, CustomSelected, Unknown,
-    LoadedLuppis, LoadedDefault, LoadedOther
+    SelectedRecommended, LoadedRecommended, LoadedDefault, LoadedOther
 }
 
 // Runtime evidence takes precedence; disk-only states do not prove what the plugin loaded.
@@ -17,17 +18,30 @@ internal sealed record RBRPacenoteSelection(RBRPacenoteSelectionStatus Status, s
 {
     internal string[] TiedFiles { get; init; } = [];
 
-    public bool UseCustomDefinition => Status == RBRPacenoteSelectionStatus.LoadedLuppis || FilePath.Length > 0 &&
-        !Path.GetFileNameWithoutExtension(FilePath).EndsWith("_default", StringComparison.OrdinalIgnoreCase);
+    public bool IsRecommended => Status is RBRPacenoteSelectionStatus.LoadedRecommended
+        or RBRPacenoteSelectionStatus.SelectedRecommended;
+    public bool UseCustomDefinition => IsRecommended || Status is RBRPacenoteSelectionStatus.LoadedOther
+        or RBRPacenoteSelectionStatus.CustomSelected;
+    public int MessageLevel => IsRecommended ? 1 : 2;
 
-    // Optional custom notes need no setup. Report verified titles and actionable selection problems.
-    public bool ShowMessage => Status is RBRPacenoteSelectionStatus.LoadedLuppis
-        or RBRPacenoteSelectionStatus.LoadedDefault or RBRPacenoteSelectionStatus.LoadedOther
-        or RBRPacenoteSelectionStatus.DirectoryMissing or RBRPacenoteSelectionStatus.Unknown;
+    // A missing marker or stage folder cannot establish what RBR loaded.
+    public string MessageKey => "game.rbr.message.selection_" + (Status is
+        RBRPacenoteSelectionStatus.NotConfigured or RBRPacenoteSelectionStatus.StageMissing
+        ? RBRPacenoteSelectionStatus.Unknown : Status);
 
-    public string MessageKey => "game.rbr.message.selection_" + Status.ToString();
-    public int MessageLevel => Status == RBRPacenoteSelectionStatus.LoadedLuppis ? 1
-        : Status is RBRPacenoteSelectionStatus.Unknown or RBRPacenoteSelectionStatus.DirectoryMissing ? 2 : 0;
+    public string FormatMessage(string track, Func<string, string> text)
+    {
+        var title = LoadedTitle.Length > 0 ? LoadedTitle : Path.GetFileNameWithoutExtension(FilePath);
+        var message = string.Format(text(MessageKey), track, title, DirectoryPath);
+        return IsRecommended ? message : message + "\n" +
+            string.Format(text("game.rbr.message.selection_Switch"), text("gameMods.title"));
+    }
+
+    // This short label is shared with the dashboard. Keep local paths and file names off the wire.
+    public string SourceWarning(Func<string, string> text) => IsRecommended ? string.Empty :
+        text(Status is RBRPacenoteSelectionStatus.DefaultSelected or RBRPacenoteSelectionStatus.LoadedDefault
+            ? "game.rbr.message.source_Default" : "game.rbr.message.source_Unconfirmed")
+        + "\nRSF Launcher → My Pacenotes";
 }
 
 internal static class RBRPacenoteSelectionResolver
@@ -35,10 +49,7 @@ internal static class RBRPacenoteSelectionResolver
     internal static RBRPacenoteSelection PreferLoaded(RBRPacenoteSelection disk, RBRLoadedPacenote? loaded, int expectedMapId)
     {
         if (loaded == null || loaded.MapId != expectedMapId) return disk;
-        var status = loaded.IsLuppis ? RBRPacenoteSelectionStatus.LoadedLuppis
-            : loaded.Title.EndsWith("_default", StringComparison.OrdinalIgnoreCase)
-                ? RBRPacenoteSelectionStatus.LoadedDefault : RBRPacenoteSelectionStatus.LoadedOther;
-        return new(status, loaded.FilePath, loaded.Title);
+        return FromFile(loaded.FilePath, loaded.Title);
     }
 
     public static RBRPacenoteSelection Resolve(string root, string trackName)
@@ -157,7 +168,21 @@ internal static class RBRPacenoteSelectionResolver
         return match == null ? selection : FromFile(match);
     }
 
-    private static RBRPacenoteSelection FromFile(string path) => new(
-        Path.GetFileNameWithoutExtension(path).EndsWith("_default", StringComparison.OrdinalIgnoreCase)
-            ? RBRPacenoteSelectionStatus.DefaultSelected : RBRPacenoteSelectionStatus.CustomSelected, path);
+    private static RBRPacenoteSelection FromFile(string path, string? loadedTitle = null)
+    {
+        // Only the selected book counts. A pack folder or a JanneV3 co-driver can
+        // coexist with an explicit default selection for this particular stage.
+        var title = loadedTitle ?? Path.GetFileNameWithoutExtension(path);
+        var loaded = loadedTitle != null;
+        RBRPacenoteSelectionStatus status;
+        if (title.EndsWith("_default", StringComparison.OrdinalIgnoreCase) ||
+            title.Equals("default", StringComparison.OrdinalIgnoreCase))
+            status = loaded ? RBRPacenoteSelectionStatus.LoadedDefault : RBRPacenoteSelectionStatus.DefaultSelected;
+        else if (Regex.IsMatch(title, @"Luppis|Janne[\s._-]*(?:Mod|V?3)|Lao[\s._-]*Wang|老王",
+                     RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            status = loaded ? RBRPacenoteSelectionStatus.LoadedRecommended : RBRPacenoteSelectionStatus.SelectedRecommended;
+        else
+            status = loaded ? RBRPacenoteSelectionStatus.LoadedOther : RBRPacenoteSelectionStatus.CustomSelected;
+        return new(status, path, loadedTitle ?? "");
+    }
 }

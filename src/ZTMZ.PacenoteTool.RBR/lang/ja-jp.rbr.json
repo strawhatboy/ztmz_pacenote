@@ -34,11 +34,18 @@
             },
             "message": {
                 "pacenote_definition_unavailable": "RBR ペースノート定義を読み込めません：{0}。ファイルを復元するか、RBR 設定で有効な定義を選択してください。この定義を必要とするコールは利用できませんが、ZTMZ は動作を継続できます。",
-                "selection_LoadedLuppis": "{0} · 「{1}」を読み込みました",
-                "selection_LoadedDefault": "{0} · 標準のペースノート「{1}」を読み込みました",
-                "selection_LoadedOther": "{0} · 「{1}」を読み込みました",
-                "selection_DirectoryMissing": "{0} · フォルダー {2} を開けません。Plugins\\NGPCarMenu.ini の MyPacenotesPath に現在のペースノートフォルダーを指定してください。",
-                "selection_Unknown": "{0} · 選択を確認できないため標準の定義を使用します。読み上げが違う場合はゲーム内でペースノートを選び直してください。"
+                "selection_LoadedRecommended": "{0} · 「{1}」を読み込みました。",
+                "selection_SelectedRecommended": "{0} · RSF で「{1}」が選択されています。",
+                "selection_LoadedDefault": "{0} · RBR がこのステージの標準ペースノート「{1}」を読み込みました。コーナーのコールや距離が推奨ペースノートと異なる場合があります。",
+                "selection_DefaultSelected": "{0} · RSF でこのステージの標準ペースノートが選択されています。コーナーのコールや距離が推奨ペースノートと異なる場合があります。",
+                "selection_LoadedOther": "{0} · RBR が「{1}」を読み込みました。ZTMZ では推奨ペースノートかどうかを確認できませんでした。",
+                "selection_CustomSelected": "{0} · RSF で「{1}」が選択されています。ZTMZ では推奨ペースノートかどうかを確認できませんでした。",
+                "selection_Disabled": "{0} · カスタムペースノートが無効です。RSF Launcher で「Use MyPacenotes」を有効にし、変更を適用してください。",
+                "selection_DirectoryMissing": "{0} · ペースノートフォルダー {2} を開けません。RSF Launcher で MyPacenotes フォルダーを確認してください。",
+                "selection_Unknown": "{0} · ZTMZ では使用中のペースノートを確認できません。標準の対応表を使用するため、一部のコールが異なる場合があります。",
+                "selection_Switch": "RSF Launcher → My Pacenotes でこのステージを選び、Luppis V3、JanneMod、Lao Wang のいずれかを選択してから、ステージを再読み込みしてください。どれも一覧にない場合は、ZTMZ の「{0}」から Luppis V3 をインストールしてください。",
+                "source_Default": "ステージの標準ペースノート",
+                "source_Unconfirmed": "推奨ペースノートを確認できません"
             }
         }
     }

@@ -1,8 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.RBR;
@@ -17,17 +15,12 @@ internal sealed class RBRForceFeedbackReader(Func<uint, int, byte[]?> read)
 
     public static RBRForceFeedbackReader? Create(Process process, IntPtr handle)
     {
-        var module = process.MainModule;
-        // Only this executable/layout has been verified, including its native getter.
-        if (module == null || module.BaseAddress.ToInt64() != 0x400000) return null;
-        using var file = File.OpenRead(module.FileName);
-        if (Convert.ToHexString(SHA256.HashData(file)) != RBRNativeResultReader.SupportedHash) return null;
-        return new((address, size) =>
-        {
-            var bytes = new byte[size];
-            return ReadProcessMemory(handle, (nint)(long)address, bytes, (nuint)size, out var count)
-                && count == (nuint)size ? bytes : null;
-        });
+        if (handle == IntPtr.Zero) return null;
+        var read = RBRNativeImage.Reader(handle);
+        var game = RBRNativeImage.Game(process, read, 0x1660edc);
+        // The getter itself references absolute addresses. It is rechecked on every sample.
+        if (game?.Base != RBRNativeImage.GameBase || !game.Code.Contains(0x4c5f90, GetterCode.Length)) return null;
+        return new(read);
     }
 
     public ForceFeedbackTelemetrySnapshot? Read()
@@ -37,9 +30,11 @@ internal sealed class RBRForceFeedbackReader(Func<uint, int, byte[]?> read)
             // Recheck the getter so a later plugin hook cannot silently change its meaning.
             if (!Bytes(0x4c5f90, GetterCode.Length).AsSpan().SequenceEqual(GetterCode)) return null;
             var app = UInt(0x7eac48);
+            if (app < 0x10000) return null;
             var rawState = UInt(checked(app + 0x728));
             if (rawState is not (1 or 16)) return null; // Paused/menu/replay fields can be stale.
             var controller = UInt(0x8951d0);
+            if (controller < 0x10000) return null;
             var state = UInt(checked(controller + 4));
             var block = Bytes(state, 0x24);
             // Mode 1 is a calibration force, not road feedback; other modes are inactive.
@@ -73,8 +68,4 @@ internal sealed class RBRForceFeedbackReader(Func<uint, int, byte[]?> read)
         if (bytes == null || bytes.Length != size) throw new InvalidDataException();
         return bytes;
     }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool ReadProcessMemory(IntPtr process, nint address, [Out] byte[] buffer, nuint size, out nuint count);
 }

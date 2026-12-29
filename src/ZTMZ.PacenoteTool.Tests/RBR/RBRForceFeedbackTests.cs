@@ -85,6 +85,17 @@ public class RBRForceFeedbackTests
         var partial = new RBRForceFeedbackReader((_, _) => new byte[1]); Assert.Null(partial.Read());
     }
 
+    [Theory]
+    [InlineData(0x7eac48, 0x728, 1)]
+    [InlineData(0x8951d0, 4, 0x300000)]
+    public void LowRootsAreInvalidEvenWhenTheirFieldsAreReadable(uint root, uint offset, uint value)
+    {
+        var memory = new Memory();
+        memory.UInt(root, 0xfffc);
+        memory.UInt(0xfffc + offset, value);
+        Assert.Null(memory.Capture());
+    }
+
     [Fact]
     public void RejectsStageChangeDuringReadAndUsesNewControllerAfterRestart()
     {

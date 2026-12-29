@@ -588,6 +588,7 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
         };
         _tool.onRaceBegin += (game) => { 
+            ClearStageMessage();
             IsRacing = true; 
         };
         _tool.onTrackAndCarChanged += (game, trackName, carName, carClass) => {
@@ -605,7 +606,8 @@ public partial class HomePageVM : ObservableObject, INavigationAware {
 
         _tool.onRaceEnd += (game) => { 
             IsRacing = false;
-            ClearStageMessage();
+            // Let a driver returning to Home after the finish read and act on the warning.
+            if (InfoBarSeverity != InfoBarSeverity.Warning) ClearStageMessage();
         };
 
         _tool.onGameStateChanged += (game, state) => {

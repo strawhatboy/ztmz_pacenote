@@ -62,6 +62,10 @@ namespace ZTMZ.PacenoteTool.Base
         public IDictionary<string, string> FlagComments { set; get; } = new Dictionary<string, string>();
         public IList<PacenoteRecord> PacenoteRecords { set; get; } = new List<PacenoteRecord>();
 
+        // A runtime advisory from the game reader, never part of the saved script.
+        [JsonIgnore]
+        public string PacenoteSourceWarning { get; set; } = string.Empty;
+
         public static ScriptReader ReadFromFile(string filePath)
         {
             var lines = File.ReadAllLines(filePath);

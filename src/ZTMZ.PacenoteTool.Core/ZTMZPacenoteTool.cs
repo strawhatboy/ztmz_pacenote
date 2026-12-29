@@ -136,6 +136,20 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
     public string CurrentScriptAuthor => _profileManager?.CurrentScriptReader?.Author ?? "???";
 
+    // The profile can still hold the last script while a new stage is loading.
+    public string PreStartPacenoteWarning
+    {
+        get
+        {
+            if (_isReplaySession || _currentGame?.GameDataReader.GameState is not
+                (GameState.RaceBegin or GameState.CountingDown)) return string.Empty;
+            var stage = _externalPacenotes.Ready;
+            return stage.IsCompletedSuccessfully && stage.Result
+                ? _profileManager?.CurrentScriptReader?.PacenoteSourceWarning ?? string.Empty
+                : string.Empty;
+        }
+    }
+
     public bool IsInitialized { private set; get; } = false;
 
     public List<ReplayDetailsPerCheckpoint> ReplayDetailsPerCheckpoints { set; get; } = new();

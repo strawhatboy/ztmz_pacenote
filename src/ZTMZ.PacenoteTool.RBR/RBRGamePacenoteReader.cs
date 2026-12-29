@@ -201,7 +201,7 @@ public class RBRGamePacenoteReader : BasePacenoteReader
         var rbrMemReader = ((RBRGameDataReader)game.GameDataReader).memDataReader;
         selection = RBRPacenoteSelectionResolver.PreferLoaded(selection, rbrMemReader.ReadLoadedPacenote(trackNo), trackNo);
         var fileName = GetScriptFileForReplaying(profile, game, track, true, selection);
-        if (fileName.EndsWith(FILE_EXTENSION_PACENOTE)) {
+        if (fileName.EndsWith(FILE_EXTENSION_PACENOTE, StringComparison.OrdinalIgnoreCase)) {
             // *.pacenote
             return base.ReadPacenoteRecord(profile, game, track);
         } else {
@@ -211,31 +211,31 @@ public class RBRGamePacenoteReader : BasePacenoteReader
             if (selection.FilePath.Length != 0) fileName = selection.FilePath;
             _logger.Info("Reading pacenote from memory for track {0}", track);
             _logger.Info("RBR pacenote selection for {0}: {1}, file: {2}, loaded title: {3}", track, selection.Status, selection.FilePath, selection.LoadedTitle);
-            if (selection.ShowMessage)
-                game.OnCustomMessage(selection.MessageLevel, string.Format(I18NLoader.Instance[selection.MessageKey], track, selection.LoadedTitle, selection.DirectoryPath));
             var pacenoteDef = selection.UseCustomDefinition
                 ? Convert.ToString(((CommonGameConfigs)game.GameConfigurations[CommonGameConfigs.Name])[RBR.PacenoteDefinitionConfigKey])
                 : AppLevelVariables.Instance.GetPath(Path.Combine(Constants.PATH_GAMES, "default.zdb"));
             if (!EnsurePacenoteDefinition(game, pacenoteDef))
                 return null;
+            game.OnCustomMessage(selection.MessageLevel, selection.FormatMessage(track, I18NLoader.Instance.ResolveByKey));
             var sr = RBRMemDataReader.Translate(notes);
             if (sr?.PacenoteRecords.Count > 0)
             {
                 _logger.Info("Pacenotes from memory found for track {0}, {1} records", track, sr.PacenoteRecords.Count);
-                return sr;
             }
-
-            if (fileName.EndsWith(FILE_EXTENSION_INI_PACENOTE)) {
-                _logger.Info("Reading pacenote from ini file {0} for track {1}", fileName, track);
-                return ReadPacenoteRecordFromIniFile(fileName);
-            }
-
-            if (fileName.EndsWith(FILE_EXTENSION_DRIVELINE)) 
+            else if (fileName.EndsWith(FILE_EXTENSION_INI_PACENOTE, StringComparison.OrdinalIgnoreCase))
             {
-                return ReadPacenoteRecordFromDLSFile(fileName);
+                _logger.Info("Reading pacenote from ini file {0} for track {1}", fileName, track);
+                sr = ReadPacenoteRecordFromIniFile(fileName);
             }
+            else if (fileName.EndsWith(FILE_EXTENSION_DRIVELINE, StringComparison.OrdinalIgnoreCase))
+            {
+                sr = ReadPacenoteRecordFromDLSFile(fileName);
+            }
+            else return null;
 
-            return null;    
+            if (sr != null)
+                sr.PacenoteSourceWarning = selection.SourceWarning(I18NLoader.Instance.ResolveByKey);
+            return sr;
         }
         
     }

@@ -34,11 +34,18 @@
             },
             "message": {
                 "pacenote_definition_unavailable": "Cannot load RBR pacenote definition: {0}. Restore the file or select a valid definition in RBR settings. Calls requiring this definition are unavailable; ZTMZ can continue running.",
-                "selection_LoadedLuppis": "{0} · Loaded “{1}”",
-                "selection_LoadedDefault": "{0} · Loaded default pacenotes “{1}”",
-                "selection_LoadedOther": "{0} · Loaded “{1}”",
-                "selection_DirectoryMissing": "{0} · Cannot open the custom pacenote folder {2}. Set MyPacenotesPath in Plugins\\NGPCarMenu.ini to your current pacenote folder.",
-                "selection_Unknown": "{0} · ZTMZ could not confirm your selection and is using the default pacenote definition. If the calls sound wrong, select your notes again in the game."
+                "selection_LoadedRecommended": "{0} · Loaded “{1}”.",
+                "selection_SelectedRecommended": "{0} · RSF has “{1}” selected.",
+                "selection_LoadedDefault": "{0} · RBR loaded the stage’s default notes “{1}”. Corner calls and distances may differ from the recommended notes.",
+                "selection_DefaultSelected": "{0} · RSF is set to the stage’s default notes. Corner calls and distances may differ from the recommended notes.",
+                "selection_LoadedOther": "{0} · RBR loaded “{1}”. ZTMZ could not identify it as a recommended set.",
+                "selection_CustomSelected": "{0} · RSF has “{1}” selected. ZTMZ could not identify it as a recommended set.",
+                "selection_Disabled": "{0} · Custom notes are disabled. Turn on “Use MyPacenotes” in RSF Launcher and apply the change.",
+                "selection_DirectoryMissing": "{0} · Cannot open the pacenote folder {2}. Check the MyPacenotes folder in RSF Launcher.",
+                "selection_Unknown": "{0} · ZTMZ cannot confirm which notes are active. It will use the default mapping, so some calls may differ.",
+                "selection_Switch": "In RSF Launcher → My Pacenotes, select this stage, choose Luppis V3, JanneMod or Lao Wang, then reload the stage. If none is listed, install Luppis V3 from “{0}” in ZTMZ.",
+                "source_Default": "Default stage notes",
+                "source_Unconfirmed": "Recommended notes unconfirmed"
             }
         }
     }

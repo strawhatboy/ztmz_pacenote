@@ -45,8 +45,9 @@ NGP 7.5.779.508 SHA256
 
 The production reader follows RBR's native getter at `0x4C5F90`: controller
 `[0x8951D0]`, state `[controller+4]`, processed force `state+0x20`, multiplier
-`0x1660ED8`, inversion when `0x1660EDC == 0`. It verifies the executable hash
-and native getter instructions, and rejects partial reads, invalid pointers,
+`0x1660ED8`, inversion when `0x1660EDC == 0`. It verifies the loaded 32-bit
+image, required base address and section bounds, then checks the native getter
+instructions on each sample. It rejects partial reads, invalid pointers,
 nonfinite/out-of-range values and observed state changes. Calibration mode 1 is
 not road feedback. Only racing/start states 1/16 publish values; pause, menus,
 replay, read failures and disconnect clear them. No graphics hooks are needed.

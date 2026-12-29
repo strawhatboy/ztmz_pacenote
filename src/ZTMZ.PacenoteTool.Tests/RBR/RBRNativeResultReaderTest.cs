@@ -55,6 +55,70 @@ public class RBRNativeResultReaderTest
         Assert.Equal(0, result.Value.FinishLinePassed);
     }
 
+    [Theory]
+    [InlineData(2, 3)] // Restart
+    [InlineData(3, 11)] // Menu transition
+    [InlineData(13, 0)]
+    public void NonTerminalSnapshotsKeepTheirNativeTransition(int rawState, int transition)
+    {
+        var image = new Image();
+        image.Set(0x200724, transition);
+        image.Set(0x200728, rawState);
+        var result = new RBRNativeResultReader(0x400000, image.Read).Read();
+        Assert.NotNull(result);
+        Assert.Equal(transition, result.Value.Transition);
+        Assert.False(result.Value.Failed);
+    }
+
+    [Theory]
+    [InlineData(0x200724, -1)]
+    [InlineData(0x200728, 255)]
+    [InlineData(0x1660804, -1)]
+    [InlineData(0x300144, 2)]
+    [InlineData(0x3002c4, -1)]
+    public void RejectsInvalidResultFields(uint address, int value)
+    {
+        var image = new Image();
+        image.Set(address, value);
+        Assert.Null(new RBRNativeResultReader(0x400000, image.Read).Read());
+    }
+
+    [Theory]
+    [InlineData(0x300140, float.NaN)]
+    [InlineData(0x300140, -1f)]
+    [InlineData(0x300244, float.PositiveInfinity)]
+    public void RejectsInvalidClocks(uint address, float value)
+    {
+        var image = new Image();
+        image.Set(address, BitConverter.SingleToInt32Bits(value));
+        Assert.Null(new RBRNativeResultReader(0x400000, image.Read).Read());
+    }
+
+    [Fact]
+    public void LowApplicationPointerCannotBecomeValidThroughAnOffset()
+    {
+        var image = new Image();
+        image.Set(0x7eac48, 0xfffc);
+        image.Set(0xfffc + 0x724, 2);
+        image.Set(0xfffc + 0x728, 9);
+        Assert.Null(new RBRNativeResultReader(0x400000, image.Read).Read());
+    }
+
+    [Theory]
+    [InlineData(0x300144, 0)]
+    [InlineData(0x3002c4, 1)]
+    public void RejectsFinishFlagsChangedDuringTheRead(uint address, int changed)
+    {
+        var image = new Image();
+        byte[]? Read(uint at, int count)
+        {
+            var bytes = image.Read(at, count);
+            if (at == 0x300000) image.Set(address, changed);
+            return bytes;
+        }
+        Assert.Null(new RBRNativeResultReader(0x400000, Read).Read());
+    }
+
     [Fact]
     public void QueuedFailurePageIsNotCurrentFailure()
     {

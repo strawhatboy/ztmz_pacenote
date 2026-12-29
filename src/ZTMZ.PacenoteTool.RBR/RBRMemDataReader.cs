@@ -10,6 +10,48 @@ namespace ZTMZ.PacenoteTool.RBR;
 
 internal readonly record struct RBRRawPacenote(int Type, int Flag, float Distance);
 
+// The loaded title and the disk tie-breaker must agree on what constitutes
+// a valid RBR note array. A failed read must never become a list of zeroes.
+internal readonly record struct RBRPacenoteTable(uint Root, uint Owner, uint Address, int Count)
+{
+    private const int RecordSize = 12;
+
+    public static RBRPacenoteTable? ReadHeader(uint imageBase, Func<uint, int, byte[]?> read)
+    {
+        const uint rootOffset = 0x7eaba8 - RBRNativeImage.GameBase;
+        if (imageBase < 0x10000 || imageBase > uint.MaxValue - rootOffset - 3 ||
+            read(imageBase + rootOffset, 4) is not { Length: 4 } first)
+            return null;
+        var root = BitConverter.ToUInt32(first);
+        if (root is < 0x10000 or > uint.MaxValue - 0x13 ||
+            read(root + 0x10, 4) is not { Length: 4 } second) return null;
+        var owner = BitConverter.ToUInt32(second);
+        if (owner is < 0x10000 or > uint.MaxValue - 0x27 ||
+            read(owner + 0x20, 8) is not { Length: 8 } header) return null;
+        var count = BitConverter.ToInt32(header);
+        var address = BitConverter.ToUInt32(header, 4);
+        if (count is <= 0 or > 100000 || address < 0x10000 ||
+            (long)address + count * RecordSize > (1L << 32)) return null;
+        return new(root, owner, address, count);
+    }
+
+    public static List<RBRRawPacenote>? ReadRecords(uint imageBase, Func<uint, int, byte[]?> read)
+    {
+        if (ReadHeader(imageBase, read) is not { } table) return null;
+        var size = table.Count * RecordSize;
+        var data = read(table.Address, size);
+        if (data == null || data.Length != size || ReadHeader(imageBase, read) != table) return null;
+        var records = new List<RBRRawPacenote>(table.Count);
+        for (var i = 0; i < size; i += RecordSize)
+        {
+            var distance = BitConverter.ToSingle(data, i + 8);
+            if (!float.IsFinite(distance)) return null;
+            records.Add(new(BitConverter.ToInt32(data, i), BitConverter.ToInt32(data, i + 4), distance));
+        }
+        return records;
+    }
+}
+
 public class RBRMemDataReader
 {
     private const int DamageTelemetryBlockPointerOffset = 0x620;
@@ -22,7 +64,6 @@ public class RBRMemDataReader
     private Process? _theProcess;
     private RBRNativeResultReader? _nativeResultReader;
     private RBRForceFeedbackReader? _forceFeedbackReader;
-    private RBRLoadedPacenoteReader? _loadedPacenoteReader;
     private IntPtr _processHandle = IntPtr.Zero;
     private DateTimeOffset _nextDamageTelemetrySampleUtc = DateTimeOffset.MinValue;
 
@@ -78,7 +119,7 @@ public class RBRMemDataReader
                 try
                 {
                     _forceFeedbackReader = RBRForceFeedbackReader.Create(rbrProcess, processHandle);
-                    _logger.Info("RBR force-feedback layout verified: {0}", _forceFeedbackReader != null);
+                    _logger.Info("RBR force-feedback reader enabled: {0}", _forceFeedbackReader != null);
                 }
                 catch (Exception ex)
                 {
@@ -403,13 +444,10 @@ public class RBRMemDataReader
             if (!_isProcessOpened || _theProcess == null) return null;
             try
             {
-                // Discover lazily: RSF may not yet be loaded when the process is first detected.
-                if (_loadedPacenoteReader == null)
-                {
-                    _theProcess.Refresh();
-                    _loadedPacenoteReader = RBRLoadedPacenoteReader.Create(_theProcess, _processHandle);
-                }
-                return _loadedPacenoteReader?.Read(trackId);
+                // RSF may load late or be replaced between stages. Refresh only
+                // when opening a roadbook, never from the telemetry timer.
+                _theProcess.Refresh();
+                return RBRLoadedPacenoteReader.Create(_theProcess, _processHandle)?.Read(trackId);
             }
             catch (Exception ex)
             {
@@ -430,7 +468,6 @@ public class RBRMemDataReader
             _theProcess = null;
             _nativeResultReader = null;
             _forceFeedbackReader = null;
-            _loadedPacenoteReader = null;
             _processHandle = IntPtr.Zero;
             _damageTelemetryProbe.SetStopped();
             _nextDamageTelemetrySampleUtc = DateTimeOffset.MinValue;
@@ -471,28 +508,17 @@ public class RBRMemDataReader
     {
         lock (_syncRoot)
         {
-            if (!_isProcessOpened)
+            if (!_isProcessOpened || _theProcess == null) return null;
+            try
             {
+                if (_theProcess.MainModule is not { } main) return null;
+                return RBRPacenoteTable.ReadRecords(checked((uint)(nuint)main.BaseAddress), RBRNativeImage.Reader(_processHandle));
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or OverflowException)
+            {
+                _logger.Warn(ex, "Unable to read the RBR pacenote array; using the selected file.");
                 return null;
             }
-            var pHandle = _processHandle;
-            var baseAddr = MemoryReader.Read<int>(pHandle, 0x7EABA8, 0x10);
-            var pacenoteCount = MemoryReader.Read<int>(pHandle, baseAddr + 0x20);
-            var pacenotesAddr = MemoryReader.Read<int>(pHandle, baseAddr + 0x24);
-            var records = new List<RBRRawPacenote>();
-
-            if (pacenotesAddr != 0)
-            {
-                for (int i = 0; i < pacenoteCount; i++)
-                {
-                    var pacenoteType = MemoryReader.Read<int>(pHandle, pacenotesAddr + 0x0C * i);
-                    var pacenoteModifier = MemoryReader.Read<int>(pHandle, pacenotesAddr + 0x4 + 0x0C * i);
-                    var pacenoteDistance = MemoryReader.Read<float>(pHandle, pacenotesAddr + 0x8 + 0x0C * i);
-
-                    records.Add(new(pacenoteType, pacenoteModifier, pacenoteDistance));
-                }
-            }
-            return records;
         }
     }
 }

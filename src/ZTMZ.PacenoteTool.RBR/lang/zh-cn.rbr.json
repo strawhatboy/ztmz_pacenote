@@ -34,11 +34,18 @@
             },
             "message": {
                 "pacenote_definition_unavailable": "无法加载 RBR 路书定义文件：{0}。请恢复该文件，或在 RBR 设置中选择有效的定义文件。依赖此定义的路书暂不可用，工具仍可继续运行。",
-                "selection_LoadedLuppis": "{0} · 已加载「{1}」",
-                "selection_LoadedDefault": "{0} · 已加载默认路书「{1}」",
-                "selection_LoadedOther": "{0} · 已加载「{1}」",
-                "selection_DirectoryMissing": "{0} · 无法打开自定义路书文件夹 {2}。请在 Plugins\\NGPCarMenu.ini 中把 MyPacenotesPath 改为实际的路书文件夹路径。",
-                "selection_Unknown": "{0} · ZTMZ 未能确认所选路书，暂用默认路书定义。如果报读不准，请在游戏中重新选择路书。"
+                "selection_LoadedRecommended": "{0} · 已加载「{1}」。",
+                "selection_SelectedRecommended": "{0} · RSF 已选中「{1}」。",
+                "selection_LoadedDefault": "{0} · RBR 正在使用赛道自带的默认路书「{1}」，弯道和距离提示可能与推荐路书不同。",
+                "selection_DefaultSelected": "{0} · RSF 选中了赛道自带的默认路书，弯道和距离提示可能与推荐路书不同。",
+                "selection_LoadedOther": "{0} · RBR 已加载「{1}」，ZTMZ 无法确认它是否为推荐路书。",
+                "selection_CustomSelected": "{0} · RSF 已选中「{1}」，ZTMZ 无法确认它是否为推荐路书。",
+                "selection_Disabled": "{0} · 自定义路书已停用。请先在 RSF Launcher 中勾选「Use MyPacenotes」并点击「Apply」。",
+                "selection_DirectoryMissing": "{0} · 无法打开路书文件夹 {2}。请在 RSF Launcher 中检查 MyPacenotes 文件夹路径。",
+                "selection_Unknown": "{0} · 无法确认本赛段正在使用哪份路书。ZTMZ 暂按默认路书定义解析，部分报读可能有偏差。",
+                "selection_Switch": "请在 RSF Launcher → My Pacenotes 中找到本赛段，选中 Luppis V3、JanneMod 或老王版路书，再重新进入赛段。列表里没有这些路书时，可在 ZTMZ「{0}」中安装 Luppis V3。",
+                "source_Default": "正在使用赛道默认路书",
+                "source_Unconfirmed": "未能确认本赛段使用了推荐路书"
             }
         }
     }
