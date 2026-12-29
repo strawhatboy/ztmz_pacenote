@@ -10,6 +10,7 @@ using ZTMZ.PacenoteTool.WpfGUI.ViewModels;
 
 namespace ZTMZ.PacenoteTool.Tests.WpfGUI;
 
+[Collection("WpfLocalization")]
 public class HomePageRuntimeControlsTest
 {
     [Theory]
@@ -128,6 +129,7 @@ public class HomePageRuntimeControlsTest
                 Assert.Equal(info.ComponentPath, path.Text);
                 Assert.False(expander.IsExpanded);
                 Assert.True(diagnostics.IsReadOnly);
+                Assert.StartsWith((string)panel.Resources[statusKey], diagnostics.Text);
                 Assert.Equal(info.ToDisplayText(), diagnostics.Text);
                 Assert.DoesNotContain(info.Details, summary.Text);
                 Assert.Same(vm.CopyOverlayDiagnosticsCommand, copy.Command);

@@ -11,6 +11,40 @@ using ZTMZ.PacenoteTool.WpfGUI.Views;
 
 namespace ZTMZ.PacenoteTool.Tests.WpfGUI;
 
+// WPF diagnostics read the process-wide loader when binding. Initialize it before any
+// of these tests run, and keep other test collections from observing the temporary locale.
+[CollectionDefinition("WpfLocalization", DisableParallelization = true)]
+public sealed class WpfLocalizationCollection : ICollectionFixture<WpfLocalizationFixture>;
+
+public sealed class WpfLocalizationFixture : IDisposable
+{
+    private static readonly FieldInfo InstanceField = typeof(I18NLoader)
+        .GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;
+    private readonly object? _previous = InstanceField.GetValue(null);
+
+    public WpfLocalizationFixture()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "src", "ZTMZ.PacenoteTool.I18N", "lang")))
+            root = root.Parent;
+        Assert.NotNull(root);
+        InstanceField.SetValue(null, null);
+        try
+        {
+            I18NLoader.Instance.Initialize([Path.Combine(root.FullName, "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
+            I18NLoader.Instance.SetCulture("en-us");
+        }
+        catch
+        {
+            Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose() => InstanceField.SetValue(null, _previous);
+}
+
+[Collection("WpfLocalization")]
 public sealed class GameModCatalogPaneTest
 {
     [Theory]
@@ -195,14 +229,6 @@ public sealed class GameModCatalogPaneTest
 
     private static GameModCatalogPane CreatePane(ControlledManager manager)
     {
-        if (I18NLoader.Instance.Resources is null)
-        {
-            var root = new DirectoryInfo(AppContext.BaseDirectory);
-            while (root is not null && !Directory.Exists(Path.Combine(root.FullName, "src", "ZTMZ.PacenoteTool.I18N", "lang")))
-                root = root.Parent;
-            Assert.NotNull(root);
-            I18NLoader.Instance.Initialize([Path.Combine(root.FullName, "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
-        }
         var game = DispatchProxy.Create<IGame, UnusedGame>();
         var pane = new GameModCatalogPane(game, manager);
         typeof(GameModCatalogPane).GetField("_mods", BindingFlags.Instance | BindingFlags.NonPublic)!
