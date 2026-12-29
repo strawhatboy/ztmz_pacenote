@@ -126,6 +126,68 @@ public sealed class Dr2ReaderStateTest
         Assert.Equal(memoryAvailable ? GameState.RaceBegin : GameState.Unknown, reader.GameState);
     }
 
+    [Fact]
+    public void PreStartAudioWaitsForTheCarToSettleAtTheLineOnEachAttempt()
+    {
+        var reader = new Reader { Identity = new(6468.3f, "usa_rally_01_route_5", "fr5") };
+        var waiting = reader.Race!.Value with { StageSeconds = 0 };
+        reader.Race = waiting with { Progress = new(-20.215f, .019f, 0, 0, 0) };
+        reader.Poll(0);
+        Assert.Equal(GameState.RaceBegin, reader.GameState);
+        Assert.False(reader.IsPlaybackPending);
+        Assert.False(reader.IsPreStartAudioReady);
+
+        reader.Race = waiting with { Progress = new(-3.659f, 8.06f, 0, 0, 0) };
+        reader.Poll(0);
+        Assert.False(reader.IsPreStartAudioReady);
+        reader.Race = waiting with { Progress = new(-2.25f, .015f, 0, 0, 0) };
+        reader.Poll(0);
+        Assert.True(reader.IsPreStartAudioReady);
+        reader.Poll(1);
+        Assert.False(reader.IsPreStartAudioReady);
+        reader.Poll(6);
+        Assert.False(reader.IsPreStartAudioReady);
+        reader.Poll(0);
+        Assert.True(reader.IsPreStartAudioReady);
+    }
+
+    [Fact]
+    public void PreStartAudioRequiresFreshUnpausedTelemetryEvenWhenResumingOnTheGrid()
+    {
+        var reader = new Reader();
+        var grid = reader.Race!.Value with { StageSeconds = 0, Progress = new(-2.389f, 0, 0, 0, 0) };
+        bool ReadyAfter(Dr2RaceStateSnapshot? snapshot)
+        {
+            reader.Race = snapshot;
+            reader.Poll(0);
+            return reader.IsPreStartAudioReady;
+        }
+
+        Assert.True(ReadyAfter(grid));
+        Assert.False(ReadyAfter(null));
+        Assert.False(ReadyAfter(grid with { Progress = null }));
+        Assert.False(ReadyAfter(grid with { StageSeconds = null }));
+        Assert.False(ReadyAfter(grid with { Paused = null }));
+        Assert.False(ReadyAfter(grid with { Paused = true }));
+        Assert.True(ReadyAfter(grid));
+        Assert.Equal(GameState.CountingDown, reader.GameState);
+        Assert.Empty(reader.Numbers);
+    }
+
+    [Fact]
+    public void WrappedGridWithoutLightsBecomesReadyWhenTrackLengthArrives()
+    {
+        var reader = new Reader();
+        reader.Race = reader.Race!.Value with { StageSeconds = 0, Progress = new(4998, 0, 0, 0, 0) };
+        reader.Poll(null);
+        Assert.False(reader.IsPreStartAudioReady);
+        var readyAtMetadataChange = false;
+        reader.StageMetadataChanged += () => readyAtMetadataChange = reader.IsPreStartAudioReady;
+        reader.Identity = new(5000, "usa_rally_01_route_5", "fr5");
+        reader.Poll(null);
+        Assert.True(readyAtMetadataChange);
+    }
+
     [Theory]
     [InlineData(-2f)]
     [InlineData(4998f)]

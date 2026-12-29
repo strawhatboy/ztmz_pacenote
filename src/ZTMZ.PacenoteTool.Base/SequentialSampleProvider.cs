@@ -46,6 +46,12 @@ namespace ZTMZ.PacenoteTool.Base
             }
         }
 
+        internal void Clear()
+        {
+            // The current input stays at the head until Read sees its end.
+            lock (sources) sources.Clear();
+        }
+
         public int Read(Span<float> buffer)
         {
             int outputSamples = 0;

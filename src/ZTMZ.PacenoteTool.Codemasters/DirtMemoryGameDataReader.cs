@@ -36,6 +36,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     public bool IsPlaybackPending => IsTrackPending || _awaitingJoinDistance;
     private bool _awaitingJoinDistance;
     public bool IsStageRestart => _visit.IsRestart;
+    public bool IsOnGrid => _onGrid;
     public event Action? StageMetadataChanged;
     public event Action<GameData, GameData>? onNewGameData;
     public event Action<GameStateChangeEvent>? onGameStateChanged;
@@ -106,6 +107,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     protected abstract Dr2RaceStateSnapshot? ReadRaceState();
     private protected abstract DirtStageMetadata? ReadMetadata(ulong record);
     private protected abstract GameData ConvertMotion(DirtRawData raw, Dr2VehicleTelemetry? vehicle);
+    private protected virtual void ObserveStartPosition(Dr2RaceStateSnapshot? waiting) { }
 
     private bool UpdateStageIdentity(bool enteringGrid)
     {
@@ -155,6 +157,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         }
         if (race is null)
         {
+            ObserveStartPosition(null);
             _consecutiveRacingFrames = false;
             // Scene changes can tear a read. Expire only after sustained loss of native data.
             if (_available && now - _lastNativeRead >= readTimeout)
@@ -177,6 +180,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
 
         if (current.State != Dr2RaceState.Racing)
         {
+            ObserveStartPosition(null);
             _consecutiveRacingFrames = false;
             var result = _raceResult.Observe(current, _stageStarted);
             if (result == GameStateRaceEnd.Normal && current.FinishSeconds is not (> 0 and < float.PositiveInfinity))
@@ -233,6 +237,9 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         var distanceReady = _awaitingJoinDistance && current.Progress.HasValue;
         if (distanceReady) _awaitingJoinDistance = false;
         var identityChanged = UpdateStageIdentity(enteringGrid);
+        // Publish the current frame's readiness before either metadata or state
+        // callbacks. A resume can emit CountingDown without a numbered light.
+        ObserveStartPosition(onGrid && (lights is null or { Phase: 0 }) ? current : null);
         if (!enteringGrid && (identityChanged || distanceReady) && GameStateStageActivity.IsActive(GameState))
             StageMetadataChanged?.Invoke();
         UpdateRacePhase(current, lights, onGrid);
@@ -307,6 +314,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
 
     private void ClearSession(bool leaveStage = true)
     {
+        ObserveStartPosition(null);
         if (leaveStage) _visit.Reset();
         _awaitingJoinDistance = false;
         _finishDeadline = null;

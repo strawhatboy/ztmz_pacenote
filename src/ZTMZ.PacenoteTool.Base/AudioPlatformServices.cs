@@ -17,6 +17,9 @@ public interface IAudioPlaybackEngine : IDisposable
     void PlayPreview(AutoResampledCachedSound sound);
     void StopPreview();
 
+    /// <summary>Interrupt the current sequential system sound and discard the rest of its queue.</summary>
+    void StopSystemSounds();
+
     void PlaySound(
         AutoResampledCachedSound sound,
         bool isSequential = true,

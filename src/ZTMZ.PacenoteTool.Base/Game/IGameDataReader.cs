@@ -2,6 +2,14 @@ using System;
 
 namespace ZTMZ.PacenoteTool.Base.Game
 {
+    // Readers that can identify the stage before the player reaches the line
+    // opt into a separate window for the welcome and negative-distance calls.
+    public interface IGamePreStartAudioSource
+    {
+        bool IsOnGrid { get; }
+        bool IsPreStartAudioReady { get; }
+    }
+
     public interface IGameStageMetadataSource
     {
         bool IsTrackPending { get; }

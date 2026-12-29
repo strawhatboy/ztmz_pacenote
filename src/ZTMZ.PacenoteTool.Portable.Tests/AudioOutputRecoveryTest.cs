@@ -86,6 +86,46 @@ public sealed class AudioOutputRecoveryTest : IDisposable
         Assert.Equal(1, profile.Player.Status.QueuedSoundCount);
     }
 
+    private void Expect(float value)
+    {
+        var samples = new float[512];
+        Assert.Equal(samples.Length, devices.Current.Source.Read(samples.AsSpan()));
+        // The device keep-alive signal has a peak of 0.0005.
+        Assert.All(samples, sample => Assert.InRange(sample, value - .0006f, value + .0006f));
+    }
+
+    [Fact]
+    public void StoppingSystemSoundsCutsTheCurrentAndQueuedCallsAndPreservesOtherAudio()
+    {
+        var config = Config.Instance;
+        var previous = config.IntercomEffect;
+        var player = tool.ProfileManager.Player;
+        static AutoResampledCachedSound Clip(float value, int samples) => new(Enumerable.Repeat(value, samples).ToArray());
+        try
+        {
+            config.IntercomEffect = 0;
+            player.SetMuted(false);
+            player.PlaybackRate = 1f;
+            player.PlaySound(Clip(.1f, 2048));
+            player.PlayPreview(Clip(.2f, 2048));
+            player.PlaySound(Clip(.3f, 1024), isSystem: true);
+            player.PlaySound(Clip(.4f, 512), isSystem: true);
+            Expect(.6f);
+
+            player.StopSystemSounds();
+            player.PlaySound(Clip(.05f, 512), isSequential: false);
+            Expect(.35f); // Countdown without the tail of the first call.
+            Expect(.3f);  // No queued second call.
+
+            player.PlaySound(Clip(.4f, 512), isSystem: true);
+            Expect(.7f);  // The next attempt can play its own introduction.
+        }
+        finally
+        {
+            config.IntercomEffect = previous;
+        }
+    }
+
     [Fact]
     public void ReplacingOrStoppingAPreviewLeavesStageAndSystemAudioPlaying()
     {
@@ -93,13 +133,6 @@ public sealed class AudioOutputRecoveryTest : IDisposable
         var previous = (config.IntercomEffect, config.UseDynamicVolume);
         var profile = tool.ProfileManager;
         static AutoResampledCachedSound Clip(float value) => new(Enumerable.Repeat(value, 8192).ToArray());
-        void Expect(float value)
-        {
-            var samples = new float[512];
-            Assert.Equal(samples.Length, devices.Current.Source.Read(samples.AsSpan()));
-            // The device keep-alive signal has a peak of 0.0005.
-            Assert.All(samples, sample => Assert.InRange(sample, value - .0006f, value + .0006f));
-        }
         try
         {
             config.IntercomEffect = 0;

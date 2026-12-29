@@ -53,6 +53,12 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private long _damageSoundSession;
     private readonly ExternalPacenoteSession _externalPacenotes = new();
     private bool _recheckStageWelcome;
+    private sealed class GridAudio(bool welcome)
+    {
+        public bool Welcome { get; } = welcome;
+        public volatile bool Started;
+    }
+    private volatile GridAudio _gridAudio;
 
     public IGame CurrentGame => _currentGame;
     public ProfileManager ProfileManager => _profileManager;
@@ -595,6 +601,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
                 break;
             case GameState.Racing:
+                // A missed countdown or a layout without numbered lights goes straight to GO.
+                EndGridAudio();
                 RecoverExternalPacenoteSessionWhenJoiningRunningStage(
                     lastState,
                     shouldPlayExternalPacenotes);
@@ -646,6 +654,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                     countdownValue is int countdownNumber &&
                     countdownNumber >= 1 && countdownNumber <= Constants.SYSTEM_COUNTDOWNS.Count)
                 {
+                    // A grid resume also emits CountingDown, but without a number.
+                    EndGridAudio();
                     this._profileManager.PlaySystem(Constants.SYSTEM_COUNTDOWNS[countdownNumber - 1],
                         _currentGame is not IGamePacenoteSourcePolicy { UseImmediateRaceCues: true });
                 }
@@ -703,12 +713,16 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         if (game.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: false } &&
             ShouldPlayExternalPacenotes(game) && !_externalPacenotes.IsStarted)
         {
-            var onGrid = state is GameState.RaceBegin or GameState.CountingDown;
-            var welcome = _recheckStageWelcome && onGrid && Config.Instance.PlayStartAndEndSound &&
+            // A route can resolve while paused on the grid, or after the first
+            // number has already closed the window for introductory audio.
+            var grid = game.GameDataReader as IGamePreStartAudioSource;
+            var onGrid = grid?.IsOnGrid ?? (state is GameState.RaceBegin or GameState.CountingDown);
+            var allowIntro = onGrid && (grid == null || _gridAudio != null);
+            var welcome = _recheckStageWelcome && allowIntro && Config.Instance.PlayStartAndEndSound &&
                 game.GameDataReader is IGameStageMetadataSource { IsStageRestart: false };
             _recheckStageWelcome = false;
             _ = PrepareExternalPacenoteSession(game, true, playStartSound: welcome,
-                playMinusScript: onGrid, relocateToCurrentDistance: !onGrid, reason: "stage identified");
+                playMinusScript: allowIntro, relocateToCurrentDistance: !onGrid, reason: "stage identified");
         }
     }
 
@@ -735,6 +749,16 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             {
                 this.onRaceBegined?.Invoke(game);
                 return;
+            }
+
+            if (playMinusScript && game.GameDataReader is IGamePreStartAudioSource)
+            {
+                // Keep preparing the script immediately. The grid may arrive
+                // before or after this load, and the route may still change.
+                var pendingWelcome = _gridAudio is { Welcome: true, Started: false };
+                EndGridAudio();
+                _gridAudio = new(playStartSound || pendingWelcome);
+                playStartSound = playMinusScript = false;
             }
 
             if (game.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: true })
@@ -772,7 +796,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 }
             }).ConfigureAwait(false);
             if (prepared && stage == _externalPacenotes.Ready && !_disposed && ReferenceEquals(game, _currentGame))
+            {
+                TryPlayGridAudio(game, stage);
                 this.onRaceBegined?.Invoke(game);
+            }
         }
         catch (Exception exception)
         {
@@ -785,8 +812,37 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         }
     }
 
+    private void TryPlayGridAudio(IGame game, Task<bool> stage)
+    {
+        if (_gridAudio is not { Started: false } intro ||
+            game.GameDataReader is not IGamePreStartAudioSource { IsPreStartAudioReady: true } grid ||
+            !stage.IsCompletedSuccessfully || !stage.Result) return;
+
+        // Serialize with distance playback and seek operations. An interrupted
+        // decode must not put the previous attempt's audio back into the mixer.
+        bool IsCurrent() => !_disposed && _gridAudio == intro && stage == _externalPacenotes.Ready &&
+            ReferenceEquals(game, _currentGame);
+        _ = _externalPacenotes.DispatchAsync(stage, _ =>
+        {
+            // A torn telemetry read after this point must not truncate the call.
+            if (intro.Started || !IsCurrent() || !grid.IsPreStartAudioReady) return;
+            intro.Started = true;
+            if (intro.Welcome)
+                _profileManager.PlaySystem(Constants.SYSTEM_START_STAGE, true, true, IsCurrent);
+            _profileManager.PlayMinusScript(IsCurrent);
+        });
+    }
+
+    private void EndGridAudio()
+    {
+        if (_gridAudio == null) return;
+        _gridAudio = null;
+        _profileManager.StopSystemSounds();
+    }
+
     private void ResetExternalPacenoteSession()
     {
+        EndGridAudio();
         _recheckStageWelcome = false;
         _externalPacenotes.Reset();
         _profileManager?.EndScriptAudio();
@@ -830,6 +886,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
         // TODO: update UI and Overlay telemetry data
         this.onNewGameData?.Invoke(game, msg);
+        if (!isRacing && _gridAudio != null) TryPlayGridAudio(game, stage);
         if (!isRacing || !ShouldPlayExternalPacenotes(game) ||
             !GamePacenoteSourcePolicy.AllowsDistancePlayback(game) ||
             game.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: true })
@@ -844,6 +901,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             if (_disposed || !ReferenceEquals(_currentGame, game) || stage != _externalPacenotes.Ready ||
                 game.GameDataReader.GameState != GameState.Racing) return;
             if (seek.HasValue) _profileManager.ReIndex(seek.Value);
+            if (game.GameDataReader is IGamePreStartAudioSource) _profileManager.SkipMinusScript();
             PlayDistancePacenote(distance, speed);
         });
     }

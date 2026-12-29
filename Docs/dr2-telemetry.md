@@ -91,7 +91,7 @@ phase-change flag, **not** an active-countdown flag. We do not calculate the
 number from either the native elapsed timer or UDP time.
 
 The race-state poll runs at the configured memory refresh rate. The local racing
-record and waiting lights establish the grid. Phases 1–5 announce the countdown
+record and waiting lights allow silent stage preparation. Phases 1–5 announce the countdown
 and phase 6 signals Go. A positive native stage clock also supports attaching
 mid-stage when lights are unavailable. The pause screen sets its service flag
 through `0x4d3f50` and clears it on resume. The same memory poll supplies driving telemetry.
@@ -102,6 +102,23 @@ Attaching during a countdown can announce the current native number only.
 Windows and the Proton relay use the same executable hash and memory layout.
 Unsupported builds report unknown race status. Service ownership and phase are checked again
 after sampling to reject replacement/reset during the read.
+
+### Pre-start calls
+
+DR2 can report phase 0 without a car, and one capture showed a stationary car
+at −20.215 m before it rolled up to −2.25 m. ZTMZ waits for an unpaused local
+car with a zero stage clock, a speed below 1 km/h and a position within 5 m
+behind the line. The five-metre window is a heuristic based on observed starts
+at −2.5 to −1.4 m. On lap zero, it also covers the final 5 m of a wrapped route.
+
+The stage welcome and leading negative-distance calls share a separate audio
+queue. They can start once per attempt, subject to the existing welcome setting
+and retry rules. The first numbered light interrupts this queue, even if a clip
+is still decoding. A resume without a numbered light leaves the window open.
+GO closes it if no number was seen. Driving and seeking past the start skip
+negative calls while retaining the call at zero.
+
+### Recorded starts
 
 The live capture held native phase 0 from 21:19:03.918 until 21:19:30.820,
 then recorded phases 1–6 at 21:19:30.820, 31.829, 32.838, 33.847, 34.858 and

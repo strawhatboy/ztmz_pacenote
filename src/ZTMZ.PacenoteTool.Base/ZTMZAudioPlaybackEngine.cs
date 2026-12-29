@@ -15,7 +15,7 @@ namespace ZTMZ.PacenoteTool.Base
         private readonly VolumeSampleProvider outputVolume;
         private ISampleProvider previewInput;
         private readonly SequentialSampleProvider sequential;
-        private readonly SequentialSampleProvider sequential2;
+        private readonly SequentialSampleProvider systemSounds;
         private readonly object diagnosticsLock = new();
         private readonly int deviceId;
         private readonly int desiredLatency;
@@ -59,12 +59,12 @@ namespace ZTMZ.PacenoteTool.Base
             mixer.MixerInputEnded += (_, args) => Interlocked.CompareExchange(ref previewInput, null, args.SampleProvider);
             outputVolume = new VolumeSampleProvider(mixer);
             sequential = new SequentialSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
-            sequential2 = new SequentialSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
+            systemSounds = new SequentialSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
 
             // Keep one device alive and mix independent logical lanes into it. This avoids
             // separate WaveOut streams competing for the same device during a new callout.
             mixer.AddMixerInput(sequential);
-            mixer.AddMixerInput(sequential2);
+            mixer.AddMixerInput(systemSounds);
             mixer.AddMixerInput(new AudioKeepAliveSampleProvider(ieeeFloatWaveFormat));
 
             SetMuted(PlaybackGain.IsMuted(Config.Instance.UI_PlaybackGainDb));
@@ -146,6 +146,8 @@ namespace ZTMZ.PacenoteTool.Base
             if (previous != null) mixer.RemoveMixerInput(previous);
         }
 
+        public void StopSystemSounds() => systemSounds.Clear();
+
         private void Enqueue(AutoResampledCachedSound sound, bool isSequential, bool isSystem, bool preview)
         {
             try
@@ -180,7 +182,7 @@ namespace ZTMZ.PacenoteTool.Base
             {
                 if (isSystem)
                 {
-                    sequential2.AddSequentialInput(ConvertToRightChannelCount(input));
+                    systemSounds.AddSequentialInput(ConvertToRightChannelCount(input));
                 }
                 else
                 {

@@ -413,6 +413,146 @@ public sealed class StageCodriverSwitchTest
         Assert.Equal(readsBeforePlayback + 1, stage.Reads.Values.Sum());
     }
 
+    [Fact]
+    public async Task Dr2PreloadsSilentlyAndSpeaksOnceAtTheLineOnEachAttempt()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid();
+        grid.Poll(0, -20.2f);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        Assert.Equal(3, stage.Manager.ScriptPacenoteCount);
+        Assert.Equal(0, stage.Manager.CurrentPlayIndex);
+        stage.Output.AssertEmpty();
+
+        grid.Poll(0, -2, paused: true);
+        stage.Output.AssertEmpty();
+        grid.Poll(0, -2); // Resume without a numbered light.
+        await stage.Output.Expect(C); // Welcome
+        await stage.Output.Expect(A);
+        await stage.Output.Expect(A, A / 2);
+        grid.Poll(0, -2);
+        grid.Poll(1, -2);
+        Assert.Equal(1, stage.Output.SystemStops);
+        await stage.Output.Expect(B); // Five
+        grid.Poll(null, -2);
+        grid.Poll(6, -2);
+        grid.Poll(6, 0);
+        await stage.Output.Expect(A); // Zero-distance call
+        Assert.Equal(3, stage.Manager.CurrentPlayIndex);
+
+        grid.Poll(0, -2);
+        await stage.Output.Expect(A); // Retry repeats the notes without a second welcome.
+        await stage.Output.Expect(A, A / 2);
+        grid.Poll(6, -2); // No intermediate lights observed.
+        Assert.Equal(2, stage.Output.SystemStops);
+        stage.Output.AssertEmpty();
+    }
+
+    [Fact]
+    public async Task Dr2CountdownCancelsAnIntroEvenDuringVoiceDecoding()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid();
+        var decoding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        stage.BeforeDecode = path =>
+        {
+            if (path != "a-welcome") return;
+            decoding.TrySetResult();
+            if (!release.Wait(Timeout)) throw new TimeoutException();
+        };
+        grid.Poll(0, -2);
+        try
+        {
+            await decoding.Task.WaitAsync(Timeout);
+            grid.Poll(1, -2);
+            await stage.Output.Expect(B);
+        }
+        finally { release.Set(); }
+        grid.Poll(6, 0);
+        await stage.Output.Expect(A);
+        Assert.Equal(3, stage.Manager.CurrentPlayIndex);
+        stage.Output.AssertEmpty();
+    }
+
+    [Fact]
+    public async Task Dr2LateRouteDuringCountdownDoesNotSeekToTheEndOfAWrappedGrid()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid();
+        grid.HasRoute = false;
+        grid.Poll(0, 6679);
+        grid.Poll(1, 6679);
+        await stage.Output.Expect(B);
+        grid.HasRoute = true;
+        grid.Poll(1, 6679, paused: true);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        grid.Poll(6, 0);
+        await stage.Output.Expect(A);
+        Assert.Equal(3, stage.Manager.CurrentPlayIndex);
+        stage.Output.AssertEmpty();
+    }
+
+    [Fact]
+    public async Task Dr2CountdownBeatsAnUnfinishedLoadAndNegativeSeekCannotReviveTheIntro()
+    {
+        using var stage = new TestStage(preload: true);
+        var loading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        var grid = stage.ActivateGrid(() =>
+        {
+            loading.TrySetResult();
+            if (!release.Wait(Timeout)) throw new TimeoutException();
+        });
+        grid.Poll(0, -2);
+        try
+        {
+            await loading.Task.WaitAsync(Timeout);
+            grid.Poll(1, -2);
+            await stage.Output.Expect(B);
+        }
+        finally { release.Set(); }
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        grid.Poll(null, -2);
+        grid.Poll(6, -2);
+        grid.Poll(6, -2, paused: true);
+        grid.Poll(6, -2); // A resume here normally seeks back to the -1 m note.
+        grid.Poll(6, 0);
+        await stage.Output.Expect(A);
+        Assert.Equal(3, stage.Manager.CurrentPlayIndex);
+        stage.Output.AssertEmpty();
+    }
+
+    private sealed class GridReader : Dr2GameDataReader, IGameDataReader
+    {
+        bool IGameDataReader.Initialize(IGame game) => true; // Manual memory frames, no process or timer.
+        private Dr2RaceStateSnapshot race;
+        private Dr2StartLightsSnapshot? lights;
+        protected override Dr2RaceStateSnapshot? ReadRaceState() => race;
+        protected override Dr2StartLightsSnapshot? ReadStartLights() => lights;
+        public bool HasRoute { get; set; } = true;
+        protected override Dr2StageIdentity? ReadStageIdentity(ulong record) =>
+            HasRoute ? new(6681, "usa_rally_01_route_5", "fr5") : null;
+        public void Poll(int? phase, float distance, bool paused = false)
+        {
+            lights = phase.HasValue ? new(0x10000, phase.Value) : null;
+            race = new(0x20000, Dr2RaceState.Racing)
+            {
+                StageSeconds = phase == 6 ? .1f : 0, Paused = paused, Progress = new(distance, 0, 0, 0, 0)
+            };
+            PollSession();
+        }
+    }
+
+    private sealed class GridScript(Action? beforeLoad) : BasePacenoteReader
+    {
+        public override ScriptReader ReadPacenoteRecord(string profile, IGame game, string track)
+        {
+            beforeLoad?.Invoke();
+            return new() { PacenoteRecords = [Record(-5, false), Record(-1), Record(0, false)] };
+        }
+    }
+
     private static PacenoteRecord Record(int distance, bool withModifier = true) => new()
     {
         Distance = distance,
@@ -433,6 +573,8 @@ public sealed class StageCodriverSwitchTest
         public void SetMuted(bool muted) => IsMuted = muted;
         public void PlayPreview(AutoResampledCachedSound sound) => PlaySound(sound, false);
         public void StopPreview() { }
+        public int SystemStops { get; private set; }
+        public void StopSystemSounds() => SystemStops++;
         public void PlaySound(AutoResampledCachedSound sound, bool isSequential = true, bool isSystem = false)
             => calls.Writer.TryWrite(sound.AudioData.ToArray());
         public async Task Expect(params float[] expected)
@@ -457,9 +599,11 @@ public sealed class StageCodriverSwitchTest
         public GameState GameState { get; set; }
         public bool IsRunning { get; set; }
         public bool IsInitialized { get; set; }
-        public IGameDataReader GameDataReader => this;
+        public IGameDataReader? Reader { get; init; }
+        public IGameDataReader GameDataReader => Reader ?? this;
+        public bool UseImmediateRaceCues => Reader is GridReader;
         public IGamePrerequisiteChecker GamePrerequisiteChecker => this;
-        public IGamePacenoteReader GamePacenoteReader => new BasePacenoteReader();
+        public IGamePacenoteReader GamePacenoteReader { get; init; } = new BasePacenoteReader();
         public PrerequisitesCheckResult CheckPrerequisites(IGame game) => new() { Code = PrerequisitesCheckResultCode.OK };
         public void ForceFix(IGame game) => throw new NotSupportedException();
         public bool Initialize(IGame game) => true;
@@ -542,6 +686,24 @@ public sealed class StageCodriverSwitchTest
         public void PreviewFile(string path) => tool.PlaySound(path);
 
         public void Activate(IGame game) => Assert.True(tool.ActivateGame(game));
+
+        public GridReader ActivateGrid(Action? beforeLoad = null)
+        {
+            foreach (var field in new[] { "_enableReplayIntegration", "_enableObsIntegration" })
+                typeof(ZTMZPacenoteTool).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(tool, false);
+            Manager.CurrentProfile = Constants.DEFAULT_PROFILE;
+            InstallVoice("a", A);
+            Manager.CurrentCoDriverSoundPackagePath = "a";
+            Config.Instance.PlayStartAndEndSound = true;
+            Config.Instance.PlayGoSound = false;
+            var voice = Manager.CoDriverPackages["a"];
+            voice.tokensPath[Constants.SYSTEM_START_STAGE] = ["a-welcome"];
+            samples["a-welcome"] = C;
+            voice.tokens[Constants.SYSTEM_COUNTDOWN_5] = [new([B, -B])];
+            var grid = new GridReader();
+            Activate(new VoiceOnlyGame { Reader = grid, GamePacenoteReader = new GridScript(beforeLoad), UseLivePacenotesOnly = false });
+            return grid;
+        }
 
         public ExternalPacenoteSession Session => (ExternalPacenoteSession)typeof(ZTMZPacenoteTool)
             .GetField("_externalPacenotes", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(tool)!;

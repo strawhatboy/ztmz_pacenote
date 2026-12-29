@@ -840,18 +840,38 @@ namespace ZTMZ.PacenoteTool.Core
             bool RemoveIntoAndOnto,
             bool UseDefaultSoundPackageForFallback);
 
-        public void PlayMinusScript()
+        public void PlayMinusScript() => PlayMinusScript(null);
+
+        private bool HasMinusScript =>
+            (uint)CurrentPlayIndex < (uint)AudioFiles.Count && AudioFiles[CurrentPlayIndex].Distance < 0;
+
+        internal void PlayMinusScript(Func<bool> isCurrent)
         {
-            while (CurrentAudioFile is { Distance: < 0 } call)
+            while (isCurrent?.Invoke() != false && HasMinusScript && CurrentAudioFile is { } call)
             {
                 CurrentPlayIndex++;
                 var sound = call.Sound;
                 sound.Tension = CurrentTension;
-                PlaySound(sound, true, true);
+                Enqueue(sound, true, true, CurrentPlaySpeed, preview: false, isCurrent);
             }
         }
 
-        public void PlaySystem(string sound, bool isSequential = false, bool isSystem = false)
+        internal void SkipMinusScript()
+        {
+            // Skip without decoding a missed introduction, even after a seek behind zero.
+            if (HasMinusScript) CurrentPlayIndex = FindNextPacenote(AudioFiles, 0);
+        }
+
+        internal void StopSystemSounds()
+        {
+            // Enqueue checks isCurrent under this same lock after any cold decode.
+            lock (_playbackLock) Player?.StopSystemSounds();
+        }
+
+        public void PlaySystem(string sound, bool isSequential = false, bool isSystem = false) =>
+            PlaySystem(sound, isSequential, isSystem, null);
+
+        internal void PlaySystem(string sound, bool isSequential, bool isSystem, Func<bool> isCurrent)
         {
             _logger.Trace(string.Format("Playing system sound : {0}", sound));
             var audio = TryGetNativeSystemSound(sound, out var nativeAudio)
@@ -860,7 +880,7 @@ namespace ZTMZ.PacenoteTool.Core
             if (audio.IsEmpty) return;
             // System sounds may point directly to a decoded take shared with the stage.
             var playback = new AutoResampledCachedSound(audio.AudioData) { Tension = CurrentTension };
-            this.PlaySound(playback, isSequential, isSystem);
+            Enqueue(playback, isSequential, isSystem, CurrentPlaySpeed, preview: false, isCurrent);
         }
 
         public void SetActiveGameAudioProvider(IGame game)

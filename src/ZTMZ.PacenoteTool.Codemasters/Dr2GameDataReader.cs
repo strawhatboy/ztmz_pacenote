@@ -4,9 +4,24 @@ using ZTMZ.PacenoteTool.Base.Game;
 
 namespace ZTMZ.PacenoteTool.Codemasters;
 
-public class Dr2GameDataReader : DirtMemoryGameDataReader
+public class Dr2GameDataReader : DirtMemoryGameDataReader, IGamePreStartAudioSource
 {
     private IDr2SupplementalReader? memory;
+    private volatile bool _preStartAudioReady;
+    public bool IsPreStartAudioReady => _preStartAudioReady;
+
+    private protected override void ObserveStartPosition(Dr2RaceStateSnapshot? waiting)
+    {
+        // Phase 0 includes staging about 20 m back. Captured DR2 starts settle
+        // 1.4–2.5 m behind the line. Allow a car length, including lap-zero wrap.
+        const float gridLength = 5f;
+        var length = CurrentGameData.TrackLength;
+        _preStartAudioReady = waiting is { Paused: false, StageSeconds: 0, Progress: { } car } &&
+            MathF.Abs(car.SpeedKmh) < 1 &&
+            (car.Distance is >= -gridLength and <= 0 ||
+             (waiting.Value.Timing.Lap == 0 && length > gridLength &&
+              car.Distance >= length - gridLength && car.Distance <= length));
+    }
 
     private protected override IDisposable? OpenSource(int interval) =>
         memory = OperatingSystem.IsWindows() ? new Dr2VehicleMemoryReader() :
