@@ -16,6 +16,7 @@ public partial class VoicePage : INavigableView<VoicePageVM>
         InitializeComponent();
         Projects = new VoiceProjectList(this, VoiceProjectsPanel, OpenEditor);
         StudioUI.BindAction(NewVoicePackage, () => Projects.CreateAsync(null));
+        StudioUI.BindAction(VoiceUsageLink, () => StudioUI.ShowUsageNoticeAsync(this));
         Loaded += (_, _) => Projects.Refresh();
     }
 

@@ -32,6 +32,8 @@ using static ZTMZ.PacenoteTool.WpfGUI.Views.StudioUI;
 namespace ZTMZ.PacenoteTool.WpfGUI.Views;
 #endif
 
+internal enum VoiceUsageAction { View, Copy, Move }
+
 internal static class StudioUI
 {
     public static string T(string key) => I18NLoader.Instance["studio." + key];
@@ -54,22 +56,45 @@ internal static class StudioUI
         };
     }
 
-    public static async Task<bool> Prompt(StudioOwner owner, string message, bool confirm = true)
+    public static Task<bool> ShowUsageNoticeAsync(StudioOwner owner, VoiceUsageAction action = VoiceUsageAction.View)
     {
+        var (question, primary) = action switch
+        {
+            VoiceUsageAction.Copy => (T("copyAsk"), T("copy")),
+            VoiceUsageAction.Move => (T("moveAsk"), T("move")),
+            _ => ("", "")
+        };
+        var notice = T("usageNotice");
+        var content = new TextBlock
+        {
+            Text = question.Length == 0 ? notice : notice + "\n\n" + question,
+            TextWrapping = TextWrapping.Wrap,
+            MaxWidth = 448
+        };
+        return ShowDialogAsync(owner, T("usageTitle"), content, primary);
+    }
+
+    public static Task<bool> Prompt(StudioOwner owner, string message, bool confirm = true) =>
+        ShowDialogAsync(owner, T("editor"), message, confirm ? T("confirm") : "");
+
+    private static async Task<bool> ShowDialogAsync(StudioOwner owner, string title, object content, string primary)
+    {
+        var close = T(primary.Length == 0 ? "close" : "cancel");
 #if AVALONIA_UI
         var dialog = FaContentDialogFactory.Create(new FAContentDialog
         {
-            Title = T("editor"), Content = message,
-            PrimaryButtonText = confirm ? T("confirm") : "",
-            CloseButtonText = confirm ? T("cancel") : T("close")
+            Title = title, Content = content,
+            PrimaryButtonText = primary,
+            CloseButtonText = close,
+            DefaultButton = FAContentDialogButton.Close
         });
         return await dialog.ShowAsync(TopLevel.GetTopLevel(owner)) == FAContentDialogResult.Primary;
 #else
         return await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions
         {
-            Title = T("editor"), Content = message,
-            PrimaryButtonText = confirm ? T("confirm") : "",
-            CloseButtonText = confirm ? T("cancel") : T("close"),
+            Title = title, Content = content,
+            PrimaryButtonText = primary,
+            CloseButtonText = close,
             DefaultButton = Wpf.Ui.Controls.ContentDialogButton.Close
         }) == ContentDialogResult.Primary;
 #endif

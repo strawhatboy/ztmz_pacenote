@@ -61,6 +61,7 @@ public sealed partial class CoDriverView : UserControl
         InitializeComponent();
         _projects = new VoiceProjectList(this, VoiceProjectsPanel, OpenEditor);
         StudioUI.BindAction(NewVoicePackage, () => _projects.CreateAsync(null));
+        StudioUI.BindAction(VoiceUsageLink, () => StudioUI.ShowUsageNoticeAsync(this));
         AttachedToVisualTree += (_, _) => _projects.Refresh();
         var columns = this.FindControl<DataGrid>("VoicePackageDetailsGrid")!.Columns;
         columns[0].SetSortKey((VoicePackageTokenChoice token) => token.Id);

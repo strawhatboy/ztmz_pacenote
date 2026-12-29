@@ -167,25 +167,71 @@ namespace ZTMZ.PacenoteTool.Base
 
 #region Import&Export
 
-        public async Task Export(string zipPath)
+        internal const string UsageNoticeFile = "使用声明.txt";
+
+        public Task Export(string zipPath) => ExportPackage(Info.Path, zipPath, project: false);
+
+        internal static async Task ExportPackage(string source, string zipPath, bool project)
         {
-            var source = Info.Path;
             if (!Directory.Exists(source)) throw new DirectoryNotFoundException(source);
             var relative = Path.GetRelativePath(source, zipPath);
             if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
                 throw new IOException(I18NLoader.Instance["studio.outside"]);
-            // Check the files being archived, even if the loaded package still has sounds cached.
-            if (!await Task.Run(() => HasRecording(source)))
-                throw new InvalidDataException(I18NLoader.Instance["studio.recordingRequired"]);
             var archive = zipPath + "." + Guid.NewGuid().ToString("N") + ".zpak";
             try
             {
-                var compressor = new SharpSevenZipCompressor
-                    { CompressionLevel = SharpSevenZip.CompressionLevel.Ultra, PreserveDirectoryRoot = true };
-                await compressor.CompressDirectoryAsync(source, archive);
+                await Task.Run(() => WriteArchive(source, archive, project));
                 File.Move(archive, zipPath, true);
             }
             finally { File.Delete(archive); }
+        }
+
+        private static void WriteArchive(string source, string archive, bool project)
+        {
+            // Check the files on disk even if the loaded package still has sounds cached.
+            if (!HasRecording(source))
+                throw new InvalidDataException(I18NLoader.Instance["studio.recordingRequired"]);
+            var compressor = new SharpSevenZipCompressor
+                { CompressionLevel = SharpSevenZip.CompressionLevel.Ultra, PreserveDirectoryRoot = true };
+            // Installed packs that already carry their notice can be exported in place.
+            var existing = Path.Combine(source, UsageNoticeFile);
+            if (!project && File.Exists(existing) && !File.GetAttributes(existing).HasFlag(FileAttributes.ReparsePoint))
+            {
+                compressor.CompressDirectory(source, archive);
+                return;
+            }
+
+            // Projects may contain unrelated work files. Installed packs retain the author's extras.
+            var files = project
+                ? VoiceProjects.FilesForCopy(source).Append(Path.Combine(source, Constants.CODRIVER_PACKAGE_INFO_FILENAME))
+                : Directory.EnumerateFiles(source, "*", new EnumerationOptions
+                    { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = false });
+            // Stage the notice alongside info.json without modifying the source package.
+            var stage = Directory.CreateTempSubdirectory("ztmz-voice-");
+            try
+            {
+                var folder = Directory.CreateDirectory(Path.Combine(stage.FullName, new DirectoryInfo(source).Name)).FullName;
+                foreach (var file in files)
+                {
+                    var target = Path.Combine(folder, Path.GetRelativePath(source, file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    // Temporary files must remain deletable even for read-only sources.
+                    using var input = File.OpenRead(file);
+                    using var copy = File.Create(target);
+                    input.CopyTo(copy);
+                }
+
+                var notice = Path.Combine(folder, UsageNoticeFile);
+                if (!File.Exists(notice))
+                {
+                    using var text = typeof(CoDriverPackage).Assembly.GetManifestResourceStream("VoicePackUsageNotice")
+                        ?? throw new InvalidOperationException("Missing voice pack usage notice.");
+                    using var output = File.Create(notice);
+                    text.CopyTo(output);
+                }
+                compressor.CompressDirectory(folder, archive);
+            }
+            finally { stage.Delete(true); }
         }
 
         public static string ProbePkgFolderName(string pkgPath)

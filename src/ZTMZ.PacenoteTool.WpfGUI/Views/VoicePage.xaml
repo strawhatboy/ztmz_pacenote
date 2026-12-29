@@ -96,7 +96,18 @@
         <DockPanel MinHeight="32" Margin="0 12 0 0">
             <Button DockPanel.Dock="Right" Command="{Binding ViewModel.RefreshCatalogCommand}"
                     Content="{DynamicResource voiceCatalog.refresh}" />
-            <TextBlock Text="{DynamicResource voiceCatalog.title}" Style="{StaticResource VoiceSectionHeading}" />
+            <TextBlock DockPanel.Dock="Left" Text="{DynamicResource voiceCatalog.title}" Style="{StaticResource VoiceSectionHeading}" />
+            <Button x:Name="VoiceUsageLink" AutomationProperties.Name="{DynamicResource studio.usageTitle}"
+                    HorizontalAlignment="Left" VerticalAlignment="Center" Margin="6,0,8,0" Padding="6,3"
+                    Background="Transparent" BorderBrush="Transparent" Cursor="Hand"
+                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
+                <DockPanel>
+                    <ui:SymbolIcon Symbol="Info20" FontSize="16" Margin="0,0,4,0" VerticalAlignment="Center" />
+                    <ui:TextBlock Text="{DynamicResource studio.usageTitle}" FontTypography="Caption"
+                                  Foreground="{Binding Foreground, ElementName=VoiceUsageLink}"
+                                  VerticalAlignment="Center" TextWrapping="Wrap" />
+                </DockPanel>
+            </Button>
         </DockPanel>
         <ui:TextBlock Text="{DynamicResource voiceCoverage.guide}" TextWrapping="Wrap" Margin="0,1,0,8"
                       FontTypography="Caption" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>

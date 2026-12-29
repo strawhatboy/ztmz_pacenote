@@ -1,0 +1,3 @@
+各语音包归其作者所有，仅供在 ZTMZ 路书工具中使用。未经语音包作者明确授权，禁止擅自提取、修改、转载、再发布、用于其他软件或项目，以及用于 AI 模型训练、声音克隆或其他用途。
+
+Each voice pack belongs to its author and is provided solely for use in ZTMZ Pacenote Tool. Without the author’s explicit permission, you may not extract, modify, copy, republish or redistribute the pack, use it in other software or projects, train AI models, clone voices or use it for any other purpose.

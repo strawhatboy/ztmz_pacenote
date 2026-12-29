@@ -93,7 +93,7 @@ public sealed class VoiceProjects(IApplicationPaths paths)
         {
             if (copyFrom != null)
             {
-                foreach (var source in AudioFiles(copyFrom))
+                foreach (var source in FilesForCopy(copyFrom))
                 {
                     var relative = Path.GetRelativePath(copyFrom, source);
                     var destination = Path.Combine(stage, relative);
@@ -146,6 +146,13 @@ public sealed class VoiceProjects(IApplicationPaths paths)
     internal static IEnumerable<string> AudioFiles(string root) =>
         Directory.EnumerateDirectories(root).Where(d => !IsLink(d)).Prepend(root)
             .SelectMany(d => Directory.EnumerateFiles(d)).Where(f => Supported(f) && !IsLink(f));
+
+    internal static IEnumerable<string> FilesForCopy(string root)
+    {
+        var notice = Path.Combine(root, CoDriverPackage.UsageNoticeFile);
+        var audio = AudioFiles(root);
+        return File.Exists(notice) && !IsLink(notice) ? audio.Append(notice) : audio;
+    }
 }
 
 public sealed class VoiceProject
@@ -306,22 +313,6 @@ public sealed class VoiceProject
         if (!Path.IsPathRooted(relative) && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             throw new IOException(Text("outside"));
         Sync();
-        // Export only metadata and supported audio, never unrelated project files.
-        var stage = Directory.CreateTempSubdirectory("ztmz-voice-");
-        try
-        {
-            var dir = Directory.CreateDirectory(Path.Combine(stage.FullName, Path.GetFileName(Root))).FullName;
-            foreach (var file in VoiceProjects.AudioFiles(Root).Append(Path.Combine(Root, "info.json")))
-            {
-                var target = Path.Combine(dir, Path.GetRelativePath(Root, file));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target);
-            }
-            await new CoDriverPackage { Info = new CoDriverPackageInfo { Path = dir } }.Export(destination);
-        }
-        finally
-        {
-            stage.Delete(true);
-        }
+        await CoDriverPackage.ExportPackage(Root, destination, project: true);
     }
 }

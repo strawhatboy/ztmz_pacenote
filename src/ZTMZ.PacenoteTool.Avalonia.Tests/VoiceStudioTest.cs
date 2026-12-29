@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.Styling;
@@ -14,6 +15,69 @@ namespace ZTMZ.PacenoteTool.Avalonia.Tests;
 
 public sealed class VoiceStudioTest
 {
+    [AvaloniaTheory]
+    [InlineData("view")]
+    [InlineData("copy")]
+    [InlineData("move")]
+    [InlineData("new")]
+    public async Task UsageNoticeGuardsOnlyWorkOnAnExistingPack(string action)
+    {
+        if (I18NLoader.Instance.Resources is null)
+            I18NLoader.Instance.Initialize([Path.Combine(AppContext.BaseDirectory, "resources", "lang")]);
+        var app = global::Avalonia.Application.Current!;
+        var theme = new FluentAvaloniaTheme();
+        app.Styles.Add(theme);
+        var owner = new Window { Width = 920, Height = 550 };
+        try
+        {
+            var library = new CoDriverView();
+            owner.Content = library;
+            owner.Show();
+            var link = library.FindControl<Button>("VoiceUsageLink")!;
+            var projects = new VoiceProjectList(library, new StackPanel(), _ => Assert.Fail("Cancelled project opened."));
+            // Even a missing source should not be read before the user confirms.
+            var pending = action switch
+            {
+                "copy" => projects.CreateAsync("missing-package"),
+                "move" => projects.ConvertAsync("missing-package"),
+                "new" => projects.CreateAsync(null),
+                _ => null
+            };
+            if (action == "view") link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var dialog = Assert.Single(owner.GetVisualDescendants().OfType<FAContentDialog>());
+            if (action == "new")
+            {
+                Assert.IsType<VoiceForm>(dialog.Content);
+            }
+            else
+            {
+                var body = Assert.IsType<TextBlock>(dialog.Content);
+                Assert.Equal(TextWrapping.Wrap, body.TextWrapping);
+                Assert.Equal(StudioUI.T("usageTitle"), dialog.Title);
+                Assert.Equal(FAContentDialogButton.Close, dialog.DefaultButton);
+                Assert.Contains("ZTMZ", body.Text);
+                var notice = StudioUI.T("usageNotice");
+                Assert.Equal(action == "view" ? notice : notice + "\n\n" + StudioUI.T(action + "Ask"), body.Text);
+                Assert.Equal(action == "view" ? "" : StudioUI.T(action), dialog.PrimaryButtonText);
+                Assert.Equal(StudioUI.T(action == "view" ? "close" : "cancel"), dialog.CloseButtonText);
+            }
+            dialog.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, dialog.CloseButtonText))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (pending != null) await pending.WaitAsync(TimeSpan.FromSeconds(5));
+            else
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                while (!link.IsEnabled) await Task.Delay(10, timeout.Token);
+            }
+        }
+        finally
+        {
+            owner.Close();
+            app.Styles.Remove(theme);
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(true)]
     [InlineData(false)]

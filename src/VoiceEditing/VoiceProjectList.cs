@@ -64,6 +64,7 @@ internal sealed class VoiceProjectList(StudioOwner owner, StackPanel panel, Acti
 
     public async Task CreateAsync(string? source)
     {
+        if (source != null && !await ShowUsageNoticeAsync(owner, VoiceUsageAction.Copy)) return;
         var info = await VoiceForm.ShowForm(owner, source == null ? null : VoiceProjects.Read(source), source != null);
         if (info == null) return;
         var project = await Task.Run(() => _projects.Create(info, source));
@@ -73,7 +74,7 @@ internal sealed class VoiceProjectList(StudioOwner owner, StackPanel panel, Acti
 
     public async Task ConvertAsync(string source)
     {
-        if (!await Prompt(owner, T("moveAsk"))) return;
+        if (!await ShowUsageNoticeAsync(owner, VoiceUsageAction.Move)) return;
         var project = _projects.ConvertInstalled(source);
         Refresh();
         open(project);

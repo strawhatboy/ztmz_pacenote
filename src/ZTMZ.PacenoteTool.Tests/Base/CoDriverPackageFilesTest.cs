@@ -191,9 +191,13 @@ public sealed class CoDriverPackageFilesTest
         var copy = store.Create(new CoDriverPackageInfo { name = "Copy", language = "English", version = "1.0" }, project.Info.Path);
         Assert.NotEqual(id, copy.Info.id);
         Assert.Equal(2, copy.Cues.Single(c => c.Id == cue.Id).Takes.Count);
+        File.WriteAllText(Path.Combine(project.Info.Path, "private.txt"), "draft notes");
         var archive = Path.Combine(fixture.GetConfiguredDataRoot(), "test.zpak");
         await reopened.ExportAsync(archive);
         var imported = await CoDriverPackage.Import(archive, Path.Combine(fixture.GetConfiguredDataRoot(), "other"));
+        Assert.False(File.Exists(Path.Combine(project.Info.Path, "使用声明.txt")));
+        Assert.False(File.Exists(Path.Combine(imported.Info.Path, "private.txt")));
+        AssertUsageNotice(imported.Info.Path);
         Assert.Equal("测试", imported.Info.author);
         Assert.Equal(id, imported.Info.id);
         Assert.Equal(2, imported.id2tokensPath[cue.Id].Count);
@@ -229,11 +233,64 @@ public sealed class CoDriverPackageFilesTest
         var archive = Path.Combine(fixture.GetConfiguredDataRoot(), "installed.zpak");
         await catalog.ExportAsync(package, archive);
         var previous = File.ReadAllBytes(archive);
+        Assert.False(File.Exists(Path.Combine(fixture.PackageDirectory, "使用声明.txt")));
+        var imported = await CoDriverPackage.Import(archive, Path.Combine(fixture.GetConfiguredDataRoot(), "other"));
+        AssertUsageNotice(imported.Info.Path);
+        Assert.Single(imported.tokensPath);
 
         File.Delete(source);
         await Assert.ThrowsAsync<InvalidDataException>(() => catalog.ExportAsync(package, archive));
 
         Assert.Equal(previous, File.ReadAllBytes(archive));
+    }
+
+    [Fact]
+    public async Task ReexportPreservesAnAuthorsExistingNotice()
+    {
+        using var fixture = new PackageFixture(false);
+        await ScriptResource.Instance.LoadData();
+        fixture.WriteAudio("1_left.wav");
+        var source = Path.Combine(fixture.PackageDirectory, "使用声明.txt");
+        File.WriteAllText(source, "Author's usage terms");
+        var package = await CoDriverPackage.Load(fixture.PackageDirectory);
+        var archive = Path.Combine(fixture.GetConfiguredDataRoot(), "reexport.zpak");
+        await package.Export(archive);
+
+        var imported = await CoDriverPackage.Import(archive, Path.Combine(fixture.GetConfiguredDataRoot(), "other"));
+        Assert.Equal("Author's usage terms", File.ReadAllText(Path.Combine(imported.Info.Path, "使用声明.txt")));
+        Assert.Equal("Author's usage terms", File.ReadAllText(source));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProjectExportKeepsTheAuthorsNoticeWhenCopiedOrMoved(bool copy)
+    {
+        using var fixture = new PackageFixture(false);
+        await ScriptResource.Instance.LoadData();
+        fixture.WriteAudio("1_left.wav");
+        var store = new VoiceProjects(AppLevelVariables.Instance);
+        var source = fixture.PackageDirectory;
+        File.WriteAllText(Path.Combine(source, "info.json"),
+            """{"id":"published","name":"Recorded","language":"en","version":"1.0"}""");
+        File.WriteAllText(Path.Combine(source, "使用声明.txt"), "Author's usage terms");
+        File.WriteAllText(Path.Combine(source, "notes.txt"), "Private project notes");
+        var project = copy
+            ? store.Create(new CoDriverPackageInfo { name = "Copy", version = "1.0", language = "en" }, source)
+            : store.ConvertInstalled(source);
+        var archive = Path.Combine(fixture.GetConfiguredDataRoot(), "project.zpak");
+        await project.ExportAsync(archive);
+        var imported = await CoDriverPackage.Import(archive, Path.Combine(fixture.GetConfiguredDataRoot(), "other"));
+        Assert.Equal("Author's usage terms", File.ReadAllText(Path.Combine(imported.Info.Path, "使用声明.txt")));
+        Assert.False(File.Exists(Path.Combine(imported.Info.Path, "notes.txt")));
+    }
+
+    private static void AssertUsageNotice(string directory)
+    {
+        var text = File.ReadAllText(Path.Combine(directory, "使用声明.txt"));
+        Assert.Contains("未经语音包作者明确授权", text);
+        Assert.Contains("AI 模型训练、声音克隆", text);
+        Assert.Contains("Without the author’s explicit permission", text);
     }
 
     [Fact]

@@ -56,9 +56,18 @@
           </Grid>
         </Button>
         <StackPanel x:Name="VoiceProjectsPanel" />
-        <Grid Margin="0,12,0,0" MinHeight="32" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Grid Margin="0,12,0,0" MinHeight="32" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
           <TextBlock Text="{DynamicResource voiceCatalog.title}" Classes="section-heading" VerticalAlignment="Center" />
-          <Button Grid.Column="1" Command="{Binding RefreshVoicePackagesCommand}"
+          <Button Grid.Column="1" x:Name="VoiceUsageLink" AutomationProperties.Name="{DynamicResource studio.usageTitle}"
+                  HorizontalAlignment="Left" VerticalAlignment="Center" Padding="6,3" Cursor="Hand"
+                  Background="Transparent" BorderBrush="Transparent" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="4">
+              <materialIcons:MaterialIcon Kind="InformationOutline" Width="16" Height="16" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="1" Text="{DynamicResource studio.usageTitle}" TextWrapping="Wrap"
+                         FontSize="{DynamicResource AppSettingDescriptionFontSize}" VerticalAlignment="Center" />
+            </Grid>
+          </Button>
+          <Button Grid.Column="2" Command="{Binding RefreshVoicePackagesCommand}"
                   IsEnabled="{Binding !IsVoicePackageCatalogLoading}" Content="{DynamicResource voiceCatalog.refresh}" />
         </Grid>
         <TextBlock Text="{DynamicResource voiceCoverage.guide}" TextWrapping="Wrap"
