@@ -2,6 +2,7 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
@@ -16,7 +17,7 @@ public sealed record CoDriverPackageImportPlan(
 public sealed class CoDriverPackageCatalogService
 {
     private readonly IApplicationPaths _paths;
-    private readonly SemaphoreSlim _imports = new(1, 1);
+    private readonly SemaphoreSlim _mutations = new(1, 1);
 
     public CoDriverPackageCatalogService(IApplicationPaths paths)
     {
@@ -52,12 +53,111 @@ public sealed class CoDriverPackageCatalogService
         Version? minimumVersion = null,
         CancellationToken cancellationToken = default)
     {
-        await _imports.WaitAsync(cancellationToken);
+        await _mutations.WaitAsync(cancellationToken);
         try
         {
             return await ImportCoreAsync(archivePath, existingPackagePath, expectedId, minimumVersion, cancellationToken);
         }
-        finally { _imports.Release(); }
+        finally { _mutations.Release(); }
+    }
+
+    internal bool CanUninstall(string path, string id)
+    {
+        if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(id) ||
+            !Path.IsPathFullyQualified(path) ||
+            string.Equals(id, ProfileManager.DEFAULT_CODRIVER_PACKAGE_ID, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(id, ProfileManager.LEGACY_CODRIVER_PACKAGE_ID, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        try
+        {
+            var root = Path.GetFullPath(_paths.GetPath(Constants.PATH_CODRIVERS));
+            var directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            var name = Path.GetFileName(directory);
+            if (!PathsEqual(path, directory) || !IsManagedDestination(root, directory) ||
+                VoiceProjects.IsProject(directory) ||
+                name.Equals("default", StringComparison.OrdinalIgnoreCase) ||
+                name.Equals("Serena-Mandarin-review", StringComparison.OrdinalIgnoreCase) ||
+                IsLink(root) || IsLink(directory) || IsLink(Path.Combine(directory, Constants.CODRIVER_PACKAGE_INFO_FILENAME)))
+                return false;
+            return string.Equals(VoiceProjects.Read(directory).id, id, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+            or NotSupportedException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsLink(string path) => File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
+
+    internal async Task UninstallAsync(string path, string id, ZTMZPacenoteTool tool,
+        string? expectedVersion, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(tool);
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        cancellationToken.ThrowIfCancellationRequested();
+        var package = tool.CoDriverPackages.FirstOrDefault(p =>
+            string.Equals(p.Info.id, id, StringComparison.OrdinalIgnoreCase) && PathsEqual(p.Info.Path, path) &&
+            (expectedVersion == null || (p.Info.version ?? string.Empty) == expectedVersion))
+            ?? throw new InvalidDataException("The voice pack is no longer installed.");
+
+        await _mutations.WaitAsync(cancellationToken);
+        try
+        {
+            tool.BeginCoDriverRemoval(package);
+            try
+            {
+                await RemoveAndRefreshAsync(package.Info, tool, cancellationToken);
+            }
+            finally { tool.EndCoDriverRemoval(); }
+        }
+        finally { _mutations.Release(); }
+    }
+
+    private async Task RemoveAndRefreshAsync(CoDriverPackageInfo info, ZTMZPacenoteTool tool, CancellationToken token)
+    {
+        var path = Path.TrimEndingDirectorySeparator(info.Path);
+        // Discovery includes every subdirectory of codrivers. Stage outside it on the same volume.
+        var staged = _paths.GetPath(".uninstall-" + Guid.NewGuid().ToString("N"));
+        await Task.Run(() =>
+        {
+            if (!CanUninstall(path, info.id))
+                throw new InvalidDataException("The voice pack is missing, protected or has changed.");
+            token.ThrowIfCancellationRequested();
+            Directory.Move(path, staged);
+        }, token);
+        var refreshing = false;
+        try
+        {
+            // Recheck the actual moved folder before committing, including nested links.
+            await Task.Run(() =>
+            {
+                if (IsLink(staged) || new DirectoryInfo(staged).EnumerateFileSystemInfos("*", SearchOption.AllDirectories)
+                    .Any(item => item.Attributes.HasFlag(FileAttributes.ReparsePoint)))
+                    throw new InvalidDataException("The voice pack contains a link.");
+                var actual = VoiceProjects.Read(staged);
+                if (!string.Equals(actual.id, info.id, StringComparison.OrdinalIgnoreCase) || actual.version != info.version)
+                    throw new InvalidDataException("The installed voice pack has changed.");
+            }, token);
+            token.ThrowIfCancellationRequested();
+            refreshing = true;
+            await tool.RefreshCodriversAsync();
+        }
+        catch
+        {
+            Directory.Move(staged, path);
+            if (refreshing) await tool.RefreshCodriversAsync();
+            throw;
+        }
+
+        // Once cleanup starts the stage may be incomplete and must never be restored.
+        try { await Task.Run(() => Directory.Delete(staged, recursive: true)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            NLog.LogManager.GetCurrentClassLogger().Warn(ex, "Could not clean up removed voice pack {0}.", staged);
+        }
     }
 
     private async Task<CoDriverPackage> ImportCoreAsync(string archivePath, string? existingPackagePath,

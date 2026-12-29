@@ -19,11 +19,13 @@ internal sealed class ExternalPacenoteSession
     public bool IsStarted => _started;
     public Task<bool> Ready => _ready.Task;
 
-    public void InvalidateIfTrackChanged(string trackName)
+    public bool InvalidateIfTrackChanged(string trackName)
     {
         lock (_stateLock)
         {
-            if (_started && _trackName != trackName) Reset();
+            if (!_started || _trackName == trackName) return false;
+            Reset();
+            return true;
         }
     }
 

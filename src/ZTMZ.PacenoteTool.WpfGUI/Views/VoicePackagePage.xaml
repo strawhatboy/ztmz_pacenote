@@ -40,7 +40,7 @@
             </Setter>
         </Style>    
     </Page.Resources>
-    <Grid>
+    <Grid x:Name="PackageDetails">
         <Grid.RowDefinitions>
             <!-- info -->
             <RowDefinition Height="Auto"/>
@@ -48,12 +48,24 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,10"
-                    Visibility="{Binding ViewModel.CanCreateProject, Converter={StaticResource BooleanToVisibilityConverter}}">
-            <Button Content="{DynamicResource studio.copy}" Click="OnCopy" Margin="0,0,8,0"/>
-            <Button Content="{DynamicResource studio.move}" Click="OnMove"/>
-            <TextBlock Text="{Binding ViewModel.CodriverPackage.Info.author}" VerticalAlignment="Center" Margin="12,0,0,0"/>
-        </StackPanel>
+        <DockPanel Margin="0,0,0,10"
+                   Visibility="{Binding ViewModel.CanCreateProject, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <Button DockPanel.Dock="Right" x:Name="UninstallVoicePackage"
+                    Visibility="{Binding ViewModel.CanUninstall, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    AutomationProperties.Name="{DynamicResource voiceCatalog.uninstall}" VerticalAlignment="Center"
+                    Margin="8,0,0,0" Background="Transparent" BorderBrush="Transparent">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SymbolIcon Symbol="Delete20" FontSize="16" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="{DynamicResource voiceCatalog.uninstall}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Button>
+            <WrapPanel VerticalAlignment="Center">
+                <Button Content="{DynamicResource studio.copy}" Click="OnCopy" Margin="0,0,8,0"/>
+                <Button Content="{DynamicResource studio.move}" Click="OnMove"/>
+                <TextBlock Text="{Binding ViewModel.CodriverPackage.Info.author}" VerticalAlignment="Center"
+                           Margin="12,0,0,0" TextTrimming="CharacterEllipsis"/>
+            </WrapPanel>
+        </DockPanel>
         <Grid Grid.Row="1">
         <DataGrid
                      x:Name="lv_Content"

@@ -330,6 +330,119 @@ public sealed class CoDriverPackageFilesTest
     }
 
     [Fact]
+    public void UninstallRequiresAManagedDirectChildWithMatchingMetadata()
+    {
+        using var fixture = new PackageFixture(false);
+        using var client = new HttpClient();
+        var service = new CoDriverPackageUpdateService(client, new TemporaryFileDownloadService(client),
+            new CoDriverPackageCatalogService(AppLevelVariables.Instance));
+        var root = fixture.GetConfiguredDataRoot();
+        var managed = Path.GetDirectoryName(fixture.PackageDirectory)!;
+        foreach (var path in new[]
+        {
+            managed, Path.Combine(root, "external", "pack"), Path.Combine(root, VoiceProjects.Folder, "mine"),
+            Path.Combine(managed, "default"), Path.Combine(managed, "Serena-Mandarin-review"),
+            Path.Combine(fixture.PackageDirectory, "nested")
+        })
+        {
+            Directory.CreateDirectory(path);
+            File.WriteAllText(Path.Combine(path, "info.json"), """{"id":"pack"}""");
+            Assert.False(service.CanUninstall(path, "pack"));
+        }
+        var metadata = Path.Combine(fixture.PackageDirectory, "info.json");
+        Assert.False(service.CanUninstall(fixture.PackageDirectory, "pack"));
+        File.WriteAllText(metadata, "{");
+        Assert.False(service.CanUninstall(fixture.PackageDirectory, "pack"));
+        foreach (var id in new[] { "", ProfileManager.DEFAULT_CODRIVER_PACKAGE_ID, ProfileManager.LEGACY_CODRIVER_PACKAGE_ID })
+        {
+            File.WriteAllText(metadata, $$"""{"id":"{{id}}"}""");
+            Assert.False(service.CanUninstall(fixture.PackageDirectory, id));
+        }
+        File.WriteAllText(metadata, """{"id":"pack"}""");
+        Assert.False(service.CanUninstall(fixture.PackageDirectory, "different"));
+        Assert.True(service.CanUninstall(fixture.PackageDirectory, "PACK"));
+    }
+
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("selected")]
+    [InlineData("stale-id")]
+    [InlineData("stale-version")]
+    [InlineData("stale-confirmation")]
+    [InlineData("linked-content")]
+    [InlineData("refresh-failure")]
+    [InlineData("cancelled")]
+    public async Task UninstallRefreshesPlaybackAndPendingUpdatesOnlyOnSuccess(string scenario)
+    {
+        using var fixture = new PackageFixture(false);
+        await ScriptResource.Instance.LoadData();
+        var target = fixture.PackageDirectory;
+        var clip = fixture.WriteAudio("1_left.wav");
+        var other = fixture.WriteAudio("../other/2_right.wav");
+        var metadata = Path.Combine(target, "info.json");
+        File.WriteAllText(metadata, """{"id":"pack","version":"1.0"}""");
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(other)!, "info.json"), """{"id":"keep","version":"1.0"}""");
+        using var client = new HttpClient();
+        var service = new CoDriverPackageUpdateService(client, new TemporaryFileDownloadService(client),
+            new CoDriverPackageCatalogService(AppLevelVariables.Instance));
+        var pending = new CoDriverPackageUpdateStatus(new() { id = "PACK", version = "2.0" }, true, false, target, "1.0");
+        service.Notifications.Replace([pending], 0);
+        using var tool = new ZTMZPacenoteTool();
+        var manager = await Task.Run(() => new ProfileManager(UnavailableAudioPlaybackEngineFactory.Instance));
+        tool.InitializeAudioDevices(manager, []);
+        tool.CoDriverPackages.AddRange(manager.GetSelectableCoDrivers());
+        var selected = scenario == "selected" ? target : Path.GetDirectoryName(other)!;
+        manager.CurrentCoDriverSoundPackagePath = selected;
+        Config.Instance.UI_SelectedAudioPackageIdentity = CoDriverSelectionIdentity.Create(manager.CurrentCoDriverSoundPackageInfo);
+        Config.Instance.UI_SelectedAudioPackage = tool.CoDriverPackages.FindIndex(p => p.Info.Path == selected);
+        Assert.True(service.CanUninstall(target, "pack"));
+
+        if (scenario == "stale-id") File.WriteAllText(metadata, """{"id":"replacement","version":"1.0"}""");
+        if (scenario == "stale-version") File.WriteAllText(metadata, """{"id":"pack","version":"2.0"}""");
+        if (scenario == "linked-content")
+        {
+            try { Directory.CreateSymbolicLink(Path.Combine(target, "nested"), Path.GetDirectoryName(other)!); }
+            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows()) { return; }
+            catch (IOException e) when (OperatingSystem.IsWindows() && (e.HResult & 0xffff) == 1314) { return; }
+        }
+        if (scenario == "refresh-failure")
+        {
+            void FailOnce()
+            {
+                tool.onCodriversRefreshed -= FailOnce;
+                throw new IOException("Simulated refresh failure");
+            }
+            tool.onCodriversRefreshed += FailOnce;
+        }
+        Task Remove() => service.UninstallAsync(target, "pack", tool, new CancellationToken(scenario == "cancelled"),
+            expectedVersion: scenario == "stale-confirmation" ? "0.9" : "1.0");
+        switch (scenario)
+        {
+            case "remove":
+                await Remove();
+                service.Notifications.Replace([pending], 0);
+                Assert.False(Directory.Exists(target));
+                Assert.Single(tool.CoDriverPackages);
+                Assert.False(manager.CoDriverPackages.ContainsKey(target));
+                Assert.Equal(0, service.Notifications.Count);
+                break;
+            case "selected": await Assert.ThrowsAsync<CoDriverInUseException>(Remove); break;
+            case "cancelled": await Assert.ThrowsAnyAsync<OperationCanceledException>(Remove); break;
+            case "refresh-failure": await Assert.ThrowsAsync<IOException>(Remove); break;
+            default: await Assert.ThrowsAsync<InvalidDataException>(Remove); break;
+        }
+        if (scenario != "remove")
+        {
+            Assert.True(File.Exists(clip));
+            Assert.Equal(1, service.Notifications.Count);
+            Assert.Contains(tool.CoDriverPackages, p => p.Info.Path == target);
+        }
+        Assert.True(File.Exists(other));
+        Assert.Equal(selected, manager.CurrentCoDriverSoundPackagePath);
+        Assert.Empty(Directory.GetDirectories(fixture.GetConfiguredDataRoot(), ".uninstall-*"));
+    }
+
+    [Fact]
     public async Task MetadataFailureRollsBackAddingReplacingAndRemoving()
     {
         using var fixture = new PackageFixture(false);
@@ -494,6 +607,7 @@ public sealed class CoDriverPackageFilesTest
         private readonly string root = Path.Combine(Path.GetTempPath(), "ztmz-package-files-" + Guid.NewGuid());
         private readonly List<(FieldInfo Field, object? Previous)> singletons = [];
         private readonly IList<string> previousAudioTypes;
+        private readonly string previousConfigPath = Config.USER_CONFIG_FILE;
         public string PackageDirectory => Path.Combine(root, "codrivers", "test");
 
         public PackageFixture(bool preload)
@@ -509,6 +623,7 @@ public sealed class CoDriverPackageFilesTest
             // Keep the real database/configuration and any previously initialized singletons untouched.
             ReplaceSingleton(typeof(Config), Activator.CreateInstance(typeof(Config), nonPublic: true));
             ReplaceSingleton(typeof(AppLevelVariables), new AppLevelVariables(this));
+            Config.USER_CONFIG_FILE = Path.Combine(root, "userconfig.json");
             ReplaceSingleton(typeof(ScriptResource), null);
             Config.Instance.PreloadSounds = preload;
             Config.Instance.SupportedAudioTypes = ["*.wav", "*.ogg", "*.mp3"];
@@ -544,6 +659,7 @@ public sealed class CoDriverPackageFilesTest
             foreach (var (field, previous) in singletons.AsEnumerable().Reverse())
                 field.SetValue(null, previous);
             Constants.SupportedAudioTypes = previousAudioTypes;
+            Config.USER_CONFIG_FILE = previousConfigPath;
             Directory.Delete(root, true);
         }
     }

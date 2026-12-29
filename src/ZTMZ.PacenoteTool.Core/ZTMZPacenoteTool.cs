@@ -50,7 +50,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private readonly object _damageSoundCooldownLock = new();
     private readonly Dictionary<string, DateTime> _lastDamageSoundUtc = new(StringComparer.Ordinal);
     private DamageSoundPlaybackQueue _damageSoundPlaybackQueue;
-    private long _damageSoundSession;
+    // A car reset changes which audio is relevant without changing the loaded route.
+    private long _audioSession;
     private readonly ExternalPacenoteSession _externalPacenotes = new();
     private bool _recheckStageWelcome;
     private sealed class GridAudio(bool welcome)
@@ -68,6 +69,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private List<string> _profiles = new();
     public List<string> Profiles => _profiles;
     private List<CoDriverPackage> _codriverPackages = new();
+    private readonly object _codriverSelectionLock = new();
+    private readonly SemaphoreSlim _codriverRefresh = new(1, 1);
+    private string _uninstallingCoDriver;
     public List<CoDriverPackage> CoDriverPackages => _codriverPackages;
     private List<AudioOutputDeviceInfo> _outputDevices = new();
     public List<AudioOutputDeviceInfo> OutputDevices => _outputDevices;
@@ -236,9 +240,15 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     }
 
     public async Task RefreshCodriversAsync() {
-        await this._profileManager.RefreshCodriverSounds();
-        this.loadCodrivers();
-        this.ApplyConfiguredCodriver();
+        // An older preload must not publish its snapshot after a removal has finished.
+        await _codriverRefresh.WaitAsync();
+        try
+        {
+            await this._profileManager.RefreshCodriverSounds();
+            this.loadCodrivers();
+            this.ApplyConfiguredCodriver();
+        }
+        finally { _codriverRefresh.Release(); }
         this.onCodriversRefreshed?.Invoke();
     }
 
@@ -374,7 +384,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
         try
         {
-            ResetDamageSoundCooldowns();
+            BeginAudioSession();
             _profileManager.SetActiveGameAudioProvider(game);
             // Initialize starts the reader. Subscribe before it so the
             // first Unknown -> AdHocRaceBegin transition cannot be lost.
@@ -491,7 +501,6 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         ResetExternalPacenoteSession();
         try
         {
-            ResetDamageSoundCooldowns();
             DetachGameDataReaderHandlers(game);
             game.GameDataReader.Uninitialize(game);
         }
@@ -539,9 +548,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         switch (state)
         {
             case GameState.Unknown:
-                //TODO raise enable profile, codriver, replay_device switch
-                //TODO raise overlay dismiss
-                ResetExternalPacenoteSession();
+                // DiRT can report the result and unload the stage in the same poll.
+                // RaceEnd already cleared the course audio before playing the result.
+                ResetExternalPacenoteSession(keepResult: lastState == GameState.RaceEnd);
                 break;
             case GameState.RaceEnd:
                 // end recording, unload trace loaded?
@@ -720,7 +729,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         if (game == null || !GameStateStageActivity.IsActive(game.GameDataReader.GameState)) return;
         var state = game.GameDataReader.GameState;
         // DiRT can replace the previous scene's route while still on the same grid.
-        _externalPacenotes.InvalidateIfTrackChanged(game.GameDataReader.TrackName);
+        if (_externalPacenotes.InvalidateIfTrackChanged(game.GameDataReader.TrackName))
+            StopStageSounds();
         RefreshStageMetadata(game);
         if (_enableReplayIntegration && state is GameState.Racing or GameState.Paused)
             LoadBestLocalReplay();
@@ -782,11 +792,12 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             }
 
             var stage = _externalPacenotes.Ready;
+            bool IsCurrent() => !_disposed && stage == _externalPacenotes.Ready && ReferenceEquals(game, _currentGame);
             var prepared = await _externalPacenotes.PrepareAsync(trackName, load: () =>
             {
                 if (playStartSound)
                 {
-                    _profileManager.PlaySystem(Constants.SYSTEM_START_STAGE, true, true);
+                    _profileManager.PlaySystem(Constants.SYSTEM_START_STAGE, true, true, IsCurrent);
                 }
 
                 _profileManager.StartReplaying(game, trackName);
@@ -795,7 +806,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 if (playMinusScript)
                 {
                     // Play the script calls that occur before the Go signal.
-                    _profileManager.PlayMinusScript();
+                    _profileManager.PlayMinusScript(IsCurrent);
                 }
 
                 if (relocateToCurrentDistance && GamePacenoteSourcePolicy.AllowsDistancePlayback(game))
@@ -854,12 +865,19 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         _profileManager.StopSystemSounds();
     }
 
-    private void ResetExternalPacenoteSession()
+    private void ResetExternalPacenoteSession(bool keepResult = false)
     {
         EndGridAudio();
         _recheckStageWelcome = false;
         _externalPacenotes.Reset();
         _profileManager?.EndScriptAudio();
+        if (!keepResult) StopStageSounds();
+    }
+
+    private void StopStageSounds()
+    {
+        BeginAudioSession();
+        _profileManager?.StopStageSounds();
     }
 
     private void gameDataAvailabilityChangedHandler(bool obj)
@@ -891,6 +909,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
         var game = _currentGame;
         var stage = _externalPacenotes.Ready;
+        var session = Volatile.Read(ref _audioSession);
         var isRacing = game?.GameDataReader.GameState == GameState.Racing;
         if (_enableReplayIntegration && isRacing)
         {
@@ -910,13 +929,15 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
         var distance = msg.LapDistance;
         var speed = msg.Speed;
+        bool IsCurrent() => !_disposed && ReferenceEquals(_currentGame, game) &&
+            stage == _externalPacenotes.Ready && session == Volatile.Read(ref _audioSession) &&
+            game.GameDataReader.GameState == GameState.Racing;
         _ = _externalPacenotes.DispatchAsync(stage, seek =>
         {
-            if (_disposed || !ReferenceEquals(_currentGame, game) || stage != _externalPacenotes.Ready ||
-                game.GameDataReader.GameState != GameState.Racing) return;
+            if (!IsCurrent()) return;
             if (seek.HasValue) _profileManager.ReIndex(seek.Value);
             if (game.GameDataReader is IGamePreStartAudioSource) _profileManager.SkipMinusScript();
-            PlayDistancePacenote(distance, speed);
+            PlayDistancePacenote(distance, speed, IsCurrent);
         });
     }
 
@@ -926,7 +947,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         return (float)Math.Max(manual, duration * metersPerSecond / remainingMeters);
     }
 
-    private void PlayDistancePacenote(float distance, float speed)
+    internal void PlayDistancePacenote(float distance, float speed, Func<bool> isCurrent = null)
     {
         var audio = _profileManager.CurrentAudioFile;
         if (audio == null) return;
@@ -945,7 +966,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             _profileManager.CurrentTension = speed / 200f;
 
         _logger.Trace("Play sound at {0} because current point is {1} and calculated play point is {2}", distance, currentPoint, playPoint);
-        if (_profileManager.Play() && audio.PacenoteRecord is { } record)
+        if (_profileManager.PlayScriptCall(beforeStart: false, isCurrent) &&
+            audio.PacenoteRecord is { } record)
             PublishPacenoteDispatch(PacenotePlaybackSnapshot.FromRecord(record, "script", _profileManager.CurrentScriptPath));
     }
 
@@ -961,6 +983,12 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         var connection = source?.LivePacenoteSession;
         if (source != null && connection == null) return;
 
+        var preparation = _externalPacenotes.Ready;
+        var session = Volatile.Read(ref _audioSession);
+        bool IsCurrentSource() => !_disposed && ReferenceEquals(_currentGame, game) &&
+            ReferenceEquals(connection, source?.LivePacenoteSession) &&
+            preparation == _externalPacenotes.Ready && session == Volatile.Read(ref _audioSession) &&
+            ShouldPlayExternalPacenotes(game);
         if (!string.IsNullOrWhiteSpace(evt.SystemSoundToken))
         {
             if (!RaceStartPlaybackPolicy.AllowsLiveSound(evt.SystemSoundToken,
@@ -970,11 +998,10 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             }
 
             _profileManager.PlaySystem(evt.SystemSoundToken, evt.SystemSoundSequential,
-                isSystem: evt.SystemSoundToken == Constants.SYSTEM_START_STAGE);
+                isSystem: evt.SystemSoundToken == Constants.SYSTEM_START_STAGE, IsCurrentSource);
             return;
         }
 
-        var preparation = _externalPacenotes.Ready;
         var state = game.GameDataReader.GameState;
         if (!GamePacenoteSourcePolicy.AllowsLivePlayback(game, state) || evt.Record.Pacenotes.Count == 0)
         {
@@ -984,9 +1011,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         }
 
         // Reconnecting may leave both the stage and its preparation task unchanged.
-        bool IsCurrentStage() => !_disposed && ReferenceEquals(_currentGame, game) &&
-                                 ReferenceEquals(connection, source?.LivePacenoteSession) &&
-                                 preparation == _externalPacenotes.Ready && ShouldPlayExternalPacenotes(game) &&
+        bool IsCurrentStage() => IsCurrentSource() &&
                                  GamePacenoteSourcePolicy.AllowsLivePlayback(game, game.GameDataReader.GameState);
         async Task DispatchLivePacenote()
         {
@@ -1020,7 +1045,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
     private void carDamagedEventHandler(CarDamageEvent evt)
     {
-        var damageSoundSession = Volatile.Read(ref _damageSoundSession);
+        var session = Volatile.Read(ref _audioSession);
         if (_disposed || !ShouldPlayExternalPacenotes(_currentGame))
         {
             return;
@@ -1042,7 +1067,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         }
 
         if (_damageSoundPlaybackQueue == null ||
-            !_damageSoundPlaybackQueue.TryEnqueue(systemSound.Token, damageSoundSession))
+            !_damageSoundPlaybackQueue.TryEnqueue(systemSound.Token, session))
         {
             _logger.Warn("Damage sound queue is unavailable or full; dropping {0}.", systemSound.Token);
         }
@@ -1052,17 +1077,18 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     {
         _damageSoundPlaybackQueue ??= new DamageSoundPlaybackQueue(
             PlayDamageSystemSound,
-            session => session == Volatile.Read(ref _damageSoundSession),
+            session => session == Volatile.Read(ref _audioSession),
             (token, exception) =>
                 _logger.Error(exception, "Failed to play queued damage sound {0}.", token));
     }
 
-    private void PlayDamageSystemSound(string token)
+    private void PlayDamageSystemSound(string token, long session)
     {
         var stopwatch = Stopwatch.StartNew();
         try
         {
-            _profileManager.PlaySystem(token);
+            _profileManager.PlaySystem(token, false, false, () =>
+                !_disposed && session == Volatile.Read(ref _audioSession));
         }
         finally
         {
@@ -1104,9 +1130,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         }
     }
 
-    private void ResetDamageSoundCooldowns()
+    private void BeginAudioSession()
     {
-        Interlocked.Increment(ref _damageSoundSession);
+        Interlocked.Increment(ref _audioSession);
         lock (_damageSoundCooldownLock)
         {
             _lastDamageSoundUtc.Clear();
@@ -1122,6 +1148,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         var distance = this._currentGame.GameDataReader.CurrentGameData.LapDistance;
         _logger.Info("Relocating pacenotes after car reset to {0} m.", distance);
         _externalPacenotes.Seek(distance);
+        StopStageSounds();
     }
 
 #endregion
@@ -1811,13 +1838,40 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         ApplyCodriver(packages[selectedIndex]);
     }
 
+    // A tray or Home selection can arrive while the uninstall confirmation is open
+    // or while a refresh is loading other voices. Reserve only the affected path.
+    internal void BeginCoDriverRemoval(CoDriverPackage package)
+    {
+        lock (_codriverSelectionLock)
+        {
+            var path = package.Info.Path;
+            if (_uninstallingCoDriver != null || _profileManager == null ||
+                !_profileManager.CoDriverPackages.TryGetValue(path, out var current) || !ReferenceEquals(current, package))
+                throw new InvalidDataException("The installed voice pack has changed.");
+            if (_profileManager.CurrentCoDriverSoundPackageInfo is not { } selected ||
+                ReferenceEquals(selected, package.Info))
+                throw new CoDriverInUseException();
+            _uninstallingCoDriver = path;
+        }
+    }
+
+    internal void EndCoDriverRemoval()
+    {
+        lock (_codriverSelectionLock) _uninstallingCoDriver = null;
+    }
+
     private bool ApplyCodriver(CoDriverPackage selected)
     {
         var path = selected.Info.Path;
-        if (_profileManager == null || string.IsNullOrWhiteSpace(path) ||
-            !_profileManager.CoDriverPackages.TryGetValue(path, out var loaded) ||
-            !ReferenceEquals(loaded, selected)) return false;
-        _profileManager.CurrentCoDriverSoundPackagePath = path;
+        lock (_codriverSelectionLock)
+        {
+            if (_profileManager == null || string.IsNullOrWhiteSpace(path) ||
+                string.Equals(path, _uninstallingCoDriver,
+                    OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal) ||
+                !_profileManager.CoDriverPackages.TryGetValue(path, out var loaded) ||
+                !ReferenceEquals(loaded, selected)) return false;
+            _profileManager.CurrentCoDriverSoundPackagePath = path;
+        }
         _profileManager.PrepareExampleAudio();
         return true;
     }

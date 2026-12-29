@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using ZTMZ.PacenoteTool.Base;
+using ZTMZ.PacenoteTool.Core;
 #if AVALONIA_UI
 using Avalonia;
 using ActionControl = Avalonia.Controls.Button;
@@ -65,13 +66,43 @@ internal static class StudioUI
             _ => ("", "")
         };
         var notice = T("usageNotice");
-        var content = new TextBlock
-        {
-            Text = question.Length == 0 ? notice : notice + "\n\n" + question,
-            TextWrapping = TextWrapping.Wrap,
-            MaxWidth = 448
-        };
+        var content = WrappedText(question.Length == 0 ? notice : notice + "\n\n" + question);
         return ShowDialogAsync(owner, T("usageTitle"), content, primary);
+    }
+
+    private static TextBlock WrappedText(string text) =>
+        new() { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 448 };
+
+    public static async Task UninstallAsync(
+        StudioOwner owner, string name, string path, string? selectedPath, Func<Task> uninstall)
+    {
+        static string Text(string key) => I18NLoader.Instance["voiceCatalog." + key];
+        var title = Text("uninstall");
+        Task ShowMessage(string key) => ShowDialogAsync(owner, title, WrappedText(Text(key)), "");
+        if (!string.IsNullOrWhiteSpace(selectedPath) &&
+            string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)),
+                Path.TrimEndingDirectorySeparator(Path.GetFullPath(selectedPath)),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+        {
+            await ShowMessage("switchFirst");
+            return;
+        }
+
+        var question = string.Format(Text("uninstallAsk"), name);
+        if (!await ShowDialogAsync(owner, title, WrappedText(question), title)) return;
+        owner.IsEnabled = false;
+        try { await uninstall(); }
+        catch (CoDriverInUseException)
+        {
+            // The tray can change the active voice while the confirmation is open.
+            await ShowMessage("switchFirst");
+        }
+        catch (Exception error)
+        {
+            NLog.LogManager.GetCurrentClassLogger().Warn(error, "Could not uninstall voice package {0}", name);
+            await ShowMessage("uninstallFailed");
+        }
+        finally { owner.IsEnabled = true; }
     }
 
     public static Task<bool> Prompt(StudioOwner owner, string message, bool confirm = true) =>

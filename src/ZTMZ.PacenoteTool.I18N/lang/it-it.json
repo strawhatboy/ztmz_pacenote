@@ -1291,6 +1291,10 @@
     "guide": "Più alta è la copertura, meno spesso interviene la voce predefinita."
   },
   "voiceCatalog": {
+    "uninstall": "Disinstalla",
+    "uninstallAsk": "Rimuovere «{0}» e tutte le sue registrazioni da questo dispositivo?",
+    "switchFirst": "Il pacchetto è in uso. Cambia copilota nella pagina iniziale prima di rimuoverlo.",
+    "uninstallFailed": "Impossibile rimuovere il pacchetto. Chiudi i file in uso e riprova.",
     "invalidPackage": "Impossibile installare il pacchetto vocale. Controlla il nome, la versione e la presenza di audio riproducibile nell’archivio.",
     "installFailed": "Impossibile installare il pacchetto vocale. Verifica la connessione e lo spazio libero su disco e riprova.",
     "title": "Pacchetti vocali",

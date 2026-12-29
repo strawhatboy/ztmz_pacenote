@@ -19,7 +19,7 @@ public sealed class CoDriverUpdateNotifications
     {
         lock (gate)
         {
-            // An installation completed while this request was in flight.
+            // The installed packages changed while this request was in flight.
             if (revision != expectedRevision) return;
             pending = statuses.Where(s => s.NeedsUpdate && !s.NeedsDownload)
                 .GroupBy(s => s.Definition.id, StringComparer.OrdinalIgnoreCase)
@@ -37,6 +37,16 @@ public sealed class CoDriverUpdateNotifications
                 Version.TryParse(package.version, out var installed) &&
                 Version.TryParse(target, out var available) && installed >= available)
                 pending.Remove(package.id);
+        }
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void Uninstalled(string id)
+    {
+        lock (gate)
+        {
+            revision++;
+            pending.Remove(id);
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }

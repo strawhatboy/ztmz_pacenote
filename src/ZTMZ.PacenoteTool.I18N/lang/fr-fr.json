@@ -1291,6 +1291,10 @@
     "guide": "Plus la couverture est élevée, moins la voix par défaut intervient."
   },
   "voiceCatalog": {
+    "uninstall": "Désinstaller",
+    "uninstallAsk": "Supprimer « {0} » et tous ses enregistrements de cet appareil ?",
+    "switchFirst": "Ce pack est en cours d’utilisation. Changez de copilote dans Accueil avant de le supprimer.",
+    "uninstallFailed": "Impossible de supprimer ce pack. Fermez les fichiers ouverts et réessayez.",
     "invalidPackage": "Impossible d’installer ce pack de voix. Vérifiez son nom, sa version et la présence de fichiers audio lisibles dans l’archive.",
     "installFailed": "Impossible d’installer le pack vocal. Vérifiez votre connexion et l’espace disque disponible, puis réessayez.",
     "title": "Packs de voix",

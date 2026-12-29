@@ -23,12 +23,21 @@ public partial class VoicePackagePageVM : ObservableObject, INavigationAware
 
     public bool CanCreateProject => System.IO.Directory.Exists(CodriverPackage?.Info.Path);
 
-    internal void SelectPackage(string path)
+    [ObservableProperty]
+    private bool _canUninstall;
+
+    internal string ActiveVoicePath => tool.ProfileManager?.CurrentCoDriverSoundPackagePath;
+
+    internal void SelectPackage(string path, bool canUninstall = false)
     {
+        Interlocked.Increment(ref _contentLoadVersion);
+        IsLoading = false;
+        DataContent.Clear();
         // Installing an update replaces the package instance at the same path.
         VoicePackagePath = path;
         CodriverPackage = tool.CoDriverPackages.FirstOrDefault(p =>
             string.Equals(p.Info.Path, path, StringComparison.OrdinalIgnoreCase));
+        CanUninstall = canUninstall && CanCreateProject;
         HeaderContent = CodriverPackage?.Info.DisplayText ?? string.Empty;
     }
 

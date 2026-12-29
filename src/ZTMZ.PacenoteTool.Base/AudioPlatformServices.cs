@@ -20,6 +20,13 @@ public interface IAudioPlaybackEngine : IDisposable
     /// <summary>Interrupt the current sequential system sound and discard the rest of its queue.</summary>
     void StopSystemSounds();
 
+    // An immediate output has no backlog. Buffered outputs can replace a call
+    // up until its first sample is consumed, and discard a whole stage on reset.
+    void PlayStageSound(AutoResampledCachedSound sound, bool isSequential, bool isSystem,
+        Func<AutoResampledCachedSound> renderForCurrentVoice) => PlaySound(sound, isSequential, isSystem);
+    void RefreshPendingVoice() { }
+    void StopStageSounds() { }
+
     void PlaySound(
         AutoResampledCachedSound sound,
         bool isSequential = true,

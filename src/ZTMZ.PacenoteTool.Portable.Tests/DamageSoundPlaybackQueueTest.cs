@@ -12,7 +12,7 @@ public sealed class DamageSoundPlaybackQueueTest
         using var playbackStarted = new ManualResetEventSlim();
         using var releasePlayback = new ManualResetEventSlim();
         using var queue = new DamageSoundPlaybackQueue(
-            _ =>
+            (_, _) =>
             {
                 playbackStarted.Set();
                 releasePlayback.Wait();
@@ -41,7 +41,7 @@ public sealed class DamageSoundPlaybackQueueTest
         var played = new ConcurrentQueue<string>();
         var allPlayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var queue = new DamageSoundPlaybackQueue(
-            token =>
+            (token, _) =>
             {
                 played.Enqueue(token);
                 if (played.Count == 3)
@@ -67,8 +67,9 @@ public sealed class DamageSoundPlaybackQueueTest
         var played = new ConcurrentQueue<string>();
         var currentPlayed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var queue = new DamageSoundPlaybackQueue(
-            token =>
+            (token, session) =>
             {
+                Assert.Equal(currentSession, session);
                 played.Enqueue(token);
                 currentPlayed.TrySetResult();
             },

@@ -167,7 +167,7 @@ public partial class VoicePageVM : ObservableObject {
         if (package is not { IsAvailable: true, IsInstalling: false, IsDownloading: false } ||
             !System.IO.Directory.Exists(package.Path)) return;
 
-        voicePackagePageVM.SelectPackage(package.Path);
+        voicePackagePageVM.SelectPackage(package.Path, !package.IsExporting && packageUpdates.CanUninstall(package.Path, package.Id));
         _ = navigationService.NavigateWithHierarchy(typeof(ZTMZ.PacenoteTool.WpfGUI.Views.VoicePackagePage));
     }
 
@@ -238,6 +238,49 @@ public partial class VoicePageVM : ObservableObject {
     }
 
     internal void Preview(string path) => tool.PlaySound(path);
+
+    internal async Task UninstallAsync(CoDriverPackageInfo info)
+    {
+        if (VoicePackages.Any(item => SamePackage(item.Id, info.id) &&
+            (item.IsDownloading || item.IsInstalling || item.IsExporting)))
+            throw new InvalidOperationException("The package is busy.");
+
+        _installedPackagesRevision++;
+        _localCatalogRefreshes++;
+        try
+        {
+            await packageUpdates.UninstallAsync(info.Path, info.id, tool, expectedVersion: info.version);
+        }
+        finally
+        {
+            _installedPackagesRevision++;
+            _localCatalogRefreshes--;
+        }
+        foreach (var item in VoicePackages.Where(p => SamePackage(p.Path, info.Path)).ToArray())
+            VoicePackages.Remove(item);
+
+        var url = Config.Instance.UpdateDefinitionUrl_AudioPkg;
+        try
+        {
+            var cached = await packageUpdates.GetCachedCatalogAsync(url, tool.CoDriverPackages.Select(p => p.Info).ToArray());
+            if (cached != null && url == Config.Instance.UpdateDefinitionUrl_AudioPkg)
+                RestoreDownloadAfterUninstall(info.id, cached);
+        }
+        catch (Exception ex) { Logger.Warn(ex, "Could not reload the cached voice catalog after uninstall."); }
+    }
+
+    internal void RestoreDownloadAfterUninstall(string id, IReadOnlyList<CoDriverPackageUpdateStatus> cached)
+    {
+        // Full refreshes are deferred during downloads. Restore just this card, unless a
+        // newer refresh or installation already provided it while the cache was loading.
+        if (VoicePackages.Any(item => SamePackage(item.Id, id)) ||
+            tool.CoDriverPackages.Any(package => SamePackage(package.Info.id, id))) return;
+
+        var download = cached.FirstOrDefault(status => status.NeedsDownload && SamePackage(status.Definition.id, id));
+        if (download == null) return;
+        VoicePackages.Add(CodriverPackageUpdateFile.FromStatus(download));
+        CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
+    }
 
     internal async Task ProjectsChangedAsync()
     {

@@ -1291,6 +1291,10 @@
     "guide": "Cuanto mayor sea la cobertura, menos se usará la voz predeterminada."
   },
   "voiceCatalog": {
+    "uninstall": "Desinstalar",
+    "uninstallAsk": "¿Eliminar «{0}» y todas sus grabaciones de este dispositivo?",
+    "switchFirst": "Este paquete está en uso. Cambia de copiloto en Inicio antes de eliminarlo.",
+    "uninstallFailed": "No se pudo eliminar este paquete. Cierra los archivos en uso y vuelve a intentarlo.",
     "invalidPackage": "No se pudo instalar el paquete de voz. Comprueba el nombre y la versión del paquete y que el archivo contenga audio reproducible.",
     "installFailed": "No se pudo instalar el paquete de voz. Comprueba la conexión y el espacio libre en disco e inténtalo de nuevo.",
     "title": "Paquetes de voz",

@@ -46,11 +46,9 @@ public sealed class AudioOutputRecoveryTest : IDisposable
             profile.AudioFiles = [new AudioFile { Distance = 100, Sound = new AutoResampledCachedSound([.1f, -.1f]) }];
 
             // A second of delay at 36 km/h moves the 100 m call to 110 m.
-            var dispatch = typeof(ZTMZPacenoteTool).GetMethod("PlayDistancePacenote",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
-            dispatch.Invoke(tool, [105f, 36f]);
+            tool.PlayDistancePacenote(105f, 36f);
             Assert.NotNull(profile.CurrentAudioFile);
-            dispatch.Invoke(tool, [110f, 36f]);
+            tool.PlayDistancePacenote(110f, 36f);
             Assert.Null(profile.CurrentAudioFile);
             Assert.Equal(1.5f, profile.CurrentPlaySpeed);
 

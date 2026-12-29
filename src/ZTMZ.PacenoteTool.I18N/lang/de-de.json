@@ -1291,6 +1291,10 @@
     "guide": "Je höher die Abdeckung, desto seltener muss die Standardstimme einspringen."
   },
   "voiceCatalog": {
+    "uninstall": "Deinstallieren",
+    "uninstallAsk": "„{0}“ und alle zugehörigen Aufnahmen von diesem Gerät entfernen?",
+    "switchFirst": "Dieses Sprachpaket wird verwendet. Wechseln Sie zuerst auf der Startseite den Beifahrer.",
+    "uninstallFailed": "Das Sprachpaket konnte nicht entfernt werden. Schließen Sie geöffnete Dateien und versuchen Sie es erneut.",
     "invalidPackage": "Dieses Sprachpaket konnte nicht installiert werden. Prüfe den Namen, die Version und ob das Archiv abspielbare Audiodateien enthält.",
     "installFailed": "Das Sprachpaket konnte nicht installiert werden. Prüfe die Verbindung und den freien Speicherplatz und versuche es erneut.",
     "title": "Sprachpakete",

@@ -8,7 +8,7 @@ namespace ZTMZ.PacenoteTool.Core;
 internal sealed class DamageSoundPlaybackQueue : IDisposable
 {
     private readonly Channel<DamageSoundPlaybackRequest> _queue;
-    private readonly Action<string> _playSound;
+    private readonly Action<string, long> _playSound;
     private readonly Func<long, bool> _isCurrentSession;
     private readonly Action<string, Exception> _onPlaybackFailed;
     private readonly CancellationTokenSource _cancellation = new();
@@ -16,7 +16,7 @@ internal sealed class DamageSoundPlaybackQueue : IDisposable
     private int _disposed;
 
     public DamageSoundPlaybackQueue(
-        Action<string> playSound,
+        Action<string, long> playSound,
         Func<long, bool> isCurrentSession,
         Action<string, Exception> onPlaybackFailed,
         int capacity = 64)
@@ -59,7 +59,7 @@ internal sealed class DamageSoundPlaybackQueue : IDisposable
 
                 try
                 {
-                    _playSound(request.Token);
+                    _playSound(request.Token, request.Session);
                 }
                 catch (Exception exception)
                 {

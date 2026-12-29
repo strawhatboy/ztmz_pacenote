@@ -17,6 +17,14 @@ public sealed partial class CoDriverView : UserControl
     private async void OnCopy(object? sender, RoutedEventArgs args) => await StartProject(false);
     private async void OnMove(object? sender, RoutedEventArgs args) => await StartProject(true);
 
+    private async Task UninstallAsync()
+    {
+        if (DataContext is not MainWindowViewModel { SelectedVoicePackage: { } package, CanUninstallVoicePackage: true } model)
+            return;
+        await StudioUI.UninstallAsync(PackageDetails, package.Name, package.PackagePath, model.SelectedCoDriver?.Path,
+            () => model.UninstallVoicePackageAsync(package));
+    }
+
     private async Task StartProject(bool move)
     {
         if (DataContext is not MainWindowViewModel { SelectedVoicePackage: { IsInstalled: true } package } ||
@@ -62,6 +70,7 @@ public sealed partial class CoDriverView : UserControl
         _projects = new VoiceProjectList(this, VoiceProjectsPanel, OpenEditor);
         StudioUI.BindAction(NewVoicePackage, () => _projects.CreateAsync(null));
         StudioUI.BindAction(VoiceUsageLink, () => StudioUI.ShowUsageNoticeAsync(this));
+        StudioUI.BindAction(UninstallVoicePackage, UninstallAsync);
         AttachedToVisualTree += (_, _) => _projects.Refresh();
         var columns = this.FindControl<DataGrid>("VoicePackageDetailsGrid")!.Columns;
         columns[0].SetSortKey((VoicePackageTokenChoice token) => token.Id);

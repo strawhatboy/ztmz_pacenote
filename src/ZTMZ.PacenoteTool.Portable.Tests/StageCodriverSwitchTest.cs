@@ -96,6 +96,134 @@ public sealed class StageCodriverSwitchTest
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SwitchingVoiceKeepsTheSpeakingCallAndChangesWaitingScriptAndLiveCalls(bool preload)
+    {
+        using var stage = new TestStage(preload);
+        stage.InstallVoice("b", B);
+        var mixer = stage.StartMixer(new VoiceOnlyGame(), sequential: true);
+        var manager = stage.Manager;
+        manager.AudioFiles = [Script(100), Script(110, false), Script(120, false)];
+        manager.PrepareScriptAudio();
+        Assert.True(manager.Play());
+        Assert.True(manager.Play());
+        Assert.True(manager.PlayLivePacenote(Record(115)));
+        mixer.Expect(A); // Only the first frame of the first turn has reached the device.
+
+        Assert.True(stage.Controls.TrySelectCodriver("id:b"));
+        Assert.True(manager.Play());
+        mixer.Expect(A / 2); // Finish that turn in the original voice.
+        await mixer.ExpectNextCall(B); // Waiting scripted turn
+        await mixer.ExpectNextCall(B); // Waiting live turn and its modifier
+        mixer.Expect(B / 2);
+        await mixer.ExpectNextCall(B); // Newly triggered turn
+        mixer.Expect(0);
+        Assert.Equal(3, manager.CurrentPlayIndex);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void RaceEndStopsPlayingAndWaitingStageCallsButKeepsThePreview(bool preload, bool sequential)
+    {
+        using var stage = new TestStage(preload);
+        var game = new VoiceOnlyGame();
+        var mixer = stage.StartMixer(game, sequential);
+        var manager = stage.Manager;
+        manager.AudioFiles = [Script(100)];
+        manager.PrepareScriptAudio();
+        Assert.True(manager.Play());
+        Assert.True(manager.PlayLivePacenote(Record(110)));
+        Assert.True(manager.PlayPreview(new([B, -B, Recording, -Recording]), 1f));
+        mixer.Expect(B + (sequential ? A : A + A));
+
+        game.ChangeState(GameState.RaceEnd);
+        Assert.False(stage.Controls.GetSnapshot().IsStageActive);
+        mixer.Expect(Recording);
+        mixer.Expect(0);
+        mixer.Expect(0);
+    }
+
+    [Theory]
+    [InlineData(GameStateRaceEnd.Normal, B)]
+    [InlineData(GameStateRaceEnd.Retired, C)]
+    public void LosingTelemetryImmediatelyAfterRaceEndStillPlaysTheResultOnce(GameStateRaceEnd result, float expected)
+    {
+        using var stage = new TestStage(preload: true);
+        var game = new VoiceOnlyGame();
+        var mixer = stage.StartMixer(game, sequential: true);
+        Config.Instance.PlayStartAndEndSound = true;
+        var voice = stage.Manager.CoDriverPackages["a"];
+        voice.tokens[Constants.SYSTEM_END_STAGE] = [new([B, -B])];
+        voice.tokens[Constants.SYSTEM_RETIRED] = [new([C, -C])];
+        Assert.True(stage.Manager.PlayLivePacenote(Record(100)));
+
+        // A delayed DR2 result and the loss of the race record can arrive in one poll.
+        game.ChangeState(GameState.RaceEnd, result);
+        game.ChangeState(GameState.Unknown);
+        mixer.Expect(expected);
+        mixer.Expect(0);
+    }
+
+    [Fact]
+    public async Task CarResetDuringLiveDecodeDiscardsOnlyTheOldPosition()
+    {
+        using var stage = new TestStage(preload: false);
+        var game = new VoiceOnlyGame();
+        var mixer = stage.StartMixer(game, sequential: true);
+        Assert.True(await stage.Session.PrepareAsync("stage", () => { }, () => { }));
+        stage.BeforeDecode = path =>
+        {
+            if (path == "a-" + Modifier) game.ResetCar();
+        };
+        game.Publish(Record(100));
+        await stage.DrainLiveCalls();
+        Assert.Equal(1, stage.Reads["a-" + Modifier]);
+        mixer.Expect(0);
+
+        game.Publish(Record(200, false));
+        await stage.DrainLiveCalls();
+        mixer.Expect(A);
+        mixer.Expect(0);
+    }
+
+    [Fact]
+    public async Task LatestVoicePlaysWhileAnEarlierReplacementIsStillDecoding()
+    {
+        using var stage = new TestStage(preload: false);
+        stage.InstallVoice("b", B);
+        stage.InstallVoice("c", C);
+        var mixer = stage.StartMixer(new VoiceOnlyGame(), sequential: true);
+        Assert.True(stage.Manager.PlayLivePacenote(Record(100)));
+
+        // Only the waiting call needs this modifier. The example uses the turn alone.
+        var decoding = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var released = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var release = new ManualResetEventSlim();
+        stage.BeforeDecode = path =>
+        {
+            if (path != "b-" + Modifier) return;
+            decoding.TrySetResult();
+            released.TrySetResult(release.Wait(Timeout));
+        };
+        try
+        {
+            Assert.True(stage.Controls.TrySelectCodriver("id:b"));
+            await decoding.Task.WaitAsync(Timeout);
+            mixer.Expect(0);
+            Assert.True(stage.Controls.TrySelectCodriver("id:c"));
+            await mixer.ExpectNextCall(C);
+            mixer.Expect(C / 2);
+        }
+        finally { release.Set(); }
+        Assert.True(await released.Task.WaitAsync(Timeout));
+        mixer.Expect(0);
+    }
+
     [Fact]
     public async Task ChangingVoiceDuringSlowPreviewPlaysNewCallsImmediatelyAndDiscardsOldPreview()
     {
@@ -585,6 +713,42 @@ public sealed class StageCodriverSwitchTest
         Distance = distance, PacenoteRecord = Record(distance, withModifier)
     };
 
+    // Pull one stereo frame at a time so the test controls exactly which calls have started.
+    private sealed class MixerOutput : IAudioOutputBackend
+    {
+        private ISampleProvider source = null!;
+        public string DeviceId => "test";
+        public string DeviceName => "In-memory mixer";
+        public int LatencyMilliseconds => 0;
+        public DateTimeOffset? LastErrorUtc => null;
+        public string LastError => string.Empty;
+        public void Start(ISampleProvider source) => this.source = source;
+        public void Dispose() { }
+
+        private float Read()
+        {
+            Span<float> frame = stackalloc float[2];
+            Assert.Equal(2, source.Read(frame));
+            // Test clips have opposite channels. Subtraction cancels the mono keep-alive tone.
+            return (frame[0] - frame[1]) / 2;
+        }
+
+        public void Expect(float expected) => Assert.Equal(expected, Read(), 5);
+
+        public async Task ExpectNextCall(float expected)
+        {
+            // A voice change can require a background decode. Only silence may precede the call.
+            using var timeout = new CancellationTokenSource(Timeout);
+            var sample = Read();
+            while (sample == 0)
+            {
+                await Task.Delay(1, timeout.Token);
+                sample = Read();
+            }
+            Assert.Equal(expected, sample, 5);
+        }
+    }
+
     private sealed class CapturingEngine : IAudioPlaybackEngine
     {
         private readonly Channel<float[]> calls = Channel.CreateUnbounded<float[]>();
@@ -643,10 +807,18 @@ public sealed class StageCodriverSwitchTest
         public GameData CurrentGameData { get; set; }
         public GameData LastGameData { get; set; }
         public event Action<GameData, GameData>? onNewGameData { add { } remove { } }
-        public event Action<GameStateChangeEvent>? onGameStateChanged { add { } remove { } }
+        public event Action<GameStateChangeEvent>? onGameStateChanged;
+        public void ChangeState(GameState state, GameStateRaceEnd? finish = null)
+        {
+            var change = new GameStateChangeEvent { LastGameState = GameState, NewGameState = state };
+            if (finish.HasValue) change.Parameters[GameStateRaceEndProperty.FINISH_STATE] = finish.Value;
+            GameState = state;
+            onGameStateChanged?.Invoke(change);
+        }
         public event Action<CarDamageEvent>? onCarDamaged { add { } remove { } }
         public event Action<bool>? onGameDataAvailabilityChanged { add { } remove { } }
-        public event Action? onCarReset { add { } remove { } }
+        public event Action? onCarReset;
+        public void ResetCar() => onCarReset?.Invoke();
         public event Action<int, string>? onCustomMessage { add { } remove { } }
         public void OnCustomMessage(int level, string message) { }
     }
@@ -707,12 +879,33 @@ public sealed class StageCodriverSwitchTest
 
         public void PreviewFile(string path) => tool.PlaySound(path);
 
-        public void Activate(IGame game) => Assert.True(tool.ActivateGame(game));
-
-        public GridReader ActivateGrid(Action? beforeLoad = null)
+        public void Activate(IGame game)
         {
             foreach (var field in new[] { "_enableReplayIntegration", "_enableObsIntegration" })
                 typeof(ZTMZPacenoteTool).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(tool, false);
+            Assert.True(tool.ActivateGame(game));
+        }
+
+        public MixerOutput StartMixer(VoiceOnlyGame game, bool sequential)
+        {
+            Config.Instance.UseSequentialMixerToHandleAudioConflict = sequential;
+            Config.Instance.IntercomEffect = 0;
+            Config.Instance.UseDynamicVolume = false;
+            Config.Instance.PlayStartAndEndSound = false;
+            game.GameState = GameState.Racing;
+            Activate(game);
+            InstallVoice("a", A);
+            Assert.True(Controls.TrySelectCodriver("id:a"));
+            BeginRace();
+            var output = new MixerOutput();
+            Manager.Player = new ZTMZAudioPlaybackEngine(output);
+            Manager.CurrentPlaybackGainDb = 0;
+            Manager.CurrentPlaySpeed = 1f;
+            return output;
+        }
+
+        public GridReader ActivateGrid(Action? beforeLoad = null)
+        {
             Manager.CurrentProfile = Constants.DEFAULT_PROFILE;
             InstallVoice("a", A);
             Manager.CurrentCoDriverSoundPackagePath = "a";

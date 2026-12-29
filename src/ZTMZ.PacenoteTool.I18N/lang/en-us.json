@@ -1347,6 +1347,10 @@
     "guide": "Higher coverage means fewer calls need the default voice."
   },
   "voiceCatalog": {
+    "uninstall": "Uninstall",
+    "uninstallAsk": "Remove “{0}” and all its recordings from this device?",
+    "switchFirst": "This voice pack is in use. Switch co-drivers on Home before removing it.",
+    "uninstallFailed": "Couldn’t remove this voice pack. Close any files in use and try again.",
     "invalidPackage": "Couldn’t install this voice pack. Check the pack name and version, and make sure the archive contains playable audio.",
     "installFailed": "Could not install the voice pack. Check your connection and free disk space, then try again.",
     "title": "Voice library",

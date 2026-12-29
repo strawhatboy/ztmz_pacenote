@@ -37,8 +37,10 @@ namespace ZTMZ.PacenoteTool.Core
                 lock (_playbackLock)
                 {
                     var path = value ?? string.Empty;
-                    if (path != _currentCoDriverSoundPackagePath) StopPreview();
+                    var changed = path != _currentCoDriverSoundPackagePath;
+                    if (changed) StopPreview();
                     _currentCoDriverSoundPackagePath = path;
+                    if (changed) Player?.RefreshPendingVoice();
                 }
                 RefreshScriptVoice();
             }
@@ -312,6 +314,7 @@ namespace ZTMZ.PacenoteTool.Core
             {
                 if (SelectedVoice != null) StopPreview();
                 CoDriverPackages = loaded;
+                Player?.RefreshPendingVoice();
             }
         }
 
@@ -327,7 +330,11 @@ namespace ZTMZ.PacenoteTool.Core
             var package = await CoDriverPackage.Import(path);
             if (package != null)
             {
-                this.CoDriverPackages[package.Info.Path] = package;
+                lock (_playbackLock)
+                {
+                    CoDriverPackages[package.Info.Path] = package;
+                    if (ReferenceEquals(SelectedVoice, package)) Player?.RefreshPendingVoice();
+                }
                 RefreshScriptVoice();
             }
         }
@@ -713,31 +720,54 @@ namespace ZTMZ.PacenoteTool.Core
         }
 
         // need to be run in a non-UI thread
-        public bool Play()
-        {
-            var audioFile = CurrentAudioFile;
-            if (audioFile == null) return false;
-            CurrentPlayIndex++;
-            if (PacenoteDropoutPolicy.ShouldDrop(
-                Config.Instance.PacenoteDropoutPercentage,
-                Random.Shared.Next(100)))
-            {
-                _logger.Debug("Mischief mode skipped pacenote at {0}m", audioFile.Distance);
-                return false;
-            }
+        public bool Play() => PlayScriptCall(beforeStart: false, null);
 
-            var sound = audioFile.Sound;
-            if (sound.IsEmpty)
+        internal bool PlayScriptCall(bool beforeStart, Func<bool> isCurrent)
+        {
+            while (true)
             {
-                _logger.Warn("No playable audio tokens were found for pacenote at {0}m: {1}",
-                    audioFile.Distance, audioFile.PacenoteRecord?.RawText);
-                return false;
+                var plan = Volatile.Read(ref _scriptAudio);
+                var audioFile = CurrentAudioFile;
+                if (audioFile == null) return false;
+                var sound = audioFile.Sound;
+                if (sound.IsEmpty)
+                {
+                    CurrentPlayIndex++;
+                    if (!beforeStart)
+                        _logger.Warn("No playable audio tokens were found for pacenote at {0}m: {1}",
+                            audioFile.Distance, audioFile.PacenoteRecord?.RawText);
+                    return false;
+                }
+
+                lock (_playbackLock)
+                {
+                    if (isCurrent?.Invoke() == false) return false;
+                    if (audioFile.PacenoteRecord != null &&
+                        (plan != Volatile.Read(ref _scriptAudio) || plan?.MatchesCurrentSelection != true)) continue;
+                    CurrentPlayIndex++;
+                    if (!beforeStart && PacenoteDropoutPolicy.ShouldDrop(
+                            Config.Instance.PacenoteDropoutPercentage, Random.Shared.Next(100)))
+                    {
+                        _logger.Debug("Mischief mode skipped pacenote at {0}m", audioFile.Distance);
+                        return false;
+                    }
+
+                    var provider = Volatile.Read(ref _activeGameAudioProvider);
+                    sound.Tension = CurrentTension;
+                    Enqueue(sound, beforeStart || Config.Instance.UseSequentialMixerToHandleAudioConflict,
+                        beforeStart, CurrentPlaySpeed, preview: false,
+                        render: PacenoteRenderer(audioFile.PacenoteRecord, provider));
+                    _logger.Trace("Playing {0}", CurrentPlayIndex);
+                    return true;
+                }
             }
-            sound.Tension = this.CurrentTension;
-            this.PlaySound(sound, Config.Instance.UseSequentialMixerToHandleAudioConflict);
-            _logger.Trace("Playing {0}", this.CurrentPlayIndex);
-            return true;
         }
+
+        // Reuse the decoded take cache. A personally recorded route clip has
+        // no token record and stays unchanged across co-driver selections.
+        private Func<AutoResampledCachedSound> PacenoteRenderer(
+            PacenoteRecord record, IGamePacenoteAudioProvider provider = null) =>
+            record == null ? null : () => MixClips(ResolvePacenoteClips(record, SelectedVoice, provider));
 
         // Home and the voice editor share one audition. Reserve its order before
         // scheduling work so a slow decode cannot replace a newer selection.
@@ -847,12 +877,10 @@ namespace ZTMZ.PacenoteTool.Core
 
         internal void PlayMinusScript(Func<bool> isCurrent)
         {
-            while (isCurrent?.Invoke() != false && HasMinusScript && CurrentAudioFile is { } call)
+            while (isCurrent?.Invoke() != false && HasMinusScript)
             {
-                CurrentPlayIndex++;
-                var sound = call.Sound;
-                sound.Tension = CurrentTension;
-                Enqueue(sound, true, true, CurrentPlaySpeed, preview: false, isCurrent);
+                var index = CurrentPlayIndex;
+                if (!PlayScriptCall(beforeStart: true, isCurrent) && CurrentPlayIndex == index) break;
             }
         }
 
@@ -868,19 +896,33 @@ namespace ZTMZ.PacenoteTool.Core
             lock (_playbackLock) Player?.StopSystemSounds();
         }
 
+        internal void StopStageSounds()
+        {
+            lock (_playbackLock) Player?.StopStageSounds();
+        }
+
         public void PlaySystem(string sound, bool isSequential = false, bool isSystem = false) =>
             PlaySystem(sound, isSequential, isSystem, null);
 
         internal void PlaySystem(string sound, bool isSequential, bool isSystem, Func<bool> isCurrent)
         {
             _logger.Trace(string.Format("Playing system sound : {0}", sound));
-            var audio = TryGetNativeSystemSound(sound, out var nativeAudio)
-                ? nativeAudio
-                : this.getSoundByKeyword(sound, SelectedVoice);
-            if (audio.IsEmpty) return;
-            // System sounds may point directly to a decoded take shared with the stage.
-            var playback = new AutoResampledCachedSound(audio.AudioData) { Tension = CurrentTension };
-            Enqueue(playback, isSequential, isSystem, CurrentPlaySpeed, preview: false, isCurrent);
+            AutoResampledCachedSound Render() =>
+                new(getSoundByKeyword(sound, SelectedVoice).AudioData);
+            var native = TryGetNativeSystemSound(sound, out var nativeAudio);
+            while (true)
+            {
+                var voice = SelectedVoice;
+                var playback = native ? new AutoResampledCachedSound(nativeAudio.AudioData) : Render();
+                lock (_playbackLock)
+                {
+                    if (!native && !ReferenceEquals(voice, SelectedVoice)) continue;
+                    playback.Tension = CurrentTension;
+                    Enqueue(playback, isSequential, isSystem, CurrentPlaySpeed, preview: false, isCurrent,
+                        render: native ? null : Render);
+                    return;
+                }
+            }
         }
 
         public void SetActiveGameAudioProvider(IGame game)
@@ -956,37 +998,33 @@ namespace ZTMZ.PacenoteTool.Core
 
             try
             {
-                CoDriverPackage voice;
-                AutoResampledCachedSound sound;
-                do
+                while (true)
                 {
-                    voice = SelectedVoice;
+                    var voice = SelectedVoice;
                     if (voice == null) return false;
-                    sound = MixClips(ResolvePacenoteClips(record, voice));
+                    var sound = MixClips(ResolvePacenoteClips(record, voice));
                     if (isCurrentStage?.Invoke() == false) return false;
-                } while (!ReferenceEquals(voice, SelectedVoice));
-
-                if (sound.IsEmpty)
-                {
-                    _logger.Warn("No playable audio tokens were found for live pacenote: {0}", record.RawText);
-                    return false;
-                }
-
-                if (PacenoteDropoutPolicy.ShouldDrop(
-                        Config.Instance.PacenoteDropoutPercentage,
-                        Random.Shared.Next(100)))
-                {
-                    _logger.Debug("Mischief mode skipped live pacenote: {0}", record.RawText);
-                    return false;
-                }
-
-                sound.Tension = this.CurrentTension;
-                lock (_playbackLock)
-                {
-                    // A device swap can hold this lock across a stage reset or voice change.
-                    // Muted calls still reach the dashboard, but stale ones must not.
-                    if (isCurrentStage?.Invoke() == false || !ReferenceEquals(voice, SelectedVoice)) return false;
-                    PlaySound(sound, Config.Instance.UseSequentialMixerToHandleAudioConflict);
+                    lock (_playbackLock)
+                    {
+                        // Selection and stage resets can race a cold decode or a device swap.
+                        if (isCurrentStage?.Invoke() == false) return false;
+                        if (!ReferenceEquals(voice, SelectedVoice)) continue;
+                        if (sound.IsEmpty)
+                        {
+                            _logger.Warn("No playable audio tokens were found for live pacenote: {0}", record.RawText);
+                            return false;
+                        }
+                        if (PacenoteDropoutPolicy.ShouldDrop(
+                                Config.Instance.PacenoteDropoutPercentage, Random.Shared.Next(100)))
+                        {
+                            _logger.Debug("Mischief mode skipped live pacenote: {0}", record.RawText);
+                            return false;
+                        }
+                        sound.Tension = CurrentTension;
+                        Enqueue(sound, Config.Instance.UseSequentialMixerToHandleAudioConflict,
+                            false, CurrentPlaySpeed, preview: false, render: PacenoteRenderer(record));
+                        break;
+                    }
                 }
                 _logger.Trace("Playing live pacenote: {0}", record.RawText);
                 return true;
@@ -1005,7 +1043,8 @@ namespace ZTMZ.PacenoteTool.Core
             Enqueue(sound, false, false, playbackRate ?? CurrentPlaySpeed, preview: true, isCurrent);
 
         private bool Enqueue(AutoResampledCachedSound sound, bool isSequential, bool isSystem,
-            float playbackRate, bool preview, Func<bool> isCurrent = null)
+            float playbackRate, bool preview, Func<bool> isCurrent = null,
+            Func<AutoResampledCachedSound> render = null)
         {
             if (sound.IsEmpty) return false;
             // Preview and stage workers enqueue concurrently. Keep the rate with its
@@ -1025,7 +1064,7 @@ namespace ZTMZ.PacenoteTool.Core
                 sound.PlaySpeed = playbackRate;
                 player.PlaybackRate = playbackRate;
                 if (preview) player.PlayPreview(sound);
-                else player.PlaySound(sound, isSequential, isSystem);
+                else player.PlayStageSound(sound, isSequential, isSystem, render);
                 return true;
             }
         }

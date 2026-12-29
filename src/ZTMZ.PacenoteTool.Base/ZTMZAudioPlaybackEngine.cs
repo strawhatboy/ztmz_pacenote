@@ -2,9 +2,10 @@
 using NAudio.Wave;
 using NAudio.Wave.SampleProviders;
 using System;
+using System.Collections.Generic;
 using System.Runtime.Versioning;
 using System.Threading;
-using ZTMZ.PacenoteTool.Base;
+using System.Threading.Tasks;
 
 namespace ZTMZ.PacenoteTool.Base
 {
@@ -16,6 +17,8 @@ namespace ZTMZ.PacenoteTool.Base
         private ISampleProvider previewInput;
         private readonly SequentialSampleProvider sequential;
         private readonly SequentialSampleProvider systemSounds;
+        private readonly HashSet<StageInput> pending = new();
+        private volatile object stage = new();
         private readonly object diagnosticsLock = new();
         private readonly int deviceId;
         private readonly int desiredLatency;
@@ -137,6 +140,10 @@ namespace ZTMZ.PacenoteTool.Base
         public void PlaySound(AutoResampledCachedSound sound, bool isSequential = true, bool isSystem = false) =>
             Enqueue(sound, isSequential, isSystem, preview: false);
 
+        public void PlayStageSound(AutoResampledCachedSound sound, bool isSequential, bool isSystem,
+            Func<AutoResampledCachedSound> renderForCurrentVoice) =>
+            Enqueue(sound, isSequential, isSystem, preview: false, stageSound: true, renderForCurrentVoice);
+
         public void PlayPreview(AutoResampledCachedSound sound) =>
             Enqueue(sound, isSequential: false, isSystem: false, preview: true);
 
@@ -146,23 +153,113 @@ namespace ZTMZ.PacenoteTool.Base
             if (previous != null) mixer.RemoveMixerInput(previous);
         }
 
-        public void StopSystemSounds() => systemSounds.Clear();
-
-        private void Enqueue(AutoResampledCachedSound sound, bool isSequential, bool isSystem, bool preview)
+        public void StopSystemSounds()
         {
+            systemSounds.Clear();
+            lock (pending) pending.RemoveWhere(input => input.OnSystemQueue);
+        }
+
+        public void StopStageSounds()
+        {
+            // Also invalidate overlapping calls which bypass both sequential queues.
+            stage = new object();
+            sequential.Clear();
+            systemSounds.Clear();
+            lock (pending) pending.Clear();
+        }
+
+        public void RefreshPendingVoice()
+        {
+            lock (pending)
+                foreach (var input in pending) input.Refresh();
+        }
+
+        // Only pending calls retain a renderer. The first mixer read commits to
+        // one voice for the entire call, including its modifiers and tempo tail.
+        private sealed class StageInput(ZTMZAudioPlaybackEngine owner, ISampleProvider source,
+            bool onSystemQueue, Func<ISampleProvider> render) : ISampleProvider
+        {
+            private readonly object belongsTo = owner.stage;
+            private Task<ISampleProvider> replacement;
+            public bool OnSystemQueue => onSystemQueue;
+            public WaveFormat WaveFormat => owner.mixer.WaveFormat;
+
+            public void Refresh() => replacement = Task.Run(render);
+
+            public int Read(Span<float> buffer)
+            {
+                if (owner.stage != belongsTo) return 0;
+                if (render != null)
+                {
+                    lock (owner.pending)
+                    {
+                        if (replacement is { IsCompleted: false })
+                        {
+                            // Keep this position in the queue without blocking the audio callback.
+                            buffer.Clear();
+                            return buffer.Length;
+                        }
+                        owner.pending.Remove(this);
+                        render = null;
+                        if (replacement != null)
+                        {
+                            source = replacement.IsCompletedSuccessfully ? replacement.Result : null;
+                            replacement = null;
+                        }
+                    }
+                }
+                return source == null ? 0 : source.Read(buffer);
+            }
+        }
+
+        private ISampleProvider CreateInput(AutoResampledCachedSound sound, float rate, int effect)
+        {
+            ISampleProvider input = new AutoResampledCachedSoundSampleProvider(sound);
+            if (float.IsFinite(rate) && rate > 0 && rate != 1f)
+                input = new VariSpeedSampleProvider(input, 50, rate);
+            if (effect > 0) input = new InterComEffectSampleProvider(input, effect);
+            return ConvertToRightChannelCount(input);
+        }
+
+        private void Enqueue(AutoResampledCachedSound sound, bool isSequential, bool isSystem, bool preview,
+            bool stageSound = false, Func<AutoResampledCachedSound> renderForCurrentVoice = null)
+        {
+            StageInput queued = null;
             try
             {
-                ISampleProvider input = new AutoResampledCachedSoundSampleProvider(sound);
                 var rate = PlaybackRate;
-                if (float.IsFinite(rate) && rate > 0 && rate != 1f)
-                    input = new VariSpeedSampleProvider(input, 50, rate);
                 var effect = Config.Instance.IntercomEffect;
-                if (effect > 0) input = new InterComEffectSampleProvider(input, effect);
+                var input = CreateInput(sound, rate, effect);
+                if (stageSound)
+                {
+                    ISampleProvider Render()
+                    {
+                        try
+                        {
+                            var next = renderForCurrentVoice();
+                            if (next == null || next.IsEmpty) return null;
+                            next.Gain = sound.Gain;
+                            next.Tension = sound.Tension;
+                            next.PlaySpeed = rate;
+                            return CreateInput(next, rate, effect);
+                        }
+                        catch (Exception error)
+                        {
+                            RecordError(error);
+                            return null;
+                        }
+                    }
+                    queued = new StageInput(this, input, isSequential && isSystem,
+                        renderForCurrentVoice == null ? null : Render);
+                    if (renderForCurrentVoice != null)
+                        lock (pending) pending.Add(queued);
+                    input = queued;
+                }
                 if (preview)
                 {
                     // Replace only the audition. Stage calls and system audio keep playing.
                     StopPreview();
-                    previewInput = ConvertToRightChannelCount(input);
+                    previewInput = input;
                     mixer.AddMixerInput(previewInput);
                 }
                 else AddMixerInput(input, isSequential, isSystem);
@@ -171,6 +268,8 @@ namespace ZTMZ.PacenoteTool.Base
             }
             catch (Exception exception)
             {
+                if (queued != null)
+                    lock (pending) pending.Remove(queued);
                 RecordError(exception);
                 throw;
             }
@@ -182,16 +281,16 @@ namespace ZTMZ.PacenoteTool.Base
             {
                 if (isSystem)
                 {
-                    systemSounds.AddSequentialInput(ConvertToRightChannelCount(input));
+                    systemSounds.AddSequentialInput(input);
                 }
                 else
                 {
-                    sequential.AddSequentialInput(ConvertToRightChannelCount(input));
+                    sequential.AddSequentialInput(input);
                 }
             }
             else
             {
-                mixer.AddMixerInput(ConvertToRightChannelCount(input));
+                mixer.AddMixerInput(input);
             }
         }
 

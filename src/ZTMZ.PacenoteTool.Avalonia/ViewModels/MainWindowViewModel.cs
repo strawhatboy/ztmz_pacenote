@@ -566,7 +566,11 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     [NotifyPropertyChangedFor(nameof(VoiceBreadcrumbItems))]
     [NotifyPropertyChangedFor(nameof(NavigationBreadcrumbItems))]
     [NotifyPropertyChangedFor(nameof(HasNavigationBreadcrumb))]
+    [NotifyPropertyChangedFor(nameof(CanUninstallVoicePackage))]
     private VoicePackageChoice? _selectedVoicePackage;
+
+    public bool CanUninstallVoicePackage => SelectedVoicePackage is { CanOpenDetails: true } package
+        && _runtime.CanUninstallVoicePackage(package.PackagePath, package.Id);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NavigationBreadcrumbItems))]
@@ -1585,6 +1589,20 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
     internal Task ExportVoicePackageAsync(VoicePackageChoice package, string archivePath) =>
         _runtime.ExportVoicePackageAsync(package.Id, archivePath);
+
+    internal async Task UninstallVoicePackageAsync(VoicePackageChoice package)
+    {
+        if (!ReferenceEquals(package, SelectedVoicePackage) || !CanUninstallVoicePackage) return;
+        var path = package.PackagePath;
+        await _runtime.UninstallVoicePackageAsync(path, package.Id, package.OriginalVersion);
+        _voiceCatalogRevision++;
+        if (ReferenceEquals(package, SelectedVoicePackage)) CloseVoicePackageDetails();
+        // An in-flight refresh can have replaced the card object while details were open.
+        foreach (var item in VoicePackages.Where(p => p.IsInstalled && p.PackagePath == path).ToArray())
+            VoicePackages.Remove(item);
+        // The cached listing restores the Download action without waiting on the network.
+        _ = RefreshVoicePackagesAsync();
+    }
 
     private static bool CanOpenVoicePackageDetails(VoicePackageChoice? package) => package?.CanOpenDetails == true;
 

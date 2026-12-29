@@ -474,6 +474,92 @@ public class MainWindowViewModelTest
     }
 
     [AvaloniaFact]
+    public async Task VoiceUninstallOnlyShowsForManagedPacksAndRestoresDownloadWhenOffline()
+    {
+        I18NLoader.Instance.Initialize([Path.Combine(RepositoryRoot(), "src", "ZTMZ.PacenoteTool.I18N", "lang")]);
+        I18NLoader.Instance.SetCulture("en-us");
+        var app = global::Avalonia.Application.Current!;
+        AvaloniaLocalization.ApplyCurrentCulture(app);
+        var runtime = new FakeDesktopRuntime(CreateReadySnapshot());
+        await using var vm = new MainWindowViewModel(runtime);
+        await vm.InitializeAsync();
+        var card = new VoicePackageChoice(new("local", "Local", "", "", "", "", "2.0", "1.0", "local",
+            "https://example.org/voice", true, false, true, 1, 1, 1));
+        vm.VoicePackages[0] = card;
+        var theme = new FluentAvalonia.Styling.FluentAvaloniaTheme();
+        app.Styles.Add(theme);
+        var library = new Views.CoDriverView { DataContext = vm };
+        var window = new Window { Width = 700, Height = 500, Content = library };
+        try
+        {
+            window.Show();
+            var remove = library.FindControl<Button>("UninstallVoicePackage")!;
+            await vm.OpenVoicePackageDetailsCommand.ExecuteAsync(card);
+            Assert.False(remove.IsVisible);
+            vm.CloseVoicePackageDetailsCommand.Execute(null);
+            runtime.AllowUninstall = true;
+            await vm.OpenVoicePackageDetailsCommand.ExecuteAsync(card);
+            Assert.True(remove.IsVisible);
+
+            async Task Answer(bool confirm, bool inUse = false)
+            {
+                void Click(Button button) => button.RaiseEvent(new global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Click(remove);
+                await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { },
+                    global::Avalonia.Threading.DispatcherPriority.Background);
+                var dialog = Assert.Single(window.GetVisualDescendants().OfType<FluentAvalonia.UI.Controls.FAContentDialog>());
+                var text = Assert.IsType<TextBlock>(dialog.Content);
+                Assert.Equal(FluentAvalonia.UI.Controls.FAContentDialogButton.Close, dialog.DefaultButton);
+                if (inUse)
+                {
+                    Assert.Empty(dialog.PrimaryButtonText!);
+                    Assert.Equal(AvaloniaLocalization.Get("voiceCatalog.switchFirst"), text.Text);
+                }
+                else
+                {
+                    Assert.Equal(AvaloniaLocalization.Format("voiceCatalog.uninstallAsk", card.Name), text.Text);
+                    Assert.Equal(AvaloniaLocalization.Get("voiceCatalog.uninstall"), dialog.PrimaryButtonText);
+                }
+                var answer = confirm ? dialog.PrimaryButtonText : dialog.CloseButtonText;
+                Click(dialog.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, answer)));
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                while (!remove.IsEnabled) await Task.Delay(10, timeout.Token);
+            }
+
+            vm.SelectedCoDriver = new(card.Id, card.Name, card.Name, "", "", global::Avalonia.Media.Brushes.Gray,
+                "", "", card.Version, card.PackagePath, card.Coverage, true);
+            await Answer(false, inUse: true);
+            vm.SelectedCoDriver = null;
+            await Answer(false);
+            Assert.Null(runtime.Uninstalled);
+            Assert.Same(card, vm.SelectedVoicePackage);
+
+            // Catalog refresh can replace the card while its details remain open.
+            await vm.RefreshVoicePackagesCommand.ExecuteAsync(null);
+            Assert.NotSame(card, Assert.Single(vm.VoicePackages));
+            runtime.FailOnline = true;
+            runtime.CachedPackages = [new(card.Id, card.Name, "", "", "", "", card.Version, "", "", card.DownloadUrl,
+                false, true, false, 1, 1, 1)];
+            await Answer(true);
+            Assert.Equal((card.PackagePath, card.Id, card.OriginalVersion), runtime.Uninstalled);
+            Assert.False(vm.IsVoicePackageDetailsOpen);
+            Assert.Null(vm.SelectedVoicePackage);
+            Assert.Empty(vm.VoicePackageDetails);
+            var download = Assert.Single(vm.VoicePackages);
+            Assert.Equal(card.Id, download.Id);
+            Assert.Equal("2.0", download.Version);
+            Assert.False(download.IsInstalled);
+            Assert.True(download.NeedsDownload);
+            Assert.True(vm.ShowCachedCatalogNotice);
+        }
+        finally
+        {
+            window.Close();
+            app.Styles.Remove(theme);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ActiveDownloadSurvivesRefreshAndIgnoresLateProgressAfterFailure()
     {
         var completion = new TaskCompletionSource();
@@ -964,7 +1050,15 @@ public class MainWindowViewModelTest
             return Task.FromResult<IReadOnlyList<VoicePackageSnapshot>>([
                 new(LocalId, "Local", "", "", "", "", "1.0", "1.0", "local", "", false, false, true, 1, 1, 1)]);
         }
-        public IReadOnlyList<VoicePackageSnapshot>? CachedPackages { get; init; }
+        public bool AllowUninstall { get; set; }
+        public (string Path, string Id, string Version)? Uninstalled { get; private set; }
+        public bool CanUninstallVoicePackage(string path, string id) => AllowUninstall;
+        public Task UninstallVoicePackageAsync(string path, string id, string installedVersion)
+        {
+            Uninstalled = (path, id, installedVersion);
+            return Task.CompletedTask;
+        }
+        public IReadOnlyList<VoicePackageSnapshot>? CachedPackages { get; set; }
         public Task<IReadOnlyList<VoicePackageSnapshot>?> GetCachedVoicePackagesAsync() => Task.FromResult(CachedPackages);
         public Task Installation { get; init; } = Task.CompletedTask;
         public IProgress<CoDriverPackageUpdateProgress>? Progress { get; private set; }

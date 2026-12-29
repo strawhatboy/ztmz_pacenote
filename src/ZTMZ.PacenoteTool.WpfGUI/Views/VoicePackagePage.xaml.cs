@@ -22,12 +22,26 @@ public partial class VoicePackagePage : INavigableView<VoicePackagePageVM>
 
     public VoicePackagePageVM ViewModel { get; }
 
+    private async System.Threading.Tasks.Task UninstallAsync()
+    {
+        if (!ViewModel.CanUninstall || ViewModel.CodriverPackage?.Info is not { } info) return;
+        await StudioUI.UninstallAsync(PackageDetails, info.name, info.Path, ViewModel.ActiveVoicePath, async () =>
+        {
+            if (!ReferenceEquals(info, ViewModel.CodriverPackage?.Info)) return;
+            await App.GetService<VoicePage>().ViewModel.UninstallAsync(info);
+            if (!ReferenceEquals(info, ViewModel.CodriverPackage?.Info)) return;
+            ViewModel.SelectPackage(string.Empty);
+            if (IsLoaded) App.GetService<INavigationService>().GoBack();
+        });
+    }
+
     public VoicePackagePage(VoicePackagePageVM viewModel)
     {
         ViewModel = viewModel;
         DataContext = this;
 
         InitializeComponent();
+        StudioUI.BindAction(UninstallVoicePackage, UninstallAsync);
     }
 }
 

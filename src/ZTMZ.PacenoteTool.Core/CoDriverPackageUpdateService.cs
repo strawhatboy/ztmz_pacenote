@@ -50,6 +50,8 @@ public sealed record CoDriverPackageUpdateProgress(
 [JsonSerializable(typeof(List<CoDriverPackageUpdateDefinition>))]
 internal partial class CoDriverCatalogJsonContext : JsonSerializerContext { }
 
+public sealed class CoDriverInUseException() : InvalidOperationException("Switch co-drivers before uninstalling this voice pack.") { }
+
 public sealed class CoDriverPackageUpdateService
 {
     private readonly HttpClient _httpClient;
@@ -65,6 +67,15 @@ public sealed class CoDriverPackageUpdateService
         _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
         _downloads = downloads ?? throw new ArgumentNullException(nameof(downloads));
         _packages = packages ?? throw new ArgumentNullException(nameof(packages));
+    }
+
+    public bool CanUninstall(string path, string id) => _packages.CanUninstall(path, id);
+
+    public async Task UninstallAsync(string path, string id, ZTMZPacenoteTool tool,
+        CancellationToken cancellationToken = default, string? expectedVersion = null)
+    {
+        await _packages.UninstallAsync(path, id, tool, expectedVersion, cancellationToken);
+        Notifications.Uninstalled(id);
     }
 
     public async Task<IReadOnlyList<CoDriverPackageUpdateStatus>> CheckForUpdatesAsync(

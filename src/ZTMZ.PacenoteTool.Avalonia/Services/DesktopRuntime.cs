@@ -103,6 +103,8 @@ internal interface IDesktopRuntime : IAsyncDisposable
     Task<IReadOnlyList<VoicePackageSnapshot>> GetVoicePackagesAsync(
         CancellationToken cancellationToken = default, bool checkOnline = true);
     Task<IReadOnlyList<VoicePackageSnapshot>?> GetCachedVoicePackagesAsync();
+    bool CanUninstallVoicePackage(string path, string id);
+    Task UninstallVoicePackageAsync(string path, string id, string installedVersion);
     Task InstallVoicePackageAsync(
         VoicePackageSnapshot package,
         IProgress<CoDriverPackageUpdateProgress>? progress = null,
@@ -286,6 +288,17 @@ internal sealed class DesktopRuntime : IDesktopRuntime
         }
 
         return snapshots;
+    }
+
+    public bool CanUninstallVoicePackage(string path, string id) =>
+        _voicePackageUpdates?.CanUninstall(path, id) == true;
+
+    public async Task UninstallVoicePackageAsync(string path, string id, string installedVersion)
+    {
+        if (_tool == null || _voicePackageUpdates == null)
+            throw new InvalidOperationException("The runtime is not ready.");
+        await _voicePackageUpdates.UninstallAsync(path, id, _tool, expectedVersion: installedVersion);
+        RaiseSnapshotChanged();
     }
 
     public async Task InstallVoicePackageAsync(
