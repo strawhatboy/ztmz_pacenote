@@ -46,7 +46,9 @@ namespace ZTMZ.PacenoteTool.Base
         private static volatile Config _instance;
 
         private ConcurrentDictionary<string, dynamic> _userconfig = new();
-        public IList<string> SupportedAudioTypes { set; get; }
+        // Partial settings from earlier versions may omit the audio filters.
+        public IList<string> SupportedAudioTypes { set; get; } =
+            ["*.wav", "*.mp3", "*.aiff", "*.wma", "*.aac", "*.mp4", "*.m4a", "*.ogg"];
 
         private float _ScriptMode_MinDistanceForMerge = 30f;
         public float ScriptMode_MinDistanceForMerge
@@ -277,14 +279,6 @@ namespace ZTMZ.PacenoteTool.Base
             set { this._DynamicPlaybackMaxSpeed = value; this._userconfig["DynamicPlaybackMaxSpeed"] = value; }
             get => this._DynamicPlaybackMaxSpeed;
         }
-
-        private bool _UseTempoInsteadOfRate = true;
-        public bool UseTempoInsteadOfRate
-        {
-            set { this._UseTempoInsteadOfRate = value; this._userconfig["UseTempoInsteadOfRate"] = value; }
-            get => this._UseTempoInsteadOfRate;
-        }
-        
 
         private bool _PlayStartAndEndSound = false;
         public bool PlayStartAndEndSound
@@ -1420,13 +1414,7 @@ namespace ZTMZ.PacenoteTool.Base
                 var config = ReadSettings(CONFIG_FILE, ConfigJsonContext.Default.Config);
                 if (config == null)
                 {
-                    config = new Config
-                    {
-                        SupportedAudioTypes = new List<string>
-                        {
-                            "*.wav", "*.mp3", "*.aiff", "*.wma", "*.aac", "*.mp4", "*.m4a", "*.ogg"
-                        }
-                    };
+                    config = new Config();
                     config.Save(CONFIG_FILE);
                 }
                 if (returnDefault) return config;
@@ -1480,6 +1468,8 @@ namespace ZTMZ.PacenoteTool.Base
             this._userconfig = new ConcurrentDictionary<string, dynamic>(userConfig);
             // The volume slider now owns silence. Discard the obsolete tray toggle on the next save.
             this._userconfig.TryRemove("UI_Mute", out _);
+            // Older versions allowed pitch-shifting rate changes. All voices now use tempo.
+            this._userconfig.TryRemove("UseTempoInsteadOfRate", out _);
             var properties = ConfigJsonContext.Default.Config.Properties;
             foreach (var p in properties)
             {

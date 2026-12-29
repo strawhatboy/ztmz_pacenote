@@ -60,6 +60,39 @@ public sealed class ConfigStartupTest : IDisposable
     }
 
     [Fact]
+    public void PartialSettingsUseDefaultAudioFiltersAndRespectExplicitFormats()
+    {
+        File.WriteAllText(Config.CONFIG_FILE, "{}");
+        var defaults = Config.Load(true).SupportedAudioTypes;
+        Assert.Contains("*.wav", defaults);
+        Assert.Contains("*.ogg", defaults);
+
+        File.WriteAllText(Config.CONFIG_FILE, """{"SupportedAudioTypes":["*.wav"]}""");
+        Assert.Equal(new[] { "*.wav" }, Config.Load(true).SupportedAudioTypes);
+    }
+
+    [Fact]
+    public void OldRateOverrideIsDiscardedWithoutResettingPlaybackPreferences()
+    {
+        File.WriteAllText(Config.CONFIG_FILE, """
+            {"UseTempoInsteadOfRate":false,"DynamicPlaybackMaxSpeed":1.3}
+            """);
+        File.WriteAllText(Config.USER_CONFIG_FILE, """
+            {"UseTempoInsteadOfRate":false,"UI_PlaybackSpeed":1.1,"UseDynamicPlaybackSpeed":false}
+            """);
+
+        var config = Config.Instance;
+        Assert.Equal(1.3f, config.DynamicPlaybackMaxSpeed);
+        Assert.Equal(1.1f, config.UI_PlaybackSpeed);
+        Assert.False(config.UseDynamicPlaybackSpeed);
+        config.SaveUserConfig();
+        using var file = JsonDocument.Parse(File.ReadAllText(Config.USER_CONFIG_FILE));
+        Assert.False(file.RootElement.TryGetProperty("UseTempoInsteadOfRate", out _));
+        Assert.Equal(1.1f, file.RootElement.GetProperty("UI_PlaybackSpeed").GetSingle());
+        Assert.False(file.RootElement.GetProperty("UseDynamicPlaybackSpeed").GetBoolean());
+    }
+
+    [Fact]
     public void InvalidOverrideDoesNotDiscardOtherPreferencesOrDuplicateDashboardIds()
     {
         File.WriteAllText(Config.USER_CONFIG_FILE, """

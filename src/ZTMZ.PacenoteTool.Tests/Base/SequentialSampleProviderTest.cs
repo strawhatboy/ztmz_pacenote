@@ -22,22 +22,48 @@ public class SequentialSampleProviderTest
     }
 
     [Theory]
-    [InlineData(.8f, true)]
-    [InlineData(1.25f, true)]
-    [InlineData(.8f, false)]
-    [InlineData(1.25f, false)]
-    public void ChangingSpeedFlushesTheAudibleTailWithoutPaddingToTheReadSize(float rate, bool tempo)
+    [InlineData(.8f)]
+    [InlineData(1.25f)]
+    public void ChangingSpeedFlushesTheAudibleTailWithoutPaddingToTheReadSize(float rate)
     {
         // A 300 ms clip with audio only in the last 100 ms, read in 500 ms blocks.
         var samples = new float[13230 * 2];
         Array.Fill(samples, .5f, 8820 * 2, 4410 * 2);
         var sound = new AutoResampledCachedSound(samples);
-        var input = new VariSpeedSampleProvider(new AutoResampledCachedSoundSampleProvider(sound), 500, rate, tempo);
+        var input = new VariSpeedSampleProvider(new AutoResampledCachedSoundSampleProvider(sound), 500, rate);
         var output = new float[44100 * 2];
         var count = input.Read(output);
         Assert.InRange(count, (int)(samples.Length / rate) - 882, (int)(samples.Length / rate) + 882);
         Assert.Contains(output.Take(count), sample => Math.Abs(sample) > .1f);
         Assert.Equal(0, input.Read(output));
+    }
+
+    [Theory]
+    [InlineData(.8f)]
+    [InlineData(1.2f)]
+    [InlineData(1.5f)]
+    public void ChangingSpeechSpeedChangesDurationAndKeepsPitch(float speed)
+    {
+        const int sampleRate = 44100;
+        const int frequency = 220;
+        var samples = new float[sampleRate * 2];
+        for (var frame = 0; frame < sampleRate; frame++)
+        {
+            var value = (float)Math.Sin(2 * Math.PI * frequency * frame / sampleRate);
+            samples[2 * frame] = samples[2 * frame + 1] = value;
+        }
+
+        var source = new AutoResampledCachedSoundSampleProvider(new AutoResampledCachedSound(samples));
+        var input = new VariSpeedSampleProvider(source, 50, speed);
+        var output = new float[samples.Length * 2];
+        var count = input.Read(output);
+        Assert.InRange(Math.Abs(count / (2d * sampleRate) - 1d / speed), 0, .01);
+
+        // Count rising zero crossings in half a second, away from the start and flush.
+        var cycles = 0;
+        for (var frame = sampleRate / 10; frame < sampleRate * 6 / 10; frame++)
+            if (output[2 * frame - 2] <= 0 && output[2 * frame] > 0) cycles++;
+        Assert.InRange(cycles * 2, frequency - 2, frequency + 2);
     }
 
     [Theory]
@@ -109,8 +135,7 @@ public class SequentialSampleProviderTest
                 new VariSpeedSampleProvider(
                     new AutoResampledCachedSoundSampleProvider(new AutoResampledCachedSound(soundData)),
                     500,
-                    playbackRate: 1f,
-                    useTempo: true),
+                    playbackRate: 1f),
                 level: 0));
         var mixer = new MixingSampleProvider(format) { ReadFully = true };
         mixer.AddMixerInput(sequential);
@@ -142,8 +167,7 @@ public class SequentialSampleProviderTest
         var provider = new VariSpeedSampleProvider(
             new AutoResampledCachedSoundSampleProvider(new AutoResampledCachedSound(soundData)),
             500,
-            playbackRate: 1f,
-            useTempo: true);
+            playbackRate: 1f);
         var buffer = new float[4096];
         var firstAudibleSample = 0f;
 

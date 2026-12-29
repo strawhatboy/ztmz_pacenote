@@ -209,7 +209,6 @@ Closing="Window_Closing" Title="" Height="800" Width="900">
                                     <RowDefinition Height="40" />
                                     <RowDefinition Height="40" />
                                     <RowDefinition Height="40" />
-                                    <RowDefinition Height="40" />
                                     <!-- <RowDefinition Height="40" /> -->
                                     <!-- <RowDefinition Height="40" /> -->
                                     <!-- <RowDefinition Height="40" /> -->
@@ -229,40 +228,33 @@ Closing="Window_Closing" Title="" Height="800" Width="900">
                                 </TextBlock>
                                 <ToggleButton Grid.Row="1" Grid.Column="1" x:Name="btn_UseDynamicPlaybackSpeed" />
 
-                                <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.useTempoInsteadOfRate}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}">
-                                    <TextBlock.ToolTip>
-                                        <TextBlock Text="{DynamicResource ResourceKey=settings.tooltip.useTempoInsteadOfRate}"></TextBlock>
-                                    </TextBlock.ToolTip>
-                                </TextBlock>
-                                <ToggleButton Grid.Row="2" Grid.Column="1" x:Name="btn_UseTempoInsteadOfRate" />
+                                <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.dynamicPlaybackMaxSpeed}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.dynamicPlaybackMaxSpeed}"></TextBlock>
+                                <Slider Name="sl_dynamicPlaybackMaxSpeed" Grid.Row="2" Grid.Column="1" Value="1.5" Maximum="2.0" Minimum="1.0" TickFrequency="0.125" Style="{StaticResource MaterialDesignDiscreteSlider}" TickPlacement="Both" VerticalAlignment="Center" />
 
-                                <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.dynamicPlaybackMaxSpeed}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.dynamicPlaybackMaxSpeed}"></TextBlock>
-                                <Slider Name="sl_dynamicPlaybackMaxSpeed" Grid.Row="3" Grid.Column="1" Value="1.5" Maximum="2.0" Minimum="1.0" TickFrequency="0.125" Style="{StaticResource MaterialDesignDiscreteSlider}" TickPlacement="Both" VerticalAlignment="Center" />
+                                <TextBlock Grid.Row="3" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.useDynamicVolume}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.useDynamicVolume}"></TextBlock>
+                                <ToggleButton Grid.Row="3" Grid.Column="1" x:Name="btn_useDynamicVolume" />
 
-                                <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.useDynamicVolume}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.useDynamicVolume}"></TextBlock>
-                                <ToggleButton Grid.Row="4" Grid.Column="1" x:Name="btn_useDynamicVolume" />
+                                <TextBlock Grid.Row="4" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.dynamicVolumePerturbationFrequency}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.dynamicVolumePerturbationFrequency}"></TextBlock>
+                                <xctk:UIntegerUpDown Name="tb_dynamicVolumePerturbationFrequency" Grid.Row="4" Grid.Column="1" Value="30" Maximum="100" Minimum="1" VerticalAlignment="Center" />
 
-                                <TextBlock Grid.Row="5" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.dynamicVolumePerturbationFrequency}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.dynamicVolumePerturbationFrequency}"></TextBlock>
-                                <xctk:UIntegerUpDown Name="tb_dynamicVolumePerturbationFrequency" Grid.Row="5" Grid.Column="1" Value="30" Maximum="100" Minimum="1" VerticalAlignment="Center" />
-
-                                <TextBlock Grid.Row="6" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.dynamicVolumePerturbationAmplitude}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.dynamicVolumePerturbationAmplitude}"></TextBlock>
-                                <Slider Name="sl_dynamicVolumePerturbationAmplitude" Grid.Row="6" Grid.Column="1" Value="0.8" Maximum="1" Minimum="0" TickFrequency="0.125" Style="{StaticResource MaterialDesignDiscreteSlider}" TickPlacement="Both" VerticalAlignment="Center" />
+                                <TextBlock Grid.Row="5" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.dynamicVolumePerturbationAmplitude}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}" ToolTip="{DynamicResource ResourceKey=settings.tooltip.dynamicVolumePerturbationAmplitude}"></TextBlock>
+                                <Slider Name="sl_dynamicVolumePerturbationAmplitude" Grid.Row="5" Grid.Column="1" Value="0.8" Maximum="1" Minimum="0" TickFrequency="0.125" Style="{StaticResource MaterialDesignDiscreteSlider}" TickPlacement="Both" VerticalAlignment="Center" />
 
 
-                                <TextBlock Grid.Row="7" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.playbackDeviceDesiredLatency}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                <TextBlock Grid.Row="6" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.playbackDeviceDesiredLatency}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
                                 ToolTip="{DynamicResource ResourceKey=settings.tooltip.playbackDeviceDesiredLatency}" />
-                                <xctk:UIntegerUpDown Name="tb_PlaybackDeviceDesiredLatency" Grid.Row="7" Grid.Column="1" Minimum="50" Maximum="1000" Value="175" VerticalAlignment="Center" />
+                                <xctk:UIntegerUpDown Name="tb_PlaybackDeviceDesiredLatency" Grid.Row="6" Grid.Column="1" Minimum="50" Maximum="1000" Value="175" VerticalAlignment="Center" />
 
 
-                                <TextBlock Grid.Row="8" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.connectCloseDistanceCallToNextPacenote}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                <TextBlock Grid.Row="7" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.connectCloseDistanceCallToNextPacenote}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
                                     ToolTip="{DynamicResource ResourceKey=settings.tooltip.connectCloseDistanceCallToNextPacenote}" />
-                                <ToggleButton Grid.Row="8" Grid.Column="1" x:Name="btn_connectCloseDistanceCallToNextPacenote" />
+                                <ToggleButton Grid.Row="7" Grid.Column="1" x:Name="btn_connectCloseDistanceCallToNextPacenote" />
 
-                                <TextBlock Grid.Row="9" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.connectNumericDistanceCallToPreviousPacenote}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
+                                <TextBlock Grid.Row="8" VerticalAlignment="Center" Text="{DynamicResource ResourceKey=settings.connectNumericDistanceCallToPreviousPacenote}" Style="{StaticResource MaterialDesignSubtitle1TextBlock}"
                                     ToolTip="{DynamicResource ResourceKey=settings.tooltip.connectNumericDistanceCallToPreviousPacenote}" />
-                                <ToggleButton Grid.Row="9" Grid.Column="1" x:Name="btn_connectNumericDistanceCallToPreviousPacenote" />
+                                <ToggleButton Grid.Row="8" Grid.Column="1" x:Name="btn_connectNumericDistanceCallToPreviousPacenote" />
 
-                                <Grid Grid.Row="10" ColumnSpan="3">
+                                <Grid Grid.Row="9" ColumnSpan="3">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="1*" />
                                         <ColumnDefinition Width="2*" />

@@ -254,9 +254,6 @@ namespace ZTMZ.PacenoteTool
 
             // dynamic playback spd
             initBoolSetting(btn_UseDynamicPlaybackSpeed, "UseDynamicPlaybackSpeed");
-            
-            // use tempo
-            initBoolSetting(btn_UseTempoInsteadOfRate, "UseTempoInsteadOfRate");
 
             // max dynamic playback spd
             initSliderSetting(sl_dynamicPlaybackMaxSpeed, "DynamicPlaybackMaxSpeed");

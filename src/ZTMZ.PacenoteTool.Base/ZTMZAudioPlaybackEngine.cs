@@ -153,7 +153,7 @@ namespace ZTMZ.PacenoteTool.Base
                 ISampleProvider input = new AutoResampledCachedSoundSampleProvider(sound);
                 var rate = PlaybackRate;
                 if (float.IsFinite(rate) && rate > 0 && rate != 1f)
-                    input = new VariSpeedSampleProvider(input, 50, rate, Config.Instance.UseTempoInsteadOfRate);
+                    input = new VariSpeedSampleProvider(input, 50, rate);
                 var effect = Config.Instance.IntercomEffect;
                 if (effect > 0) input = new InterComEffectSampleProvider(input, effect);
                 if (preview)

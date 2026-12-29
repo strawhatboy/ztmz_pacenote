@@ -11,18 +11,14 @@ namespace ZTMZ.PacenoteTool.Base
         private readonly float[] sourceReadBuffer;
         private readonly int channelCount;
         private float playbackRate = 1.0f;
-        private SoundTouchProcessor currentSoundTouchProcessor;
+        private readonly SoundTouchProcessor currentSoundTouchProcessor;
         private bool repositionRequested;
         private bool sourceEnded;
 
         public VariSpeedSampleProvider(ISampleProvider sourceProvider, int readDurationMilliseconds,
-            float playbackRate = 1.0f, bool useTempo = true)
+            float playbackRate = 1.0f)
         {
             currentSoundTouchProcessor = new SoundTouchProcessor();
-            // explore what the default values are before we change them:
-            //Debug.WriteLine(String.Format("SoundTouch Version {0}", soundTouch.VersionString));
-            //Debug.WriteLine("Use QuickSeek: {0}", soundTouch.GetUseQuickSeek());
-            //Debug.WriteLine("Use AntiAliasing: {0}", soundTouch.GetUseAntiAliasing());
 
             this.sourceProvider = sourceProvider;
             currentSoundTouchProcessor.SampleRate = WaveFormat.SampleRate;
@@ -30,7 +26,6 @@ namespace ZTMZ.PacenoteTool.Base
             currentSoundTouchProcessor.Channels = channelCount;
             var frames = Math.Max(1, WaveFormat.SampleRate * (long)readDurationMilliseconds / 1000);
             sourceReadBuffer = new float[frames * channelCount];
-            this.UseTempo = useTempo;
             this.PlaybackRate = playbackRate;
         }
 
@@ -93,33 +88,12 @@ namespace ZTMZ.PacenoteTool.Base
             get { return playbackRate; }
             set
             {
-                if (playbackRate != value)
-                {
-                    UpdatePlaybackRate(value);
-                    playbackRate = value;
-                }
+                if (playbackRate == value) return;
+                // Tempo changes the duration while preserving the co-driver's pitch.
+                if (value != 0) currentSoundTouchProcessor.Tempo = value;
+                playbackRate = value;
             }
         }
-
-        private void UpdatePlaybackRate(float value)
-        {
-            if (value != 0)
-            {
-                if (UseTempo)
-                {
-                    currentSoundTouchProcessor.Tempo = value;
-                }
-                else
-                {
-                    currentSoundTouchProcessor.Rate = value;
-                }
-            }
-        }
-
-
-        public bool UseTempo { set; get; } = true;
-
-
 
         public void Reposition()
         {
