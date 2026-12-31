@@ -349,6 +349,41 @@ public sealed class Dr2ReaderStateTest
         Assert.Equal(GameStateRaceEnd.Normal, end.Parameters[GameStateRaceEndProperty.FINISH_STATE]);
     }
 
+    [Fact]
+    public void StartLightsWithoutMotionThenFirstPositionFarIntoStageRequireASeek()
+    {
+        var reader = new Reader();
+        reader.Poll(1);
+        reader.Race = reader.Race!.Value with { StageSeconds = 30, Progress = new(800, 90, 0, 0, 0) };
+        reader.Poll(6);
+        Assert.True(reader.IsSeeking);
+        reader.Race = reader.Race.Value with { StageSeconds = 30.04f, Progress = new(801, 90, 0, 0, 0) };
+        reader.Poll(6);
+        Assert.False(reader.IsSeeking);
+    }
+
+    [Theory]
+    [InlineData(Dr2RaceState.Finished)]
+    [InlineData(Dr2RaceState.Racing)]
+    public void PostFinishFramesWithoutANewStartCannotCreateAnotherResult(Dr2RaceState state)
+    {
+        var reader = new Reader();
+        reader.Poll(0);
+        reader.Poll(6);
+        var result = new Dr2RaceStateSnapshot(0x20000, Dr2RaceState.Finished) { FinishSeconds = 212 };
+        reader.Race = result;
+        reader.Poll(null);
+        var samples = 0;
+        reader.onNewGameData += (_, _) => samples++;
+        reader.Race = new(0x20000, state) { StageSeconds = 5, Progress = new(100, 80, 0, 0, 0) };
+        reader.Poll(null);
+        reader.Race = result;
+        reader.Poll(null);
+        Assert.Equal(0, samples);
+        Assert.Equal(GameState.RaceEnd, reader.GameState);
+        Assert.Single(reader.Changes, evt => evt.NewGameState == GameState.RaceEnd);
+    }
+
     [Theory]
     [InlineData("route_")]
     [InlineData("route_999")]

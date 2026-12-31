@@ -14,13 +14,8 @@ public class Dr2GameDataReader : DirtMemoryGameDataReader, IGamePreStartAudioSou
     {
         // Phase 0 includes staging about 20 m back. Captured DR2 starts settle
         // 1.4–2.5 m behind the line. Allow a car length, including lap-zero wrap.
-        const float gridLength = 5f;
-        var length = CurrentGameData.TrackLength;
         _preStartAudioReady = waiting is { Paused: false, StageSeconds: 0, Progress: { } car } &&
-            MathF.Abs(car.SpeedKmh) < 1 &&
-            (car.Distance is >= -gridLength and <= 0 ||
-             (waiting.Value.Timing.Lap == 0 && length > gridLength &&
-              car.Distance >= length - gridLength && car.Distance <= length));
+            MathF.Abs(car.SpeedKmh) < 1 && CurrentGameData.LapDistance is >= -GridLength and <= 0;
     }
 
     private protected override IDisposable? OpenSource(int interval) =>

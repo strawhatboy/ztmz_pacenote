@@ -52,6 +52,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private DamageSoundPlaybackQueue _damageSoundPlaybackQueue;
     // A car reset changes which audio is relevant without changing the loaded route.
     private long _audioSession;
+    private float? _pendingTimelineDistance;
     private readonly ExternalPacenoteSession _externalPacenotes = new();
     private bool _recheckStageWelcome;
     private sealed class GridAudio(bool welcome)
@@ -668,6 +669,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
                 }
                 if (shouldPlayExternalPacenotes && lastState == GameState.Paused &&
                     GamePacenoteSourcePolicy.AllowsDistancePlayback(_currentGame) &&
+                    _currentGame.GameDataReader is not IGamePacenoteTimeline &&
                     _currentGame.GameDataReader is not IGameStageMetadataSource { IsPlaybackPending: true }) {
                     var distance = this._currentGame.GameDataReader.CurrentGameData.LapDistance;
                     _logger.Info("Resuming pacenotes at {0} m.", distance);
@@ -814,7 +816,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
                 if (relocateToCurrentDistance && GamePacenoteSourcePolicy.AllowsDistancePlayback(game))
                 {
-                    var distance = game.GameDataReader.CurrentGameData.LapDistance;
+                    var data = game.GameDataReader.CurrentGameData;
+                    var distance = game.GameDataReader is IGamePacenoteTimeline
+                        ? (float)ScriptPosition(data.LapDistance, data.Speed) : data.LapDistance;
                     _logger.Info(
                         "Relocating pacenotes to {0} for {1} ({2}).",
                         distance,
@@ -872,6 +876,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     {
         EndGridAudio();
         _recheckStageWelcome = false;
+        _pendingTimelineDistance = null;
         _externalPacenotes.Reset();
         _profileManager?.EndScriptAudio();
         if (!keepResult) StopStageSounds();
@@ -923,6 +928,19 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         // TODO: update UI and Overlay telemetry data
         this.onNewGameData?.Invoke(game, msg);
         if (!isRacing && _gridAudio != null) TryPlayGridAudio(game, stage);
+        if (game?.GameDataReader is IGamePacenoteTimeline { IsSeeking: true } &&
+            ShouldPlayExternalPacenotes(game) && GamePacenoteSourcePolicy.AllowsDistancePlayback(game))
+        {
+            // Drop queued audio once and retain only the last seek, including
+            // changes made while paused. A plain resume keeps the cursor intact.
+            if (!_pendingTimelineDistance.HasValue)
+            {
+                StopStageSounds();
+                _logger.Debug("Repositioning pacenotes after a timeline jump at {0} m.", msg.LapDistance);
+            }
+            _pendingTimelineDistance = msg.LapDistance;
+            return;
+        }
         if (!isRacing || !ShouldPlayExternalPacenotes(game) ||
             !GamePacenoteSourcePolicy.AllowsDistancePlayback(game) ||
             game.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: true })
@@ -932,6 +950,18 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
 
         var distance = msg.LapDistance;
         var speed = msg.Speed;
+        if (_pendingTimelineDistance is { } landing)
+        {
+            if (!stage.IsCompletedSuccessfully || !stage.Result)
+            {
+                _pendingTimelineDistance = distance;
+                return;
+            }
+            // A paused seek may report zero speed. Apply read-ahead with the
+            // first running sample, keeping calls exactly on the landing marker.
+            _externalPacenotes.Seek((float)ScriptPosition(landing, speed));
+            _pendingTimelineDistance = null;
+        }
         bool IsCurrent() => !_disposed && ReferenceEquals(_currentGame, game) &&
             stage == _externalPacenotes.Ready && session == Volatile.Read(ref _audioSession) &&
             game.GameDataReader.GameState == GameState.Racing;
@@ -950,20 +980,27 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
         return (float)Math.Max(manual, duration * metersPerSecond / remainingMeters);
     }
 
+    private double ScriptPosition(float distance, float speed)
+    {
+        var metersPerSecond = speed / 3.6f;
+        var point = distance - metersPerSecond * _scriptTiming;
+        if (_profileManager.CurrentScriptReader?.IsDynamic == true)
+            point += metersPerSecond * Config.Instance.ScriptMode_PlaySecondsAdvanced;
+        return point - _playpointAdjust;
+    }
+
     internal void PlayDistancePacenote(float distance, float speed, Func<bool> isCurrent = null)
     {
         var audio = _profileManager.CurrentAudioFile;
         if (audio == null) return;
         var metersPerSecond = speed / 3.6f;
-        var playPoint = audio.Distance + _playpointAdjust;
-        var currentPoint = distance - metersPerSecond * _scriptTiming;
-        if (_profileManager.CurrentScriptReader?.IsDynamic == true)
-            currentPoint += metersPerSecond * Config.Instance.ScriptMode_PlaySecondsAdvanced;
+        var playPoint = audio.Distance;
+        var currentPoint = ScriptPosition(distance, speed);
         if (!(currentPoint >= playPoint)) return;
 
         // The dynamic cap applies to the final speed, not to a multiplier of the manual setting.
         _profileManager.CurrentPlaySpeed = Config.Instance.UseDynamicPlaybackSpeed && _profileManager.NextAudioFile is { } next
-            ? RequiredCallSpeed(_playbackSpd, audio.Sound.Duration, metersPerSecond, next.Distance + _playpointAdjust - currentPoint)
+            ? RequiredCallSpeed(_playbackSpd, audio.Sound.Duration, metersPerSecond, next.Distance - currentPoint)
             : _playbackSpd;
         if (Config.Instance.UseDynamicVolume)
             _profileManager.CurrentTension = speed / 200f;
@@ -1143,7 +1180,8 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     }
 
     private void carResetHandler() {
-        if (!ShouldPlayExternalPacenotes(_currentGame))
+        if (!ShouldPlayExternalPacenotes(_currentGame) ||
+            _currentGame.GameDataReader is IGamePacenoteTimeline { IsSeeking: true })
         {
             return;
         }

@@ -720,32 +720,122 @@ public sealed class StageCodriverSwitchTest
         stage.Output.AssertEmpty();
     }
 
+    [Fact]
+    public async Task DirtReplayDoesNotQueueSkippedCallsOrRepeatCallsAfterPause()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid(distances: [0, 30, 60, 90, 120, 150, 180, 1000, 1000, 1001, 1010]);
+        var heard = new List<float?>();
+        stage.Tool.onPacenoteDispatched += call => heard.Add(call.Distance);
+        grid.Poll(1, -2);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        await stage.Output.Expect(B);
+
+        async Task Frame(float distance, float seconds, bool paused = false)
+        {
+            grid.Poll(6, distance, paused, seconds);
+            await stage.DrainDistanceCalls();
+        }
+
+        await Frame(0, 0.1f);
+        var stops = stage.Output.StageStops;
+        await Frame(999, 40);
+        await Frame(999, 40);
+        Assert.Equal(new float?[] { 0 }, heard);
+        Assert.Equal(stops + 1, stage.Output.StageStops);
+
+        await Frame(1000, 40.05f);
+        await Frame(1001, 40.10f);
+        await Frame(1001, 40.15f);
+        await Frame(1001, 40.15f, paused: true);
+        await Frame(1001, 40.15f);
+        Assert.Equal(new float?[] { 0, 1000, 1000, 1001 }, heard);
+
+        await Frame(600, 25);
+        await Frame(150, 6);
+        await Frame(119, 5);
+        await Frame(120, 5.05f);
+        Assert.Equal(new float?[] { 0, 1000, 1000, 1001, 120 }, heard);
+        Assert.Equal(stops + 2, stage.Output.StageStops);
+    }
+
+    [Fact]
+    public async Task DirtPauseKeepsReadAheadAndSeekingWhilePausedUsesTheNewTriggerPosition()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid(distances: [10, 20, 40, 100, 1010, 1020, 1040, 1041]);
+        stage.Tool.SetPlaybackAdjustSeconds(-2);
+        var heard = new List<float?>();
+        stage.Tool.onPacenoteDispatched += call => heard.Add(call.Distance);
+        grid.Poll(1, -2);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        async Task Frame(float distance, float seconds, bool paused = false)
+        {
+            grid.Poll(6, distance, paused, seconds, speed: 72);
+            await stage.DrainDistanceCalls();
+        }
+
+        await Frame(0, .1f);
+        await Frame(1, .15f);
+        await Frame(2, .2f);
+        await Frame(2, .2f, true);
+        await Frame(2, .2f);
+        await Frame(3, .25f);
+        Assert.Equal(new float?[] { 10, 20, 40 }, heard);
+        await Frame(3, .25f, true);
+        grid.Poll(6, 1000, paused: true, seconds: 50, speed: 0);
+        await Frame(1000, 50);
+        await Frame(1001, 50.05f);
+        Assert.Equal(new float?[] { 10, 20, 40, 1040, 1041 }, heard);
+    }
+
+    [Fact]
+    public async Task DirtWrappedStartDoesNotPlayTheWholeScriptBeforeCrossingTheLine()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid(distances: [0, 30, 60, 90, 120, 150]);
+        var heard = new List<float?>();
+        stage.Tool.onPacenoteDispatched += call => heard.Add(call.Distance);
+        grid.Poll(1, 6679);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        foreach (var distance in new[] { 6679, 6680, 6680, 0, 1 })
+        {
+            grid.Poll(6, distance);
+            await stage.DrainDistanceCalls();
+            if (distance >= 6679) Assert.Empty(heard);
+        }
+        Assert.Equal(new float?[] { 0 }, heard);
+    }
+
     private sealed class GridReader : Dr2GameDataReader, IGameDataReader
     {
         bool IGameDataReader.Initialize(IGame game) => true; // Manual memory frames, no process or timer.
         private Dr2RaceStateSnapshot race;
         private Dr2StartLightsSnapshot? lights;
+        private long tick;
         protected override Dr2RaceStateSnapshot? ReadRaceState() => race;
         protected override Dr2StartLightsSnapshot? ReadStartLights() => lights;
         public bool HasRoute { get; set; } = true;
         protected override Dr2StageIdentity? ReadStageIdentity(ulong record) =>
             HasRoute ? new(6681, "usa_rally_01_route_5", "fr5") : null;
-        public void Poll(int? phase, float distance, bool paused = false)
+        public void Poll(int? phase, float distance, bool paused = false, float seconds = .1f, float speed = 0)
         {
             lights = phase.HasValue ? new(0x10000, phase.Value) : null;
             race = new(0x20000, Dr2RaceState.Racing)
             {
-                StageSeconds = phase == 6 ? .1f : 0, Paused = paused, Progress = new(distance, 0, 0, 0, 0)
+                StageSeconds = phase == 6 ? seconds : 0, Paused = paused, Progress = new(distance, speed, 0, 0, 0)
             };
-            PollSession();
+            PollSession(tick += 50);
         }
     }
 
-    private sealed class GridScript(Action? beforeLoad) : BasePacenoteReader
+    private sealed class GridScript(Action? beforeLoad, int[]? distances) : BasePacenoteReader
     {
         public override ScriptReader ReadPacenoteRecord(string profile, IGame game, string track)
         {
             beforeLoad?.Invoke();
+            if (distances != null)
+                return new() { PacenoteRecords = distances.Select(d => Record(d, false)).ToList() };
             return new() { PacenoteRecords = [Record(-5, false), Record(-1), Record(0, false)] };
         }
     }
@@ -808,6 +898,8 @@ public sealed class StageCodriverSwitchTest
         public void PlayPreview(AutoResampledCachedSound sound) => PlaySound(sound, false);
         public void StopPreview() { }
         public int SystemStops { get; private set; }
+        public int StageStops { get; private set; }
+        public void StopStageSounds() => StageStops++;
         public void StopSystemSounds() => SystemStops++;
         public void PlaySound(AutoResampledCachedSound sound, bool isSequential = true, bool isSystem = false)
             => calls.Writer.TryWrite(sound.AudioData.ToArray());
@@ -953,7 +1045,7 @@ public sealed class StageCodriverSwitchTest
             return output;
         }
 
-        public GridReader ActivateGrid(Action? beforeLoad = null)
+        public GridReader ActivateGrid(Action? beforeLoad = null, int[]? distances = null)
         {
             Manager.CurrentProfile = Constants.DEFAULT_PROFILE;
             InstallVoice("a", A);
@@ -965,7 +1057,7 @@ public sealed class StageCodriverSwitchTest
             samples["a-welcome"] = C;
             voice.tokens[Constants.SYSTEM_COUNTDOWN_5] = [new([B, -B])];
             var grid = new GridReader();
-            Activate(new VoiceOnlyGame { Reader = grid, GamePacenoteReader = new GridScript(beforeLoad), UseLivePacenotesOnly = false });
+            Activate(new VoiceOnlyGame { Reader = grid, GamePacenoteReader = new GridScript(beforeLoad, distances), UseLivePacenotesOnly = false });
             return grid;
         }
 
@@ -974,6 +1066,10 @@ public sealed class StageCodriverSwitchTest
 
         public Task DrainLiveCalls() =>
             Session.DispatchLiveAsync(Session.Ready, () => Task.CompletedTask).WaitAsync(Timeout);
+
+        public Task DrainDistanceCalls() =>
+            ((Task)typeof(ExternalPacenoteSession).GetField("_worker", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .GetValue(Session)!).WaitAsync(Timeout);
 
         public void BeginRace()
         {

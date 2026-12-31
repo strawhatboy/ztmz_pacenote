@@ -2,6 +2,13 @@ using System;
 
 namespace ZTMZ.PacenoteTool.Base.Game
 {
+    // Readers that track position through pauses can distinguish a normal
+    // resume from a jump in the game's timeline.
+    public interface IGamePacenoteTimeline
+    {
+        bool IsSeeking { get; }
+    }
+
     // Readers that can identify the stage before the player reaches the line
     // opt into a separate window for the welcome and negative-distance calls.
     public interface IGamePreStartAudioSource

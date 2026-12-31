@@ -8,7 +8,7 @@ namespace ZTMZ.PacenoteTool.Codemasters;
 
 internal readonly record struct DirtStageMetadata(float? Length, string? Track, string? Car, string? Class, ulong StageAddress);
 
-public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMetadataSource
+public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMetadataSource, IGamePacenoteTimeline
 {
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
     public bool RequiresRunningGame => true;
@@ -37,6 +37,10 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     private bool _awaitingJoinDistance;
     public bool IsStageRestart => _visit.IsRestart;
     public bool IsOnGrid => _onGrid;
+    public bool IsSeeking => _timeline.IsSeeking;
+    private DirtPlaybackTimeline _timeline;
+    private bool _wrappedStart;
+    private protected const float GridLength = DirtPlaybackTimeline.CarLength;
     public event Action? StageMetadataChanged;
     public event Action<GameData, GameData>? onNewGameData;
     public event Action<GameStateChangeEvent>? onGameStateChanged;
@@ -55,6 +59,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
     private bool _onGrid;
     private long _lastNativeRead;
     private long? _finishDeadline;
+    private Dr2RaceState? _postFinishState;
     private System.Threading.Timer? _raceTimer;
     private string? _trackName;
     private float _stageLength;
@@ -178,6 +183,13 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         SetAvailable(true);
         _lastNativeRead = now;
         var current = race.Value;
+        if (GameState == GameState.RaceEnd && (_postFinishState != current.State || current.RecordAddress != _stageRecord))
+        {
+            _postFinishState = current.State;
+            Logger.Debug("{0} after finish: state={1}, sameRecord={2}, paused={3}, stageSeconds={4}, distance={5}",
+                GetType().Name, current.State, current.RecordAddress == _stageRecord, current.Paused,
+                current.StageSeconds, current.Progress?.Distance);
+        }
         if (current.RecordAddress != _stageRecord)
         {
             // A retry may allocate a new race record inside the same loaded stage.
@@ -211,6 +223,10 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         var enteringGrid = onGrid && !_onGrid;
         if (enteringGrid)
         {
+            // Lights can arrive before the first vehicle sample. Anchor the
+            // start so a first sample far into the stage still causes a seek.
+            _timeline.Observe(now, 0, 0, 0, onGrid: true, paused: false);
+            _wrappedStart = false;
             _awaitingJoinDistance = false;
             _stageLength = 0;
             _carClass = _carName = _trackName = null;
@@ -244,6 +260,14 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         var distanceReady = _awaitingJoinDistance && current.Progress.HasValue;
         if (distanceReady) _awaitingJoinDistance = false;
         var identityChanged = UpdateStageIdentity(enteringGrid);
+        if (current.Progress is { } car)
+        {
+            // The same wrapped coordinate can persist for several frames after GO.
+            // Only a confirmed grid can establish this as the approach to zero.
+            _wrappedStart = (onGrid || _onGrid || _wrappedStart) && current.Timing.Lap == 0 &&
+                _stageLength > GridLength && car.Distance >= _stageLength - GridLength && car.Distance <= _stageLength;
+            if (_wrappedStart) _currentGameData.LapDistance -= _stageLength;
+        }
         // Publish the current frame's readiness before either metadata or state
         // callbacks. A resume can emit CountingDown without a numbered light.
         ObserveStartPosition(onGrid && (lights is null or { Phase: 0 }) ? current : null);
@@ -254,10 +278,12 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
         {
             if (current.Timing.Completion is null)
                 _currentGameData.CompletionRate = _stageLength > 0 ? Math.Clamp(_currentGameData.LapDistance / _stageLength, 0, 1) : 0;
+            _timeline.Observe(now, current.StageSeconds, _currentGameData.LapDistance, _currentGameData.Speed,
+                onGrid, current.Paused == true);
             if (_consecutiveRacingFrames && GameState == GameState.Racing)
             {
                 if (CarEventDetector.IsCarReset(_lastGameData, _currentGameData)) onCarReset?.Invoke();
-                else if (Config.Instance.PlayCollisionSound && _currentGameData.Speed != 0 &&
+                else if (!IsSeeking && Config.Instance.PlayCollisionSound && _currentGameData.Speed != 0 &&
                     CarEventDetector.DetectCollision(_lastGameData, _currentGameData) is var severity && severity != CollisionSeverity.None)
                     onCarDamaged?.Invoke(new() { DamageType = CarDamage.Collision,
                         Parameters = new() { [CarDamageConstants.SEVERITY] = severity } });
@@ -271,6 +297,7 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
 
     private void PublishResult(GameStateRaceEnd result, float? finishSeconds)
     {
+        _postFinishState = null;
         _finishDeadline = null;
         _stageStarted = _onGrid = false;
         _countdown.Reset();
@@ -321,6 +348,8 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
 
     private void ClearSession(bool leaveStage = true)
     {
+        _timeline = default;
+        _wrappedStart = false;
         ObserveStartPosition(null);
         if (leaveStage) _visit.Reset();
         _awaitingJoinDistance = false;
