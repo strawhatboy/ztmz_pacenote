@@ -335,6 +335,33 @@ public sealed class StageCodriverSwitchTest
     }
 
     [Fact]
+    public async Task NextLiveStageRetriesUnavailableTakesAndKeepsSuccessfulDecodes()
+    {
+        using var stage = new TestStage(preload: false);
+        var manager = stage.Manager;
+        var game = new VoiceOnlyGame();
+        stage.InstallVoice("a", A);
+        manager.CurrentCoDriverSoundPackagePath = "a";
+        manager.StartReplaying(game, "first");
+        stage.BeforeDecode = path =>
+        {
+            if (path == "a-" + Modifier) throw new IOException("Temporarily unavailable");
+        };
+        Assert.True(manager.PlayLivePacenote(Record(1)));
+        await stage.Output.Expect(A);
+        stage.BeforeDecode = null;
+        Assert.True(manager.PlayLivePacenote(Record(2)));
+        await stage.Output.Expect(A);
+        Assert.Equal(1, stage.Reads["a-" + Modifier]);
+
+        manager.StartReplaying(game, "next");
+        Assert.True(manager.PlayLivePacenote(Record(3)));
+        await stage.Output.Expect(A, A / 2);
+        Assert.Equal(1, stage.Reads["a-" + Turn]);
+        Assert.Equal(2, stage.Reads["a-" + Modifier]);
+    }
+
+    [Fact]
     public async Task VoiceOnlyCallsPlayWithoutStartingAStageAndRespectSourceAvailability()
     {
         using var stage = new TestStage(preload: false);
@@ -539,6 +566,27 @@ public sealed class StageCodriverSwitchTest
         Assert.True(manager.Play());
         await stage.Output.Expect(B);
         Assert.Equal(readsBeforePlayback + 1, stage.Reads.Values.Sum());
+    }
+
+    [Fact]
+    public async Task NextGridDoesNotCompareAgainstThePreviousStageEvenAfterDashboardReload()
+    {
+        using var stage = new TestStage(preload: true);
+        var grid = stage.ActivateGrid();
+        stage.Tool.BestLocalReplay = new() { track = "Previous stage", finish_time = 60, track_length = 1000 };
+        stage.Tool.BestLocalReplayDetailsPerTimes = [new() { time = 1, distance = 5 }];
+        stage.Tool.BestLocalReplayDetailsPerCheckpoints = [new()];
+        using var dashboard = new ZTMZ.PacenoteTool.WebDashboard.DashboardGameSessionContext(
+            stage.Tool, new(), (_, _) => { });
+        Assert.True(dashboard.Context.LocalReplayValid);
+        grid.Poll(0, -20);
+        Assert.True(await stage.Session.Ready.WaitAsync(Timeout));
+        Assert.False(dashboard.Context.LocalReplayValid);
+        Assert.False(dashboard.Context.LocalReplayComparison.Valid);
+        Assert.Null(stage.Tool.BestLocalReplay);
+        Assert.Empty(stage.Tool.BestLocalReplayDetailsPerTimes);
+        dashboard.SynchronizeSession(stage.Tool.CurrentGame);
+        Assert.False(dashboard.Context.LocalReplayValid);
     }
 
     [Fact]
@@ -756,6 +804,7 @@ public sealed class StageCodriverSwitchTest
         public bool IsMuted { get; private set; }
         public float PlaybackRate { get; set; } = 1;
         public void SetMuted(bool muted) => IsMuted = muted;
+        public void SetPlaybackGainDb(double decibels) => SetMuted(PlaybackGain.IsMuted(decibels));
         public void PlayPreview(AutoResampledCachedSound sound) => PlaySound(sound, false);
         public void StopPreview() { }
         public int SystemStops { get; private set; }

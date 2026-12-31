@@ -13,6 +13,37 @@ public sealed class CoDriverCatalogReaderTest : IDisposable
     private readonly string root = Directory.CreateTempSubdirectory().FullName;
     private string Cache => Path.Combine(root, "cache", "voice-packages.json");
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SlowStartupCannotUndoSuccessfulRefreshButCanRecoverFailedRefresh(bool failRefresh)
+    {
+        var first = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var client = new HttpClient(new OverlappingChecks(first.Task, failRefresh ? "[{}]" : Catalog));
+        var service = Service(client);
+        var installed = new CoDriverPackageInfo { id = "pack", version = "1.0", Path = "installed" };
+        var startup = service.CheckForUpdatesAsync(Config.DefaultAudioPackageUrl, [installed]);
+        var refresh = service.CheckForUpdatesAsync(Config.DefaultAudioPackageUrl, [installed]);
+        if (failRefresh)
+            await Assert.ThrowsAsync<InvalidDataException>(() => refresh);
+        else
+            Assert.True(Assert.Single(await refresh).NeedsUpdate);
+
+        first.SetResult(Ok(Catalog.Replace("2.0", "1.0")));
+        var latest = failRefresh ? "1.0" : "2.0";
+        Assert.Equal(latest, Assert.Single(await startup).Definition.version);
+        Assert.Equal(failRefresh ? 0 : 1, service.Notifications.Count);
+        var cached = await Service(client).GetCachedCatalogAsync(Config.DefaultAudioPackageUrl, [installed]);
+        Assert.Equal(latest, Assert.Single(cached!).Definition.version);
+    }
+
+    private sealed class OverlappingChecks(Task<HttpResponseMessage> first, string refresh) : HttpMessageHandler
+    {
+        private int _requests;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Interlocked.Increment(ref _requests) == 1 ? first : Task.FromResult(Ok(refresh));
+    }
+
     [Fact]
     public async Task ExhaustedRawRetriesUseTheSameRepositoryAndCacheItsContents()
     {

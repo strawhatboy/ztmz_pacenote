@@ -112,8 +112,8 @@ internal interface IDesktopRuntime : IAsyncDisposable
     Task ReloadVoiceProjectsAsync() => Task.CompletedTask;
     Task ImportVoicePackageAsync(string archivePath, string? existingPackagePath = null);
     Task<CoDriverPackageImportPlan> InspectVoicePackageImportAsync(string archivePath);
-    Task ExportVoicePackageAsync(string id, string archivePath);
-    Task<IReadOnlyList<VoicePackageTokenSnapshot>> GetVoicePackageDetailsAsync(string id);
+    Task ExportVoicePackageAsync(string path, string id, string archivePath);
+    Task<IReadOnlyList<VoicePackageTokenSnapshot>> GetVoicePackageDetailsAsync(string path, string id);
     void PlayVoicePackageFile(string path);
 }
 
@@ -265,8 +265,9 @@ internal sealed class DesktopRuntime : IDesktopRuntime
                 status.Definition.integrity_normal,
                 status.Definition.integrity_complex)).ToList();
 
-        foreach (var local in localPackages.Where(local => !VoiceProjects.IsProject(local.Path) && snapshots.All(item =>
-                     !string.Equals(item.Id, local.id, StringComparison.OrdinalIgnoreCase))))
+        foreach (var local in localPackages.Where(local => !VoiceProjects.IsProject(local.Path) &&
+                     (string.IsNullOrWhiteSpace(local.id) || snapshots.All(item =>
+                         !string.Equals(item.Id, local.id, StringComparison.OrdinalIgnoreCase)))))
         {
             snapshots.Add(new VoicePackageSnapshot(
                 local.id ?? string.Empty,
@@ -342,24 +343,30 @@ internal sealed class DesktopRuntime : IDesktopRuntime
         Task.FromResult(_voicePackageCatalog?.InspectImport(archivePath)
             ?? throw new InvalidOperationException("The runtime is not ready."));
 
-    public Task ExportVoicePackageAsync(string id, string archivePath)
+    internal static CoDriverPackage FindInstalledVoicePackage(IEnumerable<CoDriverPackage> packages, string path, string id)
+    {
+        // Legacy folders can have no package ID. Never open a different copy by ID alone.
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return packages.FirstOrDefault(item =>
+            string.Equals(item.Info.Path, path, comparison) &&
+            string.Equals(item.Info.id ?? string.Empty, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("The co-driver package is no longer installed.");
+    }
+
+    public Task ExportVoicePackageAsync(string path, string id, string archivePath)
     {
         if (_tool == null || _voicePackageCatalog == null)
             throw new InvalidOperationException("The runtime is not ready.");
-        var package = _tool.CoDriverPackages.FirstOrDefault(item =>
-            string.Equals(item.Info.id, id, StringComparison.Ordinal))
-            ?? throw new InvalidOperationException("The co-driver package is no longer installed.");
+        var package = FindInstalledVoicePackage(_tool.CoDriverPackages, path, id);
         return _voicePackageCatalog.ExportAsync(package, archivePath);
     }
 
-    public Task<IReadOnlyList<VoicePackageTokenSnapshot>> GetVoicePackageDetailsAsync(string id)
+    public Task<IReadOnlyList<VoicePackageTokenSnapshot>> GetVoicePackageDetailsAsync(string path, string id)
     {
         if (_tool == null)
             throw new InvalidOperationException("The runtime is not ready.");
 
-        var package = _tool.CoDriverPackages.FirstOrDefault(item =>
-            string.Equals(item.Info.id, id, StringComparison.Ordinal))
-            ?? throw new InvalidOperationException("The co-driver package is no longer installed.");
+        var package = FindInstalledVoicePackage(_tool.CoDriverPackages, path, id);
         var resource = ZTMZ.PacenoteTool.Base.Script.ScriptResource.LoadedInstance;
         if (resource == null)
             return Task.FromResult<IReadOnlyList<VoicePackageTokenSnapshot>>([]);

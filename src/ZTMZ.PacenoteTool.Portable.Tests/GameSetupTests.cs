@@ -8,6 +8,20 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public class GameSetupTests
 {
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(8)]
+    public void StaleGameSelectionUsesTheFirstAvailableGameOrWaitsForDiscovery(int savedIndex)
+    {
+        using var tool = new ZTMZPacenoteTool();
+        tool.SetGame(savedIndex);
+        Assert.Null(tool.CurrentGame);
+        var first = new DirtRally2();
+        tool.Games.AddRange([first, new DirtRally()]);
+        tool.SetGame(savedIndex);
+        Assert.Same(first, tool.CurrentGame);
+    }
+
     private static string Text(string key) => key switch
     {
         "dialog.gameSetup.title" => "Set up {0}",

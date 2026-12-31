@@ -166,6 +166,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     private int _currentReplayLookupCount = -1;
     private ReplayTimelineLookup _bestLocalReplayLookup;
     private int _bestLocalReplayLookupCount = -1;
+    private long _bestReplayRequest;
 
     public Dictionary<string, List<ReplayDetailsPerCheckpoint>> OnlineReplayDetailsPerCheckpoints { set; get; } = new();
     public Dictionary<string, List<ReplayDetailsPerTime>> OnlineReplayDetailsPerTimes { set; get; } = new();
@@ -498,6 +499,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             return;
 
         _logger.Info("Trying to uninitialize game: " + game.Name);
+        ResetBestLocalReplay();
         ResetExternalPacenoteSession();
         try
         {
@@ -583,6 +585,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             case GameState.RaceBegin:
             case GameState.AdHocRaceBegin:
                 ResetExternalPacenoteSession();
+                ResetBestLocalReplay();
                 _currentReplayTrackLength = _currentGame.GameDataReader.CurrentGameData.TrackLength;
                 this.onRaceBegin?.Invoke(_currentGame);
                 if (_enableObsIntegration && lastState != GameState.Paused)
@@ -733,7 +736,7 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             StopStageSounds();
         RefreshStageMetadata(game);
         if (_enableReplayIntegration && state is GameState.Racing or GameState.Paused)
-            LoadBestLocalReplay();
+            _ = LoadBestLocalReplayAsync();
         if (game.GameDataReader is IGameStageMetadataSource { IsPlaybackPending: false } &&
             ShouldPlayExternalPacenotes(game) && !_externalPacenotes.IsStarted)
         {
@@ -1169,35 +1172,52 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
             timestamp = 0,
         });
         InvalidateCurrentReplayLookup();
-        LoadBestLocalReplay();
+        _ = LoadBestLocalReplayAsync();
     }
 
-    private async void LoadBestLocalReplay() {
+    private void ResetBestLocalReplay()
+    {
+        // The grid can precede the next replay lookup by minutes. Also invalidate
+        // a late lookup from a previous attempt on the same course in the same car.
+        Interlocked.Increment(ref _bestReplayRequest);
+        if (BestLocalReplay == null) return;
+        BestLocalReplay = null;
+        BestLocalReplayDetailsPerCheckpoints = [];
+        BestLocalReplayDetailsPerTimes = [];
+        InvalidateBestLocalReplayLookup();
+        onLocalReplayLoaded?.Invoke(false);
+    }
+
+    private async Task LoadBestLocalReplayAsync()
+    {
+        var request = Interlocked.Increment(ref _bestReplayRequest);
         var identity = (CurrentGame, _trackName, _carClass, _carName);
-        Replay replay = await ReplayManager.Instance.GetBestReplay(identity.CurrentGame, identity._trackName, identity._carClass, identity._carName);
-        if (identity != (CurrentGame, _trackName, _carClass, _carName)) return;
-        
-        if (replay != null) {
-            var checkpoints = await ReplayManager.Instance.getReplayDetailsPerCheckpoint(replay.id);
-            var times = await ReplayManager.Instance.getReplayDetailsPerTime(replay.id);
-            if (identity != (CurrentGame, _trackName, _carClass, _carName)) return;
-            this.BestLocalReplayDetailsPerCheckpoints = checkpoints;
-            this.BestLocalReplayDetailsPerTimes = times;
-            this.BestLocalReplay = replay;
-            InvalidateBestLocalReplayLookup();
-            if (this.BestLocalReplayDetailsPerCheckpoints.Count > 0 && this.BestLocalReplayDetailsPerTimes.Count > 0) {
-                this.onLocalReplayLoaded?.Invoke(true);
-                _logger.Info($"Best local replay loaded for {replay.track} - {replay.car_class}");
-                return;
+        bool IsCurrent() => !_disposed && request == Volatile.Read(ref _bestReplayRequest) &&
+            identity == (CurrentGame, _trackName, _carClass, _carName);
+        Replay replay = null;
+        List<ReplayDetailsPerTime> times = [];
+        List<ReplayDetailsPerCheckpoint> checkpoints = [];
+        try
+        {
+            replay = await ReplayManager.Instance.GetBestReplay(identity.CurrentGame, identity._trackName, identity._carClass, identity._carName);
+            if (!IsCurrent()) return;
+            if (replay != null)
+            {
+                checkpoints = await ReplayManager.Instance.getReplayDetailsPerCheckpoint(replay.id);
+                times = await ReplayManager.Instance.getReplayDetailsPerTime(replay.id);
             }
         }
-    
-        _logger.Info("No best local replay found.");
-        this.BestLocalReplay = null;
-        this.BestLocalReplayDetailsPerCheckpoints.Clear();
-        this.BestLocalReplayDetailsPerTimes.Clear();
+        catch (Exception error)
+        {
+            _logger.Warn(error, "Could not load the best local replay for {0}.", identity._trackName);
+        }
+        if (!IsCurrent()) return;
+        // Imported runs can have a complete timeline without checkpoint rows.
+        BestLocalReplayDetailsPerCheckpoints = times.Count > 0 ? checkpoints : [];
+        BestLocalReplayDetailsPerTimes = times;
+        BestLocalReplay = times.Count > 0 ? replay : null;
         InvalidateBestLocalReplayLookup();
-        this.onLocalReplayLoaded?.Invoke(false);
+        onLocalReplayLoaded?.Invoke(BestLocalReplay != null);
     }
     internal static bool IsReplaySampleDue(float time, float? previousTime, int intervalMilliseconds) =>
         previousTime is null || (int)(time * 1000) / Math.Max(1, intervalMilliseconds) >
@@ -1541,10 +1561,9 @@ public class ZTMZPacenoteTool : IDisposable, IGameSessionActivator {
     }
 
     public void SetGame(int gameIndex) {
-        if (gameIndex < this.Games.Count)
-            _ = this.SetGame(this.Games[gameIndex]);
-        else
-            _ = this.SetGame(this.Games.First());
+        if (Games.Count == 0) return;
+        if (gameIndex < 0 || gameIndex >= Games.Count) gameIndex = 0;
+        _ = SetGame(Games[gameIndex]);
     }
 
     public void SetProfile(int profileIndex) {

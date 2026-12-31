@@ -384,6 +384,32 @@ public class ReplayManagerTest
     }
 
     [Fact]
+    public async Task UntimedReplayCannotDisplaceAPersonalBestInAnyFilter()
+    {
+        var database = GetTempDatabasePath();
+        var game = new TestGame("Replay finish times");
+        try
+        {
+            var manager = ReplayManager.Instance;
+            manager.Init(database);
+            var valid = CreateReplay(DateTime.UtcNow);
+            valid.locked = true;
+            await manager.SaveReplayAsync(game, valid, [new() { time = 1, distance = 10 }], []);
+            var untimed = CreateReplay(valid.date.AddMinutes(1));
+            untimed.finish_time = 0;
+            await manager.SaveReplayAsync(game, untimed, [new() { time = 2, distance = 20 }], []);
+            Assert.Equal(2, (await manager.getReplays(game)).Count);
+            Assert.Equal(valid.id, (await manager.getBestReplayByTrack(game, valid.track)).id);
+            Assert.Equal(valid.id, (await manager.getBestReplayByTrackAndCarClass(game, valid.track, valid.car_class)).id);
+            Assert.Equal(valid.id, (await manager.getBestReplayByTrackAndCarName(game, valid.track, valid.car)).id);
+        }
+        finally
+        {
+            TryDelete(database);
+        }
+    }
+
+    [Fact]
     public async Task HeaderOnlyReplayIsUnavailableAndExcludedFromBestReplay()
     {
         var databasePath = GetTempDatabasePath();

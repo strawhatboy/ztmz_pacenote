@@ -853,10 +853,14 @@ public class ReplayManager {
         }
     }
 
+    // Legacy rows can have telemetry and a default finish_time of zero. Keep them
+    // available for playback without using them as the reference for a personal best.
+    private const string BestFinish = " AND retired = 0 AND available = 1 AND finish_time > 0 ORDER BY finish_time ASC LIMIT 1";
+
     public async Task<Replay> getBestReplayByTrackAndCarClass(IGame game, string track, string car_class) {
         using var connection = new SqliteConnection(getConnectionString());
         await connection.OpenAsync();
-        var sql = await BuildReplaySelectSqlAsync(connection, "WHERE game = @game AND track = @track AND car_class = @car_class AND retired = 0 AND available = 1 ORDER BY finish_time ASC LIMIT 1");
+        var sql = await BuildReplaySelectSqlAsync(connection, "WHERE game = @game AND track = @track AND car_class = @car_class" + BestFinish);
         return await connection.QueryFirstOrDefaultAsync<Replay>(
             sql,
             new { game = game.Name, track, car_class });
@@ -865,7 +869,7 @@ public class ReplayManager {
     public async Task<Replay> getBestReplayByTrack(IGame game, string track) {
         using var connection = new SqliteConnection(getConnectionString());
         await connection.OpenAsync();
-        var sql = await BuildReplaySelectSqlAsync(connection, "WHERE game = @game AND track = @track AND retired = 0 AND available = 1 ORDER BY finish_time ASC LIMIT 1");
+        var sql = await BuildReplaySelectSqlAsync(connection, "WHERE game = @game AND track = @track" + BestFinish);
         return await connection.QueryFirstOrDefaultAsync<Replay>(
             sql,
             new { game = game.Name, track });
@@ -874,7 +878,7 @@ public class ReplayManager {
     public async Task<Replay> getBestReplayByTrackAndCarName(IGame game, string track, string car_name) {
         using var connection = new SqliteConnection(getConnectionString());
         await connection.OpenAsync();
-        var sql = await BuildReplaySelectSqlAsync(connection, "WHERE game = @game AND track = @track AND car = @car_name AND retired = 0 AND available = 1 ORDER BY finish_time ASC LIMIT 1");
+        var sql = await BuildReplaySelectSqlAsync(connection, "WHERE game = @game AND track = @track AND car = @car_name" + BestFinish);
         return await connection.QueryFirstOrDefaultAsync<Replay>(
             sql,
             new { game = game.Name, track, car_name });

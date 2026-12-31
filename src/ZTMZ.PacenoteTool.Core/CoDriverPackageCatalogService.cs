@@ -173,7 +173,8 @@ public sealed class CoDriverPackageCatalogService
             if (!string.IsNullOrWhiteSpace(existingPackagePath))
             {
                 var existing = Path.TrimEndingDirectorySeparator(Path.GetFullPath(existingPackagePath));
-                if (IsManagedDestination(coDriversRoot, existing) && Directory.Exists(existing))
+                // Keep the update tied to its original folder even if it disappeared during download.
+                if (IsManagedDestination(coDriversRoot, existing))
                     installedFolder = Path.GetFileName(existing);
             }
             return await CoDriverPackage.Import(archivePath, coDriversRoot, expectedId, minimumVersion,

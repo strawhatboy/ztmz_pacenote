@@ -10,7 +10,13 @@ using ZTMZ.PacenoteTool.Core;
 
 namespace ZTMZ.PacenoteTool.Avalonia.ViewModels;
 
-internal sealed record ReplayExportChoice(int Id, DateTime Date, string Stage, string Car, float FinishTime, string? VideoPath = null, bool Available = true);
+internal sealed record ReplayExportChoice(int Id, DateTime Date, string Stage, string Car, float FinishTime, string? VideoPath = null, bool Available = true)
+{
+    // The recorder writes UTC and SQLite can return the timestamp with Kind.Unspecified.
+    // Display and search the same local calendar day, including around midnight.
+    internal static ReplayExportChoice FromReplay(Replay row) =>
+        new(row.id, row.date.ToLocalTime(), row.track ?? "", row.car ?? "", row.finish_time, row.video_path, row.available);
+}
 
 internal enum ReplayExportFormat { Motec, Video, Audio }
 
@@ -77,7 +83,7 @@ internal sealed partial class ReplayExportViewModel(IDesktopRuntime runtime) : O
             var rows = await Task.Run(() => catalog.Value.GetReplaysAsync(game));
             if (version != loadVersion) return;
             allReplays = rows.OrderByDescending(row => row.date)
-                .Select(row => new ReplayExportChoice(row.id, row.date, row.track ?? "", row.car ?? "", row.finish_time, row.video_path, row.available))
+                .Select(ReplayExportChoice.FromReplay)
                 .ToArray();
             FilterReplays();
             Message = allReplays.Length == 0 ? AvaloniaLocalization.Get("replayTelemetry.empty") : string.Empty;

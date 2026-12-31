@@ -180,6 +180,65 @@ public class RBRGameInstallPathResolverTest
     }
 
     [Fact]
+    public void StageLabelsRequireAnUnambiguousMapNumber()
+    {
+        foreach (string track in new[] { "", "UnknownTrack", "[]", "[1", "[-1]Stage", "[1x2]", "[99999999999]" })
+            Assert.False(RBRGamePacenoteReader.TryParseStage(track, out _, out _));
+        Assert.True(RBRGamePacenoteReader.TryParseStage("[467]Odry snow Night II", out var number, out var name));
+        Assert.Equal(467, number);
+        Assert.Equal("Odry snow Night II", name);
+        Assert.True(RBRGamePacenoteReader.TryParseStage("[467]", out _, out _));
+    }
+
+    [Fact]
+    public void EnabledTelemetryWithoutTheZtmzDestinationStillNeedsSetup()
+    {
+        using var installation = new TemporaryRbrInstallation("RichardBurnsRally_SSE.exe");
+        var game = new TestGame(installation.ExecutablePath);
+        var main = Path.Combine(installation.RootDirectory, "RichardBurnsRally.ini");
+        File.WriteAllText(main, "[NGP]\r\nudpTelemetry=1\r\nudpTelemetryPort=6776\r\n");
+        File.WriteAllText(Path.Combine(installation.RootDirectory, "Maps", "Tracks.ini"), "[General]\r\n");
+        var checker = new RBRGamePrerequisiteChecker();
+        Assert.Equal(PrerequisitesCheckResultCode.PORT_NOT_OPEN, checker.CheckPrerequisites(game).Code);
+        checker.ForceFix(game);
+        Assert.Contains("127.0.0.1:30001", File.ReadAllText(main));
+        Assert.Equal(PrerequisitesCheckResultCode.OK, checker.CheckPrerequisites(game).Code);
+    }
+
+    [Theory]
+    [InlineData("[Stage01]\r\nname=\"\"\r\n")]
+    [InlineData("[Stage options]\r\nname=Ignore\r\n")]
+    [InlineData("[Stage01\r\nname=Broken\r\n")]
+    public void IncompletePersonalSettingsPreserveTheMainTrackList(string personal)
+    {
+        using var installation = new TemporaryRbrInstallation("RichardBurnsRally_SSE.exe");
+        File.WriteAllText(Path.Combine(installation.RootDirectory, "Maps", "Tracks.ini"),
+            "[Map01]\r\nStageName=First\r\nTrackName=Maps\\track-1\r\n[Map02]\r\nStageName=Second\r\nTrackName=Maps\\track-2\r\n");
+        File.WriteAllText(Path.Combine(installation.RootDirectory, "rallysimfans_personal.ini"), personal);
+        var reader = new RBRGamePacenoteReader();
+        reader.Configure(new RBRGameInstallationConfig { ExecutablePath = installation.ExecutablePath });
+        Assert.Equal("First", reader.GetTrackNameFromConfigById(1));
+        Assert.Equal("Second", reader.GetTrackNameFromConfigById(2));
+        Assert.Equal("Maps\\track-1", reader.TrackNoNameMap[1]);
+    }
+
+    [Fact]
+    public void ExtraIniSectionsCannotClearValidStageNamesOrOverrides()
+    {
+        using var installation = new TemporaryRbrInstallation("RichardBurnsRally_SSE.exe");
+        File.WriteAllText(Path.Combine(installation.RootDirectory, "Maps", "Tracks.ini"),
+            "[Map01]\r\nStageName=First\r\nTrackName=Maps\\track-1\r\n[Extra]\r\nValue=1\r\n" +
+            "[Map99999999999]\r\nStageName=Invalid\r\n[Map02]\r\nStageName=Second\r\nTrackName=Maps\\track-2\r\n");
+        File.WriteAllText(Path.Combine(installation.RootDirectory, "rallysimfans_personal.ini"),
+            "[Stage02]\r\nname=\"Custom name\"\r\n");
+        var reader = new RBRGamePacenoteReader();
+        reader.Configure(new RBRGameInstallationConfig { ExecutablePath = installation.ExecutablePath });
+        Assert.Equal("First", reader.GetTrackNameFromConfigById(1));
+        Assert.Equal("Custom name", reader.GetTrackNameFromConfigById(2));
+        Assert.Equal(2, reader.TrackNoNameMap.Count);
+    }
+
+    [Fact]
     public void OnlyDuplicateDestinationsAreRepairedAndOtherDevicesKeepTheirTelemetry()
     {
         using var installation = new TemporaryRbrInstallation("RichardBurnsRally_SSE.exe");

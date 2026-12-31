@@ -48,6 +48,32 @@ public class VoicePackagePageTest
     }
 
     [Fact]
+    public void PreviewButtonsUseTheSameTakeOrderAsTheVoiceLibraryAndEditor()
+    {
+        var package = new CoDriverPackage();
+        package.id2tokensPath[42] = new(["3.ogg", "1.ogg", "2.ogg"]);
+        var files = VoicePackagePageVM.GetPreviewFiles(package, 42);
+        Assert.Equal(new[] { 1, 2, 3 }, files.Select(file => file.Index));
+        Assert.Equal(new[] { "1.ogg", "2.ogg", "3.ogg" }, files.Select(file => file.FilePath));
+        Assert.Empty(VoicePackagePageVM.GetPreviewFiles(package, 43));
+    }
+
+    [Fact]
+    public void ExportResolvesTheSelectedLegacyFolderInsteadOfTheFirstEmptyId()
+    {
+        using var tool = new ZTMZPacenoteTool();
+        var page = new VoicePageVM(tool, new VoicePackagePageVM(tool), null!, null!, null!);
+        var first = new CoDriverPackage { Info = new() { Path = "first" } };
+        var second = new CoDriverPackage { Info = new() { Path = "second" } };
+        tool.CoDriverPackages.Add(first);
+        tool.CoDriverPackages.Add(second);
+        var card = new CodriverPackageUpdateFile(second.Info);
+        Assert.Same(second, page.ResolveExportPackage(card));
+        tool.CoDriverPackages.Remove(second);
+        Assert.Null(page.ResolveExportPackage(card));
+    }
+
+    [Fact]
     public void ReopeningTheSameFolderPicksUpTheNewPackageAndClearsRemovedPackages()
     {
         using var tool = new global::ZTMZ.PacenoteTool.Core.ZTMZPacenoteTool();

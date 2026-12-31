@@ -6,6 +6,22 @@ namespace ZTMZ.PacenoteTool.Portable.Tests;
 
 public sealed class Dr1ReaderStateTest
 {
+    [Fact]
+    public void GridRechecksTheSelectedCarAndKeepsItsClassInSync()
+    {
+        var race = new Dr1RaceSnapshot(123, 456, Dr2RaceState.Racing, false, 0,
+            new DirtRawData { TrackLength = 5000 });
+        var identity = new Dr1Identity("Stage", "Car A", "Class A");
+        var reader = new Dr1GameDataReader(() => new(race, identity, true));
+        var changes = new List<(string, string)>();
+        reader.StageMetadataChanged += () => changes.Add((reader.CarName, reader.CarClass));
+        reader.PollSession();
+        identity = new("Stage", "Car B", "Class B");
+        reader.PollSession();
+        reader.PollSession();
+        Assert.Equal(("Car B", "Class B"), Assert.Single(changes));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

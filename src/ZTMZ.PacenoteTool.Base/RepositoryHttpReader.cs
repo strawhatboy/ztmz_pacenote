@@ -36,27 +36,31 @@ public static class RepositoryHttpReader
 
     // Keep streaming downloads on their original transport. For repository documents, feed
     // the decoded contents to the same parser, with one timeout covering both routes.
-    private static async Task<T> GetDocumentAsync<T>(HttpClient client, string url,
-        Func<HttpContent, CancellationToken, Task<T>> read, int maximum, CancellationToken token)
+    internal static async Task<T> GetDocumentAsync<T>(HttpClient client, string url,
+        Func<HttpContent, CancellationToken, Task<T>> read, int maximum, CancellationToken token,
+        HttpClient? tls12Client = null)
     {
+        tls12Client ??= Tls12Client;
         var uri = client.BaseAddress == null ? new Uri(url, UriKind.Absolute) : new Uri(client.BaseAddress, url);
         var file = GiteeRepositoryFile.FromRawUri(uri);
         if (file == null)
-            return await GetAsync(client, url, read, token, Tls12Client).ConfigureAwait(false);
+            return await GetAsync(client, url, read, token, tls12Client).ConfigureAwait(false);
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(client.Timeout);
         try
         {
-            return await GetAsync(client, url, read, deadline.Token, Tls12Client).ConfigureAwait(false);
+            return await GetAsync(client, url, read, deadline.Token, tls12Client).ConfigureAwait(false);
         }
         catch (Exception ex) when (!deadline.IsCancellationRequested && IsTransient(ex))
         {
             Logger.Info(ex, "Raw repository file unavailable. Trying the Gitee contents API for {Path}.", file.Path);
             // Allow for base64 expansion and JSON metadata. The decoded file retains its original limit.
             int envelopeLimit = (int)Math.Min(int.MaxValue, 2L * maximum + 8192);
-            var response = await GetAsync(client, file.ContentsUri.AbsoluteUri,
-                (content, ct) => ReadLimitedAsync(content, envelopeLimit, ct), deadline.Token, Tls12Client).ConfigureAwait(false);
+            // Only the contents URL derived from an accepted raw file inherits its TLS retry policy.
+            var response = await GetResponseAsync(client, file.ContentsUri.AbsoluteUri, null,
+                (message, ct) => ReadLimitedAsync(message.Content, envelopeLimit, ct),
+                deadline.Token, tls12Client, officialContents: true).ConfigureAwait(false);
             using var content = new ByteArrayContent(file.Decode(response, maximum));
             return await read(content, deadline.Token).ConfigureAwait(false);
         }
@@ -71,7 +75,8 @@ public static class RepositoryHttpReader
         GetResponseAsync(client, url, prepareRequest, read, token, Tls12Client);
 
     private static async Task<T> GetResponseAsync<T>(HttpClient client, string url, Action<HttpRequestMessage>? prepareRequest,
-        Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken token, HttpClient tls12Client)
+        Func<HttpResponseMessage, CancellationToken, Task<T>> read, CancellationToken token, HttpClient tls12Client,
+        bool officialContents = false)
     {
         var uri = client.BaseAddress == null ? new Uri(url, UriKind.Absolute) : new Uri(client.BaseAddress, url);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -109,7 +114,7 @@ public static class RepositoryHttpReader
             catch (Exception error) when (attempt < MaxAttempts && !deadline.IsCancellationRequested &&
                 delay <= TimeSpan.FromSeconds(10) && IsTransient(error))
             {
-                if (IsHandshakeDisconnect(error) && IsOfficialGiteeRequest(uri))
+                if (IsHandshakeDisconnect(error) && (officialContents || IsOfficialGiteeRequest(uri)))
                     transport = tls12Client;
                 Logger.Info("Repository request to {Host} failed ({Reason}). Starting attempt {Attempt}/{MaxAttempts} after {DelayMs} ms.",
                     uri.Host, error.GetBaseException().Message, attempt + 1, MaxAttempts, delay.TotalMilliseconds);

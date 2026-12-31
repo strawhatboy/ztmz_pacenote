@@ -13,6 +13,7 @@ namespace ZTMZ.PacenoteTool.Base
     {
         private readonly IAudioOutputBackend outputDevice;
         private readonly MixingSampleProvider mixer;
+        private readonly VolumeSampleProvider voiceVolume;
         private readonly VolumeSampleProvider outputVolume;
         private ISampleProvider previewInput;
         private readonly SequentialSampleProvider sequential;
@@ -60,7 +61,13 @@ namespace ZTMZ.PacenoteTool.Base
             var ieeeFloatWaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(sampleRate, channelCount);
             mixer = new MixingSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
             mixer.MixerInputEnded += (_, args) => Interlocked.CompareExchange(ref previewInput, null, args.SampleProvider);
-            outputVolume = new VolumeSampleProvider(mixer);
+            // Apply the slider after all voice processing so even buffered tempo tails
+            // and queued calls follow changes. Keep the device signal at its own level.
+            voiceVolume = new VolumeSampleProvider(mixer);
+            var output = new MixingSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
+            output.AddMixerInput(voiceVolume);
+            output.AddMixerInput(new AudioKeepAliveSampleProvider(ieeeFloatWaveFormat));
+            outputVolume = new VolumeSampleProvider(output);
             sequential = new SequentialSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
             systemSounds = new SequentialSampleProvider(ieeeFloatWaveFormat) { ReadFully = true };
 
@@ -68,7 +75,6 @@ namespace ZTMZ.PacenoteTool.Base
             // separate WaveOut streams competing for the same device during a new callout.
             mixer.AddMixerInput(sequential);
             mixer.AddMixerInput(systemSounds);
-            mixer.AddMixerInput(new AudioKeepAliveSampleProvider(ieeeFloatWaveFormat));
 
             SetMuted(PlaybackGain.IsMuted(Config.Instance.UI_PlaybackGainDb));
             try
@@ -89,6 +95,13 @@ namespace ZTMZ.PacenoteTool.Base
         {
             IsMuted = muted;
             outputVolume.Volume = muted ? 0f : 1f;
+        }
+
+        public void SetPlaybackGainDb(double decibels)
+        {
+            var gain = PlaybackGain.ToLinear(decibels);
+            if (gain != 0f) voiceVolume.Volume = gain;
+            SetMuted(gain == 0f);
         }
 
         public AudioPlaybackStatus Status

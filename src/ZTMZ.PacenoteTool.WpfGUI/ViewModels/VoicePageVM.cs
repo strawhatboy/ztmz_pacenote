@@ -148,8 +148,8 @@ public partial class VoicePageVM : ObservableObject {
         var active = VoicePackages.Where(package => package.IsDownloading || package.IsInstalling || package.IsExporting).ToList();
         VoicePackages.Clear();
         foreach (var package in packages)
-            VoicePackages.Add(active.FirstOrDefault(item => SamePackage(item.Id, package.Id)) ?? package);
-        foreach (var package in active.Where(item => !packages.Any(candidate => SamePackage(candidate.Id, item.Id))))
+            VoicePackages.Add(active.FirstOrDefault(item => SameCard(item, package)) ?? package);
+        foreach (var package in active.Where(item => !packages.Any(candidate => SameCard(candidate, item))))
             VoicePackages.Add(package);
         CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
         _displayedCatalogUrl = url;
@@ -179,6 +179,9 @@ public partial class VoicePageVM : ObservableObject {
 
     private static bool SamePackage(string? left, string? right) =>
         string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
+
+    private static bool SameCard(CodriverPackageUpdateFile left, CodriverPackageUpdateFile right) =>
+        SamePackage(left.Id, right.Id) && SamePackage(left.Path, right.Path);
 
     [RelayCommand]
     private async Task UpdateCodriverPkg(string id)
@@ -312,13 +315,14 @@ public partial class VoicePageVM : ObservableObject {
         }
     }
 
+    // Legacy folders can share an empty ID. Export the exact folder the user clicked.
+    internal CoDriverPackage? ResolveExportPackage(CodriverPackageUpdateFile card) =>
+        tool.CoDriverPackages.FirstOrDefault(p => SamePackage(p.Info.Path, card.Path) && SamePackage(p.Info.id, card.Id));
+
     [RelayCommand]
-    private async Task ExportCodriverPkg(string id) {
-        var pkg = VoicePackages.FirstOrDefault(p => SamePackage(p.Id, id));
-        if (pkg == null) {
-            return;
-        }
-        var pkgLocal = tool.CoDriverPackages.FirstOrDefault(p => SamePackage(p.Info.id, id));
+    private async Task ExportCodriverPkg(CodriverPackageUpdateFile pkg) {
+        if (pkg is not { IsAvailable: true }) return;
+        var pkgLocal = ResolveExportPackage(pkg);
         if (pkgLocal == null) {
             return;
         }
@@ -334,7 +338,7 @@ public partial class VoicePageVM : ObservableObject {
             pkg.IsExporting = true;
             await packageCatalog.ExportAsync(pkgLocal, saveFileDialog.FileName);
         } catch (Exception error) {
-            Logger.Warn(error, "Could not export voice package {0}", id);
+            Logger.Warn(error, "Could not export voice package {0}", pkg.Id);
             await App.GetService<IContentDialogService>().ShowSimpleDialogAsync(new SimpleContentDialogCreateOptions {
                 Title = I18NLoader.Instance["misc.export"],
                 Content = error.Message,

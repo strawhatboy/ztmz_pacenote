@@ -101,34 +101,29 @@ public class RBRGamePacenoteReader : BasePacenoteReader
         var personalDefNoNameMap = new Dictionary<int, string>();
         if (File.Exists(personalDefPath)) 
         {
-            var personalDefData = parser.ReadFile(personalDefPath);
-            foreach (SectionData section in personalDefData.Sections)
+            try
             {
-                var mapSectionName = section.SectionName;
-                if (mapSectionName.ToLower().Contains("stage")) 
+                var personalDefData = new FileIniDataParser().ReadFile(personalDefPath);
+                foreach (SectionData section in personalDefData.Sections)
                 {
-                    var mapNo = getIntegerFromString(mapSectionName);
-                    var mapTrackName = "";  // the path
-
-                    if (section.Keys.ContainsKey("name"))
-                    {
-                        mapTrackName = trimIniValue(section.Keys["name"]);
-                    }
-
-                    personalDefNoNameMap.Add(mapNo, mapTrackName);
+                    if (!section.SectionName.Contains("stage", StringComparison.OrdinalIgnoreCase) ||
+                        !TryGetSectionNumber(section.SectionName, out var mapNo)) continue;
+                    var name = trimIniValue(section.Keys["name"]);
+                    if (!string.IsNullOrWhiteSpace(name)) personalDefNoNameMap[mapNo] = name;
                 }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or IniParser.Exceptions.ParsingException)
+            {
+                // RSF's optional overrides must not prevent loading the main stage list.
+                _logger.Warn(ex, "Cannot read personal RBR stage names. Using Tracks.ini.");
             }
         }
 
         IniData data = parser.ReadFile(trackFilePath);
         foreach (SectionData section in data.Sections)
         {
-            var mapSectionName = section.SectionName;
-            if (mapSectionName.ToLower().Equals("general")) 
-            {
-                continue;
-            }
-            var mapNo = getIntegerFromString(mapSectionName);
+            if (!TryGetSectionNumber(section.SectionName, out var mapNo) ||
+                (!section.Keys.ContainsKey("StageName") && !section.Keys.ContainsKey("TrackName"))) continue;
             var mapStageName = "";
             var mapTrackName = "";  // the path
 
@@ -141,7 +136,7 @@ public class RBRGamePacenoteReader : BasePacenoteReader
                 mapTrackName = trimIniValue(section.Keys["TrackName"]);
             }
 
-            TrackNoNameMap.Add(mapNo, mapTrackName);
+            if (!TrackNoNameMap.TryAdd(mapNo, mapTrackName)) continue;
             if (personalDefNoNameMap.ContainsKey(mapNo) && mapStageName != personalDefNoNameMap[mapNo]) 
             {
                 _logger.Warn("Track {0} has different name in Tracks.ini and rallysimfans_personal.ini, using the name {1} in rallysimfans_personal.ini, instead of {2}", mapNo, personalDefNoNameMap[mapNo], mapStageName);
@@ -152,15 +147,9 @@ public class RBRGamePacenoteReader : BasePacenoteReader
 
     }
 
-    private int getIntegerFromString(string s) 
-    {
-        if (string.IsNullOrEmpty(s)) 
-        {
-            return -1;
-        }
-
-        return int.Parse(new string(s.Where(char.IsDigit).ToArray()));
-    }
+    private static bool TryGetSectionNumber(string section, out int number) =>
+        int.TryParse(new string(section.Where(char.IsAsciiDigit).ToArray()),
+            NumberStyles.None, CultureInfo.InvariantCulture, out number);
 
     private string trimIniValue(string value) 
     {
@@ -189,13 +178,7 @@ public class RBRGamePacenoteReader : BasePacenoteReader
     public override ScriptReader ReadPacenoteRecord(string profile, IGame game, string track)
     {
         // extract trackNo from track name
-        var trackInfo = extractTrackNoAndName(track);
-        var trackNo = trackInfo.Item1;
-        var trackName = trackInfo.Item2;
-        if (trackNo < 0)
-        {
-            return null;
-        }
+        if (!TryParseStage(track, out var trackNo, out var trackName)) return null;
 
         var selection = RBRPacenoteSelectionResolver.Resolve(RBRRootDir, trackName);
         var rbrMemReader = ((RBRGameDataReader)game.GameDataReader).memDataReader;
@@ -252,13 +235,17 @@ public class RBRGamePacenoteReader : BasePacenoteReader
         return false;
     }
 
-    private Tuple<int, string> extractTrackNoAndName(string track)
+    internal static bool TryParseStage(string track, out int number, out string name)
     {
-        var trackNoEnd = track.IndexOf("]");
-        var trackNoStart = track.IndexOf("[");
-        var trackNo = getIntegerFromString(track.Substring(trackNoStart + 1, trackNoEnd - trackNoStart - 1));
-        var trackName = track.Substring(trackNoEnd + 1);
-        return new Tuple<int, string>(trackNo, trackName);
+        number = -1;
+        name = string.Empty;
+        if (string.IsNullOrEmpty(track) || track[0] != '[') return false;
+        int end = track.IndexOf(']');
+        if (end < 2 || !int.TryParse(track.AsSpan(1, end - 1),
+            NumberStyles.None, CultureInfo.InvariantCulture, out var id)) return false;
+        number = id;
+        name = track[(end + 1)..];
+        return true;
     }
 
     // An INI field contains a single number. Accept decimal commas in localized
@@ -496,9 +483,7 @@ public class RBRGamePacenoteReader : BasePacenoteReader
             return basePacenoteFile;
         }
 
-        var trackInfo = extractTrackNoAndName(track);
-        var trackNo = trackInfo.Item1;
-        var trackName = trackInfo.Item2;
+        if (!TryParseStage(track, out var trackNo, out var trackName)) return string.Empty;
         // Use the selected file, not an unrelated newer variant.
         selection ??= RBRPacenoteSelectionResolver.Resolve(RBRRootDir, trackName);
         if (!string.IsNullOrEmpty(selection.FilePath))

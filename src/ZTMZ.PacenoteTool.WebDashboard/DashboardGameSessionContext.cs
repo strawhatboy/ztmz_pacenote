@@ -79,8 +79,7 @@ public sealed class DashboardGameSessionContext : IDisposable
         Context.GameState = Context.LastGameState = (int)reader.GameState;
         Context.GameStateChangedParameters = [];
         RefreshProfileContext();
-        OnLocalReplayLoaded(_tool.BestLocalReplay != null &&
-            _tool.BestLocalReplayDetailsPerCheckpoints.Count > 0 && _tool.BestLocalReplayDetailsPerTimes.Count > 0);
+        OnLocalReplayLoaded(_tool.BestLocalReplay != null && _tool.BestLocalReplayDetailsPerTimes.Count > 0);
         Publish(game, reader.CurrentGameData);
     }
 

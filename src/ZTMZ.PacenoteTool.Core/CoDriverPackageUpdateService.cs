@@ -57,6 +57,9 @@ public sealed class CoDriverPackageUpdateService
     private readonly HttpClient _httpClient;
     private readonly TemporaryFileDownloadService _downloads;
     private readonly CoDriverPackageCatalogService _packages;
+    private readonly SemaphoreSlim _publish = new(1, 1);
+    private long _request;
+    private (long Request, string Url, List<CoDriverPackageUpdateDefinition> Definitions) _published;
     public CoDriverUpdateNotifications Notifications { get; } = new();
 
     public CoDriverPackageUpdateService(
@@ -85,16 +88,32 @@ public sealed class CoDriverPackageUpdateService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(catalogUrl);
         ArgumentNullException.ThrowIfNull(installedPackages);
+        var request = Interlocked.Increment(ref _request);
         var revision = Notifications.Revision;
 
-        var definitions = catalogUrl == Config.DefaultAudioPackageUrl
-            ? await CoDriverCatalogReader.FetchAsync(_httpClient, _packages.CatalogCachePath, cancellationToken)
+        var official = catalogUrl == Config.DefaultAudioPackageUrl
+            ? await CoDriverCatalogReader.FetchAsync(_httpClient, cancellationToken) : null;
+        var definitions = official != null
+            ? CoDriverCatalogReader.Parse(official)
             : await RepositoryHttpReader.GetJsonAsync<List<CoDriverPackageUpdateDefinition>>(
                 _httpClient, catalogUrl, CoDriverCatalogJsonContext.Default.ListCoDriverPackageUpdateDefinition, cancellationToken) ?? [];
 
-        var statuses = Classify(definitions, installedPackages);
-        Notifications.Replace(statuses, revision);
-        return statuses;
+        // Startup and manual checks can overlap. Serialize publication only, so a slow
+        // startup request cannot hold up a refresh or replace its cache and badge later.
+        await _publish.WaitAsync(cancellationToken);
+        try
+        {
+            if (request < _published.Request)
+                return Classify(catalogUrl == _published.Url ? _published.Definitions : definitions, installedPackages);
+
+            var statuses = Classify(definitions, installedPackages);
+            if (official != null)
+                await CoDriverCatalogReader.WriteCacheAsync(official, _packages.CatalogCachePath, cancellationToken);
+            _published = (request, catalogUrl, definitions);
+            Notifications.Replace(statuses, revision);
+            return statuses;
+        }
+        finally { _publish.Release(); }
     }
 
     // Cached listings are for browsing only. They must not announce stale updates at startup.

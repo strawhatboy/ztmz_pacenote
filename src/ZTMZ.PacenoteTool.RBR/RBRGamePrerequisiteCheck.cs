@@ -3,8 +3,7 @@
 //
 // [NGP]
 // udpTelemetry=1
-// udpTelemetryEndpoints=127.0.0.1
-// udpTelemetryPort=6776
+// udpTelemetryEndpoints=127.0.0.1:30001
 //
 // 
 // 1. resolve the selected game, running game or launcher, then a validated registry folder
@@ -64,10 +63,9 @@ public class RBRGamePrerequisiteChecker : ProcessGamePrerequisites
         }
 
         var target = $"{udpConfig.IPAddress}:{udpConfig.Port}";
-        var endpoints = ngp.ContainsKey("udpTelemetryEndpoints")
-            ? ngp["udpTelemetryEndpoints"].Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            : null;
-        var matches = endpoints?.Count(address => address.Equals(target, StringComparison.OrdinalIgnoreCase));
+        var endpoints = ngp["udpTelemetryEndpoints"] ?? string.Empty;
+        var matches = endpoints.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Count(address => address.Equals(target, StringComparison.OrdinalIgnoreCase));
         if (!ngp.ContainsKey("udpTelemetry") || ngp["udpTelemetry"] != "1" || matches == 0)
             return new() { Code = PrerequisitesCheckResultCode.PORT_NOT_OPEN, IsOK = false, Params = [game.Name, iniFilePath] };
         if (matches > 1)

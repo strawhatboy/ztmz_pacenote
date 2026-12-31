@@ -10,6 +10,23 @@ public sealed class RepositoryHttpReaderTest
 {
     private const string Catalog = "https://gitee.com/ztmz/ztmz_audio_pkgs/raw/master/repo.json";
 
+    [Fact]
+    public async Task GeneratedContentsRequestAlsoRecoversFromInterruptedHandshake()
+    {
+        var primary = new Handler(n => n <= 5 ? new(HttpStatusCode.BadGateway) : throw Reset());
+        var fallback = new Handler(_ => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"path":"repo.json","encoding":"base64","content":"W10="}""")
+        });
+        using var first = new HttpClient(primary);
+        using var second = new HttpClient(fallback);
+        var text = await RepositoryHttpReader.GetDocumentAsync(first, Catalog,
+            (c, ct) => c.ReadAsStringAsync(ct), 1024, default, second);
+        Assert.Equal("[]", text);
+        Assert.Equal(6, primary.Calls);
+        Assert.Equal(1, fallback.Calls);
+    }
+
     [Theory]
     [InlineData(Catalog)]
     [InlineData("https://gitee.com/ztmz/game-mods/raw/master/repo.json")]

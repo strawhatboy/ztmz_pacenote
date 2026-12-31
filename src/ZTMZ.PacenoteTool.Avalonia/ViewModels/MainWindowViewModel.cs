@@ -92,7 +92,7 @@ internal sealed partial class VoicePackageChoice : ObservableObject
         _ => new SolidColorBrush(Color.Parse("#66727D"))
     };
     public bool NeedsAction => NeedsUpdate || NeedsDownload;
-    public bool CanOpenDetails => IsInstalled && !IsDownloading && !IsInstalling;
+    public bool CanOpenDetails => IsInstalled && !IsDownloading && !IsInstalling && !string.IsNullOrWhiteSpace(PackagePath);
     public bool CanExport => CanOpenDetails && !NeedsAction;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanExport), nameof(CanOpenDetails))] private bool _isDownloading;
@@ -1429,7 +1429,9 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         if (_startupVoiceCheckStarted) return;
         _startupVoiceCheckStarted = true;
         await LoadVoicePackagesAsync(false);
-        if (Config.Instance.CheckVoicePackageUpdatesOnStartup && VoicePackages.Any(p => p.IsInstalled))
+        if (Volatile.Read(ref _isDisposing) != 0) return;
+        if (ActiveNavigationPage == "codriver" ||
+            (Config.Instance.CheckVoicePackageUpdatesOnStartup && VoicePackages.Any(p => p.IsInstalled)))
             await LoadVoicePackagesAsync(true);
         if (Volatile.Read(ref _isDisposing) != 0) return;
         RefreshSnapshot();
@@ -1440,6 +1442,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
 
     private int _voiceCatalogRevision;
     private int _displayedVoiceRevision = -1;
+    private int _onlineVoiceRevision = -1;
     internal void ApplyVoiceCatalogOrder() => CoDriverCatalogOrder.Apply(VoicePackages, item => item.Id);
     [ObservableProperty]
     private string _voiceCatalogError = string.Empty;
@@ -1485,6 +1488,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
             VoiceCatalogError = string.Empty;
             ShowCachedCatalogNotice = false;
             ApplyVoiceCatalog(packages);
+            if (checkOnline) _onlineVoiceRevision = revision;
         }
         catch (Exception exception)
         {
@@ -1510,7 +1514,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         VoicePackages.Clear();
         foreach (var package in packages)
         {
-            var existing = active.FirstOrDefault(p => p.Id == package.Id);
+            var existing = active.FirstOrDefault(p => string.Equals(p.Id, package.Id, StringComparison.OrdinalIgnoreCase));
             if (existing != null) active.Remove(existing);
             VoicePackages.Add(existing ?? new VoicePackageChoice(package));
         }
@@ -1588,7 +1592,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     }
 
     internal Task ExportVoicePackageAsync(VoicePackageChoice package, string archivePath) =>
-        _runtime.ExportVoicePackageAsync(package.Id, archivePath);
+        _runtime.ExportVoicePackageAsync(package.PackagePath, package.Id, archivePath);
 
     internal async Task UninstallVoicePackageAsync(VoicePackageChoice package)
     {
@@ -1621,7 +1625,7 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
         {
             // Let the detail view and loading indicator render before package work begins.
             await Dispatcher.UIThread.InvokeAsync(static () => { }, DispatcherPriority.Background);
-            var details = await _runtime.GetVoicePackageDetailsAsync(package.Id);
+            var details = await _runtime.GetVoicePackageDetailsAsync(package.PackagePath, package.Id);
             if (loadVersion != Volatile.Read(ref _voicePackageDetailsLoadVersion))
                 return;
 
@@ -1734,7 +1738,13 @@ internal sealed partial class MainWindowViewModel : ObservableObject, IAsyncDisp
     {
         if (pageKey == "games" && ActiveNavigationPage != pageKey)
             SelectCurrentGameSettings();
+        var enteringVoices = pageKey == "codriver" && ActiveNavigationPage != pageKey;
         ActiveNavigationPage = pageKey;
+        // Disabling startup checks must not hide downloadable packs on the Voices page.
+        // Startup handles a visit that happens before the local list has finished loading.
+        if (enteringVoices && _startupVoiceCheckStarted && _onlineVoiceRevision != _voiceCatalogRevision &&
+            Volatile.Read(ref _isDisposing) == 0)
+            _ = RefreshVoicePackagesAsync();
     }
 
     private void OpenExternal(string? target)

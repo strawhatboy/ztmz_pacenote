@@ -67,21 +67,61 @@ public sealed class AudioOutputRecoveryTest : IDisposable
     public void DirectClipPreviewsRespectTheSliderAcrossMuteAndDeviceSwitches()
     {
         var profile = tool.ProfileManager;
-        var clip = new AutoResampledCachedSound([.1f, -.1f]);
-        tool.SetPlaybackGainDb(-12);
-        profile.PlaySound(clip, isSequential: false);
-        Assert.Equal(PlaybackGain.ToLinear(-12), clip.Gain);
-        Assert.Equal(1, profile.Player.Status.QueuedSoundCount);
+        var previous = Config.Instance.IntercomEffect;
+        try
+        {
+            Config.Instance.IntercomEffect = 0;
+            var clip = new AutoResampledCachedSound(Enumerable.Repeat(.1f, 2048).ToArray());
+            tool.SetPlaybackGainDb(-12);
+            profile.CurrentPlaySpeed = 1f;
+            profile.PlaySound(clip, isSequential: false);
+            Assert.Equal(1, profile.Player.Status.QueuedSoundCount);
+            Expect(.1f * PlaybackGain.ToLinear(-12));
 
-        tool.SetPlaybackGainDb(PlaybackGain.MinimumDb);
-        tool.SetOutputDevice(0);
-        profile.PlaySound(clip, isSequential: false);
-        Assert.Equal(0, profile.Player.Status.QueuedSoundCount);
+            tool.SetPlaybackGainDb(PlaybackGain.MinimumDb);
+            tool.SetOutputDevice(0);
+            profile.PlaySound(clip, isSequential: false);
+            Assert.Equal(0, profile.Player.Status.QueuedSoundCount);
 
-        tool.SetPlaybackGainDb(0);
-        profile.PlaySound(clip, isSequential: false);
-        Assert.Equal(1f, clip.Gain);
-        Assert.Equal(1, profile.Player.Status.QueuedSoundCount);
+            tool.SetPlaybackGainDb(-6);
+            tool.SetOutputDevice(1);
+            Assert.True(profile.PlayPreview(clip, 1f));
+            Assert.Equal(1, profile.Player.Status.QueuedSoundCount);
+            Expect(.1f * PlaybackGain.ToLinear(-6));
+            tool.SetPlaybackGainDb(0);
+            Expect(.1f);
+        }
+        finally
+        {
+            Config.Instance.IntercomEffect = previous;
+        }
+    }
+
+    [Fact]
+    public void UnmutingAtLowerVolumeAlsoAttenuatesPlayingAndQueuedCalls()
+    {
+        var profile = tool.ProfileManager;
+        var previous = Config.Instance.IntercomEffect;
+        try
+        {
+            Config.Instance.IntercomEffect = 0;
+            profile.CurrentPlaySpeed = 1f;
+            tool.SetPlaybackGainDb(12);
+            profile.PlaySound(new(Enumerable.Repeat(.1f, 1536).ToArray()), isSequential: true);
+            profile.PlaySound(new(Enumerable.Repeat(.2f, 512).ToArray()), isSequential: true);
+            Expect(.1f * PlaybackGain.ToLinear(12));
+            tool.SetPlaybackGainDb(PlaybackGain.MinimumDb);
+            Expect(0);
+            tool.SetPlaybackGainDb(-20);
+            Expect(.01f); // End of the current call.
+            Expect(.02f); // Next call was also queued at +12 dB.
+            tool.SetPlaybackGainDb(PlaybackGain.MaximumDb);
+            Expect(0); // Keep-alive is never amplified with the narration.
+        }
+        finally
+        {
+            Config.Instance.IntercomEffect = previous;
+        }
     }
 
     private void Expect(float value)

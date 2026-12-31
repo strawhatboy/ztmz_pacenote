@@ -13,6 +13,7 @@ public interface IAudioPlaybackEngine : IDisposable
     AudioPlaybackStatus Status { get; }
 
     void SetMuted(bool muted);
+    void SetPlaybackGainDb(double decibels);
 
     void PlayPreview(AutoResampledCachedSound sound);
     void StopPreview();

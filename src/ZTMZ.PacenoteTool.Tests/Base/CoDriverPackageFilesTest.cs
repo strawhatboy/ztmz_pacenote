@@ -55,13 +55,12 @@ public sealed class CoDriverPackageFilesTest
         var rows = Assert.IsType<List<object>>(buildDetails.Invoke(null, [package]));
         var row = rows.Single(item => (string)Property(item, "Token") == "1_right");
         Assert.Equal(2, Property(row, "FilesCount"));
-        var previewPaths = Assert.IsType<List<object>>(Property(row, "Files"))
-            .Select(item => (string)Property(item, "FilePath")).Order().ToArray();
-        Assert.Equal(new[] { first, second }.Order(), previewPaths);
-        Assert.All(previewPaths, path => Assert.False(new AutoResampledCachedSound(path).IsEmpty));
+        var previews = Assert.IsType<VoicePackagePageVM.PreviewFile[]>(Property(row, "Files"));
+        Assert.Equal(new[] { (1, first), (2, second) }, previews.Select(file => (file.Index, file.FilePath)));
+        Assert.All(previews, file => Assert.False(new AutoResampledCachedSound(file.FilePath).IsEmpty));
         var missing = rows.Single(item => (string)Property(item, "Token") == "2_left");
         Assert.Equal(0, Property(missing, "FilesCount"));
-        Assert.Empty(Assert.IsType<List<object>>(Property(missing, "Files")));
+        Assert.Empty(Assert.IsType<VoicePackagePageVM.PreviewFile[]>(Property(missing, "Files")));
 
         // Reloading after replacing package contents must not keep obsolete preview paths.
         File.Delete(second);
@@ -69,6 +68,9 @@ public sealed class CoDriverPackageFilesTest
         var reloaded = await CoDriverPackage.Load(fixture.PackageDirectory);
         Assert.Equal(new[] { first, replacement }.Order(),
             reloaded.id2tokensPath[resource.FilenameToIdDict["1_right"]].Order());
+        Assert.Equal(new[] { (1, first), (2, replacement) },
+            VoicePackagePageVM.GetPreviewFiles(reloaded, resource.FilenameToIdDict["1_right"])
+                .Select(file => (file.Index, file.FilePath)));
     }
 
     [Fact]
@@ -477,6 +479,7 @@ public sealed class CoDriverPackageFilesTest
     [InlineData("collision")]
     [InlineData("cancelled")]
     [InlineData("renamed")]
+    [InlineData("converted")]
     [InlineData("newer-local")]
     [InlineData("valid")]
     public async Task OnlineReplacementValidatesBeforeChangingInstalledFiles(string scenario)
@@ -489,7 +492,7 @@ public sealed class CoDriverPackageFilesTest
         var installedVersion = scenario == "newer-local" ? "3.0" : "1.0";
         File.WriteAllText(metadata, $$"""{"id":"{{installedId}}","version":"{{installedVersion}}"}""");
         var root = fixture.GetConfiguredDataRoot();
-        var folder = scenario is "renamed" or "newer-local" ? "renamed" : "test";
+        var folder = scenario is "renamed" or "newer-local" or "converted" ? "renamed" : "test";
         var incoming = Directory.CreateDirectory(Path.Combine(root, "incoming", folder)).FullName;
         var id = scenario == "wrong-id" ? "other" : "selected";
         var version = scenario == "stale" ? "1.0" : "2.0";
@@ -506,6 +509,11 @@ public sealed class CoDriverPackageFilesTest
             new CoDriverPackageCatalogService(AppLevelVariables.Instance));
         using var cancellation = new CancellationTokenSource();
         var existing = scenario == "collision" ? "" : fixture.PackageDirectory;
+        if (scenario == "converted")
+        {
+            var project = new VoiceProjects(AppLevelVariables.Instance).ConvertInstalled(existing);
+            original = Path.Combine(project.Info.Path, "1_left.wav");
+        }
         var install = service.DownloadAndInstallAsync("https://packages/test", existing, "selected", "2.0",
             scenario == "cancelled" ? new CancelInstallation(cancellation) : null, cancellation.Token);
         if (scenario is "valid" or "renamed")
@@ -519,8 +527,10 @@ public sealed class CoDriverPackageFilesTest
             if (scenario == "cancelled") await Assert.ThrowsAnyAsync<OperationCanceledException>(() => install);
             else await Assert.ThrowsAsync<InvalidDataException>(() => install);
             Assert.True(File.Exists(original));
-            Assert.Equal(installedId, VoiceProjects.Read(fixture.PackageDirectory).id);
-            Assert.Equal(installedVersion, VoiceProjects.Read(fixture.PackageDirectory).version);
+            if (scenario == "converted") Assert.False(Directory.Exists(existing));
+            var retained = VoiceProjects.Read(Path.GetDirectoryName(original)!);
+            Assert.Equal(installedId, retained.id);
+            Assert.Equal(installedVersion, retained.version);
         }
         Assert.False(Directory.Exists(Path.Combine(root, "codrivers", "renamed")));
         Assert.Empty(Directory.GetDirectories(root, ".import-*"));

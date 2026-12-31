@@ -301,6 +301,9 @@ namespace ZTMZ.PacenoteTool.Base
                 // Once the swap begins, finish it or roll back without observing cancellation midway.
                 cancellationToken.ThrowIfCancellationRequested();
                 if (Directory.Exists(destination)) Directory.Move(destination, backup);
+                else if (expectedId != null && installedFolder != null)
+                    // Removal or conversion into a project while this update was in flight wins.
+                    throw new InvalidDataException("The voice package selected for update is no longer installed.");
                 CoDriverPackage package;
                 try
                 {

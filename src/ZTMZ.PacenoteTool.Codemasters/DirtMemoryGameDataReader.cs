@@ -111,12 +111,15 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
 
     private bool UpdateStageIdentity(bool enteringGrid)
     {
-        if (_trackName is not null && _carName is not null && _stageLength > 0) return false;
+        // A new grid can briefly expose the complete previous scene. Recheck
+        // through the transition to GO, then stop querying a resolved route.
+        if (!enteringGrid && !_onGrid && _trackName is not null && _carName is not null && _stageLength > 0) return false;
         if (ReadMetadata(_stageRecord) is not { } identity) return false;
         var changedStage = _visit.Observe(identity.StageAddress, identity.Track == "UnknownTrack" ? null : identity.Track,
             attemptInProgress: !enteringGrid && GameStateStageActivity.IsActive(GameState));
         var previousTrack = _trackName;
         var previousCar = _carName;
+        var previousClass = _carClass;
         // Route, vehicle and length can resolve on separate polls during loading.
         // Never fill in a new stage's missing fields from the preceding scene.
         if (changedStage)
@@ -125,15 +128,19 @@ public abstract class DirtMemoryGameDataReader : IGameDataReader, IGameStageMeta
             _stageLength = _currentGameData.TrackLength = 0;
             _consecutiveRacingFrames = false;
         }
-        _carName ??= identity.Car;
-        _carClass ??= identity.Class;
+        if (identity.Car != null && identity.Car != _carName)
+        {
+            _carName = identity.Car;
+            _carClass = identity.Class;
+        }
+        else _carClass ??= identity.Class;
         _trackName ??= identity.Track;
         if (identity.Length is > 0 and var length)
         {
             _stageLength = length;
             _currentGameData.TrackLength = length;
         }
-        if (_trackName != previousTrack || _carName != previousCar)
+        if (_trackName != previousTrack || _carName != previousCar || _carClass != previousClass)
         {
             Logger.Info("{0}: {1}, car {2} ({3})", GetType().Name, TrackName, CarName, CarClass);
             return true;

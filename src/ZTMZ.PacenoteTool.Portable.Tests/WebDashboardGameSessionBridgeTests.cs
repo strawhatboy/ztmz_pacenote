@@ -49,8 +49,10 @@ public class WebDashboardGameSessionBridgeTests
         finally { game.IsInitialized = false; }
     }
 
-    [Fact]
-    public void BothRenderersReceiveExistingReplayAndClearItOnGameExit()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BothRenderersReceiveTimedReplayAndClearItOnGameExit(bool hasCheckpoints)
     {
         var game = new RunningGame();
         game.Reader.CurrentGameData = new() { Time = 55, LapTime = 55, LapDistance = 500, TrackLength = 1000, CompletionRate = .5f };
@@ -60,7 +62,7 @@ public class WebDashboardGameSessionBridgeTests
         {
             tool.ActivateGame(game);
             tool.BestLocalReplay = new() { finish_time = 100, track_length = 1000 };
-            tool.BestLocalReplayDetailsPerCheckpoints = [new()];
+            tool.BestLocalReplayDetailsPerCheckpoints = hasCheckpoints ? [new()] : [];
             tool.BestLocalReplayDetailsPerTimes = [new() { time = 0, distance = 0 }, new() { time = 100, distance = 1000 }];
             using var web = new WebDashboardGameSessionBridge(tool, dashboard);
             var native = new GameContext();

@@ -358,6 +358,27 @@ public class MainWindowViewModelTest
     }
 
     [AvaloniaFact]
+    public async Task OpeningVoicesChecksTheCatalogWhenStartupChecksAreDisabled()
+    {
+        var old = Config.Instance.CheckVoicePackageUpdatesOnStartup;
+        Config.Instance.CheckVoicePackageUpdatesOnStartup = false;
+        try
+        {
+            var runtime = new FakeDesktopRuntime(CreateReadySnapshot());
+            await using var vm = new MainWindowViewModel(runtime);
+            await vm.InitializeAsync();
+            vm.SetActiveNavigationPage("games");
+            Assert.Equal(new[] { false }, runtime.CatalogRequests);
+            vm.SetActiveNavigationPage("codriver");
+            Assert.Equal(new[] { false, true }, runtime.CatalogRequests);
+            vm.SetActiveNavigationPage("home");
+            vm.SetActiveNavigationPage("codriver");
+            Assert.Equal(new[] { false, true }, runtime.CatalogRequests);
+        }
+        finally { Config.Instance.CheckVoicePackageUpdatesOnStartup = old; }
+    }
+
+    [AvaloniaFact]
     public async Task OfflineRefreshShowsCachedChoicesWithoutAnnouncingUpdates()
     {
         var runtime = new FakeDesktopRuntime(CreateReadySnapshot())
@@ -584,6 +605,17 @@ public class MainWindowViewModelTest
         Assert.False(vm.HasError);
     }
 
+    [Theory]
+    [InlineData(DateTimeKind.Utc)]
+    [InlineData(DateTimeKind.Unspecified)]
+    public void ReplayListUsesLocalRecordingTime(DateTimeKind kind)
+    {
+        var timestamp = new DateTime(2026, 9, 9, 23, 30, 0, kind);
+        var item = ReplayExportChoice.FromReplay(new Replay { date = timestamp });
+        Assert.Equal(DateTimeKind.Local, item.Date.Kind);
+        Assert.Equal(DateTime.SpecifyKind(timestamp, DateTimeKind.Utc).ToLocalTime(), item.Date);
+    }
+
     [AvaloniaFact]
     public async Task AudioExportRequiresRecordingAndRejectsInvalidArchive()
     {
@@ -691,6 +723,23 @@ public class MainWindowViewModelTest
         vm.ResetPlaybackGainCommand.Execute(null);
         Assert.Equal(0, runtime.LastPlaybackGainDb);
         Assert.False(vm.IsMuted);
+    }
+
+    [Fact]
+    public void PackageDetailsAndExportResolveLegacyFoldersAndMixedCaseIds()
+    {
+        CoDriverPackage[] packages = [
+            new() { Info = new() { Path = "A", id = "" } },
+            new() { Info = new() { Path = "B", id = "" } },
+            new() { Info = new() { Path = "C" } },
+            new() { Info = new() { Path = "D", id = "OLD" } }
+        ];
+        var cards = DesktopRuntime.BuildVoiceCatalog(packages.Select(p => p.Info), []);
+        Assert.Equal(4, cards.Count);
+        foreach (var card in cards)
+            Assert.Equal(card.PackagePath, DesktopRuntime.FindInstalledVoicePackage(packages, card.PackagePath, card.Id).Info.Path);
+        Assert.Same(packages[3], DesktopRuntime.FindInstalledVoicePackage(packages, "D", "old"));
+        Assert.Throws<InvalidOperationException>(() => DesktopRuntime.FindInstalledVoicePackage(packages, "missing", "old"));
     }
 
     [Fact]
@@ -1074,8 +1123,8 @@ public class MainWindowViewModelTest
             Task.CompletedTask;
         public Task<CoDriverPackageImportPlan> InspectVoicePackageImportAsync(string archivePath) =>
             throw new NotSupportedException();
-        public Task ExportVoicePackageAsync(string id, string archivePath) => Task.CompletedTask;
-        public Task<IReadOnlyList<VoicePackageTokenSnapshot>> GetVoicePackageDetailsAsync(string id) =>
+        public Task ExportVoicePackageAsync(string path, string id, string archivePath) => Task.CompletedTask;
+        public Task<IReadOnlyList<VoicePackageTokenSnapshot>> GetVoicePackageDetailsAsync(string path, string id) =>
             Task.FromResult<IReadOnlyList<VoicePackageTokenSnapshot>>([]);
         public void PlayVoicePackageFile(string path) { }
         public ValueTask DisposeAsync()

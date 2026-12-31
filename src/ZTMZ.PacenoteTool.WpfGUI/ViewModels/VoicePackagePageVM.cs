@@ -140,26 +140,33 @@ public partial class VoicePackagePageVM : ObservableObject, INavigationAware
         }
     }
 
+    internal sealed record PreviewFile(int Index, string FilePath);
+
+    internal static PreviewFile[] GetPreviewFiles(CoDriverPackage package, int id) =>
+        package.id2tokensPath.TryGetValue(id, out var paths)
+            ? paths.OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .Select((path, index) => new PreviewFile(index + 1, path)).ToArray()
+            : [];
+
     private static List<object> BuildDataContent(CoDriverPackage codriverPackage)
     {
         var scriptResource = Base.Script.ScriptResource.Instance;
         var dataContent = new List<object>();
+        var locale = I18NLoader.Instance.CurrentCultureName;
 
         foreach (var pacenoteDef in scriptResource.Pacenotes)
         {
-            var isAvailable = codriverPackage.id2tokensPath.TryGetValue(pacenoteDef.id, out var tokensPath)
-                && tokensPath.Count > 0;
-            var files = isAvailable
-                ? tokensPath.Select((path, index) => new { Index = index + 1, FilePath = path }).Cast<object>().ToList()
-                : new List<object>();
+            var files = GetPreviewFiles(codriverPackage, pacenoteDef.id);
+            var token = scriptResource.FilenameDict.TryGetValue(pacenoteDef.id, out var names)
+                ? names.FirstOrDefault() : null;
             dataContent.Add(new
             {
                 id = pacenoteDef.id,
-                Token = scriptResource.FilenameDict[pacenoteDef.id].First(),
-                TokenDescription = pacenoteDef.description,
-                IsAvailable = bool2str(isAvailable),
-                Type = scriptResource.TypeDict[pacenoteDef.type].name,
-                FilesCount = files.Count,
+                Token = token ?? pacenoteDef.id.ToString(),
+                TokenDescription = token == null ? pacenoteDef.description : scriptResource.ResolvePacenoteDisplayName(token, locale),
+                IsAvailable = bool2str(files.Length > 0),
+                Type = scriptResource.TypeDict.TryGetValue(pacenoteDef.type, out var type) ? type.name : string.Empty,
+                FilesCount = files.Length,
                 Files = files
             });
         }

@@ -11,7 +11,12 @@ public sealed class Dr2ReaderStateTest
     {
         public Dr2StartLightsSnapshot? Lights;
         public Dr2StageIdentity? Identity;
-        protected override Dr2StageIdentity? ReadStageIdentity(ulong record) => Identity;
+        public int IdentityReads;
+        protected override Dr2StageIdentity? ReadStageIdentity(ulong record)
+        {
+            IdentityReads++;
+            return Identity;
+        }
         public Dr2RaceStateSnapshot? Race = new(0x20000, Dr2RaceState.Racing) { Paused = false };
         protected override Dr2RaceStateSnapshot? ReadRaceState() => Race;
         public readonly List<GameStateChangeEvent> Changes = [];
@@ -379,6 +384,30 @@ public sealed class Dr2ReaderStateTest
         };
         reader.Poll(0);
         Assert.Equal(new[] { "US_ New England_ Fury Lake Depart", "Ford Fiesta R5", "R5" }, atStart);
+    }
+
+    [Fact]
+    public void ACompleteProvisionalRouteCanChangeBeforeGoWithoutRescanningWhileRacing()
+    {
+        var reader = new Reader { Identity = new(5000, "usa_rally_01_route_5", "fr5") { StageAddress = 100 } };
+        var changes = new List<string>();
+        reader.StageMetadataChanged += () => changes.Add(reader.TrackName);
+        reader.Poll(0);
+        Assert.False(reader.IsPlaybackPending);
+        reader.Identity = null;
+        reader.Poll(0);
+        Assert.Empty(changes);
+        reader.Identity = new(5500, "wales_rally_02_route_4", "fr5") { StageAddress = 200 };
+        reader.Poll(1);
+        reader.Poll(2);
+        reader.Poll(6);
+        Assert.Equal("UK_ Powys_ Dyffryn Afon", Assert.Single(changes));
+        Assert.Equal(5500, reader.CurrentGameData.TrackLength);
+        Assert.False(reader.IsStageRestart);
+        var reads = reader.IdentityReads;
+        reader.Poll(6);
+        reader.Poll(6);
+        Assert.Equal(reads, reader.IdentityReads);
     }
 
     [Fact]

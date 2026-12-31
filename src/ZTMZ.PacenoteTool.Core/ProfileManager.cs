@@ -102,7 +102,7 @@ namespace ZTMZ.PacenoteTool.Core
             IAudioPlaybackEngine previousPlayer;
             lock (_playbackLock)
             {
-                nextPlayer.SetMuted(PlaybackGain.IsMuted(CurrentPlaybackGainDb));
+                nextPlayer.SetPlaybackGainDb(CurrentPlaybackGainDb);
                 previousPlayer = Player;
                 Player = nextPlayer;
                 CurrentPlayDevice = device;
@@ -148,7 +148,7 @@ namespace ZTMZ.PacenoteTool.Core
                     // Also silence calls that are already playing and the device keep-alive signal.
                     var muted = PlaybackGain.IsMuted(playbackGainDb);
                     if (muted) StopPreview();
-                    Player?.SetMuted(muted);
+                    Player?.SetPlaybackGainDb(playbackGainDb);
                 }
             }
         }
@@ -462,6 +462,17 @@ namespace ZTMZ.PacenoteTool.Core
             File.WriteAllText(Path.Join(this.CurrentItineraryPath, Constants.CODRIVER_FILENAME), codriver);
         }
 
+        private void RetryFailedLiveRecordings()
+        {
+            // Live games cannot warm the next stage from a script. Keep successful
+            // takes hot, but give files that were unavailable last stage another try.
+            if (CoDriverPackages is not { IsEmpty: false }) return;
+            foreach (var (_, clips) in _voiceClips)
+                foreach (var entry in clips)
+                    if (entry.Value.IsValueCreated && entry.Value.Value.IsEmpty)
+                        clips.TryRemove(entry);
+        }
+
         public void StartReplaying(IGame game, string itinerary, int playMode = 1)
         {
             _logger.Trace("Start playing pacenotes: {0} {1}", game.Name, itinerary);
@@ -469,6 +480,7 @@ namespace ZTMZ.PacenoteTool.Core
             SetActiveGameAudioProvider(game);
             if (!GamePacenoteSourcePolicy.AllowsDistancePlayback(game))
             {
+                RetryFailedLiveRecordings();
                 AudioFiles = [];
                 this.AudioPacenoteCount = 0;
                 this.ScriptPacenoteCount = 0;
@@ -1060,7 +1072,6 @@ namespace ZTMZ.PacenoteTool.Core
                     return false;
                 }
 
-                sound.Gain = PlaybackGain.ToLinear(gainDb);
                 sound.PlaySpeed = playbackRate;
                 player.PlaybackRate = playbackRate;
                 if (preview) player.PlayPreview(sound);

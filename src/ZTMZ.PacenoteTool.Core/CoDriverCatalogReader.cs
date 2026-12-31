@@ -15,11 +15,11 @@ internal static class CoDriverCatalogReader
     private const int MaxBytes = 1024 * 1024;
     private static readonly NLog.Logger Logger = NLog.LogManager.GetCurrentClassLogger();
 
-    internal static async Task<List<CoDriverPackageUpdateDefinition>> FetchAsync(
-        HttpClient client, string cachePath, CancellationToken token)
+    internal static Task<byte[]> FetchAsync(HttpClient client, CancellationToken token) =>
+        RepositoryHttpReader.GetBytesAsync(client, new Uri(Config.DefaultAudioPackageUrl), MaxBytes, token);
+
+    internal static async Task WriteCacheAsync(byte[] bytes, string cachePath, CancellationToken token)
     {
-        var bytes = await RepositoryHttpReader.GetBytesAsync(client, new Uri(Config.DefaultAudioPackageUrl), MaxBytes, token);
-        var entries = Parse(bytes);
         token.ThrowIfCancellationRequested();
         try
         {
@@ -39,7 +39,6 @@ internal static class CoDriverCatalogReader
         {
             Logger.Warn(error, "Could not cache the voice catalog.");
         }
-        return entries;
     }
 
     internal static async Task<List<CoDriverPackageUpdateDefinition>?> ReadCacheAsync(string path)
@@ -57,7 +56,7 @@ internal static class CoDriverCatalogReader
         }
     }
 
-    private static List<CoDriverPackageUpdateDefinition> Parse(ReadOnlySpan<byte> bytes)
+    internal static List<CoDriverPackageUpdateDefinition> Parse(ReadOnlySpan<byte> bytes)
     {
         if (bytes.StartsWith(System.Text.Encoding.UTF8.Preamble)) bytes = bytes[3..];
         var entries = JsonSerializer.Deserialize(bytes, CoDriverCatalogJsonContext.Default.ListCoDriverPackageUpdateDefinition);
