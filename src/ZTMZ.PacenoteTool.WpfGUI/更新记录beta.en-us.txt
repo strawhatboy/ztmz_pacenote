@@ -1,3 +1,7 @@
+v2.99.99.61-3.0-rc33
+
+* Fixed an RC32 issue that could cut off the end of a pacenote when you increased the speech speed or ZTMZ sped up a call automatically.
+
 v2.99.99.60-3.0-rc32
 
 * Co-drivers and voice packs

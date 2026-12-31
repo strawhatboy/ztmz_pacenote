@@ -63,6 +63,62 @@ public sealed class AudioOutputRecoveryTest : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(true, 1.2f)]
+    [InlineData(false, 1f)]
+    public void CloseMarkersKeepTheEndOfTheFirstCallWhenTheNextCallIsAlreadyDue(bool dynamicSpeed, float rate)
+    {
+        var config = Config.Instance;
+        var saved = (config.UseDynamicPlaybackSpeed, config.DynamicPlaybackMaxSpeed,
+            config.UseSequentialMixerToHandleAudioConflict, config.UseDynamicVolume,
+            config.IntercomEffect, config.PacenoteDropoutPercentage);
+        try
+        {
+            config.UseDynamicPlaybackSpeed = dynamicSpeed;
+            config.DynamicPlaybackMaxSpeed = 1.2f;
+            config.UseSequentialMixerToHandleAudioConflict = true;
+            config.UseDynamicVolume = false;
+            config.IntercomEffect = 0;
+            config.PacenoteDropoutPercentage = 0;
+            tool.SetPlaybackGainDb(0);
+            tool.SetPlayBackSpeed(1f);
+            tool.SetPlaybackAdjustSeconds(0);
+
+            // One second of stereo audio. The final 200 ms represent the corner number.
+            const int samplesPerSecond = 44100 * 2;
+            var first = Enumerable.Repeat(.1f, samplesPerSecond).ToArray();
+            Array.Fill(first, .6f, first.Length * 4 / 5, first.Length / 5);
+            var second = Enumerable.Repeat(-.5f, samplesPerSecond / 5).ToArray();
+            tool.ProfileManager.AudioFiles =
+            [
+                new AudioFile { Distance = 100, Sound = new AutoResampledCachedSound(first) },
+                new AudioFile { Distance = 110, Sound = new AutoResampledCachedSound(second) }
+            ];
+
+            // At 72 km/h the second marker arrives after 500 ms, even before a 1.2x call ends.
+            var output = new float[samplesPerSecond * 3 / 2];
+            const int block = samplesPerSecond / 100;
+            tool.PlayDistancePacenote(100f, 72f);
+            Assert.Equal(rate, tool.ProfileManager.CurrentPlaySpeed);
+            for (var i = 0; i < output.Length; i += block)
+            {
+                if (i == samplesPerSecond / 2) tool.PlayDistancePacenote(110f, 72f);
+                Assert.Equal(block, devices.Current.Source.Read(output.AsSpan(i, block)));
+            }
+
+            var nextStart = Array.FindIndex(output, value => value < -.4f);
+            Assert.InRange(nextStart / (double)samplesPerSecond, 1d / rate - .01, 1d / rate + .01);
+            Assert.True(output.Take(nextStart).Count(value => value > .4f) > samplesPerSecond / 10);
+            Assert.Equal(second.Length, output.Count(value => value < -.4f));
+        }
+        finally
+        {
+            (config.UseDynamicPlaybackSpeed, config.DynamicPlaybackMaxSpeed,
+                config.UseSequentialMixerToHandleAudioConflict, config.UseDynamicVolume,
+                config.IntercomEffect, config.PacenoteDropoutPercentage) = saved;
+        }
+    }
+
     [Fact]
     public void DirectClipPreviewsRespectTheSliderAcrossMuteAndDeviceSwitches()
     {

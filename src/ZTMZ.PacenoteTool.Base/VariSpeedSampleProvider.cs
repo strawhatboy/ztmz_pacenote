@@ -40,6 +40,7 @@ namespace ZTMZ.PacenoteTool.Base
             if (repositionRequested)
             {
                 currentSoundTouchProcessor.Clear();
+                currentSoundTouchProcessor.SetSetting(SettingId.SequenceDurationMs, 0);
                 repositionRequested = false;
                 sourceEnded = false;
             }
@@ -74,11 +75,42 @@ namespace ZTMZ.PacenoteTool.Base
                 else
                 {
                     sourceEnded = true;
-                    currentSoundTouchProcessor.Flush();
+                    FlushEnding();
                 }
             }
 
             return samplesRead;
+        }
+
+        private void FlushEnding()
+        {
+            // SoundTouch trims Flush() to the nominal duration. Its last overlap
+            // can extend past that point when a recording ends on a syllable.
+            var processor = currentSoundTouchProcessor;
+            if (playbackRate <= 1f)
+            {
+                processor.Flush();
+                return;
+            }
+
+            // Use shorter sequences only for the final buffered audio. Two
+            // overlaps and one middle section keep short endings in the mix.
+            int overlapMs = processor.GetSetting(SettingId.OverlapDurationMs);
+            processor.SetSetting(SettingId.SequenceDurationMs, 3 * overlapMs);
+            int guardFrames = processor.GetSetting(SettingId.NominalInputSequence);
+            int blockFrames = Math.Min(guardFrames, sourceReadBuffer.Length / channelCount);
+            sourceReadBuffer.AsSpan(0, blockFrames * channelCount).Clear();
+            for (int left = guardFrames; left > 0; left -= blockFrames)
+                processor.PutSamples(sourceReadBuffer, Math.Min(left, blockFrames));
+            processor.Flush();
+
+            // Remove only the extra silent frames, preserving intentional pauses
+            // in the source and keeping stereo frames together.
+            int frames = processor.AvailableSamples;
+            int extra = (int)Math.Ceiling(guardFrames * processor.GetInputOutputSampleRatio());
+            int last = processor.PtrBegin()[..(frames * channelCount)].LastIndexOfAnyExcept(0f);
+            int end = last < 0 ? 0 : last / channelCount + 1;
+            processor.AdjustAmountOfSamples(Math.Max(frames - extra, end));
         }
 
         public WaveFormat WaveFormat => sourceProvider.WaveFormat;

@@ -39,6 +39,31 @@ public class SequentialSampleProviderTest
     }
 
     [Theory]
+    [InlineData(120, 1.2f, 50)]
+    [InlineData(550, 1.2f, 50)]
+    [InlineData(250, 1.5f, 5)]
+    public void AcceleratedCallsKeepShortEndingsWithoutAddingSilentBlocks(int durationMs, float rate, int blockMs)
+    {
+        const int sampleRate = 44100;
+        var samples = new float[durationMs * sampleRate / 1000 * 2];
+        // A distinct sound in the last 10 ms, with no trailing silence in the recording.
+        for (var i = 0; i < samples.Length; i += 2)
+        {
+            var ending = i >= samples.Length - 2 * sampleRate / 100;
+            var tone = Math.Sin(2 * Math.PI * (i / 2) * (ending ? 690 : 220) / sampleRate);
+            samples[i] = samples[i + 1] = (float)tone * (ending ? .6f : .1f);
+        }
+
+        var source = new AutoResampledCachedSoundSampleProvider(new AutoResampledCachedSound(samples));
+        var provider = new VariSpeedSampleProvider(source, blockMs, rate);
+        var output = new float[samples.Length * 2];
+        var count = provider.Read(output);
+        Assert.True(output.Take(count).Count(value => Math.Abs(value) > .4f) > 100);
+        Assert.Contains(output[(count - 88)..count], value => Math.Abs(value) > .1f);
+        Assert.Equal(0, provider.Read(output));
+    }
+
+    [Theory]
     [InlineData(.8f)]
     [InlineData(1.2f)]
     [InlineData(1.5f)]
