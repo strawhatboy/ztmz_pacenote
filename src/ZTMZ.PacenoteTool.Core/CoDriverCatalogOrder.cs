@@ -19,13 +19,23 @@ public static class CoDriverCatalogOrder
     internal static void Apply<T>(ObservableCollection<T> packages, Func<T, string> packageId, DateOnly day, uint offset)
     {
         if (packages.Count < 2) return;
-        var ordered = packages.OrderBy(packageId, StringComparer.Ordinal).ToArray();
+        // Local copies of one pack share its turn at the top. Keep their relative order.
+        var ordered = packages.GroupBy(packageId, StringComparer.OrdinalIgnoreCase)
+            .OrderBy(group => group.Key, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (ordered.Length < 2) return;
+
+        // Retain the fair daily rotation for first place, then shuffle all remaining packs.
+        // A fixed daily seed keeps refreshes and restarts consistent across both clients.
         var first = (int)(((long)day.DayNumber + offset) % ordered.Length);
-        for (var i = 0; i < ordered.Length; i++)
+        (ordered[0], ordered[first]) = (ordered[first], ordered[0]);
+        new Random(unchecked((int)offset) ^ day.DayNumber).Shuffle(ordered.AsSpan(1));
+
+        var index = 0;
+        foreach (var next in ordered.SelectMany(group => group))
         {
-            var next = ordered[(first + i) % ordered.Length];
             var from = packages.IndexOf(next);
-            if (from != i) packages.Move(from, i);
+            if (from != index) packages.Move(from, index);
+            index++;
         }
     }
 }
