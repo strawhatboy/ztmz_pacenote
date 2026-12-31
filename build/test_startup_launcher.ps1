@@ -19,6 +19,11 @@ $manifest = '{"schemaVersion":1,"applicationFiles":["ZTMZ.PacenoteTool.WpfGUI.ex
 [IO.File]::WriteAllText($manifestPath, $manifest)
 $savedData = $env:ZTMZ_DATA_HOME
 $savedRuntime = $env:DOTNET_ROOT_X64
+$windows = Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
+$release = if ($windows.DisplayVersion) { $windows.DisplayVersion } else { $windows.ReleaseId }
+$osBuild = $windows.CurrentBuildNumber
+if ($null -ne $windows.UBR) { $osBuild += ".$($windows.UBR)" }
+$version = "$($windows.CurrentMajorVersionNumber).$($windows.CurrentMinorVersionNumber).$osBuild"
 $script:checks = 0
 function Assert-Equal($Actual, $Expected, [string]$Message) {
     if ($Actual -ne $Expected) { throw "$Message -- expected '$Expected', got '$Actual'" }
@@ -38,6 +43,11 @@ function Run-Case([string]$Name, [string]$Expected, [string]$Mode = '', [switch]
         if (!$process.WaitForExit(20000)) { throw "Launcher did not finish case $Name" }
         $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json
         Assert-Equal $report.state $Expected $Name
+        Assert-Equal $report.windows.version $version "$Name Windows version"
+        Assert-Equal $report.windows.summary "$($report.windows.productName) $release (OS build $osBuild)" "$Name readable OS build"
+        Assert-Equal $report.windows.displayVersion $release "$Name Windows release"
+        Assert-Equal $report.windows.editionId $windows.EditionID "$Name Windows edition"
+        Assert-Equal ($report.windows.architecture -in @('x64', 'arm64')) $true "$Name Windows architecture"
         if ($Expected -eq 'ready') {
             $child = Get-Process -Id $report.childProcessId -ErrorAction Stop
             Assert-Equal $child.HasExited $false 'launcher must exit without terminating the ready child'

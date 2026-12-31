@@ -1,9 +1,9 @@
 # Windows startup launcher
 
-The WPF installer launches `ZTMZ.Launcher.exe`. This is a native x64 program
+The WPF and Avalonia Windows installers launch `ZTMZ.Launcher.exe`. This is a native x64 program
 with a statically linked C++ runtime; it can explain a missing .NET installation
 before the managed application can run. It monitors startup only and exits when
-WPF reports that initialization and its queued UI callbacks have completed.
+the application reports that initialization has completed.
 
 ## Check order
 
@@ -22,11 +22,11 @@ WPF reports that initialization and its queued UI callbacks have completed.
 3. Check the required files listed in `ZTMZ.startup.json`, generated from the
    host dependency graph and essential bundled assets. Third-party satellite
    language DLLs remain intentionally excluded.
-4. Ask the installed x64 `hostfxr` resolver to validate the actual application
-   runtime configuration, including Desktop/ASP.NET frameworks and roll-forward.
-5. Check WebView2. Users can continue without it, with web/editor features
+4. For framework-dependent builds, ask the installed x64 `hostfxr` resolver to
+   validate the application runtime configuration. Avalonia Native AOT skips this check.
+5. For WPF, check WebView2. Users can continue without it, with web/editor features
    unavailable.
-6. Start the managed executable and monitor its PID-specific progress report.
+6. Start the application and monitor its PID-specific progress report.
    Report early exit, initialization errors, or a startup exceeding 60 seconds.
    A slow process is never killed automatically; users can keep waiting.
 
@@ -47,8 +47,15 @@ Reports and captured host error output are stored in `%LOCALAPPDATA%\ZTMZ\Startu
 is unavailable). They include paths, failure details and startup stages. Reports
 are local; the launcher does not upload them.
 
+The launcher writes `windows.summary` to `report.json` before checking the data
+folder or .NET. An example is `Windows 10 Pro 22H2 (OS build 19045.5371)`.
+The same object includes the product name, edition ID, display version, native
+architecture, kernel version, build and update revision (`ubr`) when available.
+Older Windows releases may report a release ID such as `1809` instead of a
+display version. Missing update revisions are omitted.
+
 `ZTMZ.Launcher.exe --diagnose --report "C:\path\report.json"` performs checks
-without starting WPF or showing dialogs. Exit 0 means checks passed; exit 2 means
+without starting the application or showing dialogs. Exit 0 means checks passed; exit 2 means
 a check failed. `--headless` also suppresses dialogs during process monitoring;
 exit 3 means the child was still running when monitoring stopped.
 
@@ -60,8 +67,7 @@ the parent's startup-status environment variable.
 
 This does not promise recovery from every Windows/security-software failure:
 Windows must be able to run the native launcher. Runtime failures after readiness
-remain the application's responsibility. This launcher currently targets WPF;
-Avalonia packaging is unchanged.
+remain the application's responsibility.
 
 ## Build and verification
 

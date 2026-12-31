@@ -6,9 +6,11 @@ v2.99.99.60-3.0-rc32
   - Home and the Voice library now show each pack’s coverage. Higher coverage means fewer calls need the default voice.
   - To remove a downloaded voice pack, open it in the Voice library and click “Uninstall”. If it’s in use, switch co-drivers on Home first.
   - You can read the voice pack usage terms in the Voice library. Exported voice packs include a copy.
+  - Fixed an issue where the voice library could revert to an older list after a refresh. Preview clips now appear in the same order in pack details and the editor.
 
 * Playback
   - The volume slider on Home now controls mute. Drag it all the way left to mute, move it right to hear calls again, or click “0 dB” to restore the voice pack’s original volume.
+  - Volume changes now apply immediately to calls already playing or waiting to play.
   - Starting a new preview stops the previous one. Clip previews in the voice pack editor now follow the volume on Home.
   - Changing speech speed now preserves the co-driver’s pitch. ZTMZ applies your saved speed on startup. With dynamic speed off, you can use the full range up to 1.5×.
   - Fixed extra pauses between consecutive calls and an issue that could play live calls out of order. ZTMZ clears any remaining calls when the stage ends.
@@ -19,14 +21,18 @@ v2.99.99.60-3.0-rc32
   - Create, import and export pacenote profiles to share with friends. When you next load a stage, ZTMZ uses your active profile’s notes for that stage if available.
 
 * Game support
+  - In DiRT Rally and DiRT Rally 2.0, the co-driver no longer repeats calls after a pause or rushes through missed calls when your position jumps.
   - In DiRT Rally 2.0, pre-start calls now wait until the car stops at the line. They stop as soon as the countdown begins.
   - Improved vehicle data detection after RBR (RSF) updates. ZTMZ now warns you before the start if the stage is using its default notes.
+  - Fixed incorrect stage names in RBR and a setup check that could report success when RBR wasn’t configured to send telemetry to ZTMZ.
+  - Dashboard comparisons now skip runs without a finish time and clear the previous stage’s best time when you change stages.
   - In WRC 7, WRC 9 and WRC Generations, live calls can continue when some vehicle data is unavailable. Fixed old calls and dashboard readings lingering after a reconnect.
   - Fixed an issue that could prevent ZTMZ from reconnecting when you closed and quickly restarted a game.
   - In the Windows WPF app, if a game runs as administrator and ZTMZ can’t read its data, click “Restart ZTMZ as administrator” in the prompt. You can leave the game open and keep your Steam settings. This applies only to the current session.
 
 * Installation and help
   - The Windows WPF installer now checks for mismatched .NET runtimes and tries to repair them so ZTMZ can start.
+  - The startup report now shows your Windows edition, release and full OS build number, even if .NET is missing.
   - Click the question mark at the top right to open Q&A. Search the offline guide in English or Chinese for help with issues such as silent calls or hearing two co-drivers.
 
 v2.99.99.59-3.0-rc31

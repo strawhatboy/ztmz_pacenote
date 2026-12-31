@@ -6,6 +6,32 @@
 #include <stdexcept>
 
 namespace startup {
+Json windowsReport(const WindowsVersion& os) {
+    Json result = Json::object();
+    auto product = os.product;
+    // Windows 11 can retain the Windows 10 ProductName. Server editions
+    // also use kernel version 10.0, so only correct that specific client label.
+    if (os.major == 10 && os.build >= 22000 && product.starts_with("Windows 10"))
+        product.replace(0, sizeof("Windows 10") - 1, "Windows 11");
+    if (!product.empty()) result["productName"] = product;
+    if (!os.edition.empty()) result["editionId"] = os.edition;
+    const auto& release = os.displayVersion.empty() ? os.releaseId : os.displayVersion;
+    if (!release.empty()) result["displayVersion"] = release;
+    if (!os.architecture.empty()) result["architecture"] = os.architecture;
+    auto summary = product.empty() ? std::string("Windows") : product;
+    if (!release.empty()) summary += " " + release;
+    if (os.build) {
+        auto build = std::to_string(os.build);
+        if (os.revision) build += "." + std::to_string(*os.revision);
+        summary += " (OS build " + build + ")";
+        result["version"] = std::to_string(os.major) + "." + std::to_string(os.minor) + "." + build;
+        result["build"] = os.build;
+        if (os.revision) result["ubr"] = *os.revision;
+    }
+    if (!product.empty() || !release.empty() || os.build) result["summary"] = summary;
+    return result;
+}
+
 RuntimeGuide runtimeGuide(const Json& config, bool avalonia, bool chinese, const std::wstring& diagnostic) {
     // Only numeric version components from runtimeconfig can enter the Microsoft URL.
     auto numeric = [](const std::string& text, int dots) {

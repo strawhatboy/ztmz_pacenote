@@ -89,6 +89,53 @@ std::wstring registry(HKEY hive, const wchar_t* key, const wchar_t* name, REGSAM
     }
     return value;
 }
+std::string nativeArchitecture() {
+    // On ARM64 the x64 launcher may be running under emulation.
+    using QueryMachine = BOOL(WINAPI*)(HANDLE, USHORT*, USHORT*);
+    auto query = reinterpret_cast<QueryMachine>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "IsWow64Process2"));
+    USHORT process = 0, native = 0;
+    if (query && query(GetCurrentProcess(), &process, &native)) {
+        if (native == IMAGE_FILE_MACHINE_ARM64) return "arm64";
+        if (native == IMAGE_FILE_MACHINE_AMD64) return "x64";
+        if (native == IMAGE_FILE_MACHINE_I386) return "x86";
+    }
+    SYSTEM_INFO system{};
+    GetNativeSystemInfo(&system);
+    switch (system.wProcessorArchitecture) {
+        case PROCESSOR_ARCHITECTURE_AMD64: return "x64";
+        case PROCESSOR_ARCHITECTURE_ARM64: return "arm64";
+        case PROCESSOR_ARCHITECTURE_INTEL: return "x86";
+        default: return {};
+    }
+}
+WindowsVersion readWindowsVersion() {
+    WindowsVersion os;
+    os.architecture = nativeArchitecture();
+    // GetVersionEx can report 6.2 on newer Windows without a compatibility manifest.
+    using QueryVersion = LONG(WINAPI*)(OSVERSIONINFOW*);
+    auto query = reinterpret_cast<QueryVersion>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "RtlGetVersion"));
+    OSVERSIONINFOW version{};
+    version.dwOSVersionInfoSize = sizeof(version);
+    if (query && query(&version) == 0) {
+        os.major = version.dwMajorVersion;
+        os.minor = version.dwMinorVersion;
+        os.build = version.dwBuildNumber;
+    }
+    constexpr auto key = L"SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+    auto read = [key](const wchar_t* name) -> std::string {
+        try { return utf8(registry(HKEY_LOCAL_MACHINE, key, name, KEY_WOW64_64KEY)); }
+        catch (const std::runtime_error&) { return {}; } // Optional diagnostics must never block startup.
+    };
+    os.product = read(L"ProductName");
+    os.edition = read(L"EditionID");
+    os.displayVersion = read(L"DisplayVersion");
+    if (os.displayVersion.empty()) os.releaseId = read(L"ReleaseId");
+    DWORD revision = 0, size = sizeof(revision);
+    if (RegGetValueW(HKEY_LOCAL_MACHINE, key, L"UBR", RRF_RT_REG_DWORD | RRF_SUBKEY_WOW6464KEY,
+                     nullptr, &revision, &size) == ERROR_SUCCESS)
+        os.revision = revision;
+    return os;
+}
 fs::path knownFolder(REFKNOWNFOLDERID id) {
     PWSTR value = nullptr;
     if (FAILED(SHGetKnownFolderPath(id, 0, nullptr, &value))) throw std::runtime_error("Cannot resolve Windows user folder");
@@ -488,6 +535,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         run.statusPath = run.session / L"managed-status.json";
         if (run.reportPath.empty()) run.reportPath = run.session / L"report.json";
         run.report = {{"schemaVersion", 1}, {"sessionFolder", utf8(run.session.wstring())}, {"state", "checking"}};
+        run.report["windows"] = windowsReport(readWindowsVersion());
         run.save();
         Handle existing(OpenMutexW(SYNCHRONIZE, FALSE, mutexName));
         if (existing.value && !diagnose) {

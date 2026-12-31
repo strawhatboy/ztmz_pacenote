@@ -17,6 +17,28 @@ std::string contents(const fs::path& file) { std::ifstream stream(file, std::ios
 int main() {
     auto root = fs::temp_directory_path() / (L"ztmz-launcher-tests-" + std::to_wstring(GetCurrentProcessId()));
     try {
+        WindowsVersion os{10, 0, 19045, 5371, "Windows 10 Pro", "Professional", "22H2", "2009", "x64"};
+        auto client = windowsReport(os);
+        check(client.at("summary") == "Windows 10 Pro 22H2 (OS build 19045.5371)", "readable Windows build");
+        check(client.at("version") == "10.0.19045.5371" && client.at("build") == 19045 && client.at("ubr") == 5371,
+            "Windows kernel build and update revision");
+        check(client.at("productName") == "Windows 10 Pro" && client.at("editionId") == "Professional" &&
+            client.at("displayVersion") == "22H2" && client.at("architecture") == "x64", "Windows release and edition");
+        os.build = 22000;
+        os.displayVersion = "21H2";
+        check(windowsReport(os).at("summary") == "Windows 11 Pro 21H2 (OS build 22000.5371)",
+            "legacy Windows 10 label on Windows 11");
+        os.product = "Windows Server 2025 Standard";
+        os.build = 26100;
+        check(windowsReport(os).at("productName") == os.product, "preserve Windows Server product name");
+        os = {10, 0, 17763, std::nullopt, "Windows 10 Enterprise LTSC", "EnterpriseS", "", "1809", "x64"};
+        auto legacy = windowsReport(os);
+        check(legacy.at("summary") == "Windows 10 Enterprise LTSC 1809 (OS build 17763)", "no invented build suffix");
+        check(legacy.at("displayVersion") == "1809" && legacy.at("version") == "10.0.17763" && !legacy.contains("ubr"),
+            "old release ID and missing revision");
+        os.revision = 0;
+        check(windowsReport(os).at("version") == "10.0.17763.0", "zero is a valid update revision");
+        check(windowsReport({}).empty(), "missing optional Windows metadata is not fabricated");
         fs::create_directories(root / L"games");
         auto selected = resolveData((root / L"missing-env").wstring(), (root / L"registry").wstring(), root);
         check(selected.source == "environment" && selected.path.filename() == L"missing-env", "environment precedence");
